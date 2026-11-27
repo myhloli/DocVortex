@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 import re
+from statistics import median
+from typing import NamedTuple
+from unicodedata import category
 
 from ....content.spans import inline_span_plain_text
 from .geometry import _bbox_axis_overlap_ratio, _bbox_overlap_in_first, _bbox_union, _coerce_bbox
+from .layout_risk import _block_text, body_collision_kind
 from .layout_program_risk import _STATEMENT
 
 _LIST_START = re.compile(r"^(?:[•▪◦◆—]|\(?[0-9一二三四五六七八九十]+[.)）、]|\[\d+\]|第.{1,5}条)")
@@ -202,4 +206,132 @@ def fragmented_region(blocks):
                 for box in denominators
             ):
                 return "formula_ownership", f"分子的 {len(peers)} 个同变量项和居中分母各自散成文本，区域 {row}"
+    return None
+
+
+_MATH_SIGN = re.compile(r"[=±×÷∑∫∂√∞∝≈≤≥∈⊂∪∩→←α-ωΑ-Ω∇∆\uf8eb-\uf8fe]|(?<=[A-Za-z0-9])\s*[/^]\s*(?=[A-Za-z0-9.])")
+_DELIMITER = re.compile(r"[\[\]{}()]+")
+_MATH_ATOM = re.compile(r"(?:[A-Za-z]{1,3}|\d+(?:\.\d+)?)(?:[/^=][A-Za-z0-9.]+)?")
+
+
+class _MathShard(NamedTuple):
+    """保留候选在交付顺序及物理页上的位置和数学证据。"""
+
+    index: int
+    box: tuple
+    kind: str
+    text: str
+    sign: bool
+    atom: bool
+
+
+def _short_math_symbol(text):
+    """识别由单个数学符号、修饰符或其短字形组合组成的独立片段。"""
+    glyphs = "".join(text.split())
+    return 0 < len(glyphs) <= 2 and any(category(c) in {"Sm", "Sk"} for c in glyphs)
+
+
+def _shard_cluster_reason(shards):
+    """在互相邻接的短块内寻找数学证据和错序、分式基线或标题误标。"""
+    if len(shards) < 5 or sum(s.kind != "equation" for s in shards) < 4:
+        return None
+    strong = sum(s.sign for s in shards)
+    if strong < 2:
+        return None
+    # 重复、分离的左右栏缘和解释性文字是词汇表的证据；数字或算式列不作释义。
+    prose = [s for s in shards if sum(c.isalpha() for c in s.text) >= 7 and not s.sign]
+    if len(prose) >= 3 and sum(abs(s.box[0] - prose[0].box[0]) < 0.008 for s in prose) >= 0.8 * len(prose):
+        aligned = [s for s in shards if s.box[2] < prose[0].box[0] and any(abs(s.box[1] - p.box[1]) <= 0.025 for p in prose)]
+        if len(aligned) >= 3 and max(s.box[0] for s in aligned) - min(s.box[0] for s in aligned) < 0.012:
+            return None
+    pairs = 0
+    atoms = set()
+    for i, (index, box, _, _, sign, atom) in enumerate(shards):
+        for j in range(i + 1, len(shards)):
+            other_index, other, _, _, other_sign, other_atom = shards[j]
+            if other[1] > box[3] + 0.025:
+                break
+            if not (sign or atom) or not (other_sign or other_atom):
+                continue
+            xgap = max(other[0] - box[2], box[0] - other[2])
+            if xgap > 0.15:
+                continue
+            stacked = _bbox_axis_overlap_ratio(box, other, axis="x") >= 0.4 and other[1] >= box[3] - 0.003
+            if stacked:
+                if atom:
+                    atoms.add(i)
+                if other_atom:
+                    atoms.add(j)
+            if _bbox_axis_overlap_ratio(box, other, axis="y") >= 0.35 or (stacked and index > other_index):
+                pairs += 1
+    if strong < 3 and len(atoms) < 3:
+        return None
+    title = any(
+        kind == "paragraph_title"
+        and (i in atoms or _DELIMITER.fullmatch(t) or (len(t) <= 3 and sign and not any(c.isalpha() for c in t)))
+        for i, (_, _, kind, t, sign, _) in enumerate(shards)
+    )
+    local = [s for s in shards if s.kind != "equation"]
+    dense = (
+        len(local) >= 8
+        and strong >= 4
+        and max(s.box[3] for s in local) - local[0].box[1] <= 0.25
+        and median(len(s.text) for s in local) <= 14
+    )
+    if pairs >= 2 or title or dense:
+        return f"相邻 {len(shards)} 个短块含 {strong} 个数学符号或上下标块，公式基线碎裂，起始区域 {shards[0].box}"
+    return None
+
+
+def shattered_math_risk(blocks):
+    """在容器外按横向邻接和垂直距离连接数学碎片，干净的独立展示式不计分。"""
+    if len(blocks) < 5:
+        return None
+    owners = [b["bbox"] for b in blocks if b.get("type") in {"table", "image", "chart", "code"} and b.get("bbox")]
+    shards = []
+    for index, block in enumerate(blocks):
+        kind = body_collision_kind(block)
+        if kind not in {"text", "paragraph_title", "equation"} or block.get("angle") or len(block.get("lines") or ()) > 2:
+            continue
+        box = _coerce_bbox(block.get("bbox"))
+        if not box or box[2] - box[0] > 0.50 or box[3] - box[1] > 0.08:
+            continue
+        text = _block_text(block).strip()
+        if not 0 < len(text) <= 45 or any(_bbox_overlap_in_first(box, owner) >= 0.85 for owner in owners):
+            continue
+        spans = block.get("content")
+        styled = isinstance(spans, list) and any(
+            set(s.get("styles") or ()) & {"subscript", "superscript"} for s in spans if isinstance(s, dict)
+        )
+        sign = bool(_MATH_SIGN.search(text) or _DELIMITER.fullmatch(text) or styled or _short_math_symbol(text))
+        atom = len(text) <= 12 and bool(_MATH_ATOM.fullmatch("".join(text.split())))
+        shards.append(_MathShard(index, box, kind, text, sign, atom))
+    if sum(s.sign for s in shards) < 2:
+        return None
+    shards.sort(key=lambda s: s.box[1])
+    # 按高度扫描，仅与当前仍可能连接的分组建立邻接关系。
+    groups = []
+    for shard in shards:
+        box = shard.box
+        connected = [
+            group
+            for group in groups
+            if any(
+                box[1] - prev.box[3] <= 0.035 and max(box[0] - prev.box[2], prev.box[0] - box[2]) <= 0.15
+                for prev in reversed(group)
+                if prev.box[1] >= box[1] - 0.115
+            )
+        ]
+        if not connected:
+            groups.append([shard])
+        else:
+            group = connected[0]
+            for other in connected[1:]:
+                groups.remove(other)
+                group.extend(other)
+            group.append(shard)
+    for group in groups:
+        group.sort(key=lambda s: s.box[1])
+        if reason := _shard_cluster_reason(group):
+            return reason
     return None

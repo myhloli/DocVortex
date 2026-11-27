@@ -135,3 +135,40 @@ def test_wide_column_continuation_is_not_outside_prose():
             {"char": char, "bbox": (250 + step * i, y, 250 + step * (i + 1) - 1, y + 10)} for i, char in enumerate(span["text"])
         ]
     assert table_container_risk(blocks, size, lines, geometry) is None
+
+
+@pytest.mark.parametrize(("kind", "text", "box", "expected"), [
+    ("text", "`", (0.36, 0.200, 0.37, 0.206), None),
+    ("text", "CA", (0.88, 0.200, 0.897, 0.215), None),
+    ("text", "CA", (0.42, 0.200, 0.437, 0.215), 8),
+    ("text", "\U0010070f", (0.88, 0.200, 0.89, 0.215), 8),
+    ("text", "（", (0.88, 0.200, 0.89, 0.215), 8),
+    ("text", "(", (0.88, 0.200, 0.89, 0.215), 8),
+    ("text", "{", (0.88, 0.200, 0.89, 0.215), 8),
+    ("equation", "", (0.12, 0.20, 0.85, 0.205), None),
+    ("equation", "", (0.12, 0.20, 0.22, 0.215), 15),
+])
+def test_tiny_nested_evidence_preserves_structural_symbols(kind, text, box, expected):
+    """仅孤立标点、边缘徽记及微薄公式框可豁免；界符与行中正文仍计入。"""
+    parent = _paragraph_with_insets(0)[0]
+    child = {"type": kind, "content": text, "bbox": box}
+    risk = nested_block_risk([parent, child])
+    assert (risk[0] if risk else None) == expected
+
+
+def test_edge_badge_next_to_a_fragment_remains_nested():
+    """同一行缘紧邻另一小片段时保留对两者的包含扣分。"""
+    parent = _paragraph_with_insets(0)[0]
+    children = [
+        {"type": "text", "content": value, "bbox": box}
+        for value, box in [("CA", (0.88, 0.20, 0.896, 0.216)), ("more", (0.83, 0.201, 0.872, 0.219))]
+    ]
+    assert nested_block_risk([parent, *children])[0] == 16
+
+
+def test_single_letter_in_fragmented_formula_line_remains_nested():
+    """同一物理行已有多个独立行片时，栏缘的小字母可能是断裂的化学式。"""
+    parent = _paragraph_with_insets(0)[0]
+    parent["lines"].extend([{"bbox": (0.10, 0.201, 0.21, 0.235)}, {"bbox": (0.22, 0.202, 0.50, 0.239)}])
+    oxygen = {"type": "paragraph_title", "content": "O", "bbox": (0.101, 0.205, 0.119, 0.22)}
+    assert nested_block_risk([parent, oxygen])[0] == 8

@@ -2,6 +2,7 @@
 
 import pytest
 
+from docvortex.analyzers.native.pdf.layout_risk_scoring import assess_layout_pages
 from docvortex.analyzers.native.pdf.layout_paragraph_risk import paragraph_boundary_risk
 
 
@@ -17,6 +18,11 @@ def test_repeated_displaced_breaks_identify_undersegmentation():
         _text([(0.13, 0.13, 0.38), (0.17, 0.16, 0.81)], [{"type": "text", "content": "未完"}]),
         _text([(0.13, 0.19, 0.44), (0.17, 0.22, 0.8)]),
     ]
+    for block in blocks:
+        rows = [line["bbox"] for line in block["lines"]]
+        block["bbox"] = (min(b[0] for b in rows), rows[0][1], max(b[2] for b in rows), rows[-1][3])
+    single, repeated = assess_layout_pages([blocks[:2], blocks])
+    assert (single.confidence, repeated.confidence) == (0.88, 0.78)
     assert paragraph_boundary_risk(blocks[:2])[0] == 30
     assert paragraph_boundary_risk(blocks)[0] == 60
 

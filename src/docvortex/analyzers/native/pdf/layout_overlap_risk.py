@@ -4,7 +4,7 @@ from collections import defaultdict
 import re
 
 from .geometry import _bbox_area, _bbox_axis_overlap_ratio, _bbox_overlap_in_first, _bbox_overlap_in_smaller, _coerce_bbox
-from .layout_risk import _block_text, _line_boxes
+from .layout_risk import _block_text, _line_boxes, body_collision_kind
 
 # 各类重叠在空间碰撞域内分别按严重度与频次分级，域内上限保持 60 分。
 MAX_OVERLAP_POINTS = 60
@@ -52,6 +52,12 @@ def _overlap_strength(first, second):
         # 两个有实际段落内容的正文框近乎包含；Tagged PDF 的整段可能只有一个逻辑行框。
         a, b = sorted((_bbox_area(box), _bbox_area(other_box)))
         if coverage >= 0.85 and a >= 0.15 * b and min(len(_block_text(block).strip()), len(_block_text(other).strip())) >= 12:
+            if block.get("_tagged_line_boxes") or other.get("_tagged_line_boxes"):
+                lines = block.get("_tagged_line_boxes") or _line_boxes(block) or [box]
+                others = other.get("_tagged_line_boxes") or _line_boxes(other) or [other_box]
+                coverage = min(coverage, max(_bbox_overlap_in_smaller(a, b) for a in lines for b in others))
+                if coverage < 0.85:
+                    return None
             return "text_in_text", coverage
     elif {role, other_role} == {"image", "table"}:
         # 图表都应有明显部分被侵占且各自延伸到交集外；完整位于表格单元内的图可正常交付。
@@ -73,9 +79,10 @@ def _overlap_strength(first, second):
         axis = "x" if block.get("angle") in (90, 270) else "y"
         line_share = max(
             (
-                _bbox_overlap_in_first(line, other_box)
-                for line in _line_boxes(block)
-                if _bbox_axis_overlap_ratio(line, other_box, axis=axis) >= 0.5
+                _bbox_overlap_in_first(line, target)
+                for line in block.get("_tagged_line_boxes") or _line_boxes(block)
+                for target in other.get("_tagged_line_boxes") or [other_box]
+                if _bbox_axis_overlap_ratio(line, target, axis=axis) >= 0.5
             ),
             default=0.0,
         )
@@ -90,7 +97,7 @@ def _kind_overlap_points(kind: str, strengths: list[float]) -> int:
     peak = max(strengths)
     count = len(strengths)
     if kind == "image_table":
-        raw = 25 if peak >= 0.45 else round(12 * peak)
+        raw = 25 if peak >= 0.35 else round(45 * peak)
     else:
         base, step = _OVERLAP_WEIGHTS[kind]
         raw = round(base * peak) + step * min(count - 1, 4)
@@ -101,7 +108,7 @@ def overlap_risk(blocks) -> tuple[int, str] | None:
     """汇总整页独立顶层块的角色重叠，跨类型采用 Noisy-OR 合成并返回归因。"""
     regions = []
     for block in blocks:
-        role = _ROLES.get(block.get("type"))
+        role = _ROLES.get(body_collision_kind(block))
         box = _coerce_bbox(block.get("bbox")) if role else None
         if box is None or (role == "image" and min(box[2] - box[0], box[3] - box[1]) >= 0.94):
             continue

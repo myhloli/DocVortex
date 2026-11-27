@@ -9,6 +9,7 @@ from statistics import median
 from .annotation_text import _is_strong_caption_text
 from .geometry import _bbox_center_y, _bbox_overlap_in_first
 from .layout_risk import _block_text
+from .tagged_paragraph import item_start, stacked_items
 from .table_constants import _TABLE_CAPTION_RE
 
 _NUMBER = re.compile(r"[+−–—-]?\d+(?:[.,]\d+)*(?:[%*∗])?|[−–—-]")
@@ -28,46 +29,22 @@ def _collapsed_paragraph_points(blocks, read_lines):
         text = _block_text(block)
         # 段内已交付显式换行时，项目仍可分别阅读。
         spans = block["content"] if isinstance(block["content"], list) else []
-        if (
-            text.count("•") >= 2
-            and "\n" not in text
-            and not any(span.get("type") in {"line_break", "hard_break"} for span in spans if isinstance(span, dict))
-        ):
-            # 大段若还吞掉印在单独物理行的加粗编号标题，已有列表和章节两种层级损失。
-            headings = (
-                {
-                    "".join(span["content"].split())
-                    for span in spans
-                    if isinstance(span, dict)
-                    and "bold" in (span.get("styles") or ())
-                    and isinstance(span.get("content"), str)
-                    and re.match(r"^\s*\d+(?:\.\d+)+\s+\S", span["content"])
-                }
-                if box[3] - box[1] >= 0.5
-                else set()
-            )
-            candidates.append(("".join(text.split()), headings))
+        if "\n" in text or any(span.get("type") in {"line_break", "hard_break"} for span in spans if isinstance(span, dict)):
+            continue
+        if len(re.findall(r"[•▪◦●‣]|\(?\d{1,4}[.)]", text)) >= 2:
+            candidates.append("".join(text.split()))
     if not candidates:
         return 0
-
     starts = []
-    physical_text = set()
     for row in read_lines():
         text = "".join(span.get("text", "") for span in row.get("spans", ())).strip()
-        physical_text.add("".join(text.split()))
-        if text.startswith("•") and sum(c.isalpha() for c in text) >= 4 and (box := row.get("bbox")) is not None:
-            starts.append((box, "".join(text.split())[:20]))
-    best = 0
-    for text, headings in candidates:
-        matching = [box for box, anchor in starts if anchor in text]
-        for box in matching:
-            em = box[3] - box[1]
-            # 同一行内印刷的并列符号不算项目间的段界。
-            others = {b[1] for b in matching if abs(b[0] - box[0]) <= 0.5 * em and b[1] >= box[1] + 0.75 * em}
-            if others and headings & physical_text:
-                return 30
-            best = max(best, 3 * len(others))
-    return best
+        if item_start(text) and (box := row.get("bbox")) is not None:
+            starts.append((box[0], box[1], box[3] - box[1], text))
+    starts.sort(key=lambda row: row[1])
+    for text in candidates:
+        if stacked_items(row for row in starts if "".join(row[3].split()) in text):
+            return 25
+    return 0
 
 
 def _lost_code_breaks(blocks):
@@ -165,12 +142,20 @@ def _lost_table_rows(blocks):
     return best
 
 
+def grouping_loss_risk(blocks, read_lines=None) -> tuple[int, str] | None:
+    """返回最重归组缺失及其实际成因，表格每行至少缺三处水平边界。"""
+    points, reason = max((
+        (_collapsed_paragraph_points(blocks, read_lines), "collapsed_paragraph"),
+        (3 * _lost_code_breaks(blocks), "lost_code_breaks"),
+        (9 * _lost_table_rows(blocks), "lost_table_rows"),
+    ), key=lambda risk: risk[0])
+    return (min(30, points), reason) if points else None
+
+
 def grouping_loss_points(blocks, read_lines=None):
-    """沿用每处三个百分点的碎裂尺度，按最重一类残缺计分，完整归组后证据自行消失。"""
-    # 每一行已证实至少四个独立单元，至少需要恢复三处水平边界。
-    return min(
-        30, max(3 * _lost_code_breaks(blocks), 9 * _lost_table_rows(blocks), _collapsed_paragraph_points(blocks, read_lines))
-    )
+    """保留仅返回扣分的调用接口。"""
+    risk = grouping_loss_risk(blocks, read_lines)
+    return risk[0] if risk else 0
 
 
 def displaced_note_points(blocks):

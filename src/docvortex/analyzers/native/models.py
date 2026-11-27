@@ -92,15 +92,10 @@ class PdfModel:
                     major_missing_visuals = tagged.layout_major_missing_visuals
                     vector_summaries = tagged.layout_vector_summaries
                 self.extensions[STRUCTURE_EXTENSION] = tagged.extension()
-            if collect_layout_diagnostics:
-                from .pdf.layout_diagnostics import discard_block_glyphs
-
-                for blocks in pages:
-                    for block in blocks:
-                        discard_block_glyphs(block)
             normalize_pdf_model_text(pages)
             if collect_layout_diagnostics:
                 from ...document.pdf.native_contracts import PDFPageVectorGeometry
+                from .pdf.layout_diagnostics import discard_block_glyphs
                 from .pdf.layout_risk_scoring import assess_layout_pages
 
                 empty_vector_geometry = PDFPageVectorGeometry((), ())
@@ -122,13 +117,21 @@ class PdfModel:
                     pages,
                     program_controls=program_controls,
                     vector_geometry=vector_geometry,
+                    page_size=pdf_doc.page_size,
                     source_lines=source_lines,
                     diagnostics=self.diagnostics,
                     major_missing_visuals=major_missing_visuals,
                     skip_vector_conflict=skip_vector_conflict,
+                    skip_grid_risk={
+                        index for index, (drawing_count, visible_paths, _) in vector_summaries.items()
+                        if drawing_count < 7 and visible_paths < 6
+                    },
                 )
                 self.layout_page_assessments = assessments
                 self.layout_page_confidences = tuple(item.confidence for item in assessments)
+                for blocks in pages:
+                    for block in blocks:
+                        discard_block_glyphs(block)
             return pages
         finally:
             self._tagged = None

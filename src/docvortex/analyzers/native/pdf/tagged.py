@@ -42,6 +42,7 @@ from .layout_diagnostics import (
     retain_glyph_members,
     suppress_repeated_marginal_visuals,
 )
+from .tagged_paragraph import collapse_reason, physical_lines
 from .native_text import _sanitize_pdf_control_text
 
 STRUCTURE_KEY = "_pdf_structure"
@@ -226,6 +227,9 @@ class _PageAssembler:
         self.members: dict[str, tuple] = {}
         self.claimed: set[int] = set()
         self.released_link_text: set[int] = set()
+        self.released_flattened_text: set[int] = set()
+        self.pending_flattened_text: set[int] = set()
+        self.pending_flattened_diagnostics: list[Diagnostic] = []
         self.roles = roles or {}
         self.node_pages = node_pages or {}
         self.formulas: dict[str, str | None] = {}
@@ -488,21 +492,68 @@ class _PageAssembler:
                 members = self.reference_index.get((child.stream, child.mcid), [])
                 yield self._object_spans(members), members
 
+    def _explicit_segment_break(self, node, spans, members):
+        """区分作者写入的换行与 PDFium 为视觉折行补出的 CR/LF，并按成员限定替代文本。"""
+        if any(span.get("type") in {"line_break", "hard_break"} for span in spans):
+            return True
+        if not re.search(r"[\r\n]", inline_span_plain_text(spans)):
+            return False
+        if any(
+            (not char.get("is_generated") and re.search(r"[\r\n]", char.get("char", "")))
+            for obj in members for char in obj.chars
+        ) or any(mark[2] and re.search(r"[\r\n]", mark[2]) for obj in members for mark in obj.marks):
+            return True
+        indices = {obj.index for obj in members}
+        pending = [node]
+        while pending:
+            child = pending.pop()
+            if child.actual_text and re.search(r"[\r\n]", child.actual_text) and any(o.index in indices for o in self.objects(child)):
+                return True
+            pending.extend(c for c in child.children if isinstance(c, StructureNode))
+        return False
+
     def _paragraph(self, node: StructureNode, kind: str) -> list[dict]:
         """在纯图形公式处分段，文字片段框仅覆盖对应字符和对象。"""
         blocks, spans, members = [], [], []
+
+        def flush():
+            """仅处理当前两个子块之间的文字片段，成功回退的成员不进入正文认领。"""
+            if not spans:
+                return
+            content = spans if node.actual_text is not None else _fold_lines(spans)
+            box = _normalized_box(_box(members), self.page.size)
+            lines = None
+            if node.role == "P" and box:
+                if (
+                    node.actual_text is None and box[3] - box[1] >= 0.22
+                    and len("".join(inline_span_plain_text(content).split())) >= 250
+                    and not self._explicit_segment_break(node, spans, members)
+                ):
+                    lines = physical_lines(members)
+                    if reason := collapse_reason(lines, self.page.size[1]):
+                        self.pending_flattened_text.update(obj.index for obj in members)
+                        self.pending_flattened_diagnostics.append(
+                            Diagnostic("pdf_structure_flattened_p_fallback", f"node={node.identity}: {reason}", self.page.page_index)
+                        )
+                        return
+                if self.collect_layout_diagnostics and lines is None:
+                    lines = physical_lines(members)
+            block = self.block(node, kind, content, member_override=members)
+            if self.collect_layout_diagnostics and lines and len(lines) > 1:
+                block["_tagged_line_boxes"] = [
+                    normalized for line in lines if (normalized := _normalized_box(line.box, self.page.size))
+                ]
+            blocks.append(block)
+
         for part in self._inline_parts(node, paragraph=node if node.role == "P" else None):
             if isinstance(part, dict):
-                if spans:
-                    blocks.append(self.block(node, kind, _fold_lines(spans), member_override=members))
-                    spans, members = [], []
+                flush()
+                spans, members = [], []
                 blocks.append(part)
             else:
                 extend_inline_spans(spans, part[0])
                 members.extend(part[1])
-        if spans:
-            content = spans if node.actual_text is not None else _fold_lines(spans)
-            blocks.append(self.block(node, kind, content, member_override=members))
+        flush()
         if node.role != "P" or len(blocks) < 2:
             return blocks
         self._restore_mapped_heading(node, blocks)
@@ -710,7 +761,7 @@ class _PageAssembler:
                 kind = "image_caption" if self.roles[visual_parent] == "Figure" else "table_caption"
             blocks = self._paragraph(node, kind)
             if not blocks:
-                if node.actual_text == "" or all(obj.index in self.pending_actual_members for obj in objects):
+                if node.actual_text == "" or all(obj.index in self.pending_actual_members or obj.index in self.pending_flattened_text for obj in objects):
                     return []
                 raise _RejectedStructure(f"Empty text for {node.identity}")
             for block in blocks:
@@ -831,7 +882,7 @@ class _PageAssembler:
             return output
         try:
             members = self.objects(node)
-            if self.claimed.intersection(obj.index for obj in members):
+            if any(obj.index in self.claimed or obj.index in self.released_flattened_text for obj in members):
                 raise _RejectedStructure(f"Content already owned before {node.identity}")
             linked_raster = self._linked_raster(node, members)
             if linked_raster is not None:
@@ -840,11 +891,14 @@ class _PageAssembler:
                 self.released_link_text.update(obj.index for obj in members if obj.index not in claim)
                 return blocks
             blocks = self.emit(node)
-            if blocks or node.actual_text == "" or all(obj.index in self.pending_actual_members for obj in members):
-                self.claimed.update(obj.index for obj in members)
+            self.released_flattened_text.update(self.pending_flattened_text)
+            self.diagnostics.extend(self.pending_flattened_diagnostics)
+            retained = [obj for obj in members if obj.index not in self.pending_flattened_text]
+            if blocks or node.actual_text == "" or all(obj.index in self.pending_actual_members for obj in retained):
+                self.claimed.update(obj.index for obj in retained)
                 self.actual_groups.update(self.pending_actual_groups)
                 if self.collect_layout_diagnostics and not blocks:
-                    self.suppressed_layout_glyphs.update(char["char_idx"] for obj in members for char in obj.chars)
+                    self.suppressed_layout_glyphs.update(char["char_idx"] for obj in retained for char in obj.chars)
             return blocks
         except (ValueError, TypeError, KeyError) as error:
             self.diagnostics.append(
@@ -852,6 +906,8 @@ class _PageAssembler:
             )
             return []
         finally:
+            self.pending_flattened_text.clear()
+            self.pending_flattened_diagnostics.clear()
             self.pending_actual_groups.clear()
             self.pending_actual_members.clear()
 
@@ -1139,6 +1195,7 @@ class TaggedAnalysis:
     orphan_caption_roles: dict[str, str] = field(default_factory=dict)
     released_link_text: dict[int, set[int]] = field(default_factory=dict)
 
+    released_flattened_text: dict[int, set[int]] = field(default_factory=dict)
     frame_parents: dict[str, str] = field(default_factory=dict)
     raster_sibling_parents: dict[str, str] = field(default_factory=dict)
     collect_layout_diagnostics: bool = False
@@ -1152,7 +1209,7 @@ class TaggedAnalysis:
 
     @property
     def complete(self) -> bool:
-        """确认可读结构覆盖；已从错误链接释放的原生字形仍有可信引用。"""
+        """确认可读结构覆盖；已释放的链接及压平段落成员仍有可信引用。"""
         return (
             self.trusted_order
             and bool(self.structure.roots)
@@ -1161,12 +1218,14 @@ class TaggedAnalysis:
                 obj.artifact
                 or obj.index in claimed
                 or obj.index in released
+                or obj.index in flattened
                 or (
                     not any(char.get("char", "").strip() for char in obj.chars)
                     and obj.kind not in {raw.FPDF_PAGEOBJ_IMAGE, raw.FPDF_PAGEOBJ_PATH}
                 )
                 for page, claimed in zip(self.pages, self.claimed, strict=True)
                 for released in (self.released_link_text.get(page.page_index, ()),)
+                for flattened in (self.released_flattened_text.get(page.page_index, ()),)
                 for obj in page.objects
             )
         )
@@ -1180,10 +1239,10 @@ class TaggedAnalysis:
             layout_body_glyphs=self.layout_body_glyphs if self.collect_layout_diagnostics else None,
         )
         layout_pages = [] if self.collect_layout_diagnostics else None
-        # 链外文本可证明是原生内容，但仍需由残余管线重建其归属和阅读位置。
+        # 可信引用只证明原生覆盖，已释放的成员仍须在残余管线重建归属和阅读位置。
         fallback = (
             [[] for _ in self.pages]
-            if self.complete and not self.released_link_text
+            if self.complete and not self.released_link_text and not self.released_flattened_text
             else _analyze_native_document(residual, **({"layout_pages": layout_pages} if layout_pages is not None else {}))
         )
         result = [
@@ -1384,6 +1443,7 @@ def prepare_tagged_analysis(document, *, collect_layout_diagnostics: bool = Fals
         indices = list(range(source.page_count))
     pages, blocks, claims = [], [], []
     released_link_text = {}
+    released_flattened_text = {}
     layout_body_glyphs = {}
     suppressed_layout_glyphs = {}
     diagnostics = list(structure.diagnostics)
@@ -1421,6 +1481,8 @@ def prepare_tagged_analysis(document, *, collect_layout_diagnostics: bool = Fals
         pages.append(page)
         blocks.append(output)
         claims.append(assembler.claimed)
+        if assembler.released_flattened_text:
+            released_flattened_text[index] = assembler.released_flattened_text
         if assembler.released_link_text:
             released_link_text[index] = assembler.released_link_text
         if collect_layout_diagnostics:
@@ -1442,6 +1504,7 @@ def prepare_tagged_analysis(document, *, collect_layout_diagnostics: bool = Fals
         diagnostics,
         orphan_caption_roles=orphan_roles,
         released_link_text=released_link_text,
+        released_flattened_text=released_flattened_text,
         frame_parents=figure_siblings(nodes, node_pages),
         raster_sibling_parents=figure_siblings(nodes, node_pages, allow_alt=True),
         collect_layout_diagnostics=collect_layout_diagnostics,

@@ -1,5 +1,6 @@
 """检查可验证的成员归组缺失与实际页级分数的关系。"""
 
+from docvortex.analyzers.native.pdf.layout_grouping_risk import grouping_loss_risk
 from docvortex.analyzers.native.pdf.layout_risk_scoring import score_layout_pages
 
 
@@ -15,14 +16,15 @@ def test_tagged_flattened_bullets_require_source_rows_and_missing_boundaries():
     raw = [dict(bbox=(25, 40 + 18 * i, 150, 50 + 18 * i), spans=[{"text": text}]) for i, text in enumerate(values)]
     flat = dict(_block("text", "Introduction. " + " ".join(values) + " Discussion.", bounds), _pdf_structure={"node_id": "7:0"})
     broken = [flat]
-    assert 0.8 < score_layout_pages([broken], source_lines=lambda _: raw)[0] < 1
+    assert score_layout_pages([broken], source_lines=lambda _: raw) == (0.75,)
+    assert grouping_loss_risk(broken, lambda: raw) == (25, "collapsed_paragraph")
     assert score_layout_pages([broken], source_lines=lambda _: [{"spans": [{"text": "Signs " + " ".join(values)}]}]) == (1.0,)
     assert score_layout_pages([[dict(flat, type="list")]], source_lines=lambda _: raw) == (1.0,)
     assert score_layout_pages([[dict(flat, content="\n".join(values))]], source_lines=lambda _: raw) == (1.0,)
 
 
-def test_tagged_page_with_a_source_confirmed_section_and_list_loses_more_points():
-    """段中出现粗体编号字串若非独立印刷标题，不应按整页层级损失扣分。"""
+def test_residual_list_score_is_stable_with_a_standalone_or_run_in_heading():
+    """同栏项目已证实压平，标题独立或行内都保持同档安全网扣分。"""
     texts = ["• First item here", "• Second item here", "4.2 Actual section"]
     source = [dict(spans=[{"text": t}], bbox=(45, 100 + i * 30, 140, 110 + i * 30)) for i, t in enumerate(texts)]
     block = _block("text", "", (0.1, 0.09, 0.8, 0.85))
@@ -30,15 +32,16 @@ def test_tagged_page_with_a_source_confirmed_section_and_list_loses_more_points(
         _pdf_structure={"node_id": "9"},
         content=[dict(type="text", content=" ".join(texts[:2]) + " "), dict(type="text", content=texts[-1], styles=["bold"])],
     )
-    assert score_layout_pages([[block]], source_lines=lambda _: source) == (0.70,)
+    assert score_layout_pages([[block]], source_lines=lambda _: source) == (0.75,)
     source[-1]["spans"][0]["text"] += " appears inside a sentence."
-    assert score_layout_pages([[block]], source_lines=lambda _: source) == (0.97,)
+    assert score_layout_pages([[block]], source_lines=lambda _: source) == (0.75,)
 
 
 def test_code_heading_with_a_detached_closer_is_not_a_full_score():
     """错误标题和同级闭括号共同构成反证，已归入代码或隔栏的括号不扣分。"""
     title = _block("paragraph_title", "fn transform(value) {return value * 2;", (0.1, 0.15, 0.65, 0.19))
     close = _block("text", "}", (0.1, 0.195, 0.11, 0.212))
+    assert grouping_loss_risk([title, close]) == (6, "lost_code_breaks")
     assert 0.8 < score_layout_pages([[title, close]])[0] < 1
     assert score_layout_pages([[dict(title, type="code"), close], [title, dict(close, bbox=(0.76, 0.195, 0.77, 0.212))]]) == (
         1,
@@ -55,6 +58,7 @@ def test_orphaned_cell_rows_need_repeat_tracks_and_adjacent_table_caption():
             cells.append(_block("text", value, (left, y, left + 0.035, y + 0.013)))
     caption = _block("text", "Table 2. Independent estimates.", (0.14, 0.378, 0.55, 0.398))
     score = score_layout_pages([[*cells, caption]])[0]
+    assert grouping_loss_risk([*cells, caption]) == (30, "lost_table_rows")
     assert score == 0.70
     assert score_layout_pages([cells, [*cells, dict(caption, bbox=(0.14, 0.68, 0.55, 0.7))]]) == (1, 1)
     table = _block("table", "<table><tr><td>Group</td></tr></table>", (0.14, 0.298, 0.54, 0.372))

@@ -72,8 +72,8 @@ def test_overlapping_independent_equations_trigger_fragmentation_fallback():
     assert any("交叠" in reason for reason in assessments[0].reasons)
 
 
-def test_high_precision_diagnostics_bridge_to_container_integrity_and_ignore_reading_boundary():
-    """TEXT_OWNERSHIP、VISUAL_ROLE_CONFLICT 与大面积主体缺图接入容器完整性，READING_BOUNDARY 不拉低置信度。"""
+def test_high_precision_diagnostics_and_column_switches():
+    """TEXT_OWNERSHIP、VISUAL_ROLE_CONFLICT 与大面积主体缺图接入容器完整性，双栏折返按是否有几何复核分级。"""
     from docvortex.analyzers.native.pdf import MISSING_VISUAL, READING_BOUNDARY, TEXT_OWNERSHIP, VISUAL_ROLE_CONFLICT
     from docvortex.analyzers.native.pdf.layout_diagnostics import LayoutDiagnosticPage
     from docvortex.result import Diagnostic
@@ -82,15 +82,32 @@ def test_high_precision_diagnostics_bridge_to_container_integrity_and_ignore_rea
         Diagnostic(TEXT_OWNERSHIP, "可见正文源行 12/12 个字形无归属，页面未输出内容", 0),
         Diagnostic(VISUAL_ROLE_CONFLICT, "原生表区支持 5 行 4 列，图件覆盖表区且缺少表格容器", 1),
         Diagnostic(READING_BOUNDARY, "同一双栏正文带的输出顺序为 左→右→左", 2),
+        Diagnostic(READING_BOUNDARY, "最终正文跨过硬段界", 4),
+        Diagnostic(READING_BOUNDARY, "输出顺序为 右→左→右", 5),
         Diagnostic(MISSING_VISUAL, "位图框占整页 4.0%，图面覆盖 0.0%", 2),
     )
+    columns = [
+        {
+            "type": "text",
+            "bbox": (x, y, x + 0.36, end),
+            "lines": [{"bbox": (x, t, x + 0.36, t + 0.01)} for t in (y, end - 0.01)],
+        }
+        for x, y, end in ((0.08, 0.3, 0.4), (0.5, 0.31, 0.51), (0.08, 0.41, 0.54))
+    ]
     assessments = assess_layout_pages(
-        [[], [], [], []],
+        [[], [], [], [], [], columns],
         diagnostics=diagnostics,
         major_missing_visuals={3: "大面积位图缺失（占整页 45.0%，图面覆盖 10.0%）"},
     )
-    assert [item.confidence for item in assessments] == [0.40, 0.60, 1.0, 0.60]
-    assert [item.primary_domain for item in assessments] == ["container_integrity", "container_integrity", None, "container_integrity"]
+    assert [item.confidence for item in assessments] == [0.40, 0.60, 0.86, 0.60, 1.0, 0.75]
+    assert [item.primary_domain for item in assessments] == [
+        "container_integrity",
+        "container_integrity",
+        "grouping_and_order",
+        "container_integrity",
+        None,
+        "grouping_and_order",
+    ]
 
     # 验证 major_missing_visual 的面积门控、整页底图排除以及矢量图组允许原生表格承接。
     evidence = LayoutDiagnosticPage((100.0, 100.0))

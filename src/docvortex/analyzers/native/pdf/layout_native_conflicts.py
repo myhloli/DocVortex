@@ -1,8 +1,12 @@
 """只度量块框的异常包含和表格跨越多列区域的长行吞并，类别偏差不扣分。"""
 
 from statistics import median
+from unicodedata import category, normalize
 
-from .geometry import _bbox_area, _bbox_overlap_in_first, _bbox_union, _rotate_bbox_to_upright
+from .layout_diagnostics import _pairs, block_glyphs
+from .layout_risk import _block_text, body_collision_kind
+
+from .geometry import _bbox_area, _bbox_overlap_in_first, _bbox_union, _bbox_union_many, _rotate_bbox_to_upright
 
 
 def _inside_text_corridor(child, line_boxes):
@@ -26,11 +30,76 @@ def _physical_row_count(boxes):
     return len(bands)
 
 
+def _nested_noise(child, parent, lines, area, blocks, angle):
+    """只放过小面积的细线、孤立音标或无相邻碎块的边缘徽记；数学界符始终保留。"""
+    box = child["bbox"]
+    if _bbox_area(box) >= 0.012 * area:
+        return False
+    if child["type"] == "equation":
+        return box[3] - box[1] < 0.010
+    text = _block_text(child).strip()
+    if not 0 < len(text) <= 2 or any(c in "()[]{}=+-−×÷/∑∫∂√<>≤≥≈≠±∗·" for c in normalize("NFKC", text)):
+        return False
+    if all(category(c)[0] in {"P", "M"} or category(c) == "Sk" for c in text):
+        return True
+    if any(category(c)[0] == "C" or category(c) == "Sm" for c in text):
+        return False
+    child_box = _rotate_bbox_to_upright(tuple(box), (1.0, 1.0), angle)
+    left, top, right, bottom = child_box
+    em = median(line[3] - line[1] for line in lines)
+    band = [line for line in lines if top < line[3] and bottom > line[1]]
+    outer = _rotate_bbox_to_upright(tuple(parent["bbox"]), (1.0, 1.0), angle)
+    # 同一高度上父段自身已碎成多个行片（例如化学式），片段边缘不是正文栏缘。
+    if len(band) != 1 or not any(min(abs(left - line[0]), abs(right - line[2])) <= em for line in (band[0], outer)):
+        return False
+    # 邻近的独立短片段可能来自同一行公式或表格，保留此处包含风险。
+    for other in blocks:
+        if (
+            other is child
+            or other is parent
+            or body_collision_kind(other) not in {"text", "list", "paragraph_title", "equation"}
+        ):
+            continue
+        if _bbox_area(other["bbox"]) > 0.10 * area:
+            continue
+        x, y, r, b = _rotate_bbox_to_upright(tuple(other["bbox"]), (1.0, 1.0), angle)
+        if max(x - right, left - r) <= 2 * em and max(y - bottom, top - b) <= em:
+            return False
+    return True
+
+
+def with_body_note_lines(blocks, read_size, read_lines):
+    """脚注公开模型只含外框，按已认领字形恢复其物理行，仅供碰撞检测使用。"""
+    result = blocks
+    for i, block in enumerate(blocks):
+        if block.get("type") != "page_footnote" or body_collision_kind(block) != "text" or block.get("lines"):
+            continue
+        members = {n for start, end in _pairs(block_glyphs(block)) for n in range(start, end)}
+        if not members:
+            continue
+        size = read_size()
+        rows = []
+        for line in read_lines():
+            chars = [
+                c.get("tight_bbox") or c["bbox"]
+                for span in line.get("spans", ())
+                for c in span.get("chars", ())
+                if c.get("char_idx") in members
+            ]
+            if chars:
+                rows.append({"bbox": tuple(v / s for v, s in zip(_bbox_union_many(chars), size * 2))})
+        if rows:
+            if result is blocks:
+                result = list(blocks)
+            result[i] = {**block, "lines": rows}
+    return result
+
+
 def nested_block_risk(blocks):
     """同一个多行正文框内的独立小块按类型与面积占比累计扣分，对齐 0.80 默认回落门槛。"""
     best = None
     for parent in blocks:
-        if parent.get("type") not in {"text", "list"} or len(parent.get("lines") or ()) < 3:
+        if body_collision_kind(parent) not in {"text", "list"} or len(parent.get("lines") or ()) < 3:
             continue
         outer = parent["bbox"]
         area = _bbox_area(outer)
@@ -44,26 +113,24 @@ def nested_block_risk(blocks):
             other
             for other in blocks
             if other is not parent
-            and other.get("type") in {"text", "list", "paragraph_title", "equation"}
+            and body_collision_kind(other) in {"text", "list", "paragraph_title", "equation"}
             and 0 < _bbox_area(other["bbox"]) <= 0.4 * area
             and _bbox_overlap_in_first(other["bbox"], outer) >= 0.8
             and _inside_text_corridor(_rotate_bbox_to_upright(tuple(other["bbox"]), (1.0, 1.0), angle), line_boxes)
+            and not _nested_noise(other, parent, line_boxes, area, blocks, angle)
         ]
         if not children:
             continue
         points = min(
             60,
-            sum(
-                15 if other.get("type") == "equation" or _bbox_area(other["bbox"]) >= 0.10 * area else 8
-                for other in children
-            ),
+            sum(15 if other.get("type") == "equation" or _bbox_area(other["bbox"]) >= 0.10 * area else 8 for other in children),
         )
         if points and (best is None or points > best[0]):
             best = points, f"同一多行正文框异常包含 {len(children)} 个独立块，区域 {tuple(outer)}"
     return best
 
 
-def _source_rows(lines, bounds, row_text=None, *, baseline=False):
+def _source_rows(lines, bounds, row_text=None, *, baseline=False, segment_text=None):
     """按可见源字形的真实间隙重建物理行片段，保留真正分开的列间空白。"""
     parts = []
     for line in lines:
@@ -96,11 +163,18 @@ def _source_rows(lines, bounds, row_text=None, *, baseline=False):
         ordered = sorted(parts)
         if row_text is not None:
             row_text[center] = "".join(letter for _, _, letter in ordered)
-        for box, _, _ in ordered:
+        words = []
+        for box, _, letter in ordered:
             if merged and box[0] - merged[-1][2] <= row_em:
                 merged[-1] = _bbox_union(merged[-1], box)
+                if segment_text is not None:
+                    words[-1].append(letter)
             else:
                 merged.append(box)
+                if segment_text is not None:
+                    words.append([letter])
+        if segment_text is not None:
+            segment_text[center] = [(box, "".join(word)) for box, word in zip(merged, words, strict=True)]
         rows.append((center, merged, row_em))
     return rows
 

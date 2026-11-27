@@ -66,6 +66,57 @@ def _line_boxes(block: dict) -> list[BBox]:
     return [box for line in block.get("lines") or () if isinstance(line, dict) and (box := _coerce_bbox(line.get("bbox")))]
 
 
+def body_collision_kind(block):
+    """仅在正文带内把页脚注当作正文检查嵌套和碰撞。"""
+    kind = block.get("type")
+    if kind == "page_footnote" and (box := _coerce_bbox(block.get("bbox"))) and 0.15 <= box[1] < box[3] <= 0.85:
+        return "text"
+    return kind
+
+
+def column_reentry_risk(blocks):
+    """按最终物理块顺序复核双栏折返诊断。"""
+    return _column_risk(_locate_upright_blocks(blocks))
+
+
+def _scored_margins(located):
+    """只有页边文字侵入表格、公式或割断同栏相邻正文时才计分。"""
+    margins = [(kind, box) for _, kind, box, b in located if kind in {"header", "footer"} and _block_text(b).strip()]
+    if not margins:
+        return
+    fixed = [(kind, box) for _, kind, box, _ in located if kind in {"table", "equation"}]
+    prose = [line for _, kind, _, b in located if kind in _PROSE for line in _line_boxes(b)]
+    footer_top = max(
+        (box[1] for _, kind, box, b in located if kind in {"footer", "page_number"} and _block_text(b).strip()), default=0
+    )
+    for kind, box in margins:
+        for role, other in fixed:
+            if _bbox_overlap_in_first(box, other) >= 0.5:
+                yield "marginal_overlap", (25, f"{kind} 与 {role} 的排版区域重叠，页边框 {_region(box)}")
+        if box[1] < 0.06:
+            continue
+        # 需要上下两条独立的墨迹行；跨两栏的段落外框不能单独证明夹入。
+        nearby = [line for line in prose if _bbox_axis_overlap_ratio(box, line, axis="x") >= 0.55]
+        above = [line for line in nearby if -0.25 * _height(line) <= box[1] - line[3] <= 1.5 * _height(line)]
+        below = [line for line in nearby if -0.25 * _height(line) <= line[1] - box[3] <= 1.5 * _height(line)]
+        if box[3] > 0.92:
+            # 紧裁页面的版心可延伸至底边。下方墨迹须延续版心内已有的栏缘与行高；
+            # 独立页脚若在更下方，也可界定这段正文或表注的下界。
+            below = [
+                line
+                for line in below
+                if line[3] < footer_top
+                or any(
+                    0.06 <= body[1] < body[3] <= 0.88
+                    and abs(body[0] - line[0]) <= _height(line)
+                    and 0.80 <= _height(line) / _height(body) <= 1.25
+                    for body in nearby
+                )
+            ]
+        if any(_bbox_axis_overlap_ratio(a, b, axis="x") >= 0.65 for a in above for b in below):
+            yield "marginal_intrusion", (25, f"{kind} 插在同栏连续正文之间，页边框 {_region(box)}")
+
+
 def _marginal_risk(blocks: list[_LocatedBlock], line_heights: list[float]) -> _Risk | None:
     """识别与内容区冲突的页边块，并把单独的大号页眉作为弱证据。"""
     body = [box for _, kind, box, _ in blocks if kind in _PROSE]
@@ -521,6 +572,7 @@ def extract_scored_layout_risk(blocks: list[dict]) -> dict[str, tuple[int, str]]
         for family, risk in (
             ("formula_ownership", _formula_ownership_risk(located)),
             ("grid_fragmentation", _grid_risk(located)),
+            *_scored_margins(located),
             ("table_structure", table_structure_risk(blocks)),
         )
         if risk is not None

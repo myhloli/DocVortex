@@ -113,6 +113,7 @@ def block_glyphs(block: dict) -> GlyphRanges:
 def discard_block_glyphs(block: dict) -> None:
     """移除诊断内部字段，保证启用前后的公开模型输出相同。"""
     block.pop(_GLYPHS, None)
+    block.pop("_tagged_line_boxes", None)
     if isinstance(block.get("content"), list):
         for child in block["content"]:
             if isinstance(child, dict) and "bbox" in child:

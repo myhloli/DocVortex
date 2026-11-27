@@ -19,7 +19,8 @@ def _block(kind, box, content="", *, lines=None):
     [
         ([_block("equation", (0.1, 0.7, 0.5, 0.9)), _block("text", (0.32, 0.8, 0.49, 0.82), "otherwise")], 0.82),
         ([_block("image", (0.48, 0.1, 0.91, 0.35)), _block("table", (0.1, 0.1, 0.91, 0.16))], 0.75),
-        ([_block("image", (0.64, 0.1, 0.91, 0.35)), _block("table", (0.1, 0.1, 0.91, 0.16))], 0.96),
+        ([_block("image", (0.64, 0.1, 0.91, 0.35)), _block("table", (0.1, 0.1, 0.91, 0.16))], 0.85),
+        ([_block("image", (0.56, 0.1, 0.91, 0.35)), _block("table", (0.1, 0.1, 0.91, 0.16))], 0.75),
         ([_block("image", (0.1, 0.1, 0.8, 0.6)), _block("text", (0.35, 0.39, 0.92, 0.43), "A separate line of text.")], 0.92),
         (
             [
@@ -113,3 +114,18 @@ def test_multiple_overlap_pairs_and_families_escalate_and_combine_with_vectors()
         "docvortex.analyzers.native.pdf.layout_risk_scoring.vector_conflict", return_value=("missing_chart", "图面缺失")
     ):
         assert score_layout_pages([blocks], vector_geometry=lambda _: ((500, 600), None)) == (0.36,)
+
+
+@pytest.mark.parametrize("kind", ["text", "image", "paragraph_title", "equation"])
+def test_tagged_column_union_requires_ink_in_the_intersection(kind):
+    """逻辑段先经过外框预筛，再核对两栏实际行带；同一占位块移动到字行上仍能触发。"""
+    outer = (0.1, 0.1, 0.9, 0.8)
+    paragraph = {
+        **_block("text", outer, "The paragraph continues in another column."),
+        "_pdf_structure": {"node_id": "paragraph"},
+        "_tagged_line_boxes": [(0.1, 0.74, 0.45, 0.76), (0.55, 0.15, 0.9, 0.17)],
+    }
+    empty = _block(kind, (0.11, 0.11, 0.46, 0.40), "Independent content")
+    ink = _block(kind, (0.55, 0.11, 0.90, 0.40), "Independent content")
+    clear, conflict = score_layout_pages([[paragraph, empty], [paragraph, ink]])
+    assert clear == 1 and conflict < 1
