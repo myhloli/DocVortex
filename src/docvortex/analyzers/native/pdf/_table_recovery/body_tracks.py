@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from bisect import bisect_left, bisect_right
 from math import ceil
 from statistics import median
@@ -48,6 +49,37 @@ def _body_boundaries(rows, tracks, rails, em):
     if any(s is None for s in slots):
         return None
     cols = len(tracks) - 1
+    edges = _anchored_body_boundaries(rows, slots, cols, rails, em)
+    if edges is not None:
+        return edges
+    return _paired_continuation_boundaries(rows, slots, cols, rails)
+
+
+def _paired_continuation_boundaries(rows, slots, cols, rails):
+    """无正文横线时，仅在完整主行与固定内列的括号附值严格交替时分行。"""
+    if rails or cols < 4 or len(rows) < 6 or len(rows) % 2:
+        return None
+    inner = set(slots[1])
+    if len(inner) < 2 or 0 in inner or cols - 1 in inner:
+        return None
+    full = set(range(cols))
+    keys = set()
+    for main, extra in zip(slots[::2], slots[1::2]):
+        if set(main) != full or set(extra) != inner:
+            return None
+        key = main[0].text
+        if key in keys or not re.fullmatch(r"[0-9]+(?:\.\d+)?", key) or not any(c.isalpha() for c in main[cols - 1].text):
+            return None
+        if not all(re.fullmatch(r"\([\d\s.±+−–-]+\)", token.text) for token in extra.values()):
+            return None
+        keys.add(key)
+    if any(a.bbox[3] > b.bbox[1] for a, b in zip(rows, rows[1:])):
+        return None
+    return [(a.bbox[3] + b.bbox[1]) / 2 for a, b in zip(rows[1:-1:2], rows[2::2])]
+
+
+def _anchored_body_boundaries(rows, slots, cols, rails, em):
+    """由多栏同步基线确认行锚，再为单栏换行选择唯一的邻近主行。"""
     if not rails and _parallel_wrapped_prose(slots, cols, em):
         return None
     anchors = [i for i, s in enumerate(slots) if len(s) >= max(2, ceil(0.65 * cols))]

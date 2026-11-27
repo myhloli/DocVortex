@@ -1,8 +1,11 @@
 """验证粗横线带中的组名跨行和独立数值记录。"""
 
+from unittest.mock import patch
+
 import pytest
 
 from docvortex.analyzers.native.pdf._table_recovery import NativeTableInput, NativeTableRule, recover_native_pdf_table
+from docvortex.analyzers.native.pdf._table_recovery import engine
 from test_native_pdf_table import _char_items
 
 
@@ -138,18 +141,30 @@ def test_open_grid_uses_body_group_rails_and_preserves_independent_tail():
     assert cells[13, 2] == ("-0.21", 1)
 
 
+def _rejected_open_grid_candidate(mode):
+    """观察真实拒绝门收到的最终候选，分别验证横带细分结果与生产回退。"""
+    table = _open_repeated_table(mode)
+    with patch.object(engine, "_collapsed_body_rows_reason", wraps=engine._collapsed_body_rows_reason) as gate:
+        assert recover_native_pdf_table(table) is None
+    gate.assert_called_once()
+    diagnostics = engine.diagnose_native_pdf_table(table)
+    assert diagnostics["first_rejection_gate"] == "collapsed_body_rows"
+    assert diagnostics["collapse_reason"] == "distinct_labels_and_synchronous_measures"
+    return gate.call_args.args[0]
+
+
 def test_open_grid_rejects_wrapped_prose_as_independent_records():
     """尾列仍有数值时，相邻列用于换行的文字不能触发拆分。"""
-    result = recover_native_pdf_table(_open_repeated_table("prose"))
-    assert result is not None and (result.rows, result.cols) == (5, 4)
-    assert "evidence=repeated_body_bands" not in result.diagnostics
+    candidate = _rejected_open_grid_candidate("prose")
+    assert (candidate.rows, candidate.cols) == (5, 4)
+    assert "evidence=repeated_body_bands" not in candidate.issues
 
 
 def test_open_grid_only_splits_bands_supported_by_real_group_bounds():
     """末组失去横界时保留末组原格，只拆有实体证据的前三组。"""
-    result = recover_native_pdf_table(_open_repeated_table("tail-without-rail"))
-    assert result is not None and (result.rows, result.cols) == (11, 4)
-    assert [(c.row, c.content, c.rowspan) for c in result.cells if c.col == 0] == [
+    candidate = _rejected_open_grid_candidate("tail-without-rail")
+    assert (candidate.rows, candidate.cols) == (11, 4)
+    assert [(c.row, c.content, c.rowspan) for c in candidate.cells if c.col == 0] == [
         (0, "", 1),
         (1, "1", 3),
         (4, "2", 3),

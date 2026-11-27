@@ -13,6 +13,7 @@ from .candidate import serialize_candidate_html
 from .banded_numeric import build_banded_numeric_candidate
 from .body_tracks import build_body_track_candidate
 from .centered_values import build_centered_value_candidate
+from .collapsed_rows import _collapsed_body_rows_reason
 from .column_groups import build_column_group_candidate
 from .banded_rowspan import build_banded_rowspan_candidate, refine_repeated_body_bands
 from .aligned_numeric import build_aligned_numeric_candidate, regroup_numeric_text
@@ -66,6 +67,7 @@ class _CandidateEvaluation:
     physical_topology_conflict: bool
     first_rejection_gate: str | None
     text_quality: tuple[TableTextQuality, ...] = ()
+    collapse_reason: str | None = None
 
 
 def _is_verified_line_candidate(candidate: NativeTableCandidate) -> bool:
@@ -617,6 +619,7 @@ def _evaluate_native_pdf_table(
         first_rejection_gate = "verified_threshold"
     else:
         first_rejection_gate = "topology_conflict"
+    collapse_reason = None
     text_quality = (input_quality,)
     if selected is not None:
         output_quality = measure_table_text_quality((cell.content for cell in selected.cells), stage="output")
@@ -624,6 +627,9 @@ def _evaluate_native_pdf_table(
         if output_quality.rejected:
             selected = None
             first_rejection_gate = "text_quality"
+        elif collapse_reason := _collapsed_body_rows_reason(selected, text):
+            selected = None
+            first_rejection_gate = "collapsed_body_rows"
     return _CandidateEvaluation(
         primitive_count,
         text,
@@ -633,6 +639,7 @@ def _evaluate_native_pdf_table(
         physical_topology_conflict,
         first_rejection_gate,
         text_quality,
+        collapse_reason,
     )
 
 
@@ -760,6 +767,7 @@ def diagnose_native_pdf_table(table_input: NativeTableInput) -> dict[str, Any]:
         "glyph_count": len(evaluation.text.glyphs) if evaluation.text else 0,
         "visual_text_rows": len(evaluation.text.rows) if evaluation.text else 0,
         "first_rejection_gate": first_rejection_gate,
+        "collapse_reason": evaluation.collapse_reason,
         "text_quality": [quality.diagnostic() for quality in evaluation.text_quality],
         "line_rect_topology_conflict": (
             evaluation.physical_topology_conflict or _has_line_rect_topology_conflict(evaluation.candidates)
@@ -783,6 +791,8 @@ def recover_native_pdf_table(
     evaluation = _evaluate_native_pdf_table(table_input)
     selected = evaluation.selected
     if selected is None or evaluation.text is None:
+        if evaluation.collapse_reason:
+            logger.debug("Native table rejected: reason=collapsed_body_rows, detail={}", evaluation.collapse_reason)
         for quality in evaluation.text_quality:
             if quality.rejected:
                 logger.bind(table_text_quality=quality.diagnostic()).debug(
