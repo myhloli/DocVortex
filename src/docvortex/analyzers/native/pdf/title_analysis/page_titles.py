@@ -88,6 +88,72 @@ def _protect_secondary_front_matter_metadata(lines: list[_LineItem], page_size: 
             line.title_suppressed = True
 
 
+def _caption_continuation_sources(lines, visuals):
+    """沿连续物理行验证短图注尾行，支持图旁左对齐和图下整行居中两种排版。"""
+    protected = set()
+    if not visuals:
+        return protected
+    rows = {}
+    for line in lines:
+        if line.angle == 0 and line.visual_row_id is not None:
+            rows.setdefault(line.visual_row_id, []).append(line)
+    for lead in lines:
+        if (
+            not lead.caption_start
+            or lead.visual_row_id is None
+            or not re.match(r"^(?:fig(?:ure)?\.?|table)\s*\d", lead.text, re.I)
+        ):
+            continue
+        first = rows.get(lead.visual_row_id, [])
+        if lead not in first or not lead.native_typographic_scale or lead.baseline is None:
+            continue
+        first_box = _bbox_union_many([line.bbox for line in first])
+        em = first_box[3] - first_box[1]
+        if em <= 0:
+            continue
+        beside = any(0 <= first_box[0] - v[2] <= 2 * em and v[1] - em <= first_box[1] < v[3] for v in visuals)
+        below = any(
+            -0.25 * em <= first_box[1] - v[3] <= 2 * em and abs(_bbox_center_x(first_box) - _bbox_center_x(v)) <= em
+            for v in visuals
+        )
+        if not beside and not below:
+            continue
+        group = list(first)
+        previous = max(first, key=lambda line: line.bbox[2])
+        baseline = lead.baseline
+        row_id = lead.visual_row_id + 1
+        while len(rows.get(row_id, [])) == 1:
+            tail = rows[row_id][0]
+            text = tail.text.strip()
+            if (
+                tail.caption_start
+                or tail.structural_title
+                or tail.explicit_section_title
+                or tail.semantic_type
+                or tail.native_typographic_scale != lead.native_typographic_scale
+                or tail.baseline is None
+                or not 0.6 * em <= tail.baseline - baseline <= 1.65 * em
+                or re.search(r"[.!?:;]\s*$", previous.text)
+                or not (text[:1].islower() or re.fullmatch(r"\d+[.]", text))
+            ):
+                break
+            if abs(tail.bbox[0] - first_box[0]) > 0.55 * em and not (
+                below and abs(_bbox_center_x(tail.bbox) - _bbox_center_x(first_box)) <= em
+            ):
+                break
+            group.append(tail)
+            if (
+                len(text) <= 70
+                and tail.bbox[2] - tail.bbox[0] < 0.75 * (first_box[2] - first_box[0])
+                and re.search(r"[.!?]$", text)
+            ):
+                protected.update(member.source_index for member in group)
+                break
+            previous, baseline = tail, tail.baseline
+            row_id += 1
+    return protected
+
+
 def _classify_page_titles(
     lines: list[_LineItem],
     page_size: tuple[float, float],
@@ -95,6 +161,7 @@ def _classify_page_titles(
     page_index: int,
     container_bboxes: list[BBox],
     caption_container_bboxes: list[BBox] | None = None,
+    prose_sources: frozenset[int] | set[int] = frozenset(),
     document_body_profile: _DocumentBodyProfile | None = None,
     document_title_profile: _DocumentTitleProfile | None = None,
 ) -> None:
@@ -131,6 +198,11 @@ def _classify_page_titles(
             )
         )
 
+        # 先用完整印刷行估计栏和正文间距，只否决已认领行的标题候选。
+        grid_title_suppressions.update(prose_sources)
+        for member, _ in line_geometry:
+            if member.source_index in prose_sources:
+                member.title_suppressed = True
         document_title_bottom: float | None = None
         if page_index == 0:
             document_title_bottom = _classify_document_title(
@@ -230,6 +302,9 @@ def _classify_page_titles(
             if line.angle == angle and line.semantic_type in {None, "paragraph_title"} and not line.title_suppressed
         ]
         _restore_parallel_small_column_labels(peer_geometry, local_container_bboxes)
+    for line in lines:
+        if line.source_index in prose_sources and line.semantic_type in {"paragraph_title", "doc_title"}:
+            line.semantic_type = None
 
 
 def _restore_parallel_small_column_labels(
@@ -625,7 +700,7 @@ def _classify_cross_lane_centered_section_titles(
         stable_lanes, line_geometry, container_bboxes, scalars=(local_page_width, local_page_height, document_title_bottom)
     )
     for line, bbox in line_geometry:
-        if line.semantic_type is not None:
+        if line.semantic_type is not None or line.title_suppressed:
             continue
         if not 0.07 * local_page_height <= _bbox_center_y(bbox) <= 0.93 * local_page_height:
             continue

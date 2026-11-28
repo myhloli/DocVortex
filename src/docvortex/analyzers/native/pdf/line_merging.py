@@ -592,6 +592,14 @@ def _merge_post_semantic_text_runs(
             second_line = lines[second_index]
             if _caption_crosses_left_text([first_line, second_line]):
                 continue
+            if abs(first_line.source_index - second_line.source_index) > 1 and (
+                first_line.paragraph_terminal
+                and first_line.text.endswith("▲")
+                or second_line.paragraph_terminal
+                and second_line.text.endswith("▲")
+            ):
+                # 末行前还有未合并的源片段（例如分母），不能先连接两端而把该成员排到结束符后面。
+                continue
             if second_line.semantic_type is not None or first_line.angle != second_line.angle:
                 continue
             if first_line.formula_candidate_only != second_line.formula_candidate_only:

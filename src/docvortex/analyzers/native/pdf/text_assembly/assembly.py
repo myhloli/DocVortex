@@ -160,6 +160,13 @@ def _build_text_blocks(
                 )
             )
             explicit_break_sources = _explicit_text_break_sources(lane)
+            explicit_break_sources.update(
+                following.source_index
+                for (previous, _), (following, _) in zip(lane.lines, lane.lines[1:])
+                if previous.paragraph_terminal
+                and previous.text.endswith("▲")
+                and following.visual_row_id != previous.visual_row_id
+            )
             explicit_break_sources.update(_prose_paragraph_break_sources(lane, regular_gap, gap_mad))
             pitch = _inflated_lane_pitch(lane)
             if pitch:

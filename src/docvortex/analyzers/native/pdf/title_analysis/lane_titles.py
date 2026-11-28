@@ -584,6 +584,61 @@ def _is_full_width_sentence_body_run(
     )
 
 
+def _two_line_numbered_lead(rows, index, width, profile):
+    """用邻域独立正文行距核验两行编号引导语，短续行本身不参与估计。"""
+    if index + 1 >= len(rows):
+        return False
+    lead, box = rows[index]
+    tail, end = rows[index + 1]
+    if not lead.two_line_run_in_candidate:
+        return False
+    if any(line.semantic_type or line.structural_title or line.explicit_section_title for line in (lead, tail)):
+        return False
+    if not lead.native_typographic_scale or lead.native_typographic_scale != tail.native_typographic_scale:
+        return False
+    if (
+        lead.baseline is None
+        or tail.baseline is None
+        or lead.visual_row_id is None
+        or tail.source_index != lead.source_index + 1
+        or tail.visual_row_id != lead.visual_row_id + 1
+        or abs(end[0] - box[0]) > 0.3 * profile.body_height
+        or box[2] - box[0] < 0.90 * width
+    ):
+        return False
+    step = tail.baseline - lead.baseline
+    if index + 2 < len(rows):
+        third, third_box = rows[index + 2]
+        if (
+            third.source_index == tail.source_index + 1
+            and third.baseline is not None
+            and third.native_typographic_scale == lead.native_typographic_scale
+            and abs(third_box[0] - box[0]) <= 0.3 * profile.body_height
+            and abs(third.baseline - tail.baseline - step) <= 0.1 * step
+        ):
+            # 三行及以上保留原有整组判断，避免改变无关公式的 XYCut 宽度样本。
+            return False
+    steps = [
+        b.baseline - a.baseline
+        for (a, ab), (b, bb) in zip(rows, rows[1:])
+        if a is not lead
+        and b is not lead
+        and a is not tail
+        and b is not tail
+        and a.baseline is not None
+        and b.baseline is not None
+        and a.visual_row_id is not None
+        and b.visual_row_id == a.visual_row_id + 1
+        and not a.semantic_type
+        and not b.semantic_type
+        and abs(ab[0] - bb[0]) <= 1.5 * profile.body_height
+        and a.native_typographic_scale == b.native_typographic_scale == lead.native_typographic_scale
+        and min(ab[2] - ab[0], bb[2] - bb[0]) > 0.4 * width
+        and 1.1 * profile.body_height < b.baseline - a.baseline < 2.4 * profile.body_height
+    ]
+    return len(steps) >= 3 and abs(step - statistics.median(steps)) <= 0.1 * statistics.median(steps)
+
+
 def _is_full_width_inline_heading(
     rows: list[tuple[_LineItem, BBox]],
     index: int,
@@ -593,6 +648,10 @@ def _is_full_width_inline_heading(
     """识别后接常规正文续行的满栏正常字号行内标题。"""
 
     line, bbox = rows[index]
+    if _two_line_numbered_lead(rows, index, lane_width, profile):
+        line.numbered_run_in_start = True
+        rows[index + 1][0].title_suppressed = True
+        return True
     # 数学行内标记可撑高行框，连续三行同字号、齐栏且等行距才豁免编号引导语。
     for start in range(max(0, index - 1), index + 1):
         run = rows[start : start + 3]

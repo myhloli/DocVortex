@@ -5,12 +5,13 @@ from __future__ import annotations
 from bisect import bisect_left
 from copy import deepcopy
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import html
 from itertools import groupby, islice
 from functools import lru_cache
 import math
 import re
+from statistics import median
 from typing import Any
 
 from lxml import etree
@@ -109,6 +110,27 @@ def _box(objects) -> tuple[float, float, float, float] | None:
     return _bbox_union_many(boxes) if boxes else None
 
 
+def _physical_table_body(members):
+    """按基线合并表格拥有的可见字形，排除可能位于边框上方的首行题名。"""
+    glyphs = sorted(
+        (
+            (c["origin"][1], c["tight_bbox"])
+            for obj in members
+            for c in obj.chars
+            if c["char"].strip() and c.get("origin") and c.get("tight_bbox")
+        ),
+        key=lambda item: item[0],
+    )
+    rows = []
+    for y, box in glyphs:
+        if not rows or y - rows[-1][0] > 0.35 * (box[3] - box[1]):
+            rows.append((y, []))
+        rows[-1][1].append(box)
+    if len(rows) >= 3:
+        return _bbox_union_many([box for _, row in rows[1:] for box in row])
+    return None
+
+
 def _closed_table_frame(bounds, body, external_text, rules, paths):
     """确认包围表体的黑色闭合网格，拒绝覆盖外部文字或缺少相连内分隔线的候选。"""
     if not bounds or not body:
@@ -148,6 +170,92 @@ def _closed_table_frame(bounds, body, external_text, rules, paths):
     if any(_bbox_overlap_in_first(box, frame) > 0 for box in external_text):
         return bounds
     return frame
+
+
+def _paragraph_pitch_groups(lines, content, members):
+    """在同栏同节奏的句间空行处分割富文本和成员；字流与标签文本不能逐字对齐时保留原段。"""
+    if len(lines) < 4:
+        return []
+    steps = [b.baseline - a.baseline for a, b in zip(lines, lines[1:])]
+    pitch = median(steps)
+    if pitch <= 0 or min(steps) <= 0 or sum(abs(step - pitch) <= 0.10 * pitch for step in steps) < 2:
+        return []
+    left = min(line.box[0] for line in lines)
+    cuts = [
+        i
+        for i in range(1, len(lines))
+        if steps[i - 1] >= 1.75 * pitch
+        and lines[i - 1].text.endswith((".", "!", "?"))
+        and lines[i].text[:1].isupper()
+        and max(abs(lines[j].box[0] - left) for j in (i - 1, i)) <= 0.35 * lines[i].em
+    ]
+    if not cuts:
+        return []
+    text = inline_span_plain_text(content)
+    offsets = [i for i, c in enumerate(text) if not c.isspace()]
+    compact = ["".join(line.text.split()) for line in lines]
+    if "".join(compact) != "".join(text.split()):
+        return []
+    # 以真实字流下标切割，跨段的同一绘制对象按字形成员投影，保留上标与链接样式。
+    glyphs = [c for obj in members for c in obj.chars if c["char"].strip()]
+    if (
+        any(len(c["char"]) != 1 for c in glyphs)
+        or any(a["char_idx"] >= b["char_idx"] for a, b in zip(glyphs, glyphs[1:]))
+        or "".join(c["char"] for c in glyphs) != "".join(compact)
+    ):
+        return []
+    groups = []
+    for start, end in zip([0, *cuts], [*cuts, len(lines)]):
+        first, last = sum(map(len, compact[:start])), sum(map(len, compact[:end]))
+        part = slice_span_dicts(content, offsets[first], offsets[last - 1] + 1)
+        low, high = glyphs[first]["char_idx"], glyphs[last - 1]["char_idx"]
+        selected = []
+        for obj in members:
+            chars = tuple(c for c in obj.chars if low <= c["char_idx"] <= high)
+            boxes = [c.get("tight_bbox") or c.get("bbox") for c in chars if c["char"].strip()]
+            if boxes and all(boxes):
+                selected.append(
+                    obj
+                    if len(chars) == len(obj.chars)
+                    else replace(
+                        obj, chars=chars, bbox=_bbox_union_many(boxes), raw_indices=frozenset(c["char_idx"] for c in chars)
+                    )
+                )
+        if not selected:
+            return []
+        groups.append((part, selected, lines[start:end]))
+    return groups
+
+
+def _raised_integers(members):
+    """识别一至两位整数与紧邻正文的基线抬升及相对缩小，返回首标位置和数值。"""
+    chars = [c for obj in members for c in obj.chars if c["char"].strip() and c.get("origin") and c.get("loose_bbox")]
+    index = 0
+    while index < len(chars):
+        start = index
+        first = chars[index]
+        index += 1
+        if not re.fullmatch(r"[0-9]", first["char"]):
+            continue
+        box = first["loose_bbox"]
+        y = first["origin"][1]
+        while index < len(chars) and chars[index]["char"].isascii() and chars[index]["char"].isdigit():
+            following = chars[index]
+            if abs(following["origin"][1] - y) > 0.10 * (box[3] - box[1]) or abs(following["loose_bbox"][0] - box[2]) > 0.4 * (
+                box[3] - box[1]
+            ):
+                break
+            box = _bbox_union_many([box, following["loose_bbox"]])
+            index += 1
+        if first["char"] == "0" or index - start > 2:
+            continue
+        for peer in chars[max(0, start - 1) : start] + chars[index : index + 1]:
+            other = peer["loose_bbox"]
+            em = other[3] - other[1]
+            gap = max(other[0] - box[2], box[0] - other[2], 0)
+            if 0 < box[3] - box[1] <= 0.82 * em and 0.2 * em <= peer["origin"][1] - y <= 0.70 * em and gap <= em:
+                yield start, "".join(c["char"] for c in chars[start:index])
+                break
 
 
 def _normalized_box(box, size):
@@ -620,9 +728,25 @@ class _PageAssembler:
                             Diagnostic("pdf_structure_flattened_p_fallback", f"node={node.identity}: {reason}", self.page.page_index)
                         )
                         return
-                if self.collect_layout_diagnostics and lines is None:
+                if lines is None and (self.collect_layout_diagnostics or node.actual_text is None):
                     lines = physical_lines(members)
             block = self.block(node, kind, content, member_override=members)
+            if (
+                lines
+                and len(lines) >= 4
+                and node.actual_text is None
+                and kind == "text"
+                and not self._explicit_segment_break(node, spans, members)
+            ):
+                parts = []
+                for part, owned, rows in _paragraph_pitch_groups(lines, content, members):
+                    split = self.block(node, kind, part, member_override=owned)
+                    if self.collect_layout_diagnostics:
+                        split["_tagged_line_boxes"] = [_normalized_box(row.box, self.page.size) for row in rows]
+                    parts.append(split)
+                if parts:
+                    # 保留作者段框参与混合页排序；在其已定的位置展开，避免改变远处栏宽及公式顺序。
+                    block["_tagged_paragraph_parts"] = parts
             if self.collect_layout_diagnostics and lines and len(lines) > 1:
                 block["_tagged_line_boxes"] = [
                     normalized for line in lines if (normalized := _normalized_box(line.box, self.page.size))
@@ -643,6 +767,73 @@ class _PageAssembler:
             return blocks
         self._restore_mapped_heading(node, blocks)
         return self._group_nested_bullets(node, blocks)
+
+    def promote_bottom_notes(self, blocks):
+        """仅将短分隔线下且有同页正文上标呼应的已接受 P 提升为脚注。"""
+        if not self.table_geometry:
+            return
+        width, height = self.page.size
+        candidates = [
+            b
+            for b in blocks
+            if b["type"] == "text"
+            and b["bbox"][1] > 0.72
+            and self.roles.get(b[STRUCTURE_KEY]["node_id"]) == "P"
+            and re.match(r"^[1-9]\d?(?!\d)", inline_span_plain_text(b["content"]).lstrip())
+        ]
+        for note in candidates:
+            owned = self.members.get(note[STRUCTURE_KEY]["node_id"], ())
+            marker = next((value for start, value in _raised_integers(owned) if start == 0), None)
+            if not marker:
+                continue
+            left, top = note["bbox"][0] * width, note["bbox"][1] * height
+            em = next((c["loose_bbox"][3] - c["loose_bbox"][1] for obj in owned for c in obj.chars if c.get("loose_bbox")), 0)
+            rules, _ = self.table_geometry()
+            separators = [
+                r.bbox
+                for r in rules
+                if r.orientation == "horizontal"
+                and abs(r.bbox[0] - left) < em
+                and 0 <= top - r.bbox[3] <= 2 * em
+                and 3 * em < r.bbox[2] - r.bbox[0] < 0.5 * width
+            ]
+            if not any(
+                not any(
+                    v.orientation == "vertical"
+                    and v.bbox[1] - 1 <= bar[3] <= v.bbox[3] + 1
+                    and bar[0] - 1 <= v.bbox[0] <= bar[2] + 1
+                    for v in rules
+                )
+                and not any(
+                    b is not note
+                    and bar[3] <= b["bbox"][1] * height < top
+                    and b["bbox"][3] * height <= top
+                    and b["bbox"][0] * width < bar[2]
+                    and b["bbox"][2] * width > bar[0]
+                    for b in blocks
+                )
+                and not any(
+                    b["type"] == "table"
+                    and b["bbox"][1] * height - 1 <= bar[3] <= b["bbox"][3] * height + 1
+                    and b["bbox"][0] * width < bar[2]
+                    and b["bbox"][2] * width > bar[0]
+                    for b in blocks
+                )
+                for bar in separators
+            ):
+                continue
+            if any(
+                value == marker
+                for b in blocks
+                if b not in candidates
+                and b["type"] in {"text", "caption", "image_caption", "table_caption", "doc_title", "paragraph_title"}
+                and b["bbox"][3] < note["bbox"][1]
+                and marker in inline_span_plain_text(b["content"])
+                for _, value in _raised_integers(self.members.get(b[STRUCTURE_KEY]["node_id"], ()))
+            ):
+                note["type"] = "page_footnote"
+                if self.collect_layout_diagnostics:
+                    self.explicit_body_glyphs.difference_update(c["char_idx"] for obj in owned for c in obj.chars)
 
     def _restore_mapped_heading(self, node: StructureNode, blocks: list[dict]) -> None:
         """作者把标题映射成 P 时，只提升位于后续独立正文前的短标题字形段。"""
@@ -756,17 +947,21 @@ class _PageAssembler:
         if not rendered:
             raise _RejectedStructure(f"No table rows for {node.identity}")
         block = self.block(node, "table", "<table>" + "".join(rendered) + "</table>")
-        if self.table_geometry and len(selected_rows) >= 3:
+        if self.table_geometry:
             # 首行可能是跨列表题，须保留其原框，同时按其余表体成员验证外框。
             members = self.objects(node)
-            owned = {obj.index for obj in members}
-            body = _box(obj for index in selected_rows[1:] for obj in self.objects(rows[index]) if obj.chars)
-            external = [
-                obj.bbox
-                for obj in self.page.objects
-                if obj.index not in owned and obj.bbox and any(c["char"].strip() for c in obj.chars)
-            ]
+            body = (
+                _box(obj for index in selected_rows[1:] for obj in self.objects(rows[index]) if obj.chars)
+                if len(selected_rows) >= 3
+                else _physical_table_body(members)
+            )
             if body:
+                owned = {obj.index for obj in members}
+                external = [
+                    obj.bbox
+                    for obj in self.page.objects
+                    if obj.index not in owned and obj.bbox and any(c["char"].strip() for c in obj.chars)
+                ]
                 bounds = tuple(v * self.page.size[i % 2] for i, v in enumerate(block["bbox"]))
                 frame = _closed_table_frame(bounds, body, external, *self.table_geometry())
                 block["bbox"] = _normalized_box(frame, self.page.size) if frame != bounds else block["bbox"]
@@ -1454,6 +1649,7 @@ class TaggedAnalysis:
         )
         final_layout_pages = []
         for page_idx, (page, blocks) in enumerate(zip(self.pages, result, strict=True)):
+            blocks[:] = [part for block in blocks for part in block.pop("_tagged_paragraph_parts", [block])]
             if self.orphan_caption_roles:
                 bind_orphan_figure_captions(blocks, self.orphan_caption_roles)
             if self.frame_parents:
@@ -1674,6 +1870,7 @@ def prepare_tagged_analysis(document, *, collect_layout_diagnostics: bool = Fals
 
         assembler.table_geometry = table_geometry
         output = assembler.visit_siblings(structure.roots)
+        assembler.promote_bottom_notes(output)
         pages.append(page)
         blocks.append(output)
         claims.append(assembler.claimed)

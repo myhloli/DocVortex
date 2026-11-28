@@ -1,9 +1,11 @@
 """按角色冲突严重度与频次度量独立顶层框之间的空间争用。"""
 
 from collections import Counter, defaultdict
+from itertools import combinations
+import math
 import re
 
-from .geometry import _bbox_area, _bbox_axis_overlap_ratio, _bbox_overlap_in_first, _bbox_overlap_in_smaller, _coerce_bbox
+from .geometry import _bbox_area, _bbox_union_many, _bbox_axis_overlap_ratio, _bbox_overlap_in_first, _bbox_overlap_in_smaller, _coerce_bbox
 from .layout_risk import _block_text, _line_boxes, body_collision_kind
 
 # 各类重叠在空间碰撞域内分别按严重度与频次分级，域内上限保持 60 分。
@@ -200,3 +202,97 @@ def dense_equation_cluster(blocks):
             if _has_disjoint_edges(ee, local) and _has_disjoint_edges(et, local):
                 return 30, f"局部公式密集区存在多对独立公式及正文碰撞，区域起点 {top:.3f}"
     return None
+
+
+def _short_math_peer(block, box):
+    """筛出有数学运算或数值证据的短标题和短文本，排除独立编号。"""
+    if block.get("type") not in {"paragraph_title", "doc_title", "text"} or box[2] - box[0] > 0.18 or box[3] - box[1] > 0.055:
+        return False
+    value = _block_text(block).strip()
+    if not 0 < len(value) <= 32 or re.fullmatch(r"[\[(]\s*[\dA-Za-z.]+\s*[\])]", value):
+        return False
+    return (
+        not re.search(r"[\u3400-\u9fff]", value)
+        and bool(re.search(r"[\d=±<>≤≥≈≠+−×·√∑∫∞∈∩⊆/→∝]", value))
+        and all(
+            re.fullmatch(r"[A-Z][a-z]", word) or word in {"sin", "cos", "log", "exp", "lim", "max", "min", "ln", "tan", "Pr"}
+            for word in re.findall(r"[A-Za-z]{2,}", value)
+        )
+    )
+
+
+def fragmented_marginal_equation(blocks):
+    """多段数值页眉侵入同一个公式且公式内部另有数学正文，表明页眉识别切碎了推导。"""
+    headers = [
+        box for block in blocks if block.get("type") == "header" and not block.get("angle")
+        and (box := _coerce_bbox(block.get("bbox"))) and _short_math_peer({**block, "type": "text"}, box)
+    ]
+    if len(headers) < 2:
+        return False
+    fragments = [
+        box for block in blocks if block.get("type") == "text" and not block.get("angle")
+        and (box := _coerce_bbox(block.get("bbox"))) and _short_math_peer(block, box)
+    ]
+    return any(
+        sum(_bbox_overlap_in_first(header, box) >= 0.2 for header in headers) >= 2
+        and any(_bbox_overlap_in_first(fragment, box) >= 0.9 for fragment in fragments)
+        for block in blocks if block.get("type") == "equation" and not block.get("angle")
+        and (box := _coerce_bbox(block.get("bbox")))
+    )
+
+
+def _display_gap_crosses_gutter(left, right, center_y, body):
+    """只在间隙有局部左右两列正文同时支持时，判为跨栏。"""
+    for n in range(max(16, math.ceil(100 * (left - 0.003))), min(84, math.floor(100 * (right + 0.003))) + 1):
+        x = n / 100
+        for a in body:
+            if not x - 0.09 <= a[2] <= x + 0.002:
+                continue
+            for b in body:
+                top, end = max(a[1], b[1]), min(a[3], b[3])
+                if x - 0.002 <= b[0] <= x + 0.09 and end - top >= 0.026 and top - 0.13 <= center_y <= end + 0.13:
+                    return True
+    return False
+
+
+def shattered_display_bands(blocks):
+    """查找同栏上下两组横向碎裂的显示公式，其中至少一组含游离数学标题。"""
+    titles = {"doc_title", "paragraph_title"}
+    if sum(b.get("type") == "equation" for b in blocks) < 4 or not any(b.get("type") in titles for b in blocks):
+        return False
+    body, peers, components = [], [], []
+    for index, block in enumerate(blocks):
+        box = _coerce_bbox(block.get("bbox"))
+        if not box:
+            continue
+        if block.get("type") in {"text", "ref_text"} and box[2] - box[0] > 0.16:
+            body.append(box)
+        if block.get("type") == "equation" or _short_math_peer(block, box):
+            peers.append((index, box))
+    for (i, a), (j, b) in combinations(peers, 2):
+        if blocks[i]["type"] != "equation" and blocks[j]["type"] != "equation":
+            continue
+        left, right = sorted((a, b), key=lambda box: box[0])
+        gap = right[0] - left[2]
+        height = min(a[3] - a[1], b[3] - b[1])
+        top, end = max(a[1], b[1]), min(a[3], b[3])
+        if height <= 0 or end - top < 0.60 * height or not -0.0021 <= gap <= min(0.023, 1.3 * height + 0.005):
+            continue
+        if _display_gap_crosses_gutter(left[2], right[0], (top + end) / 2, body):
+            continue
+        joined = {i, j}
+        for component in components.copy():
+            if component & joined:
+                joined.update(component)
+                components.remove(component)
+        components.append(joined)
+    bands = [
+        (_bbox_union_many([blocks[i]["bbox"] for i in group]), any(blocks[i]["type"] in titles for i in group))
+        for group in components
+        if sum(blocks[i]["type"] == "equation" for i in group) >= 2
+    ]
+    for (a, title_a), (b, title_b) in combinations(sorted(bands, key=lambda item: item[0][1]), 2):
+        overlap = min(a[2], b[2]) - max(a[0], b[0])
+        if (title_a or title_b) and 0 <= b[1] - a[3] <= 0.28 and overlap >= 0.45 * min(a[2] - a[0], b[2] - b[0]):
+            return True
+    return False

@@ -177,6 +177,7 @@ class _LineItem:
     interior_scripts: tuple[tuple[int, str], ...] = field(default=(), compare=False, repr=False)
     numbered_run_in_lead: bool = field(default=False, compare=False, repr=False)
     attested_hyphen_tails: frozenset[str] = field(default=frozenset(), compare=False, repr=False)
+    two_line_run_in_candidate: bool = field(default=False, compare=False, repr=False)
     numbered_run_in_start: bool = field(default=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -422,6 +423,7 @@ class _PreparedPage:
     deferred_raster_captions: dict[BBox, tuple[BBox, str]] = field(default_factory=dict)
     # 只保留小圆点候选的轻量路径证据，供完成文本聚合后恢复局部列表。
     bullet_paths: tuple[PDFPathInfo, ...] = ()
+    terminal_rows: dict[frozenset[int], _LineItem] = field(default_factory=dict)
     canonical_formula_geometry: bool = False
     canonical_formula_source_lines: list[_LineItem] = field(default_factory=list)
     page_footnote_groups: list[set[int]] = field(default_factory=list)

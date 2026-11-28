@@ -139,6 +139,8 @@ from .models import (
     _PreparedPage,
 )
 from .native_text import (
+    terminal_triangle_rows,
+    replace_terminal_rows,
     _build_native_line_items_from_chars,
     _deduplicate_overprinted_neighbors,
     _build_native_line_items_from_records,
@@ -1363,6 +1365,15 @@ def _prepare_page_source(
     remaining_lines = [line for line in remaining_lines if line.source_index not in reclaimed]
     from .formulas import restore_leading_inline_fractions
 
+    terminal_rows = terminal_triangle_rows(
+        remaining_lines, table_bboxes + [block["bbox"] for block in image_containers], source.page_size, source.drawing_lines
+    )
+    # 断在公式上标或标点处的印刷行须在原生字形被压缩前整体拼回。
+    inline_rows = {ids: row for ids, row in terminal_rows.items() if len(ids) > 2 or row.text.startswith((")", "]", "!"))}
+    if inline_rows:
+        remaining_lines = replace_terminal_rows(remaining_lines, inline_rows)
+        terminal_rows = {ids: row for ids, row in terminal_rows.items() if ids not in inline_rows}
+    _compact_prepared_lines(list(terminal_rows.values()), source.page_size, collect_layout_diagnostics=layout_page is not None)
     remaining_lines = restore_leading_inline_fractions(remaining_lines, source.drawing_lines, source.page_size)
     canonical_formula_source_lines = (
         [
@@ -1457,6 +1468,7 @@ def _prepare_page_source(
             + caption_graphics
             + early_index_blocks
         ),
+        terminal_rows=terminal_rows,
         preserve_non_title_roles=preserve_non_title_roles,
         canonical_formula_source_lines=canonical_formula_source_lines,
         script_lines=script_lines,
@@ -1509,7 +1521,7 @@ def _restore_closed_seam_paragraphs(blocks, seams, build_text):
                 break
 
 
-_NUMBERED_RUN_IN = re.compile(r"^(?:Theorem|Example|Lemma|Definition|Remark)\s+\d+(?:\.\d+)*\.\s+\S", re.I)
+_NUMBERED_RUN_IN = re.compile(r"^(?:Theorem|Example|Lemma|Definition|Remark)\s+\d+(?:\.\d+)*\.\s+(?=\S)", re.I)
 
 
 def _compact_prepared_lines(
@@ -1520,6 +1532,7 @@ def _compact_prepared_lines(
 ) -> None:
     """缓存后续仍需的字符尺度并释放字符字典，限制跨页阶段内存占用。"""
 
+    by_source = None
     for line in lines:
         cjk = [char for char in line.chars or [] if re.fullmatch(r"[\u4e00-\u9fff]", char.get("char", ""))]
         if cjk:
@@ -1545,7 +1558,18 @@ def _compact_prepared_lines(
                 (first_font["name"], first_font.get("flags", 0)) if first_font.get("name") else None,
                 (last_font["name"], last_font.get("flags", 0)) if last_font.get("name") else None,
             )
-        line.numbered_run_in_lead = bool(_NUMBERED_RUN_IN.match(line.text))
+        prefix = _NUMBERED_RUN_IN.match(line.text)
+        line.numbered_run_in_lead = bool(prefix)
+        if prefix:
+            if by_source is None:
+                by_source = {item.source_index: item for item in lines}
+            following = by_source.get(line.source_index + 1)
+            line.two_line_run_in_candidate = (
+                following is not None
+                and following.text[:1].islower()
+                and not line.text.rstrip().endswith((".", "!", "?", ":", ";"))
+                and len(re.findall(r"\b[A-Za-z]{2,}\b", line.text[prefix.end() :])) >= 4
+            )
         _freeze_wrapped_bold_title_evidence(line, page_size)
         line.chars.clear()
 
@@ -1600,6 +1624,7 @@ def _rebuild_canonical_formula_blocks(
         drawing_lines=prepared.drawing_lines,
         crop_ink=prepared.formula_crop_ink,
         piecewise_conditions=prepared.piecewise_conditions,
+        terminal_rows=prepared.terminal_rows,
     )
     return blocks
 
@@ -1657,6 +1682,79 @@ def _apply_post_aggregation_tight_bboxes(
 
 @_font_family_page_scope
 @_formula_fresh_page_scope
+def _terminal_sentence_predecessor(blocks, touched, sources, host):
+    """被误升为标题的齐栏小写续句，须与未完段落源序紧邻且具有正常基线间距。"""
+    if host.baseline is None or not host.text[:1].islower() or not any(blocks[i]["type"] == "paragraph_title" for i in touched):
+        return None
+    if any(line.source_index not in sources for i in touched for line in blocks[i]["_text_lines"]):
+        return None
+    em = host.effective_height
+    for i, block in enumerate(blocks):
+        if block["type"] != "text" or not (lines := block.get("_text_lines")):
+            continue
+        last = max(lines, key=lambda line: line.source_index)
+        if (
+            last.source_index + 1 == min(sources)
+            and last.baseline is not None
+            and 0.8 * em <= host.baseline - last.baseline <= 1.9 * em
+            and abs(block["bbox"][0] - host.bbox[0]) <= 0.5 * em
+            and abs(last.bbox[2] - host.bbox[2]) <= em
+            and str(block.get("content", "")).rstrip()[-1:].isalpha()
+        ):
+            return i
+    return None
+
+
+def _join_terminal_text_blocks(blocks, rows):
+    """结束符与句尾均在正文时，只在已有段内重排；独立结束符不参与重新分栏。"""
+    from .text_assembly.continuity import _reassemble_member_lines
+
+    for sources, host in rows.items():
+        touched = [
+            i for i, block in enumerate(blocks)
+            if block["type"] in {"text", "paragraph_title"} and any(line.source_index in sources for line in block.get("_text_lines", ()))
+        ]
+        members = [line for i in touched for line in blocks[i]["_text_lines"]]
+        if not sources <= {line.source_index for line in members} or not any(line.text.strip() == "▲" for line in members):
+            continue
+        if any(line.source_index > max(sources) for line in members):
+            continue
+        previous = _terminal_sentence_predecessor(blocks, touched, sources, host)
+        if previous is not None:
+            touched = sorted([previous, *touched])
+            members = [line for i in touched for line in blocks[i]["_text_lines"]]
+        merged = _merge_internal_text_block_group(blocks, touched)
+        # 扩宽末行不应使外接矩形吞进上一行其他独立块。
+        if any(
+            _bbox_overlap_in_first(other["bbox"], merged["bbox"]) >= 0.9
+            and all(_bbox_overlap_in_first(other["bbox"], blocks[i]["bbox"]) < 0.85 for i in touched)
+            for j, other in enumerate(blocks) if j not in touched
+        ):
+            continue
+        merged["type"] = "text"
+        retained = [line for line in members if line.source_index not in sources]
+        retained.append(host)
+        merged["_text_lines"] = retained
+        merged["content"] = _reassemble_member_lines(retained)
+        for key in ("_local_line_bboxes", "_local_output_line_bboxes"):
+            geometry = []
+            for i in touched:
+                lines = blocks[i]["_text_lines"]
+                boxes = blocks[i].get(key, ())
+                if len(lines) != len(boxes):
+                    break
+                geometry.extend(box for line, box in zip(lines, boxes) if line.source_index not in sources)
+            else:
+                owned = [
+                    box for i in touched for line, box in zip(blocks[i]["_text_lines"], blocks[i][key])
+                    if line.source_index in sources
+                ]
+                merged[key] = geometry + [_bbox_union_many(owned)]
+        blocks[touched[0]] = merged
+        for i in reversed(touched[1:]):
+            blocks.pop(i)
+
+
 def _finalize_prepared_page(
     prepared: _PreparedPage,
     page_index: int,
@@ -1683,6 +1781,11 @@ def _finalize_prepared_page(
         *(line for line in unresolved_lines if line.semantic_type is None),
         *prepared.formula_candidate_lines,
     ]
+    from .title_analysis.page_titles import _caption_continuation_sources
+
+    prose_sources = _caption_continuation_sources(
+        unresolved_lines, [block["bbox"] for block in prepared.fixed_blocks if block.get("type") in {"image", "table"}]
+    )
     original_style_scale_state = {line.source_index: line.style_scale_repaired for line in formula_input}
     if prepared.canonical_formula_geometry:
         for line in formula_input:
@@ -1704,6 +1807,7 @@ def _finalize_prepared_page(
         drawing_lines=prepared.drawing_lines,
         crop_ink=prepared.formula_crop_ink,
         piecewise_conditions=prepared.piecewise_conditions,
+        terminal_rows=prepared.terminal_rows,
     )
     if prepared.canonical_formula_geometry and prepared.canonical_formula_source_lines:
         canonical_formula_blocks = _rebuild_canonical_formula_blocks(
@@ -1765,12 +1869,14 @@ def _finalize_prepared_page(
         document_body_profile=document_body_profile,
         page_index=page_index,
     )
+    prose_sources.update(line.source_index for line in remaining_lines if line.paragraph_terminal and line.text.endswith("▲"))
     _classify_page_titles(
         remaining_lines,
         prepared.page_size,
         page_index=page_index,
         container_bboxes=title_container_bboxes,
         caption_container_bboxes=caption_container_bboxes,
+        prose_sources=prose_sources,
         document_body_profile=document_body_profile,
         document_title_profile=document_title_profile,
     )
@@ -1841,6 +1947,8 @@ def _finalize_prepared_page(
     if prepared.script_seams:
         _restore_closed_seam_paragraphs(text_blocks, prepared.script_seams, build_text)
     text_blocks = merge_overlapping_member_blocks(text_blocks, prepared.page_size)
+    if prepared.terminal_rows:
+        _join_terminal_text_blocks(text_blocks, prepared.terminal_rows)
     text_blocks = _merge_multiline_title_blocks(text_blocks)
     text_blocks = _merge_front_matter_column_blocks(
         text_blocks,

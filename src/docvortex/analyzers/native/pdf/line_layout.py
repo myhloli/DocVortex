@@ -800,6 +800,44 @@ def _inflated_lane_pitch(lane):
     return None
 
 
+def _local_inflated_pitch(lane, previous, current):
+    """全栏行距无共识时，从当前边向两侧寻找同尺度、同节奏的连续原始行。"""
+    if previous.baseline is None or current.baseline is None:
+        return None
+    step = current.baseline - previous.baseline
+    if step <= 1 or previous.effective_height <= 1.25 * step:
+        return None
+
+    def adjacent(a, b):
+        """物理行与源编号须同步递增，避免跨栏或跨越不同字号的排版区。"""
+        return (
+            a.angle == b.angle == 0
+            and a.baseline is not None
+            and b.baseline is not None
+            and a.visual_row_id is not None
+            and b.visual_row_id == a.visual_row_id + 1
+            and b.source_index == a.source_index + 1
+            and abs(b.baseline - a.baseline - step) < 0.08 * step
+            and all(
+                0.92 < line.effective_height / previous.effective_height < 1.08 and line.effective_height > 1.25 * step
+                for line in (a, b)
+            )
+        )
+
+    rows = lane.lines
+    index = next((i for i, (line, _) in enumerate(rows) if line is previous), None)
+    if index is None or index + 1 >= len(rows) or rows[index + 1][0] is not current or not adjacent(previous, current):
+        return None
+    left, right = index, index + 1
+    while left and adjacent(rows[left - 1][0], rows[left][0]):
+        left -= 1
+    while right + 1 < len(rows) and adjacent(rows[right][0], rows[right + 1][0]):
+        right += 1
+    if right - left >= 3:
+        return _inflated_lane_pitch(_TextLane(lane.left, lane.right, rows[left : right + 1]))
+    return None
+
+
 def _should_connect_text_rows(
     previous: tuple[_LineItem, BBox],
     current: tuple[_LineItem, BBox],
@@ -1012,6 +1050,8 @@ def _should_connect_text_rows(
     if vertical_gap < -0.25 * pair_height:
         # 用栏内重复基线及连续的物理行号核验膨胀字框，实际墨迹之间必须有间隙。
         pitch = _inflated_lane_pitch(lane)
+        if pitch is None:
+            pitch = _local_inflated_pitch(lane, previous_line, current_line)
         if not pitch or not previous_line.ink_bbox or not current_line.ink_bbox:
             return False
         if (

@@ -15,7 +15,7 @@ from .layout_table_integrity import table_row_integrity_risk
 from .layout_paragraph_risk import paragraph_boundary_risk
 from .layout_grouping_risk import displaced_note_points, grouping_loss_risk
 from .layout_native_conflicts import nested_block_risk, table_container_risk, with_body_note_lines
-from .layout_overlap_risk import dense_equation_cluster, overlap_risk
+from .layout_overlap_risk import dense_equation_cluster, fragmented_marginal_equation, overlap_risk, shattered_display_bands
 from .layout_program_risk import program_equation_conflict
 from .layout_risk import extract_scored_layout_risk
 from .layout_spatial_confidence import spatial_fragmentation
@@ -122,6 +122,12 @@ def assess_layout_pages(
 
         if domains["fragmentation"][0] < 40 and (reason := shattered_math_risk(blocks)):
             _record_domain(domains, "fragmentation", 40, reason)
+
+        if domains["fragmentation"][0] < 20 and shattered_display_bands(blocks):
+            _record_domain(domains, "fragmentation", 20, "同栏多条显示公式横向碎裂，数学符号被单列为标题")
+
+        if domains["fragmentation"][0] < 20 and fragmented_marginal_equation(blocks):
+            _record_domain(domains, "fragmentation", 20, "多个数学页眉碎片侵入同一公式，裁图内仍散落独立数学文本")
 
         # 仅在容器与碎裂域都尚未触及 60 分上限且存在有效矢量候选时读取矢量几何。
         if (

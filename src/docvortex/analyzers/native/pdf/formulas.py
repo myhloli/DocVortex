@@ -16,6 +16,7 @@ from ....foundation._text import build_tagged_formula_content
 from ....schema import BBox
 from ...._compute_backend import get_native
 from .geometry import (
+    _bbox_area,
     _bbox_axis_overlap_ratio,
     _bbox_center_x,
     _bbox_center_y,
@@ -44,7 +45,7 @@ from .models import _AxisLine, _FormulaAnchor, _LineItem, _PageSource, _TextLane
 from .native_text import _sanitize_pdf_control_text
 from .text_roles import has_prose, prose_residue, publication_text
 from .layout_evidence import build_layout_evidence
-from .layout_diagnostics import retain_line_members
+from .layout_diagnostics import combined_line_ranges, retain_line_members
 
 _FORMULA_NUMBER_SUFFIX_RE = re.compile(r"^(?P<prefix>.*?)(?P<marker>[(（﹙][^()（）﹙﹚\r\n]+[)）﹚])\s*$")
 _FORMULA_NUMBER_MARKER_RE = re.compile(
@@ -958,6 +959,7 @@ def _build_formula_like_blocks(
     drawing_lines: list[_AxisLine] | None = None,
     crop_ink: dict[int, tuple[str, BBox, bool]] | None = None,
     piecewise_conditions: dict[int, tuple[int, int, str]] | None = None,
+    terminal_rows=None,
 ) -> tuple[list[dict[str, Any]], list[_LineItem]]:
     """仅依据栏带、右侧短锚点和空间连通关系聚合公式状区域。"""
 
@@ -1270,6 +1272,8 @@ def _build_formula_like_blocks(
             block["bbox"] = _bbox_union(block["bbox"], line.bbox)
             block["_tight_output_bbox"] = _bbox_union(core, ink)
             block["content"] += "\n" + text
+            block.setdefault("_formula_members", []).append(line.source_index)
+            retain_line_members(block, [line], enabled=bool(line.layout_glyph_ranges))
             claimed_source_indices.add(line.source_index)
     bands, _ = _build_spatial_numbered_bands(lines, table_bboxes, page_size, drawing_lines or [])
     recovered_band_ids = set()
@@ -1278,10 +1282,7 @@ def _build_formula_like_blocks(
         overlaps = [
             block for block in blocks if _bbox_overlap_in_smaller(bbox, block.get("_tight_output_bbox", block["bbox"])) >= 0.5
         ]
-        if any(
-            all(old[i] <= bbox[i] + 1 if i < 2 else old[i] >= bbox[i] - 1 for i in range(4))
-            for old in [block.get("_tight_output_bbox", block["bbox"]) for block in overlaps]
-        ):
+        if _keep_enclosing_formula(band, bbox, overlaps):
             continue
         # 只补齐缺失成员，既有完整公式的内容、裁图和顺序保持原结果。
         ids = set(band["_formula_members"]).union(*(block.get("_formula_members", []) for block in overlaps))
@@ -1296,6 +1297,7 @@ def _build_formula_like_blocks(
             blocks.append(merged)
             claimed_source_indices.update(ids)
             recovered_band_ids.update(ids)
+    _attach_formula_domain_suffixes(blocks, lines, claimed_source_indices, table_bboxes, page_size)
     if piecewise_conditions:
         for line in lines:
             if (
@@ -1314,6 +1316,12 @@ def _build_formula_like_blocks(
                     retain_line_members(block, [line], enabled=bool(line.layout_glyph_ranges))
                     claimed_source_indices.add(line.source_index)
                     break
+    _join_coincident_display_fragments(blocks, lines, page_size)
+    paragraph_lines = [line for line in paragraph_lines if line.source_index not in recovered_band_ids]
+    if terminal_rows:
+        paragraph_lines = _release_terminal_rows(
+            terminal_rows, lines, blocks, claimed_source_indices, paragraph_lines, page_size
+        )
     for block in blocks:
         block.pop("_formula_members", None)
     remaining_lines = [
@@ -1322,7 +1330,169 @@ def _build_formula_like_blocks(
         if line.source_index not in claimed_source_indices
         and (not line.formula_candidate_only or line.paragraph_formula_context)
     ]
-    return blocks, remaining_lines + [line for line in paragraph_lines if line.source_index not in recovered_band_ids]
+    return blocks, remaining_lines + paragraph_lines
+
+
+def _join_coincident_display_fragments(blocks, lines, page_size):
+    """起点重合且在宽高两维包住另一裁图的无编号公式，用连续且互斥的源成员核实归属。"""
+    candidates = [
+        block for block in blocks if not block.get("angle") and len(block.get("_formula_members", ())) >= 3
+        and "\\tag{" not in block["content"] and block.get("_tight_output_bbox")
+    ]
+    if len(candidates) < 2:
+        return
+    consumed = set()
+    for i, first in enumerate(candidates):
+        for second in candidates[i + 1:]:
+            if id(first) in consumed or id(second) in consumed:
+                continue
+            inner, outer = sorted((first, second), key=lambda b: _bbox_area(b["_tight_output_bbox"]))
+            a, b = inner["_tight_output_bbox"], outer["_tight_output_bbox"]
+            if max(abs(a[0] - b[0]), abs(a[1] - b[1])) > 1 or not (a[2] + 1 < b[2] and a[3] + 1 < b[3]):
+                continue
+            left, right = set(inner["_formula_members"]), set(outer["_formula_members"])
+            ids = left | right
+            if left & right or max(ids) - min(ids) + 1 != len(ids):
+                continue
+            members = [(line, line.ink_bbox or line.bbox) for line in lines if line.source_index in ids]
+            if len(members) != len(ids) or any(_has_sentence_words(line.text) for line, _ in members):
+                continue
+            merged = _formula_members_to_block(members, page_size, 0, anchor_source_index=-1, include_member_ids=True)
+            if merged:
+                blocks[blocks.index(outer)] = merged
+                blocks.remove(inner)
+                consumed.update((id(first), id(second)))
+
+
+def _release_terminal_rows(rows, lines, blocks, claimed, paragraph_lines, page_size):
+    """只转移已经确认的结束行；一个锚点覆盖的其他数学成员仍在同一公式内。"""
+    by_source = {line.source_index: line for line in lines}
+    for indices, host in rows.items():
+        if not indices <= by_source.keys():
+            continue
+        affected = [block for block in blocks if indices.intersection(block.get("_formula_members", ()))]
+        if not affected:
+            continue
+        prefix = []
+        for block in affected:
+            remaining = [by_source[i] for i in block["_formula_members"] if i not in indices]
+            blocks.remove(block)
+            if remaining and all(
+                line.bbox[2] <= host.bbox[0] + host.effective_height
+                and _bbox_axis_overlap_ratio(line.bbox, host.bbox, axis="y") >= 0.45
+                for line in remaining
+            ):
+                prefix.extend(remaining)
+                continue
+            if remaining:
+                formula = _formula_members_to_block(
+                    [(line, line.ink_bbox or line.bbox) for line in remaining],
+                    page_size, block.get("angle", 0), anchor_source_index=-1, include_member_ids=True,
+                )
+                if formula:
+                    blocks.append(formula)
+        paragraph_lines = [line for line in paragraph_lines if line.source_index not in indices]
+        if prefix:
+            members = [(line, line.ink_bbox or line.bbox) for line in (*prefix, host)]
+            host = _merge_overlapping_inline_cluster(members, page_size, host.effective_height, compact_formula_cluster=False)
+            host.layout_glyph_ranges = combined_line_ranges(line for line, _ in members)
+            host.paragraph_terminal = host.paragraph_formula_context = True
+        claimed.update(indices)
+        paragraph_lines.append(host)
+    return paragraph_lines
+
+
+def _keep_enclosing_formula(band, bbox, overlaps):
+    """已有框覆盖整带时，仅允许同一编号、完整保存所有旧成员的严格扩集替换。"""
+    proposed = set(band["_formula_members"])
+    enclosed = []
+    for block in overlaps:
+        old = block.get("_tight_output_bbox", block["bbox"])
+        if all(old[i] <= bbox[i] + 1 if i < 2 else old[i] >= bbox[i] - 1 for i in range(4)):
+            enclosed.append(block)
+    if not enclosed:
+        return False
+    tags = re.findall(r"\\tag\{[^}]+\}", band["content"])
+    return not (
+        len(tags) == 1
+        and all(b.get("_formula_members") and set(b["_formula_members"]) <= proposed for b in overlaps)
+        and all(
+            b.get("_formula_members") and set(b["_formula_members"]) < proposed and b["content"].count(tags[0]) == 1
+            for b in enclosed
+        )
+        and sum(b["content"].count("\\tag{") for b in overlaps) == 1
+    )
+
+
+def _attach_formula_domain_suffixes(blocks, lines, claimed, barriers, page_size):
+    """逗号及紧随的短数学条件须紧邻同栏公式；跨过其他文字、编号或视觉屏障时拒绝。"""
+    starts = [
+        line
+        for line in lines
+        if not line.angle and not line.semantic_type and line.source_index not in claimed and line.text.lstrip().startswith(",")
+    ]
+    if not starts or not blocks:
+        return
+    layout = build_layout_evidence([line for line in lines if _has_sentence_words(line.text)], page_size, barriers=barriers)
+    for start in starts:
+        if start.source_index in claimed:
+            continue
+        parts = [start]
+        if start.text.strip() == ",":
+            right = [
+                line
+                for line in lines
+                if line.bbox[0] >= start.bbox[2] and _bbox_axis_overlap_ratio(line.bbox, start.bbox, axis="y") >= 0.5
+            ]
+            if not right:
+                continue
+            tail = min(right, key=lambda line: line.bbox[0])
+            if (
+                tail.angle
+                or tail.semantic_type
+                or tail.source_index in claimed
+                or tail.bbox[0] - start.bbox[2] > 2 * (tail.bbox[3] - tail.bbox[1])
+            ):
+                continue
+            parts.append(tail)
+        suffix = " ".join(line.text.strip() for line in parts)
+        if (
+            len(suffix) > 48
+            or not re.search(r"[=∈≤≥≠…]|\.\.\.", suffix)
+            or not re.fullmatch(r",\s*[^\W\d_][\w\s=∈≤≥≠….,+\-−()[\]{}]*", suffix)
+            or re.search(r"[a-zA-Z]{3,}|\b[A-Za-z]+\s+[A-Za-z]+\b", suffix)
+        ):
+            continue
+        bounds = _bbox_union_many([line.bbox for line in parts])
+        owners = []
+        for block in blocks:
+            core = block.get("_tight_output_bbox", block["bbox"])
+            if (
+                block.get("angle")
+                or not block.get("_formula_members")
+                or "\\tag{" in block["content"]
+                or not -0.1 <= bounds[0] - core[2] <= bounds[3] - bounds[1]
+                or _bbox_axis_overlap_ratio(core, bounds, axis="y") < 0.5
+                or layout.separated(core, bounds)
+            ):
+                continue
+            corridor = (core[2], bounds[1], bounds[2], bounds[3])
+            if any(_bbox_intersects(corridor, barrier) for barrier in barriers):
+                continue
+            ids = set(block["_formula_members"]) | {line.source_index for line in parts}
+            if any(line.source_index not in ids and _bbox_intersects(line.ink_bbox or line.bbox, corridor) for line in lines):
+                continue
+            owners.append(block)
+        if len(owners) == 1:
+            block = owners[0]
+            block["content"] += " " + suffix
+            block["_tight_output_bbox"] = _bbox_union_many(
+                [block.get("_tight_output_bbox", block["bbox"]), *(line.ink_bbox or line.bbox for line in parts)]
+            )
+            block["bbox"] = _bbox_union(block["bbox"], bounds)
+            block["_formula_members"].extend(line.source_index for line in parts)
+            claimed.update(line.source_index for line in parts)
+            retain_line_members(block, parts, enabled=any(line.layout_glyph_ranges for line in parts))
 
 
 def _build_spatial_numbered_bands(lines, table_bboxes, page_size, rules):
@@ -1688,6 +1858,9 @@ def _native_math_word_fragments(line: _LineItem) -> frozenset[str]:
 
 def _detached_math_line_has_prose(line: _LineItem) -> bool:
     """保留普通词和正文屏障，仅移除有原生字形证据的短变量乘积。"""
+    if line.paragraph_terminal and line.text.endswith("▲"):
+        # 同行正文已在原生字流阶段确认归属，短数学条件不能重新作为独立显示式种子。
+        return True
     words = _native_math_word_fragments(line)
     text = re.sub(r"\b[a-z]{3,4}\b", lambda match: "x" if match.group() in words else match.group(), line.text)
     return _display_math_has_prose(text)
