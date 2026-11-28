@@ -1152,6 +1152,78 @@ def _merge_native_inline_scripts(
     return output
 
 
+def attach_interior_scripts(lines, page_size):
+    """利用实际字形空槽和基线偏移，把孤立小标记插入唯一的单字母变量后。"""
+    singles = [
+        line
+        for line in lines
+        if line.angle == 0 and not line.semantic_type and len(line.chars) == 1 and len(line.text) == 1 and line.text.isalpha()
+    ]
+    consumed = set()
+    for small in singles:
+        glyph = small.chars[0]
+        if not glyph.get("origin") or glyph.get("char_idx") is None or glyph.get("char") != small.text:
+            continue
+        slots = []
+        for base in lines:
+            if (
+                base.angle
+                or base.semantic_type
+                or base.formula_candidate_only
+                or not base.effective_height
+                or not base.bbox[0] < small.bbox[0] < base.bbox[2]
+                or not base.bbox[1] < glyph["origin"][1] < base.bbox[3]
+                or not 0.45 <= small.effective_height / base.effective_height <= 0.78
+            ):
+                continue
+            for i, char in enumerate(base.chars[:-2]):
+                letter = char["char"]
+                if (
+                    len(letter) != 1
+                    or not letter.isalpha()
+                    or not char.get("origin")
+                    or (i and not base.chars[i - 1]["char"].isspace())
+                    or not base.chars[i + 1]["char"].isspace()
+                    or not 0 <= small.bbox[0] - char["bbox"][2] <= 1
+                    or small.bbox[2] > base.chars[i + 2]["bbox"][0]
+                    or not 0.18 <= abs(glyph["origin"][1] - char["origin"][1]) / base.effective_height <= 0.6
+                ):
+                    continue
+                # 正体大写变量须有同一基线的正常字号因子佐证，防止误配普通首字母。
+                italic = (char.get("font") or {}).get("flags", 0) & 64
+                if not italic and not (
+                    letter.isupper()
+                    and any(
+                        other is not small
+                        and other.text == small.text
+                        and 0 <= other.bbox[0] - base.bbox[2] <= 3 * base.effective_height
+                        and abs(other.effective_height - base.effective_height) < 0.12 * base.effective_height
+                        and other.chars[0].get("origin")
+                        and abs(other.chars[0]["origin"][1] - char["origin"][1]) < 0.1 * base.effective_height
+                        for other in lines
+                        if other.chars and other.angle == 0
+                    )
+                ):
+                    continue
+                if _normalize_native_run_text("".join(c["char"] for c in base.chars)) == base.text:
+                    slots.append((base, i + 1))
+        if len(slots) != 1:
+            continue
+        base, index = slots[0]
+        if any(c.get("char_idx") == glyph["char_idx"] for c in base.chars):
+            continue
+        role = "sub" if glyph["origin"][1] > base.chars[index - 1]["origin"][1] else "sup"
+        base.interior_scripts += ((glyph["char_idx"], role),)
+        base.chars.insert(index, glyph)
+        base.text = _normalize_native_run_text("".join(c["char"] for c in base.chars))
+        base.bbox = _bbox_union(base.bbox, small.bbox)
+        if base.ink_bbox and small.ink_bbox:
+            base.ink_bbox = _bbox_union(base.ink_bbox, small.ink_bbox)
+        _fill_native_typography(base, page_size)
+        consumed.add(id(small))
+    return [line for line in lines if id(line) not in consumed]
+
+
 def _normalize_pdftext_angle(value: Any) -> int:
     """将 pdftext 弧度方向就近归一到四个标准角度。"""
 

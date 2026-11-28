@@ -1085,7 +1085,7 @@ def _build_formula_like_blocks(
             lane_bottom = max(bbox[3] for _line, bbox in lane.lines)
             for anchor_index, anchor in enumerate(anchors):
                 anchor_line = anchor.line
-                if anchor_line.source_index in claimed_source_indices:
+                if anchor_line.source_index in claimed_source_indices or anchor_line.reference_start is not None:
                     continue
                 band_top = lane_top
                 band_bottom = lane_bottom
@@ -1474,6 +1474,44 @@ def _build_spatial_numbered_bands(lines, table_bboxes, page_size, rules):
     return blocks, claimed
 
 
+def _wrapped_quantity_row(line, bounds, geometry, em):
+    """仅当含乘号的量值行与两侧未结束的正文同栏齐边且等距时，保留行内归属。"""
+    if "×" not in line.text or not re.search(r"\d\s*×\s*\d", line.text) or not _has_sentence_words(line.text):
+        return False
+    if re.search(r"[=∑∫√≤≥<>]", line.text):
+        return False
+    aligned = [
+        (item, box)
+        for item, box in geometry
+        if item is not line and abs(box[0] - bounds[0]) < 0.45 * em and abs(box[2] - bounds[2]) < 0.75 * em
+    ]
+    center = _bbox_center_y(bounds)
+    above = max(
+        ((item, _bbox_center_y(box)) for item, box in aligned if _bbox_center_y(box) < center),
+        key=lambda row: row[1],
+        default=None,
+    )
+    below = min(
+        ((item, _bbox_center_y(box)) for item, box in aligned if _bbox_center_y(box) > center),
+        key=lambda row: row[1],
+        default=None,
+    )
+    if not above or not below:
+        return False
+    previous, top = above
+    following, bottom = below
+    pitches = center - top, bottom - center
+    return (
+        0.75 * em < min(pitches) <= max(pitches) < 1.75 * em
+        and max(pitches) < 1.25 * min(pitches)
+        and _has_sentence_words(previous.text)
+        and _has_sentence_words(following.text)
+        and not re.search(r"[.!?;:]$", previous.text.rstrip())
+        and not re.search(r"[.!?;:]$", line.text.rstrip())
+        and re.match(r"[a-z]", following.text.lstrip()) is not None
+    )
+
+
 def _recover_detached_display_components(
     lines: list[_LineItem],
     table_bboxes: list[BBox],
@@ -1532,6 +1570,8 @@ def _recover_detached_display_components(
                 for line, bounds in members
             )
             if not numbered and bbox[3] - bbox[1] < 1.35 * em and not (calculus or strong_math):
+                continue
+            if not numbered and len(members) == 1 and _wrapped_quantity_row(members[0][0], bbox, geometry, em):
                 continue
             prose_rows = [
                 pb

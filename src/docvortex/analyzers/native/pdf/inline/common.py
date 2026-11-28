@@ -47,6 +47,9 @@ def _ordered_line_chars(line: Any) -> list[dict[str, Any]]:
     """按 char_idx 修复异常乱序字符，同时保留缺少索引时的来源顺序。"""
 
     chars = [char for char in getattr(line, "chars", []) if isinstance(char, dict)]
+    if getattr(line, "interior_scripts", ()):
+        # 内部小字按真实插槽重排过，内容流编号只用于追踪归属。
+        return chars
     indexed_chars = [char.get("char_idx") for char in chars]
     if (
         chars

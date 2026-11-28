@@ -15,7 +15,7 @@ from typing import Any
 from ....document.pdf._document import PDFDocument as PDFDocument
 from ....document.pdf._document import PDFDrawingLine, PDFImageInfo, PDFPageTextGeometry
 from ....schema import BBox
-from .._shared.xycut import sort_entries
+from .._shared.xycut import DEFAULT_BETA, sort_entries
 from ..contracts import NativePdfSource, RawBlock
 from .auxiliary_text import (
     _classify_first_page_correspondence_footnotes,
@@ -125,6 +125,7 @@ from .line_merging import (
     _merge_title_resolved_visual_rows,
     _restore_dense_split_visual_rows,
     merge_text_line_clusters,
+    script_seam_rows,
 )
 from .raster_repaints import RasterRepaintReader, pure_vector_forms, resolve_raster_insets, resolve_raster_repaints
 from .raster_callout_projection import VisibleRasterReader, attach_callout_underlays
@@ -717,6 +718,23 @@ class _DocumentTextProfiles:
     title: _DocumentTitleProfile | None
 
 
+def _mark_attested_hyphen_tails(pages: list[_PreparedPage]) -> None:
+    """在原文同行拼写中核实歧义的不换行连字符，只给相同词首的行末附加续词证据。"""
+    candidates = [line for page in pages for line in page.remaining_lines if line.text.endswith("‑")]
+    if not candidates:
+        return
+    compounds: dict[str, set[str]] = {}
+    for page in pages:
+        for line in page.remaining_lines:
+            if "‑" in line.text:
+                for match in re.finditer(r"(?=\b([A-Za-z]+)‑([A-Za-z]+)\b)", line.text):
+                    compounds.setdefault(match[1].casefold(), set()).add(match[2].casefold())
+    for line in candidates:
+        prefix = re.search(r"\b([A-Za-z]+)‑$", line.text)
+        if prefix and prefix[1].casefold() in compounds:
+            line.attested_hyphen_tails = frozenset(compounds[prefix[1].casefold()])
+
+
 def _classify_document_text(prepared_pages: list[_PreparedPage]) -> _DocumentTextProfiles:
     """按既有顺序分类跨页辅助文本，再统计正文并确认结构标题。"""
 
@@ -829,6 +847,7 @@ def _analyze_native_document(
         )
 
     classify_repeated_vector_decorations(prepared_pages)
+    _mark_attested_hyphen_tails(prepared_pages)
     profiles = _classify_document_text(prepared_pages)
     for page_idx in getattr(pdf_doc, "reference_header_pages", ()):
         prepared_pages[page_idx].reference_running_heading = True
@@ -1399,6 +1418,11 @@ def _prepare_page_source(
         reference_lines=source.lines,
     )
     remaining_lines = merge_text_line_clusters(remaining_lines, source.page_size, table_bboxes)
+    from .native_text import attach_interior_scripts
+
+    remaining_lines = attach_interior_scripts(remaining_lines, source.page_size)
+    seam_rows = script_seam_rows(remaining_lines, source.page_size)
+    _compact_prepared_lines(list(seam_rows.values()), source.page_size, collect_layout_diagnostics=layout_page is not None)
     formula_candidate_lines = [line for line in remaining_lines if line.formula_candidate_only]
     remaining_lines = [line for line in remaining_lines if not line.formula_candidate_only]
     script_lines = detect_pdf_text_script_lines(
@@ -1439,6 +1463,7 @@ def _prepare_page_source(
         formula_candidate_lines=formula_candidate_lines,
         formula_ink_bboxes=_unmapped_formula_ink_bboxes(source.chars),
         formula_crop_ink=formula_crop_ink,
+        script_seams=seam_rows,
         piecewise_conditions=piecewise_conditions,
         table_body_profile_lines=(
             [
@@ -1460,6 +1485,31 @@ def _prepare_page_source(
     )
     _classify_page_auxiliary_text(prepared)
     return prepared
+
+
+def _restore_closed_seam_paragraphs(blocks, seams, build_text):
+    """两段每一行的源编号和文本均配对时才重建，保留其他块及原有阅读序。"""
+    for left in blocks.copy():
+        left_rows = left.get("_text_lines", [])
+        if left["type"] != "text" or len(left_rows) < 2 or left not in blocks:
+            continue
+        for right in blocks:
+            right_rows = right.get("_text_lines", [])
+            if right is left or right["type"] != "text" or len(right_rows) != len(left_rows):
+                continue
+            joined = [seams.get((a.source_index, a.text, b.source_index, b.text)) for a, b in zip(left_rows, right_rows)]
+            if any(row is None for row in joined):
+                continue
+            if any(abs(row.bbox[0] - joined[0].bbox[0]) > 0.5 * row.effective_height for row in joined):
+                continue
+            replacement = build_text(joined)
+            if len(replacement) == 1 and replacement[0]["type"] == "text":
+                blocks[blocks.index(left)] = replacement[0]
+                blocks.remove(right)
+                break
+
+
+_NUMBERED_RUN_IN = re.compile(r"^(?:Theorem|Example|Lemma|Definition|Remark)\s+\d+(?:\.\d+)*\.\s+\S", re.I)
 
 
 def _compact_prepared_lines(
@@ -1495,6 +1545,7 @@ def _compact_prepared_lines(
                 (first_font["name"], first_font.get("flags", 0)) if first_font.get("name") else None,
                 (last_font["name"], last_font.get("flags", 0)) if last_font.get("name") else None,
             )
+        line.numbered_run_in_lead = bool(_NUMBERED_RUN_IN.match(line.text))
         _freeze_wrapped_bold_title_evidence(line, page_size)
         line.chars.clear()
 
@@ -1772,16 +1823,23 @@ def _finalize_prepared_page(
     group_reference_lines(remaining_lines, prepared)
     if page_index == 0:
         group_front_matter_lines(remaining_lines, prepared.page_size)
-    text_blocks = _build_text_blocks(
-        semantic_lines + remaining_lines,
-        prepared.table_bboxes,
-        prepared.page_size,
-        prepared.drawing_lines,
-        page_footnote_groups=prepared.page_footnote_groups,
-        page_index=page_index,
-        visual_bboxes=[block["bbox"] for block in prepared.fixed_blocks if block.get("type") == "image"],
-        layout_page=layout_page,
-    )
+
+    def build_text(lines):
+        """按相同的页面障碍与样式配置组装正文及已证明的续行。"""
+        return _build_text_blocks(
+            lines,
+            prepared.table_bboxes,
+            prepared.page_size,
+            prepared.drawing_lines,
+            page_footnote_groups=prepared.page_footnote_groups,
+            page_index=page_index,
+            visual_bboxes=[block["bbox"] for block in prepared.fixed_blocks if block.get("type") == "image"],
+            layout_page=layout_page,
+        )
+
+    text_blocks = build_text(semantic_lines + remaining_lines)
+    if prepared.script_seams:
+        _restore_closed_seam_paragraphs(text_blocks, prepared.script_seams, build_text)
     text_blocks = merge_overlapping_member_blocks(text_blocks, prepared.page_size)
     text_blocks = _merge_multiline_title_blocks(text_blocks)
     text_blocks = _merge_front_matter_column_blocks(
@@ -1961,6 +2019,34 @@ def _period_table_side_number(block: dict, bounds: BBox, last_y: float, page_siz
     return len(number) <= 4 and number.isdecimal()
 
 
+def _run_in_layout_median_width(blocks: list[dict[str, Any]]) -> float | None:
+    """编号引导行和后续正文各贡献一个排版宽度，使语义并段不改变远处的跨栏判定。"""
+    widths = []
+    for block in blocks:
+        lines = block.get("_text_lines")
+        if lines and len(lines) > 1 and lines[0].numbered_run_in_start and not block.get("angle"):
+            lead = lines[0].bbox
+            body = _bbox_union_many([line.bbox for line in lines[1:]])
+            widths.extend((lead[2] - lead[0], body[2] - body[0]))
+        else:
+            widths.append(block["bbox"][2] - block["bbox"][0])
+    if len(widths) == len(blocks):
+        return None
+    # 只有段首合并使同行分式越过跨栏阈值时才校正，孤立的显示公式仍按其真实宽度排序。
+    median_width = statistics.median(widths)
+    lower = DEFAULT_BETA * statistics.median(block["bbox"][2] - block["bbox"][0] for block in blocks)
+    upper = DEFAULT_BETA * median_width
+    equations = [block["bbox"] for block in blocks if block["type"] == "equation"]
+    for box in equations:
+        if lower <= box[2] - box[0] < upper and any(
+            0 <= box[0] - left[2] <= min(box[3] - box[1], left[3] - left[1])
+            and _bbox_axis_overlap_ratio(box, left, axis="y") >= 0.75
+            for left in equations
+        ):
+            return median_width
+    return None
+
+
 def _sort_blocks_with_visual_row_groups(
     blocks: list[dict[str, Any]],
     page_size: tuple[float, float],
@@ -2107,7 +2193,7 @@ def _sort_blocks_with_visual_row_groups(
 
     sortable_blocks = [block for index, block in enumerate(body_blocks) if index not in consumed_indices]
     sortable_blocks.extend(virtual_groups)
-    sorted_payloads = sort_entries(sortable_blocks)
+    sorted_payloads = sort_entries(sortable_blocks, root_median_width=_run_in_layout_median_width(sortable_blocks))
     output: list[dict[str, Any]] = []
     for payload in sorted_payloads:
         members = payload.get("_members")

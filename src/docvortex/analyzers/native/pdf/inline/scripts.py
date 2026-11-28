@@ -1013,8 +1013,11 @@ def _script_line_char_roles(
             local_origins,
         )
         roles = [strong_structural_roles.get(index, "body") for index in range(len(roles))]
+    interior = dict(getattr(line, "interior_scripts", ()))
     for index, char in enumerate(chars):
         char_idx = char.get("char_idx")
+        if char_idx in interior:
+            roles[index] = interior[char_idx]
         if isinstance(char_idx, int) and char_idx in fraction_members:
             roles[index] = "body"
     return chars, roles, body_counts, formula_flags
@@ -1206,6 +1209,7 @@ def detect_pdf_text_script_lines(
             classified = roles[first:last]
             if (
                 all(item is not None and all(role == 0 for role in item) for item in classified)
+                and not getattr(line, "interior_scripts", ())
                 and not bool(getattr(line, "compact_formula_cluster", False))
                 and not bool(getattr(line, "restored_inline_cluster", False))
             ):

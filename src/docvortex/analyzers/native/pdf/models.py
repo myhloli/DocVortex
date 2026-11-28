@@ -173,6 +173,11 @@ class _LineItem:
     # 数字图形特征只绑定当前文字对象；几何、语义和认领状态每次重新判断。
     _graphic_numeric_features: tuple | None = field(compare=False, repr=False, default=None)
     layout_glyph_ranges: bytes = field(compare=False, repr=False, default=b"")
+    # 局部分析阶段的字形、段首证据，不参与原始行的值比较。
+    interior_scripts: tuple[tuple[int, str], ...] = field(default=(), compare=False, repr=False)
+    numbered_run_in_lead: bool = field(default=False, compare=False, repr=False)
+    attested_hyphen_tails: frozenset[str] = field(default=frozenset(), compare=False, repr=False)
+    numbered_run_in_start: bool = field(default=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         """为旧调用与合成测试补齐可选来源几何字段。"""
@@ -442,6 +447,7 @@ class _PreparedPage:
     form_expansion: FormExpansion | None = None
     # 残余水印排除后的页面应使用已确认的公式、目录及题项证据约束章节晋升。
     preserve_non_title_roles: bool = False
+    script_seams: dict[tuple[int, str, int, str], _LineItem] = field(default_factory=dict, compare=False, repr=False)
 
 
 @dataclass(slots=True)

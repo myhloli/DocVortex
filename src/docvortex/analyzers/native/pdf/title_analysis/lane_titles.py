@@ -593,6 +593,30 @@ def _is_full_width_inline_heading(
     """识别后接常规正文续行的满栏正常字号行内标题。"""
 
     line, bbox = rows[index]
+    # 数学行内标记可撑高行框，连续三行同字号、齐栏且等行距才豁免编号引导语。
+    for start in range(max(0, index - 1), index + 1):
+        run = rows[start : start + 3]
+        first = run[0][0]
+        if len(run) != 3 or not first.numbered_run_in_lead:
+            continue
+        if _line_effective_height(*run[-1]) > 1.15 * profile.body_height:
+            continue
+        if not first.native_typographic_scale or any(
+            item.semantic_type
+            or item.explicit_section_title
+            or item.structural_title
+            or item.native_typographic_scale != first.native_typographic_scale
+            or not 0.85 <= _line_effective_height(item, bounds) / profile.body_height <= 1.25
+            or bounds[2] - bounds[0] < 0.9 * lane_width
+            or abs(bounds[0] - run[0][1][0]) > 0.3 * profile.body_height
+            for item, bounds in run
+        ):
+            continue
+        pitches = [b[1][1] - a[1][1] for a, b in zip(run, run[1:])]
+        if 0 < min(pitches) and max(pitches) <= min(1.06 * min(pitches), 2.1 * profile.body_height):
+            first.numbered_run_in_start = True
+            return True
+
     line_height = _line_effective_height(line, bbox)
     if (
         not 0.85 <= line_height / profile.body_height <= 1.15

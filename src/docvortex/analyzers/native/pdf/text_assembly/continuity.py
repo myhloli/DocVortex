@@ -122,7 +122,10 @@ def _standalone_author_year_regions(page: _PreparedPage) -> list[tuple]:
         ]
         indented = [line for line in members if 0.5 * em < line.bbox[0] - edge < 2 * em]
         dated = [line for line in members if re.search(r"\b(?:19|20)\d{2}[a-z]?\.", line.text)]
-        if len(starts) >= 4 and len(dated) >= 4 and len(indented) >= len(members) / 3:
+        parenthesized = [line for line in members if re.search(r"\((?:19|20)\d{2}[a-z]?\)\.", line.text)]
+        author_year = len(starts) >= 4 and len(dated) >= 4
+        repeated_hanging_entries = len(starts) >= 3 and len(parenthesized) >= 4
+        if (author_year or repeated_hanging_entries) and len(indented) >= len(members) / 3:
             regions.append(
                 (
                     left,

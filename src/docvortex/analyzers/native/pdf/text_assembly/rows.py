@@ -1204,6 +1204,7 @@ def _explicit_text_break_sources(
         key=lambda item: (item[1][1], item[1][0], item[0].source_index),
     )
     output = {line.source_index for line, _bbox in rows if _ABSTRACT_METADATA_RE.match(line.text) is not None}
+    output.update(line.source_index for line, _ in rows if line.numbered_run_in_start)
     numbered = [(line, bbox, re.match(r"^(\d{1,2})[.]\s+\D", line.text)) for line, bbox in rows]
     numbered = [(line, bbox, int(match.group(1))) for line, bbox, match in numbered if match is not None]
     for first, second in zip(numbered, numbered[1:]):

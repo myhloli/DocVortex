@@ -8,6 +8,7 @@ from collections import deque
 from dataclasses import dataclass, field
 import html
 from itertools import groupby, islice
+from functools import lru_cache
 import math
 import re
 from typing import Any
@@ -106,6 +107,47 @@ def _box(objects) -> tuple[float, float, float, float] | None:
         and obj.bbox[3] > obj.bbox[1]
     ]
     return _bbox_union_many(boxes) if boxes else None
+
+
+def _closed_table_frame(bounds, body, external_text, rules, paths):
+    """确认包围表体的黑色闭合网格，拒绝覆盖外部文字或缺少相连内分隔线的候选。"""
+    if not bounds or not body:
+        return bounds
+    horizontal = [r.bbox for r in rules if r.orientation == "horizontal" and r.bbox[0] <= body[0] and r.bbox[2] >= body[2]]
+    vertical = [r.bbox for r in rules if r.orientation == "vertical" and r.bbox[1] <= body[1] and r.bbox[3] >= body[3]]
+    above = [b for b in horizontal if b[3] <= body[1] + 1]
+    below = [b for b in horizontal if b[1] >= body[3] - 1]
+    left = [b for b in vertical if b[2] <= body[0] + 1]
+    right = [b for b in vertical if b[0] >= body[2] - 1]
+    if not all((above, below, left, right)):
+        return bounds
+    top_edge, bottom_edge = max(above, key=lambda box: box[3]), min(below, key=lambda box: box[1])
+    left_edge, right_edge = max(left, key=lambda v: v[2]), min(right, key=lambda v: v[0])
+    if not all(abs(h[0] - left_edge[2]) <= 1 and abs(h[2] - right_edge[0]) <= 1 for h in (top_edge, bottom_edge)):
+        return bounds
+    if not all(abs(v[1] - top_edge[3]) <= 1 and abs(v[3] - bottom_edge[1]) <= 1 for v in (left_edge, right_edge)):
+        return bounds
+    if not any(left_edge[2] < v[0] < right_edge[0] and abs(v[1] - left_edge[1]) <= 1 and abs(v[3] - left_edge[3]) <= 1 for v in vertical):
+        return bounds
+    if not any(top_edge[3] < h[1] < bottom_edge[1] and abs(h[0] - top_edge[0]) <= 1 and abs(h[2] - top_edge[2]) <= 1 for h in horizontal):
+        return bounds
+    black = [rect for path in paths if path.fill_visible and path.fill_rgba == (0, 0, 0, 255) for rect in path.rectangle_bboxes]
+    for edge, axis in ((top_edge, 0), (bottom_edge, 0), (left_edge, 1), (right_edge, 1)):
+        cross = 1 - axis
+        intervals = sorted(
+            (box[axis], box[axis + 2]) for box in black if min(edge[cross + 2], box[cross + 2]) > max(edge[cross], box[cross])
+        )
+        covered = edge[axis]
+        for start, end in intervals:
+            if start > covered + 0.15:
+                break
+            covered = max(covered, end)
+        if covered < edge[axis + 2] - 0.15:
+            return bounds
+    frame = _bbox_union_many([bounds, top_edge, bottom_edge, left_edge, right_edge])
+    if any(_bbox_overlap_in_first(box, frame) > 0 for box in external_text):
+        return bounds
+    return frame
 
 
 def _normalized_box(box, size):
@@ -221,6 +263,7 @@ class _PageAssembler:
     ):
         """缓存引用解析和节点成员集合，避免列表、表格反复扫描页面。"""
         self.page = page
+        self.table_geometry = None
         self.collect_layout_diagnostics = collect_layout_diagnostics
         self.suppressed_layout_glyphs: set[int] = set()
         self.explicit_body_glyphs: set[int] = set()
@@ -713,6 +756,20 @@ class _PageAssembler:
         if not rendered:
             raise _RejectedStructure(f"No table rows for {node.identity}")
         block = self.block(node, "table", "<table>" + "".join(rendered) + "</table>")
+        if self.table_geometry and len(selected_rows) >= 3:
+            # 首行可能是跨列表题，须保留其原框，同时按其余表体成员验证外框。
+            members = self.objects(node)
+            owned = {obj.index for obj in members}
+            body = _box(obj for index in selected_rows[1:] for obj in self.objects(rows[index]) if obj.chars)
+            external = [
+                obj.bbox
+                for obj in self.page.objects
+                if obj.index not in owned and obj.bbox and any(c["char"].strip() for c in obj.chars)
+            ]
+            if body:
+                bounds = tuple(v * self.page.size[i % 2] for i, v in enumerate(block["bbox"]))
+                frame = _closed_table_frame(bounds, body, external, *self.table_geometry())
+                block["bbox"] = _normalized_box(frame, self.page.size) if frame != bounds else block["bbox"]
         if self.collect_layout_diagnostics:
             retain_glyph_members(block, glyph_ranges(char for cell in projected_cells for obj in self.objects(cell) for char in obj.chars))
         return block
@@ -1609,6 +1666,13 @@ def prepare_tagged_analysis(document, *, collect_layout_diagnostics: bool = Fals
             diagnostics.append(Diagnostic("pdf_structure_fallback", f"Cannot link page content: {error}", index))
             page = MarkedPage(index, source.page_size(index), (), PDFPageTextGeometry([], {}, {}), available=False)
         assembler = _PageAssembler(page, diagnostics, roles, node_pages, collect_layout_diagnostics=collect_layout_diagnostics)
+
+        @lru_cache(maxsize=1)
+        def table_geometry(page_index=index):
+            """仅有可用标签表格的页面需要读取绘图几何。"""
+            return source.get_page_drawing_lines(page_index), source.get_page_path_infos(page_index)
+
+        assembler.table_geometry = table_geometry
         output = assembler.visit_siblings(structure.roots)
         pages.append(page)
         blocks.append(output)

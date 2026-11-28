@@ -785,6 +785,21 @@ def _is_structural_typography_gap(
     return prominent_gap and (pair_height / minimum_height >= 1.12 or reliable_style_change)
 
 
+def _inflated_lane_pitch(lane):
+    """取同栏重复的真实基线间距，仅在多数行的字框虚高时返回。"""
+    rows = [(row.baseline, row.effective_height) for row, _ in lane.lines if row.baseline is not None and row.angle == 0]
+    baselines = sorted({baseline for baseline, _ in rows})
+    steps = [b - a for a, b in zip(baselines, baselines[1:]) if b - a > 1]
+    if len(steps) < 3:
+        return None
+    pitch = statistics.median(steps)
+    if statistics.median(height for _, height in rows) > 1.25 * pitch and sum(
+        abs(step - pitch) < 0.1 * pitch for step in steps
+    ) >= 0.65 * len(steps):
+        return pitch
+    return None
+
+
 def _should_connect_text_rows(
     previous: tuple[_LineItem, BBox],
     current: tuple[_LineItem, BBox],
@@ -811,6 +826,16 @@ def _should_connect_text_rows(
         return False
     if current_height < 0.88 * previous_height and vertical_gap > regular_gap + max(0.25 * previous_height, 3.0 * gap_mad):
         return False
+    # 小字号短尾切换到大字号正文时，用真实墨迹和栏内基线检查漏掉的空行。
+    if (
+        previous_line.ink_bbox
+        and current_line.ink_bbox
+        and 0 < previous_line.em_height < 0.85 * current_line.em_height
+        and (ink_gap := current_line.ink_bbox[1] - previous_line.ink_bbox[3]) > current_line.em_height
+    ):
+        pitch = _inflated_lane_pitch(lane)
+        if pitch and ink_gap > pitch:
+            return False
     both_fill_lane = previous_width >= 0.8 * lane_width and current_width >= 0.8 * lane_width
     aligned_left_edges = abs(previous_bbox[0] - current_bbox[0]) <= 0.5 * pair_height
     current_returns_to_lane_left = (
@@ -985,7 +1010,23 @@ def _should_connect_text_rows(
             return False
 
     if vertical_gap < -0.25 * pair_height:
-        return False
+        # 用栏内重复基线及连续的物理行号核验膨胀字框，实际墨迹之间必须有间隙。
+        pitch = _inflated_lane_pitch(lane)
+        if not pitch or not previous_line.ink_bbox or not current_line.ink_bbox:
+            return False
+        if (
+            previous_line.baseline is None
+            or current_line.baseline is None
+            or previous_line.visual_row_id is None
+            or current_line.visual_row_id != previous_line.visual_row_id + 1
+            or current_line.source_index != previous_line.source_index + 1
+            or min(previous_height, current_height) <= 1.25 * pitch
+            or abs(current_line.baseline - previous_line.baseline - pitch) > 0.1 * pitch
+            or not 0 < current_line.ink_bbox[1] - previous_line.ink_bbox[3] < 0.5 * pitch
+            or current_bbox[0] - lane.left > 0.4 * pitch
+        ):
+            return False
+        vertical_gap = current_line.ink_bbox[1] - previous_line.ink_bbox[3]
     if (
         _bbox_axis_overlap_ratio(previous_bbox, current_bbox, axis="x") < 0.5
         and abs(previous_bbox[0] - current_bbox[0]) > 1.5 * pair_height

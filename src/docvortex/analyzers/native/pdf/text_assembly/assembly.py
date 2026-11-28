@@ -12,12 +12,14 @@ from ..geometry import _bbox_axis_overlap_ratio, _bbox_union_many, _rotate_bbox_
 from ..line_layout import (
     _title_fonts_compatible,
     _estimate_lane_gap,
+    _inflated_lane_pitch,
     _infer_text_lanes,
     _horizontal_rule_separates_rows,
     _line_effective_height,
     _should_connect_semantic_rows,
     _should_connect_text_rows,
 )
+from ..inline.types import PDF_FONT_ITALIC_FLAG
 from ..models import _AxisLine, _LineItem
 from ..native_text import _normalize_native_run_text
 from .common import _FIGURE_CAPTION_MARKER_RE, _PARAGRAPH_FORMULA_CONTEXT_MARKER, _merge_text_line_content
@@ -55,6 +57,19 @@ from .rows import (
 
 if TYPE_CHECKING:
     from ..layout_diagnostics import LayoutDiagnosticPage
+
+
+def _merge_component_text(lines: list[_LineItem]) -> str:
+    """仅在同文完整拼写证实两侧词形时保留硬连字符，其余行继续使用统一断词规则。"""
+    parts = [lines[0].text]
+    for previous, current in zip(lines, lines[1:]):
+        if previous.attested_hyphen_tails:
+            word = re.match(r"([A-Za-z]+)\b", current.text.lstrip())
+            if word and word[1].casefold() in previous.attested_hyphen_tails:
+                parts[-1] += current.text.lstrip()
+                continue
+        parts.append(current.text)
+    return _merge_text_line_content(parts)
 
 
 def _build_text_blocks(
@@ -146,6 +161,20 @@ def _build_text_blocks(
             )
             explicit_break_sources = _explicit_text_break_sources(lane)
             explicit_break_sources.update(_prose_paragraph_break_sources(lane, regular_gap, gap_mad))
+            pitch = _inflated_lane_pitch(lane)
+            if pitch:
+                # 已确认的膨胀栏内，隔一空行且正体转斜体的段首不得在块级重新合并。
+                explicit_break_sources.update(
+                    b.source_index
+                    for (a, _), (b, _) in zip(lane.lines, lane.lines[1:])
+                    if a.baseline is not None
+                    and b.baseline is not None
+                    and b.baseline - a.baseline > 1.6 * pitch
+                    and a.edge_fonts[1]
+                    and not a.edge_fonts[1][1] & PDF_FONT_ITALIC_FLAG
+                    and b.edge_fonts[0]
+                    and b.edge_fonts[0][1] & PDF_FONT_ITALIC_FLAG
+                )
             explicit_break_sources.update(_cjk_prose_break_sources(lane, regular_gap, gap_mad))
             explicit_break_sources.update(_cjk_entry_break_sources(lane))
             protected_break_sources.update(explicit_break_sources)
@@ -262,7 +291,7 @@ def _build_text_blocks(
                         normalized for line in component_lines if (normalized := _normalize_native_run_text(line.text))
                     )
                 else:
-                    content = _merge_text_line_content([line.text for line in component_lines])
+                    content = _merge_component_text(component_lines)
                 if not content:
                     continue
                 visual_row_ids = {line.visual_row_id for line in component_lines if line.visual_row_id is not None}
