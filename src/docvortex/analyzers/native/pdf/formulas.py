@@ -823,6 +823,69 @@ def _standalone_formula_number_marker(text: str) -> str | None:
     return marker if not prefix else None
 
 
+_PIECEWISE_WORDS = frozenset({"otherwise", "else", "if", "for", "where"})
+
+
+def _piecewise_condition_members(lines):
+    """释放字形前，用高左括号、另一分支和同行的逗号定位分段函数条件词。"""
+    conditions = [line for line in lines if not line.angle and line.text.strip() in _PIECEWISE_WORDS]
+    evidence = {}
+    for word in conditions:
+        first = next((c for c in word.chars if c["char"].strip()), None)
+        if not first or not first.get("origin"):
+            continue
+        x, baseline = first["origin"]
+        em = _line_effective_height(word, word.bbox)
+        # 另一支须在相同条件列起始，避免将邻段句首或下一公式解释为条件。
+        peers = [
+            other
+            for other in lines
+            if other is not word
+            and not other.angle
+            and re.match(r"(?:if|for|where|else|otherwise)\b", other.text.strip())
+            and abs(other.bbox[0] - x) <= 0.5 * em
+            and 0.7 * em < abs(_bbox_center_y(other.bbox) - _bbox_center_y(word.bbox)) <= 4 * em
+        ]
+        if not peers:
+            continue
+        braces = [
+            (line, box)
+            for line in lines
+            if not line.angle and line.bbox[0] < x
+            for char in line.chars
+            if char["char"] in {"{", "(", "[", "⎨"}
+            and (box := char.get("tight_bbox"))
+            and box[3] - box[1] >= 1.8 * em
+            and box[2] < x
+            and box[1] <= baseline <= box[3]
+            and any(box[1] <= _bbox_center_y(peer.bbox) <= box[3] for peer in peers)
+        ]
+        for brace, box in sorted(braces, key=lambda item: -item[1][2]):
+            endings = [
+                (line, char)
+                for line in lines
+                if not line.angle and line.bbox[0] < x
+                for char in line.chars
+                if char["char"] == ","
+                and char.get("origin")
+                and box[2] <= char["origin"][0] < x
+                and abs(char["origin"][1] - baseline) <= 0.15 * em
+            ]
+            if len(endings) == 1:
+                branch, comma = endings[0]
+                tail = "".join(
+                    c["char"]
+                    for c in branch.chars
+                    if c.get("origin")
+                    and abs(c["origin"][1] - baseline) <= 0.15 * em
+                    and box[2] <= c["origin"][0] <= comma["origin"][0]
+                ).strip()
+                if len(tail) >= 2:
+                    evidence[word.source_index] = brace.source_index, branch.source_index, tail
+                    break
+    return evidence or None
+
+
 def _capture_formula_crop_ink(lines: list[_LineItem]) -> dict[int, tuple[str, BBox, bool]] | None:
     """在释放字符前，仅为有异常定界符的页面保存可验证的行墨迹。"""
     inflated = set()
@@ -894,6 +957,7 @@ def _build_formula_like_blocks(
     *,
     drawing_lines: list[_AxisLine] | None = None,
     crop_ink: dict[int, tuple[str, BBox, bool]] | None = None,
+    piecewise_conditions: dict[int, tuple[int, int, str]] | None = None,
 ) -> tuple[list[dict[str, Any]], list[_LineItem]]:
     """仅依据栏带、右侧短锚点和空间连通关系聚合公式状区域。"""
 
@@ -1088,6 +1152,11 @@ def _build_formula_like_blocks(
                 ):
                     continue
                 component_bbox = _bbox_union_many([member_bbox for _member_line, member_bbox in members])
+                # 普通文字的重印可把首尾拆成两个空间锚点，须有本区分数线或数学符号才作公式。
+                if all(re.fullmatch(r"[\u3400-\u9fff\s]+", member.text) for member, _ in members) and not any(
+                    _bbox_intersects(rule, component_bbox) for rule in local_horizontal_rules
+                ):
+                    continue
                 if _is_formula_component_in_page_margin(
                     component_bbox,
                     local_page_height,
@@ -1227,6 +1296,24 @@ def _build_formula_like_blocks(
             blocks.append(merged)
             claimed_source_indices.update(ids)
             recovered_band_ids.update(ids)
+    if piecewise_conditions:
+        for line in lines:
+            if (
+                line.source_index in claimed_source_indices
+                or line.source_index not in piecewise_conditions
+                or line.text.strip() not in _PIECEWISE_WORDS
+            ):
+                continue
+            brace, branch, tail = piecewise_conditions[line.source_index]
+            for block in blocks:
+                if {brace, branch}.issubset(block.get("_formula_members", ())) and block["content"].count(tail) == 1:
+                    block["content"] = block["content"].replace(tail, tail + " " + line.text.strip())
+                    block["bbox"] = _bbox_union(block["bbox"], line.bbox)
+                    if "_tight_output_bbox" in block:
+                        block["_tight_output_bbox"] = _bbox_union(block["_tight_output_bbox"], line.ink_bbox or line.bbox)
+                    retain_line_members(block, [line], enabled=bool(line.layout_glyph_ranges))
+                    claimed_source_indices.add(line.source_index)
+                    break
     for block in blocks:
         block.pop("_formula_members", None)
     remaining_lines = [

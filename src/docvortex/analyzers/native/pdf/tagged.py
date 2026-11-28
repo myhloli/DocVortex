@@ -35,6 +35,7 @@ from ....result import Diagnostic
 from ....schema import BBox
 from .geometry import _bbox_overlap_in_first, _bbox_union_many
 from .layout_diagnostics import (
+    block_glyphs,
     GlyphRanges,
     LayoutDiagnosticPage,
     glyph_index_ranges,
@@ -250,6 +251,11 @@ class _PageAssembler:
                 )
             ):
                 self.suppressed_spaces.add(char["char_idx"])
+        self.trailing_punctuation = {}
+        self.pending_punctuation = set()
+        for previous, current in zip(page.objects, page.objects[1:]):
+            if current.mcid == -1 and previous.mcid >= 0 and self._is_trailing_punctuation(previous, current):
+                self.trailing_punctuation[previous.index] = current
         self.reference_index: dict[tuple[str, int], list] = {}
         for obj in page.objects:
             if obj.mcid >= 0 and not obj.artifact:
@@ -427,6 +433,34 @@ class _PageAssembler:
         )
         return -0.15 * height <= gap <= 1.5 * height and delta <= 0.4 * height
 
+    @staticmethod
+    def _is_trailing_punctuation(previous, current):
+        """只认领同一内容流内紧随已标记末字、同基线且无替代语义的独立标点。"""
+        if (
+            current.artifact
+            or current.marks
+            or previous.artifact
+            or previous.stream != current.stream
+            or previous.occurrence != current.occurrence
+            or not current.bbox
+        ):
+            return False
+        ink = [c for c in current.chars if c["char"].strip()]
+        left = next((c for c in reversed(previous.chars) if c["char"].strip()), None)
+        if len(ink) != 1 or ink[0]["char"] not in {".", ",", ";", ":"} or left is None:
+            return False
+        right = ink[0]
+        if any(c.get("rotation") or not c.get("origin") for c in (left, right)):
+            return False
+        a = left.get("tight_bbox") or left["bbox"]
+        em = max(a[3] - a[1], (left.get("font") or {}).get("size", 0))
+        b = current.bbox
+        return (
+            0 < b[3] - b[1] <= 1.25 * em
+            and -0.1 * em <= b[0] - a[2] <= 0.4 * em
+            and abs(left["origin"][1] - right["origin"][1]) <= 0.15 * em
+        )
+
     def _is_inline_number(self, paragraph: StructureNode, child: StructureNode) -> bool:
         """短数字紧接同一行的题干或被同一行字形夹住时，保留其原来的行内归属。"""
         if child.role != "P" or child.actual_text is not None:
@@ -490,6 +524,13 @@ class _PageAssembler:
                     yield from self._inline_parts(child, paragraph=paragraph)
             elif child.page_index == self.page.page_index and child.mcid is not None:
                 members = self.reference_index.get((child.stream, child.mcid), [])
+                if paragraph and paragraph.role == "P" and self.trailing_punctuation:
+                    expanded = []
+                    for obj in members:
+                        expanded.append(obj)
+                        if extra := self.trailing_punctuation.get(obj.index):
+                            expanded.append(extra)
+                    members = expanded
                 yield self._object_spans(members), members
 
     def _explicit_segment_break(self, node, spans, members):
@@ -543,6 +584,7 @@ class _PageAssembler:
                 block["_tagged_line_boxes"] = [
                     normalized for line in lines if (normalized := _normalized_box(line.box, self.page.size))
                 ]
+            self.pending_punctuation.update(obj.index for obj in members if obj.mcid == -1)
             blocks.append(block)
 
         for part in self._inline_parts(node, paragraph=node if node.role == "P" else None):
@@ -863,6 +905,100 @@ class _PageAssembler:
         blocks[0]["_linked_raster_underlay"] = bool(underlays)
         return blocks, visual_ids | underlays
 
+    @staticmethod
+    def _restore_trailing_subscript(content, left_members, last):
+        """在确认同行拼接后，恢复末尾小号下移数字的下标样式。"""
+        # 有些结构树仅用较小且下移的数字绘制下标，接回尾段时保留其排印含义。
+        glyph = next((c for obj in reversed(left_members) for c in reversed(obj.chars) if c["char"].strip()), None)
+        span = content[-1]
+        if glyph and span["type"] == "text" and glyph["char"].isdecimal() and span["content"].endswith(glyph["char"]):
+            box = glyph.get("loose_bbox") or glyph["bbox"]
+            if (
+                box[3] - box[1] < 0.85 * last.em and glyph.get("origin")
+                and 0.12 * last.em <= glyph["origin"][1] - last.baseline <= 0.65 * last.em
+                and not {"subscript", "superscript"}.intersection(span.get("styles", ()))
+            ):
+                content.pop()
+                append_text_span(content, span["content"][:-1], span.get("styles", ()))
+                append_text_span(content, glyph["char"], [*span.get("styles", ()), "subscript"])
+    def _join_paragraph_tail(self, left_node, left, right_node, right):
+        """仅拼回落在前段末行空位的同级 P；用原始字形核对基线、栏界与方向。"""
+        a, b = left["bbox"], right["bbox"]
+        if left.get("angle") or right.get("angle") or b[0] <= a[0] or b[1] >= a[3] or b[3] <= a[1]:
+            return False
+        previous = inline_span_plain_text(left["content"])
+        following = inline_span_plain_text(right["content"])
+        if (
+            not following[:1].isalpha() or previous.endswith((".", "!", "?", "。", "！", "？", ":", "："))
+            or re.match(r"^[A-Za-z][.)]\s", following)
+        ):
+            return False
+        left_members, right_members = self.objects(left_node), self.objects(right_node)
+        rows, tail = physical_lines(left_members), physical_lines(right_members)
+        if len(rows) < 2 or len(tail) != 1:
+            return False
+        last, continuation = rows[-1], tail[0]
+        em = min(last.em, continuation.em)
+        if not (
+            em > 0 and abs(last.baseline - continuation.baseline) <= 0.25 * em
+            and -0.15 * em <= continuation.box[0] - last.box[2] <= 1.5 * em
+            and b[2] * self.page.size[0] <= a[2] * self.page.size[0] + 0.5 * em
+            and all(not ch.get("rotation") for obj in (*left_members, *right_members) for ch in obj.chars)
+        ):
+            return False
+        # 结构跨度还可能切在化学式内，或丢弃运算符控制字；只有真实词界才能补空格。
+        if not continuation.text.startswith(following[0]):
+            return False
+        edge = left_members[-1].chars
+        if not edge or not (
+            edge[-1]["char"].isspace() or continuation.box[0] - last.box[2] >= 0.3 * em
+        ):
+            return False
+        # 尾 P 必须补完整行。若右边仍有同基线文字，下一个结构片段也属于此行，不能只合前两段。
+        next_x = right["bbox"][2] * self.page.size[0]
+        column_right = a[2] * self.page.size[0]
+        if any(
+            next_x <= ink[0] <= min(next_x + 1.5 * em, column_right + 0.5 * em)
+            and abs(ch["origin"][1] - last.baseline) <= 0.25 * em
+            for obj in self.page.objects if obj.index > right_members[-1].index
+            for ch in obj.chars if ch["char"].strip() and ch.get("origin")
+            and (ink := ch.get("tight_bbox") or ch.get("bbox"))
+        ):
+            return False
+        content = left["content"]
+        self._restore_trailing_subscript(content, left_members, last)
+        append_text_span(content, resolve_text_line_boundary(previous, next_content=following)[1])
+        extend_inline_spans(content, right["content"])
+        left["bbox"] = list(_bbox_union_many([a, b]))
+        left["lines"] = [{"bbox": left["bbox"]}]
+        if self.collect_layout_diagnostics:
+            retain_glyph_members(left, block_glyphs({"content": [left, right]}))
+            if "_tagged_line_boxes" not in left:
+                left["_tagged_line_boxes"] = [_normalized_box(row.box, self.page.size) for row in rows]
+            left["_tagged_line_boxes"][-1] = list(_bbox_union_many([left["_tagged_line_boxes"][-1], b]))
+        return True
+
+    def visit_siblings(self, nodes):
+        """保留结构子树边界，仅将相邻且各自完整物化为正文的两个 P 送交同行检查。"""
+        output = []
+        previous = None
+        for node in nodes:
+            if not isinstance(node, StructureNode):
+                previous = None
+                continue
+            blocks = self.visit(node)
+            paragraph = (
+                node.raw_role == node.role == "P" and len(self.node_pages.get(node.identity, ())) == 1
+                and len(blocks) == 1 and blocks[0]["type"] == "text"
+                and blocks[0][STRUCTURE_KEY]["node_id"] == node.identity
+            )
+            if paragraph and previous and self._join_paragraph_tail(previous, output[-1], node, blocks[0]):
+                previous = None
+                continue
+            output.extend(blocks)
+            previous = node if paragraph else None
+        return output
+
     def visit(self, node: StructureNode) -> list[dict]:
         """容器逐个处理子树，语义节点在检查及物化全部成功后原子认领成员。"""
         if node.role == "Artifact":
@@ -875,11 +1011,7 @@ class _PageAssembler:
             re.fullmatch(r"H[1-9][0-9]*", node.role)
         )
         if not semantic:
-            output = []
-            for child in node.children:
-                if isinstance(child, StructureNode):
-                    output.extend(self.visit(child))
-            return output
+            return self.visit_siblings(node.children)
         try:
             members = self.objects(node)
             if any(obj.index in self.claimed or obj.index in self.released_flattened_text for obj in members):
@@ -895,6 +1027,7 @@ class _PageAssembler:
             self.diagnostics.extend(self.pending_flattened_diagnostics)
             retained = [obj for obj in members if obj.index not in self.pending_flattened_text]
             if blocks or node.actual_text == "" or all(obj.index in self.pending_actual_members for obj in retained):
+                self.claimed.update(self.pending_punctuation)
                 self.claimed.update(obj.index for obj in retained)
                 self.actual_groups.update(self.pending_actual_groups)
                 if self.collect_layout_diagnostics and not blocks:
@@ -910,6 +1043,7 @@ class _PageAssembler:
             self.pending_flattened_diagnostics.clear()
             self.pending_actual_groups.clear()
             self.pending_actual_members.clear()
+            self.pending_punctuation.clear()
 
 
 def _without_marked_drawings(drawings: list[PDFDrawingLine], removed: list[MarkedObject]) -> list[PDFDrawingLine]:
@@ -1475,9 +1609,7 @@ def prepare_tagged_analysis(document, *, collect_layout_diagnostics: bool = Fals
             diagnostics.append(Diagnostic("pdf_structure_fallback", f"Cannot link page content: {error}", index))
             page = MarkedPage(index, source.page_size(index), (), PDFPageTextGeometry([], {}, {}), available=False)
         assembler = _PageAssembler(page, diagnostics, roles, node_pages, collect_layout_diagnostics=collect_layout_diagnostics)
-        output = []
-        for root in structure.roots:
-            output.extend(assembler.visit(root))
+        output = assembler.visit_siblings(structure.roots)
         pages.append(page)
         blocks.append(output)
         claims.append(assembler.claimed)

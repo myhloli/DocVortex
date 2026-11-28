@@ -62,6 +62,8 @@ def test_negative_scale_report_restores_every_physical_page_and_heading(tmp_path
             assert sum(char.isalnum() for char in text) >= 0.9 * source_count, f"物理页 {index + 1} 正文覆盖不足"
     assert "迅速制定一揽子工作方案" in texts[1]
     assert "第一，在抗击疫情、服务发展中展现" in texts[1]
+    assert texts[17].count("一是确保大电网安全") == 1
+    assert all(block["type"] != "equation" for block in result.model_json.pages[17])
     assert "境外单位疫情防控工作" in texts[30]
     result.export(tmp_path / "report.html", output_format="html")
     assert "第一，在抗击疫情" in (tmp_path / "report.html").read_text(encoding="utf-8")

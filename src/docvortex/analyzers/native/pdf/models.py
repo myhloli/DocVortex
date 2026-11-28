@@ -429,6 +429,8 @@ class _PreparedPage:
     formula_ink_bboxes: list[BBox] = field(default_factory=list)
     # 仅有异常宽松定界符的页面保留行墨迹，用于公式输出框的邻行核验。
     formula_crop_ink: dict[int, tuple[str, BBox, bool]] | None = None
+    # 仅分段函数页缓存条件词、定界符和分支的源索引。
+    piecewise_conditions: dict[int, tuple[int, int, str]] | None = None
     # 稀疏表格页保留无字符载荷的原生行样式，防止表体认领后只用大题名反向统计正文。
     table_body_profile_lines: list[_LineItem] = field(default_factory=list)
     local_axis_table_cache: dict[tuple[int, int, int], tuple[list[_LocalAxisLine], list[_LocalAxisLine]]] = field(

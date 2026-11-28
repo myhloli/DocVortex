@@ -228,6 +228,71 @@ def _filter_native_direction_pdf_lines(pdf_lines: Sequence[dict[str, Any]], page
     return output
 
 
+def _deduplicate_overprinted_neighbors(chars, lines):
+    """负字号粗体的细字可能漏过去重；以紧随它的已去重字的各层原始索引验证。"""
+    # 限于同一视觉行中“叠印残笔 + 汉字尾词”的断行；正常的段末标点继续原样物化。
+    repeated = {
+        c["char_idx"]
+        for run, tail in zip(lines, lines[1:])
+        if run.split_from_row
+        and not run.angle
+        and run.visual_row_id == tail.visual_row_id
+        and re.fullmatch(r"([\u3400-\u9fff])(?:\s*\1)+", run.text.strip())
+        and re.fullmatch(r"[\u3400-\u9fff]{1,2}", tail.text.strip())
+        and tail.bbox[0] >= run.bbox[2]
+        for c in run.chars
+        if not c.get("is_generated")
+    }
+    if not repeated:
+        return chars
+    witnesses = [
+        c
+        for c in chars
+        if len(c.get("source_indices", ())) >= 3
+        and (c.get("font") or {}).get("size", 0) < 0
+        and any(i - 1 in repeated for i in c["source_indices"])
+    ]
+    if not witnesses:
+        return chars
+    indexed = {c["char_idx"]: c for c in chars}
+    removed = set()
+    replacements = {}
+    for witness in witnesses:
+        previous = [indexed.get(i - 1) for i in witness["source_indices"]]
+        if any(c is None or c.get("is_generated") for c in previous):
+            continue
+        first = previous[0]
+        if not re.fullmatch(r"[\u3400-\u9fff]", first["char"]) or not first.get("tight_bbox"):
+            continue
+        box = first["tight_bbox"]
+        tolerance = 0.05 * (box[2] - box[0])
+        if all(
+            c["char"] == first["char"]
+            and c.get("font") == first.get("font") == witness.get("font")
+            and c.get("tight_bbox")
+            and max(abs(a - b) for a, b in zip(c["tight_bbox"], box)) <= tolerance
+            for c in previous
+        ):
+            replacements[first["char_idx"]] = dict(
+                first, source_indices=tuple(i for c in previous for i in c.get("source_indices", (c["char_idx"],)))
+            )
+            for duplicate in previous[1:]:
+                removed.add(duplicate["char_idx"])
+                # PDFium 回跳去重印行首时生成的逆向空格随该副本一起消失。
+                space = indexed.get(duplicate["char_idx"] - 1)
+                if (
+                    space
+                    and space.get("is_generated")
+                    and space["char"] == " "
+                    and space.get("origin")
+                    and space["origin"][0] < box[0]
+                ):
+                    removed.add(space["char_idx"])
+    if not removed:
+        return chars
+    return [replacements.get(c["char_idx"], c) for c in chars if c["char_idx"] not in removed]
+
+
 def _build_native_line_items_from_chars(
     chars: list[Char],
     page_size: tuple[float, float],

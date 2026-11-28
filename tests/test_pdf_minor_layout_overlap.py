@@ -17,7 +17,7 @@ def _block(kind, box, content="", *, lines=None):
 @pytest.mark.parametrize(
     ("blocks", "expected"),
     [
-        ([_block("equation", (0.1, 0.7, 0.5, 0.9)), _block("text", (0.32, 0.8, 0.49, 0.82), "otherwise")], 0.82),
+        ([_block("equation", (0.1, 0.7, 0.5, 0.9)), _block("text", (0.32, 0.8, 0.49, 0.82), "otherwise")], 0.92),
         ([_block("image", (0.48, 0.1, 0.91, 0.35)), _block("table", (0.1, 0.1, 0.91, 0.16))], 0.75),
         ([_block("image", (0.64, 0.1, 0.91, 0.35)), _block("table", (0.1, 0.1, 0.91, 0.16))], 0.85),
         ([_block("image", (0.56, 0.1, 0.91, 0.35)), _block("table", (0.1, 0.1, 0.91, 0.16))], 0.75),
@@ -129,3 +129,20 @@ def test_tagged_column_union_requires_ink_in_the_intersection(kind):
     ink = _block(kind, (0.55, 0.11, 0.90, 0.40), "Independent content")
     clear, conflict = score_layout_pages([[paragraph, empty], [paragraph, ink]])
     assert clear == 1 and conflict < 1
+
+
+@pytest.mark.parametrize(
+    ("box", "text", "two_lines", "expected"),
+    [
+        ((0.22, 0.22, 0.32, 0.24), "abcdefghijkl", False, 0.92),
+        ((0.22, 0.22, 0.32, 0.24), "abcdefghijklm", False, 0.82),
+        ((0.22, 0.22, 0.32, 0.24), "small", True, 0.82),
+        ((0.21, 0.21, 0.49, 0.27), "small", False, 0.82),
+        ((0.185, 0.22, 0.285, 0.24), "small", False, 0.85),
+    ],
+)
+def test_single_equation_overlap_requires_all_small_fragment_evidence(box, text, two_lines, expected):
+    """单项降权同时要求短单行、小面积和强覆盖，逐一改变条件须保留原权重。"""
+    eq = _block("equation", (0.20, 0.20, 0.50, 0.50))
+    lines = [box, box] if two_lines else [box]
+    assert score_layout_pages([[eq,_block("text",box,text,lines=lines)]])==(expected,)

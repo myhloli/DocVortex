@@ -723,6 +723,45 @@ def _build_form_image_blocks(
     return blocks, claimed
 
 
+def _detached_fraction_members(lines: list[_LineItem], rules: list[_AxisLine], core: BBox, em: float) -> set[int]:
+    """用图核上方独立的等式、分数横线及其上下两行确定不可认领的同行文字。"""
+    for rule in rules:
+        bar = rule.bbox
+        if not (
+            rule.orientation == "horizontal" and em <= bar[2] - bar[0] <= 4 * em
+            and core[0] <= bar[0] < bar[2] <= core[2] and 2 * em <= core[1] - bar[3] <= 5 * em
+        ):
+            continue
+        band = [(line, line.ink_bbox or line.bbox) for line in lines if not line.angle and line.semantic_type is None]
+        band = [(line, box) for line, box in band if abs(_bbox_center_y(box) - bar[1]) <= 1.8 * em]
+        left = next((
+            box[0] for line, box in band if line.text.rstrip().endswith("=") and 0 <= bar[0] - box[2] <= em
+        ), None)
+        if left is None:
+            continue
+        # 从等号左式向右只收连续的数学碎片；带关系符的条件可以由一个字空隔开。
+        members = []
+        right = left
+        for line, box in sorted(band, key=lambda entry: entry[1][0]):
+            if box[0] < left:
+                continue
+            condition = re.match(r"^(?:for|if|where)\b.*[<>=≤≥]", line.text.strip(), re.I)
+            if box[0] - right > (4 if condition else 2.5) * em or (
+                not condition and re.search(r"[a-zA-Z]{4,}", line.text)
+            ):
+                break
+            members.append((line, box))
+            right = max(right, box[2])
+        stack = [box for _, box in members if bar[0] - 0.2 * em <= box[0] < box[2] <= bar[2] + 0.2 * em]
+        if (
+            any(0 <= bar[1] - box[3] <= em for box in stack)
+            and any(0 <= box[1] - bar[3] <= em for box in stack)
+            and max(box[3] for _, box in members) + em <= core[1]
+        ):
+            return {line.source_index for line, _ in members}
+    return set()
+
+
 def _build_graphic_like_blocks(
     source: _PageSource,
     table_bboxes: list[BBox],
@@ -733,6 +772,7 @@ def _build_graphic_like_blocks(
     all_lines: list[_LineItem] | None = None,
     fully_linked_line_indices: frozenset[int] = frozenset(),
     members_by_block: dict[int, set[int]] | None = None,
+    detached_groups: list[list[_LineItem]] | None = None,
 ) -> tuple[list[dict[str, Any]], set[int]]:
     """在表格认领后把紧凑绘图组件及其短标签聚成内部图形文本块。"""
 
@@ -873,8 +913,16 @@ def _build_graphic_like_blocks(
         median_height,
     )
 
+    detached = {
+        core: _detached_fraction_members(lines, source.drawing_lines, core, median_height)
+        for core in strong_core_bboxes
+        if core not in isolated and any(candidate.core_bbox == core for candidate in candidates)
+    }
+    protected_indices = protected_caption_indices | protected_body_tail_indices
+    for equation_ids in detached.values():
+        protected_indices.update(equation_ids)
     for row_lines in row_groups.values():
-        if any(line.source_index in protected_caption_indices | protected_body_tail_indices for line in row_lines):
+        if any(line.source_index in protected_indices for line in row_lines):
             continue
         row_lane_index = _graphic_lane_index(row_lines[0].bbox, lanes)
         matches: list[tuple[int, float, int]] = []
@@ -929,9 +977,15 @@ def _build_graphic_like_blocks(
         members = [
             lines_by_index[source_index] for source_index in sorted(candidate.line_indices) if source_index in lines_by_index
         ]
-        if len(members) < 2:
+        equation_ids = detached.get(candidate.core_bbox)
+        if equation_ids and detached_groups is not None:
+            detached_groups.append([lines_by_index[index] for index in sorted(equation_ids)])
+        if len(members) < 2 and not equation_ids:
             continue
-        block = _graphic_members_to_block(candidate, members, source.page_size)
+        # 图中文字也可能全由路径画出，已确认的矢量图核本身仍需物化。
+        block = _graphic_members_to_block(candidate, members, source.page_size) if members else {
+            "type": "image", "content": "", "bbox": candidate.core_bbox, "angle": 0,
+        }
         if block is None:
             continue
         block["_native_numeric_grid"] = _graphic_members_are_numeric_grid(members)

@@ -5,18 +5,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ....schema import BBox
-from . import READING_BOUNDARY, TEXT_OWNERSHIP, VISUAL_ROLE_CONFLICT
+from . import TEXT_OWNERSHIP, VISUAL_ROLE_CONFLICT
 from .geometry import _bbox_area
 from .layout_fragment_risk import fragmented_region, shattered_math_risk
 from .layout_grid_risk import unowned_grid_risk
+from .layout_gutter_risk import collapsed_column_risk
 from .layout_image_risk import image_prose_absorption_risk, prose_image_candidate
 from .layout_table_integrity import table_row_integrity_risk
 from .layout_paragraph_risk import paragraph_boundary_risk
 from .layout_grouping_risk import displaced_note_points, grouping_loss_risk
 from .layout_native_conflicts import nested_block_risk, table_container_risk, with_body_note_lines
-from .layout_overlap_risk import overlap_risk
+from .layout_overlap_risk import dense_equation_cluster, overlap_risk
 from .layout_program_risk import program_equation_conflict
-from .layout_risk import column_reentry_risk, extract_scored_layout_risk
+from .layout_risk import extract_scored_layout_risk
 from .layout_spatial_confidence import spatial_fragmentation
 from .layout_vector_risk import vector_conflict, wants_vectors
 
@@ -64,7 +65,7 @@ def assess_layout_pages(
         for item in diagnostics:
             page_index = getattr(item, "page_index", None)
             code = getattr(item, "code", None)
-            if page_index is not None and code in {TEXT_OWNERSHIP, VISUAL_ROLE_CONFLICT, READING_BOUNDARY}:
+            if page_index is not None and code in {TEXT_OWNERSHIP, VISUAL_ROLE_CONFLICT}:
                 diagnostics_by_page.setdefault(page_index, []).append((code, getattr(item, "message", "")))
 
     assessments: list[PageLayoutAssessment] = []
@@ -92,8 +93,6 @@ def assess_layout_pages(
                 _record_domain(domains, "container_integrity", 60, message)
             elif code == VISUAL_ROLE_CONFLICT:
                 _record_domain(domains, "container_integrity", 40, message)
-            elif code == READING_BOUNDARY and "硬段界" not in message and ("左→右→左" in message or "右→左→右" in message):
-                _record_domain(domains, "grouping_and_order", 25 if column_reentry_risk(blocks) else 14, message)
         if major_missing_visuals and (visual_reason := major_missing_visuals.get(index)):
             _record_domain(domains, "container_integrity", 40, visual_reason)
 
@@ -105,7 +104,7 @@ def assess_layout_pages(
         if risk := factors.get("marginal_intrusion"):
             _record_domain(domains, "grouping_and_order", *risk)
         if risk := paragraph_boundary_risk(blocks):
-            _record_domain(domains, "grouping_and_order", 22 if risk[0] >= 60 else 12, risk[1])
+            _record_domain(domains, "grouping_and_order", 22 if risk[0] >= 60 else 8, risk[1])
         if risk := factors.get("formula_ownership"):
             _record_domain(domains, "fragmentation", risk[0], risk[1])
         if risk := factors.get("grid_fragmentation"):
@@ -175,8 +174,12 @@ def assess_layout_pages(
             if domains["container_integrity"][0] < 35 and any(map(prose_image_candidate, blocks)):
                 if image := image_prose_absorption_risk(blocks, read_size(), read_lines):
                     _record_domain(domains, "container_integrity", *image)
+            if gutter := collapsed_column_risk(blocks, read_size, read_lines):
+                _record_domain(domains, "grouping_and_order", *gutter)
             collision_blocks = with_body_note_lines(blocks, read_size, read_lines)
 
+        if cluster := dense_equation_cluster(blocks):
+            _record_domain(domains, "spatial_collision", *cluster)
         if nested := nested_block_risk(collision_blocks):
             _record_domain(domains, "spatial_collision", nested[0], nested[1])
         if overlap := overlap_risk(collision_blocks):

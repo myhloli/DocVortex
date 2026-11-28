@@ -179,14 +179,11 @@ def test_predict_uses_same_output_format_and_local_page_positions(pdf_structure)
         assert "_layout_glyph" not in repr(inspected)
         wanted = [(READING_BOUNDARY, 1)] if pdf_structure == "auto" else []
         assert [(item.code, item.page_index) for item in model.diagnostics if item.code == READING_BOUNDARY] == wanted
-        assert model.layout_page_confidences == ((1.0, 0.86) if wanted else (1.0, 1.0))
+        assert model.layout_page_confidences == (1.0, 1.0)
         assert len(model.layout_page_assessments) == len(inspected)
         first, second = model.layout_page_assessments
         assert first.primary_domain is None and first.reasons == ()
-        if wanted:
-            assert second.primary_domain == "grouping_and_order" and second.domain_points["grouping_and_order"] == 14
-        else:
-            assert second.primary_domain is None and second.reasons == ()
+        assert second.primary_domain is None and second.reasons == ()
         with patch.object(document, "get_page_vector_geometry", side_effect=AssertionError("无路径页不应重读矢量几何")):
             rechecked = model.predict(document, pdf_structure=pdf_structure, collect_layout_diagnostics=True)
         assert rechecked == inspected

@@ -72,7 +72,9 @@ from .formulas import (
     classify_repeated_vector_decorations,
     _attach_unmapped_formula_ink,
     _build_formula_like_blocks,
+    _formula_members_to_block,
     _capture_formula_crop_ink,
+    _piecewise_condition_members,
     _native_math_word_fragments,
     _build_vector_formula_blocks,
     _unmapped_formula_ink_bboxes,
@@ -137,6 +139,7 @@ from .models import (
 )
 from .native_text import (
     _build_native_line_items_from_chars,
+    _deduplicate_overprinted_neighbors,
     _build_native_line_items_from_records,
     _coerce_pdf_drawing_lines,
     _extract_decorative_text_rules,
@@ -426,6 +429,10 @@ def _collect_document_sources(pdf_doc: NativePdfSource, *, collect_layout_finger
                 page_size,
                 page_rotation=snapshot.rotation,
             )
+        clean_chars = _deduplicate_overprinted_neighbors(chars, lines)
+        if clean_chars is not chars:
+            chars = clean_chars
+            lines = _build_native_line_items_from_chars(chars, page_size, page_rotation=snapshot.rotation)
         lines = _split_background_code_markers(lines, snapshot.path_infos, page_size)
         from .local_text import group_hanging_letter_paragraphs, restore_drop_cap_paragraphs
 
@@ -904,6 +911,24 @@ def _build_caption_supported_graphics(source: _PageSource) -> tuple[list[dict[st
     )
 
 
+def _build_detached_equations(groups: list[list[_LineItem]], source: _PageSource):
+    """将图核外已核实的分式行交给公式组装器，成功物化后再认领其字形。"""
+    blocks, claimed = [], set()
+    for group in groups:
+        indices = {line.source_index for line in group}
+        if indices & claimed:
+            continue
+        block = _formula_members_to_block(
+            [(line, line.ink_bbox or line.bbox) for line in group], source.page_size, 0,
+            anchor_source_index=group[0].source_index,
+        )
+        if block is not None:
+            retain_line_members(block, group, enabled=source.collect_layout_diagnostics)
+            blocks.append(block)
+            claimed.update(indices)
+    return blocks, claimed
+
+
 def _mark_native_caption_starts(lines: list[_LineItem]) -> None:
     """保存图题首行身份以阻止向左吞并邻栏正文，完整图题仍由后续绑定流程分类。"""
     for line in lines:
@@ -1108,6 +1133,7 @@ def _prepare_page_source(
         for link in link_lines or ()
         if len(link.link_ranges) == 1 and link.link_ranges[0].start == 0 and link.link_ranges[0].end == len(link.text)
     )
+    detached_groups = []
     graphic_members: dict[int, set[int]] = {}
     graphic_blocks, claimed_graphic_line_indices = _build_graphic_like_blocks(
         analysis_source,
@@ -1118,7 +1144,10 @@ def _prepare_page_source(
         all_lines=source.lines,
         fully_linked_line_indices=fully_linked_line_indices,
         members_by_block=graphic_members,
+        detached_groups=detached_groups,
     )
+    detached_equations, equation_claims = _build_detached_equations(detached_groups, analysis_source)
+    claimed_line_indices.update(equation_claims)
     fixed_raster_containers = table_blocks + rule_code_blocks + code_blocks + caption_graphics
     raster_source = analysis_source
     confirmed_raster_bboxes = []
@@ -1282,7 +1311,6 @@ def _prepare_page_source(
     image_containers = caption_graphics + form_image_blocks + graphic_blocks + raster_image_blocks
     reclaimed = set()
     reclaimed_by_owner: dict[int, list[_LineItem]] = {}
-    original_image_content = {id(block): block["content"] for block in image_containers}
     for line in remaining_lines:
         if line.semantic_type is not None or _is_strong_caption_text(line.text):
             continue
@@ -1311,7 +1339,7 @@ def _prepare_page_source(
         if members:
             # 整批补认领的图内标签须按原生位置投影，不能沿 PDF 对象序逐条追加。
             projected = _image_members_to_content(members, source.page_size, spatial=True)
-            owner["content"] = "\n".join(filter(None, [original_image_content[id(owner)], projected]))
+            owner["content"] = "\n".join(filter(None, [owner["content"], projected]))
             retain_line_members(owner, members, enabled=source.collect_layout_diagnostics)
     remaining_lines = [line for line in remaining_lines if line.source_index not in reclaimed]
     from .formulas import restore_leading_inline_fractions
@@ -1382,7 +1410,9 @@ def _prepare_page_source(
         drawing_lines=source.drawing_lines,
         _owned_inputs=_owned_script_inputs,
     )
-    formula_crop_ink = _capture_formula_crop_ink(remaining_lines + formula_candidate_lines)
+    formula_lines = remaining_lines + formula_candidate_lines
+    piecewise_conditions = _piecewise_condition_members(formula_lines)
+    formula_crop_ink = _capture_formula_crop_ink(formula_lines)
     _compact_prepared_lines(remaining_lines, source.page_size, collect_layout_diagnostics=layout_page is not None)
     _compact_prepared_lines(formula_candidate_lines, source.page_size, collect_layout_diagnostics=layout_page is not None)
     prepared = _PreparedPage(
@@ -1399,6 +1429,7 @@ def _prepare_page_source(
             + graphic_blocks
             + raster_image_blocks
             + vector_formula_blocks
+            + detached_equations
             + caption_graphics
             + early_index_blocks
         ),
@@ -1408,6 +1439,7 @@ def _prepare_page_source(
         formula_candidate_lines=formula_candidate_lines,
         formula_ink_bboxes=_unmapped_formula_ink_bboxes(source.chars),
         formula_crop_ink=formula_crop_ink,
+        piecewise_conditions=piecewise_conditions,
         table_body_profile_lines=(
             [
                 replace(line, chars=[], inline_math_regions=[])
@@ -1516,6 +1548,7 @@ def _rebuild_canonical_formula_blocks(
         prepared.page_size,
         drawing_lines=prepared.drawing_lines,
         crop_ink=prepared.formula_crop_ink,
+        piecewise_conditions=prepared.piecewise_conditions,
     )
     return blocks
 
@@ -1619,6 +1652,7 @@ def _finalize_prepared_page(
         prepared.page_size,
         drawing_lines=prepared.drawing_lines,
         crop_ink=prepared.formula_crop_ink,
+        piecewise_conditions=prepared.piecewise_conditions,
     )
     if prepared.canonical_formula_geometry and prepared.canonical_formula_source_lines:
         canonical_formula_blocks = _rebuild_canonical_formula_blocks(

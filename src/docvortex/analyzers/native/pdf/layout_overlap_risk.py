@@ -1,6 +1,6 @@
 """按角色冲突严重度与频次度量独立顶层框之间的空间争用。"""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import re
 
 from .geometry import _bbox_area, _bbox_axis_overlap_ratio, _bbox_overlap_in_first, _bbox_overlap_in_smaller, _coerce_bbox
@@ -115,6 +115,7 @@ def overlap_risk(blocks) -> tuple[int, str] | None:
         regions.append((role, box, block))
     regions.sort(key=lambda r: r[1][1])
     by_kind: dict[str, list[float]] = defaultdict(list)
+    small_equation_text = False
     for i, first in enumerate(regions):
         left, _, right, bottom = first[1]
         for j in range(i + 1, len(regions)):
@@ -127,12 +128,22 @@ def overlap_risk(blocks) -> tuple[int, str] | None:
             if evidence := _overlap_strength(first, second):
                 kind, strength = evidence
                 by_kind[kind].append(strength)
+                if kind == "equation_text" and strength >= 0.90 and len(by_kind[kind]) == 1:
+                    child, parent = (first, second) if first[0] == "text" else (second, first)
+                    small_equation_text = (
+                        len(child[2].get("lines") or ()) == 1
+                        and len(_block_text(child[2]).strip()) <= 12
+                        and _bbox_area(child[1]) <= 0.10 * _bbox_area(parent[1])
+                    )
     if not by_kind:
         return None
     scored: list[tuple[int, str, int, float]] = []
     survived = 1.0
     for kind, strengths in by_kind.items():
-        pts = _kind_overlap_points(kind, strengths)
+        if small_equation_text and len(by_kind) == 1 and len(strengths) == 1:
+            pts = round(8 * strengths[0])
+        else:
+            pts = _kind_overlap_points(kind, strengths)
         if pts <= 0:
             continue
         scored.append((pts, kind, len(strengths), max(strengths)))
@@ -149,3 +160,43 @@ def minor_overlap_points(blocks) -> int:
     """兼容旧调用方，返回整页顶层块角色重叠扣分。"""
     risk = overlap_risk(blocks)
     return risk[0] if risk is not None else 0
+
+
+def _has_disjoint_edges(edges, local):
+    """一条边两端的关联边未覆盖全部局部边时，必有另一条边与它互不相交。"""
+    edges = [(a, b) for a, b in edges if a in local and b in local]
+    degrees = Counter(vertex for edge in edges for vertex in edge)
+    return any(degrees[a] + degrees[b] - 1 < len(edges) for a, b in edges)
+
+
+def dense_equation_cluster(blocks):
+    """同一局部栏带须同时存在两对互不共享成员的公式碰撞和两对公式正文碰撞。"""
+    equations = [i for i, block in enumerate(blocks) if block.get("type") == "equation" and not block.get("angle")]
+    if len(equations) < 6:
+        return None
+    upright = {
+        i: block["bbox"]
+        for i, block in enumerate(blocks)
+        if block.get("type") in {"text", "equation"} and not block.get("angle")
+    }
+    eq = set(equations)
+    ee, et = [], []
+    for a in equations:
+        for b, box in upright.items():
+            if b in eq and b <= a:
+                continue
+            if _bbox_overlap_in_smaller(upright[a], box) >= 0.05:
+                (ee if b in eq else et).append((a, b))
+    if min(len(ee), len(et)) < 2:
+        return None
+    for anchor in equations:
+        top = upright[anchor][1]
+        window = {i for i, box in upright.items() if top <= box[1] and box[3] <= top + 0.26}
+        for seed in eq & window:
+            left, _, right, _ = upright[seed]
+            local = {i for i in window if max(left - upright[i][2], upright[i][0] - right) <= 0.03}
+            if len(local & eq) < 6:
+                continue
+            if _has_disjoint_edges(ee, local) and _has_disjoint_edges(et, local):
+                return 30, f"局部公式密集区存在多对独立公式及正文碰撞，区域起点 {top:.3f}"
+    return None

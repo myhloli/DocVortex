@@ -24,12 +24,12 @@ def test_nested_local_count_has_severity_boundary(count, points):
 
 
 def test_nested_block_weights_equations_and_large_insets_higher():
-    """公式子块和占父框面积达到 10% 的大子块按 15 分计权，小正文子块按 8 分计权。"""
+    """孤立小公式降为九分，较大子块与多个独立冲突保留原权重。"""
     parent = _paragraph_with_insets(0)[0]
     eq_child = {"type": "equation", "bbox": (0.2, 0.2, 0.29, 0.23)}
     small_child = {"type": "paragraph_title", "bbox": (0.4, 0.2, 0.49, 0.23)}
     large_child = {"type": "text", "bbox": (0.2, 0.2, 0.6, 0.35)}
-    assert nested_block_risk([parent, eq_child])[0] == 15
+    assert nested_block_risk([parent, eq_child])[0] == 9
     assert nested_block_risk([parent, eq_child, small_child])[0] == 23
     assert nested_block_risk([parent, large_child])[0] == 15
     assert nested_block_risk([parent, eq_child, large_child])[0] == 30
@@ -146,7 +146,7 @@ def test_wide_column_continuation_is_not_outside_prose():
     ("text", "(", (0.88, 0.200, 0.89, 0.215), 8),
     ("text", "{", (0.88, 0.200, 0.89, 0.215), 8),
     ("equation", "", (0.12, 0.20, 0.85, 0.205), None),
-    ("equation", "", (0.12, 0.20, 0.22, 0.215), 15),
+    ("equation", "", (0.12, 0.20, 0.22, 0.215), 9),
 ])
 def test_tiny_nested_evidence_preserves_structural_symbols(kind, text, box, expected):
     """仅孤立标点、边缘徽记及微薄公式框可豁免；界符与行中正文仍计入。"""
@@ -172,3 +172,10 @@ def test_single_letter_in_fragmented_formula_line_remains_nested():
     parent["lines"].extend([{"bbox": (0.10, 0.201, 0.21, 0.235)}, {"bbox": (0.22, 0.202, 0.50, 0.239)}])
     oxygen = {"type": "paragraph_title", "content": "O", "bbox": (0.101, 0.205, 0.119, 0.22)}
     assert nested_block_risk([parent, oxygen])[0] == 8
+
+
+def test_single_nested_equation_keeps_weight_for_tall_narrow_fragment():
+    """同面积的小式若纵向跨过四个百分点，仍按原公式权重计分。"""
+    parent = _paragraph_with_insets(0)[0]
+    child = {"type": "equation", "bbox": (0.20, 0.20, 0.23, 0.25)}
+    assert nested_block_risk([parent,child])[0] == 15

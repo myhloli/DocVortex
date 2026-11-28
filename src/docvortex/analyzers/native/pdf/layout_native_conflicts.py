@@ -125,6 +125,10 @@ def nested_block_risk(blocks):
             60,
             sum(15 if other.get("type") == "equation" or _bbox_area(other["bbox"]) >= 0.10 * area else 8 for other in children),
         )
+        if len(children) == 1 and points == 15:
+            box = children[0]["bbox"]
+            if _bbox_area(box) <= 0.12 * area and box[3] - box[1] <= 0.04:
+                points = 9
         if points and (best is None or points > best[0]):
             best = points, f"同一多行正文框异常包含 {len(children)} 个独立块，区域 {tuple(outer)}"
     return best

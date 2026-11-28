@@ -22,7 +22,7 @@ def test_repeated_displaced_breaks_identify_undersegmentation():
         rows = [line["bbox"] for line in block["lines"]]
         block["bbox"] = (min(b[0] for b in rows), rows[0][1], max(b[2] for b in rows), rows[-1][3])
     single, repeated = assess_layout_pages([blocks[:2], blocks])
-    assert (single.confidence, repeated.confidence) == (0.88, 0.78)
+    assert (single.confidence, repeated.confidence) == (0.92, 0.78)
     assert paragraph_boundary_risk(blocks[:2])[0] == 30
     assert paragraph_boundary_risk(blocks)[0] == 60
 

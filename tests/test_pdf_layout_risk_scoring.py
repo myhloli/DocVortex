@@ -73,7 +73,7 @@ def test_overlapping_independent_equations_trigger_fragmentation_fallback():
 
 
 def test_high_precision_diagnostics_and_column_switches():
-    """TEXT_OWNERSHIP、VISUAL_ROLE_CONFLICT 与大面积主体缺图接入容器完整性，双栏折返按是否有几何复核分级。"""
+    """TEXT_OWNERSHIP、VISUAL_ROLE_CONFLICT 与大面积主体缺图接入容器完整性，纯双栏折返不影响路由。"""
     from docvortex.analyzers.native.pdf import MISSING_VISUAL, READING_BOUNDARY, TEXT_OWNERSHIP, VISUAL_ROLE_CONFLICT
     from docvortex.analyzers.native.pdf.layout_diagnostics import LayoutDiagnosticPage
     from docvortex.result import Diagnostic
@@ -99,14 +99,14 @@ def test_high_precision_diagnostics_and_column_switches():
         diagnostics=diagnostics,
         major_missing_visuals={3: "大面积位图缺失（占整页 45.0%，图面覆盖 10.0%）"},
     )
-    assert [item.confidence for item in assessments] == [0.40, 0.60, 0.86, 0.60, 1.0, 0.75]
+    assert [item.confidence for item in assessments] == [0.40, 0.60, 1.0, 0.60, 1.0, 1.0]
     assert [item.primary_domain for item in assessments] == [
         "container_integrity",
         "container_integrity",
-        "grouping_and_order",
+        None,
         "container_integrity",
         None,
-        "grouping_and_order",
+        None,
     ]
 
     # 验证 major_missing_visual 的面积门控、整页底图排除以及矢量图组允许原生表格承接。
