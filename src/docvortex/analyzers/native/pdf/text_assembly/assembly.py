@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Sequence
 
 from .....foundation._text import is_hyphen_at_line_end
 from .....schema import BBox
-from ..geometry import _bbox_axis_overlap_ratio, _bbox_union_many, _rotate_bbox_to_upright, _transform_axis_lines
+from ..geometry import _bbox_axis_overlap_ratio, _bbox_overlap_in_first, _bbox_union, _bbox_union_many, _rotate_bbox_to_upright, _transform_axis_lines
 from ..line_layout import (
     _title_fonts_compatible,
     _estimate_lane_gap,
@@ -78,6 +78,7 @@ def _build_text_blocks(
     page_size: tuple[float, float],
     drawing_lines: list[_AxisLine] | None = None,
     *,
+    equation_bboxes: Sequence[BBox] = (),
     page_footnote_groups: Sequence[set[int]] | None = None,
     page_index: int | None = None,
     visual_bboxes: Sequence[BBox] | None = None,
@@ -211,6 +212,12 @@ def _build_text_blocks(
                 table_bboxes,
                 local_axis_lines,
             )
+            # 几何悬挂组可能把下一编号条目的缩进首行当作上一条的末行。
+            for line, _ in lane.lines:
+                if line.source_index in structured_break_sources and re.match(
+                    r"^\s*[（(]\d+[）)]\s*[\u3400-\u9fff]", line.text
+                ):
+                    hanging_indent_groups.pop(line.source_index, None)
             component: list[tuple[_LineItem, BBox]] = [lane.lines[0]]
             components: list[list[tuple[_LineItem, BBox]]] = []
             for previous, current in zip(lane.lines, lane.lines[1:]):
@@ -278,6 +285,16 @@ def _build_text_blocks(
                             table_bboxes,
                             local_axis_lines,
                         )
+                if should_connect and current[0].paragraph_formula_context and equation_bboxes and not angle:
+                    # 短引词与公式同行时，不能让上一满行的宽度把独立公式包进正文框。
+                    if any(
+                        current[1][2] <= eq[0] and _bbox_axis_overlap_ratio(current[1], eq, axis="y") >= 0.7
+                        and _bbox_overlap_in_first(eq, _bbox_union(previous[1], current[1])) >= 0.5
+                        for eq in equation_bboxes
+                    ):
+                        should_connect = False
+                        protected_break_sources.add(current[0].source_index)
+                        structured_break_sources.add(current[0].source_index)
                 if should_connect:
                     component.append(current)
                 else:
@@ -371,6 +388,7 @@ def _build_text_blocks(
     return grouped_blocks + _merge_paragraph_formula_context_blocks(
         blocks,
         page_size,
+        equation_bboxes,
     )
 
 

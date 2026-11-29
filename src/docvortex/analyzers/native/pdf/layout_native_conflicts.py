@@ -9,12 +9,14 @@ from .layout_risk import _block_text, body_collision_kind
 from .geometry import _bbox_area, _bbox_overlap_in_first, _bbox_union, _bbox_union_many, _rotate_bbox_to_upright
 
 
-def _inside_text_corridor(child, line_boxes):
+def _inside_text_corridor(child, line_boxes, *, partial=False):
     """只把落入实际父行或稳定文字栏的子框计为侵入，排除父外框空白区的边注。"""
     if any(_bbox_overlap_in_first(child, line) >= 0.5 for line in line_boxes):
         return True
-    left = sorted(box[0] for box in line_boxes)[int(0.1 * (len(line_boxes) - 1))]
-    right = sorted(box[2] for box in line_boxes)[len(line_boxes) - 1 - int(0.1 * (len(line_boxes) - 1))]
+    # 部分侵入时，一处外伸的公式编号或行尾不足以将空白扩成正文走廊。
+    trim = max(int(partial), int(0.1 * (len(line_boxes) - 1)))
+    left = sorted(box[0] for box in line_boxes)[trim]
+    right = sorted(box[2] for box in line_boxes)[-1 - trim]
     return left <= (child[0] + child[2]) / 2 <= right
 
 
@@ -96,8 +98,10 @@ def with_body_note_lines(blocks, read_size, read_lines):
 
 
 def nested_block_risk(blocks):
-    """同一个多行正文框内的独立小块按类型与面积占比累计扣分，对齐 0.80 默认回落门槛。"""
-    best = None
+    """按独立父子对累计正文走廊侵入，结合子块类型、相对面积和父段行数计分。"""
+    total = 0
+    regions = []
+    sliver_risk = None
     for parent in blocks:
         if body_collision_kind(parent) not in {"text", "list"} or len(parent.get("lines") or ()) < 3:
             continue
@@ -107,7 +111,8 @@ def nested_block_risk(blocks):
         line_boxes = [
             _rotate_bbox_to_upright(tuple(line["bbox"]), (1.0, 1.0), angle) for line in parent["lines"] if line.get("bbox")
         ]
-        if _physical_row_count(line_boxes) < 3:
+        rows = _physical_row_count(line_boxes)
+        if rows < 3:
             continue
         children = [
             other
@@ -115,23 +120,49 @@ def nested_block_risk(blocks):
             if other is not parent
             and body_collision_kind(other) in {"text", "list", "paragraph_title", "equation"}
             and 0 < _bbox_area(other["bbox"]) <= 0.4 * area
-            and _bbox_overlap_in_first(other["bbox"], outer) >= 0.8
-            and _inside_text_corridor(_rotate_bbox_to_upright(tuple(other["bbox"]), (1.0, 1.0), angle), line_boxes)
+            and (coverage := _bbox_overlap_in_first(other["bbox"], outer))
+            >= (0.55 if other["type"] in {"equation", "paragraph_title"} else 0.80)
+            and _inside_text_corridor(
+                _rotate_bbox_to_upright(tuple(other["bbox"]), (1.0, 1.0), angle), line_boxes, partial=coverage < 0.80
+            )
             and not _nested_noise(other, parent, line_boxes, area, blocks, angle)
         ]
         if not children:
             continue
-        points = min(
-            60,
-            sum(15 if other.get("type") == "equation" or _bbox_area(other["bbox"]) >= 0.10 * area else 8 for other in children),
-        )
+        points = 0
+        only_slivers = True
+        for other in children:
+            relative_area = _bbox_area(other["bbox"]) / area
+            if other["type"] == "equation" or relative_area >= 0.10:
+                points += 15
+                only_slivers = False
+            elif relative_area < 0.025 and 0 < len(_block_text(other).strip()) <= 6:
+                small_box = _rotate_bbox_to_upright(tuple(other["bbox"]), (1.0, 1.0), angle)
+                # 实际压在父行上的小字仍是完整碰撞；主要落在行间的零碎标记减半。
+                points += 8 if any(_bbox_overlap_in_first(small_box, line) >= 0.5 for line in line_boxes) else 4
+            else:
+                points += 8
+                only_slivers = False
         if len(children) == 1 and points == 15:
-            box = children[0]["bbox"]
-            if _bbox_area(box) <= 0.12 * area and box[3] - box[1] <= 0.04:
+            child = children[0]
+            box = _rotate_bbox_to_upright(tuple(child["bbox"]), (1.0, 1.0), angle)
+            display = child["type"] == "equation" and box[2] - box[0] >= 0.25 and (rows >= 7 or area >= 0.20)
+            if not display and _bbox_area(box) <= 0.12 * area and box[3] - box[1] <= 0.04:
                 points = 9
-        if points and (best is None or points > best[0]):
-            best = points, f"同一多行正文框异常包含 {len(children)} 个独立块，区域 {tuple(outer)}"
-    return best
+        region = f"{len(children)} 个独立块，区域 {tuple(outer)}"
+        # 多段各自含少量上下标时，保留最重一段；仅有实质侵入的父段才跨段累计。
+        if only_slivers:
+            if sliver_risk is None or points > sliver_risk[0]:
+                sliver_risk = points, region
+        else:
+            total += points
+            regions.append(region)
+    if sliver_risk and sliver_risk[0] > total:
+        total, region = sliver_risk
+        regions = [region]
+    if total:
+        return min(60, total), "多行正文框异常包含 " + "；".join(regions)
+    return None
 
 
 def _source_rows(lines, bounds, row_text=None, *, baseline=False, segment_text=None):

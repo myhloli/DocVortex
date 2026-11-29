@@ -71,7 +71,11 @@ from .formulas import (
     _formula_fresh_page_scope,
     classify_repeated_vector_decorations,
     _attach_unmapped_formula_ink,
+    _restore_split_calculation_rows,
+    _restore_inline_fraction_sentences,
     _build_formula_like_blocks,
+    reconcile_display_peers,
+    _absorb_nested_equations,
     _formula_members_to_block,
     _capture_formula_crop_ink,
     _piecewise_condition_members,
@@ -82,6 +86,7 @@ from .formulas import (
 from .geometry import (
     _bbox_area,
     _bbox_axis_overlap_ratio,
+    _bbox_center_x,
     _bbox_center_y,
     _bbox_overlap_in_smaller,
     _bbox_overlap_in_first,
@@ -302,10 +307,18 @@ def _detect_repeated_header_separator_bboxes(
                 drawing_line.orientation != "horizontal"
                 or center_y > 0.15 * page_height
                 or bbox[2] - bbox[0] < 0.6 * page_width
-                or sum(line.angle == 0 and line.bbox[3] <= center_y for line in source.lines) < 2
                 or bbox in connected_table_rules
             ):
                 continue
+            above = [line.bbox for line in source.lines if not line.angle and line.bbox[3] <= center_y]
+            if not above:
+                continue
+            if len(above) == 1:
+                # 靠页边的窄栏目签不能单独证明横线是刊头；它也会重复出现在表格或图栏上方。
+                head = above[0]
+                span = bbox[2] - bbox[0]
+                if head[2] - head[0] < 0.15 * span and abs(_bbox_center_x(head) - _bbox_center_x(bbox)) > 0.35 * span:
+                    continue
             signature = (
                 round(bbox[0] / page_width, 2),
                 round(bbox[2] / page_width, 2),
@@ -877,6 +890,7 @@ def _analyze_native_document(
         _finalize_prepared_page(
             prepared,
             page_index,
+            **({"paint_reader": pdf_doc._get_page_text_paint} if hasattr(pdf_doc, "_get_page_text_paint") else {}),
             canonical_body_profile=profiles.canonical_body,
             document_body_profile=profiles.body,
             document_title_profile=profiles.title,
@@ -1363,8 +1377,14 @@ def _prepare_page_source(
             owner["content"] = "\n".join(filter(None, [owner["content"], projected]))
             retain_line_members(owner, members, enabled=source.collect_layout_diagnostics)
     remaining_lines = [line for line in remaining_lines if line.source_index not in reclaimed]
-    from .formulas import restore_leading_inline_fractions
+    from .formulas import recover_aligned_derivation_rows, restore_equation_number_spacing, restore_leading_inline_fractions
 
+    restore_equation_number_spacing(remaining_lines)
+
+    derivation_blocks, remaining_lines = recover_aligned_derivation_rows(
+        remaining_lines, source.drawing_lines, table_bboxes + [block["bbox"] for block in image_containers],
+        source.page_size, diagnostics=layout_page is not None,
+    )
     terminal_rows = terminal_triangle_rows(
         remaining_lines, table_bboxes + [block["bbox"] for block in image_containers], source.page_size, source.drawing_lines
     )
@@ -1464,6 +1484,7 @@ def _prepare_page_source(
             + graphic_blocks
             + raster_image_blocks
             + vector_formula_blocks
+            + derivation_blocks
             + detached_equations
             + caption_graphics
             + early_index_blocks
@@ -1521,7 +1542,7 @@ def _restore_closed_seam_paragraphs(blocks, seams, build_text):
                 break
 
 
-_NUMBERED_RUN_IN = re.compile(r"^(?:Theorem|Example|Lemma|Definition|Remark)\s+\d+(?:\.\d+)*\.\s+(?=\S)", re.I)
+_NUMBERED_RUN_IN = re.compile(r"^(?:Theorem|Example|Lemma|Definition|Remark)\s+(?:[A-Z]\.)?\d+(?:\.\d+)*\.\s+(?=\S)", re.I)
 
 
 def _compact_prepared_lines(
@@ -1545,6 +1566,14 @@ def _compact_prepared_lines(
             )
         if line.median_glyph_width is None:
             line.median_glyph_width = _median_native_glyph_width(line, page_size)
+        line.starts_lowercase = line.text.lstrip()[:1].islower()
+        visible = [
+            c["char_idx"]
+            for c in line.chars
+            if c.get("char_idx") is not None and c.get("char", "").strip() and not c.get("is_generated")
+        ]
+        if visible:
+            line.paint_samples = tuple(visible[i] for i in (0, len(visible) // 2, len(visible) - 1))
         # 释放字符前冻结脚注首标的几何证据，供后续分项使用。
         line.footnote_marker_start = line.footnote_marker_start or _has_leading_footnote_superscript(line)
         line.native_math_words = _native_math_word_fragments(line)
@@ -1625,6 +1654,7 @@ def _rebuild_canonical_formula_blocks(
         crop_ink=prepared.formula_crop_ink,
         piecewise_conditions=prepared.piecewise_conditions,
         terminal_rows=prepared.terminal_rows,
+        visual_bboxes=[b["bbox"] for b in prepared.fixed_blocks if b["type"] == "image"],
     )
     return blocks
 
@@ -1759,6 +1789,7 @@ def _finalize_prepared_page(
     prepared: _PreparedPage,
     page_index: int,
     *,
+    paint_reader=None,
     canonical_body_profile: _DocumentBodyProfile | None = None,
     document_body_profile: _DocumentBodyProfile | None = None,
     document_title_profile: _DocumentTitleProfile | None = None,
@@ -1808,6 +1839,7 @@ def _finalize_prepared_page(
         crop_ink=prepared.formula_crop_ink,
         piecewise_conditions=prepared.piecewise_conditions,
         terminal_rows=prepared.terminal_rows,
+        visual_bboxes=[b["bbox"] for b in prepared.fixed_blocks if b["type"] == "image"],
     )
     if prepared.canonical_formula_geometry and prepared.canonical_formula_source_lines:
         canonical_formula_blocks = _rebuild_canonical_formula_blocks(
@@ -1850,6 +1882,10 @@ def _finalize_prepared_page(
     if page_index == 0:
         group_front_matter_lines(remaining_lines, prepared.page_size)
     caption_container_bboxes = [block["bbox"] for block in prepared.fixed_blocks if block.get("type") in {"image", "code"}]
+    remaining_lines = _restore_inline_fraction_sentences(remaining_lines, prepared.drawing_lines, prepared.page_size)
+    remaining_lines = _restore_split_calculation_rows(
+        remaining_lines, prepared.page_size, prepared.formula_ink_bboxes, formula_blocks, title_container_bboxes,
+    )
     _classify_explicit_section_titles(
         remaining_lines,
         prepared.page_size,
@@ -1917,6 +1953,19 @@ def _finalize_prepared_page(
     )
     _classify_short_cjk_section_leads(remaining_lines)
     remaining_lines = _merge_metric_heading_fragments(remaining_lines, prepared.page_size)
+    if paint_reader:
+        # 只为可能被连接的语义行批读颜色，三处可见墨迹一致才使用颜色边界。
+        semantic = [
+            line
+            for line in semantic_lines + remaining_lines
+            if line.semantic_type in {"paragraph_title", "doc_title"} and line.paint_samples
+        ]
+        if len(semantic) > 1:
+            colors = paint_reader(page_index, [i for line in semantic for i in line.paint_samples])
+            for line in semantic:
+                samples = [colors.get(i) for i in line.paint_samples]
+                if samples[0] and samples[0][3] and len(set(samples)) == 1:
+                    line.dominant_rgb = samples[0][:3]
     remaining_lines = _merge_title_resolved_visual_rows(
         remaining_lines,
         prepared.page_size,
@@ -1937,6 +1986,7 @@ def _finalize_prepared_page(
             prepared.table_bboxes,
             prepared.page_size,
             prepared.drawing_lines,
+            equation_bboxes=[b.get("_tight_output_bbox", b["bbox"]) for b in formula_blocks],
             page_footnote_groups=prepared.page_footnote_groups,
             page_index=page_index,
             visual_bboxes=[block["bbox"] for block in prepared.fixed_blocks if block.get("type") == "image"],
@@ -1989,6 +2039,10 @@ def _finalize_prepared_page(
             collect_layout_diagnostics=layout_page is not None,
         )
     recover_image_annotation_bands(absolute_blocks, prepared.page_size, prepared.drawing_lines)
+    reconcile_display_peers(
+        absolute_blocks, formula_blocks, prepared.page_size, prepared.drawing_lines, prepared.formula_ink_bboxes
+    )
+    _absorb_nested_equations(absolute_blocks)
     _apply_post_aggregation_tight_bboxes(
         absolute_blocks,
         prepared.page_size,

@@ -22,7 +22,7 @@ from .layout_spatial_confidence import spatial_fragmentation
 from .layout_vector_risk import vector_conflict, wants_vectors
 
 _DOMAIN_ORDER = ("container_integrity", "fragmentation", "spatial_collision", "grouping_and_order")
-_VECTOR_FRAGMENTATION_KINDS = frozenset({"fragmented_symbol_matrix"})
+_VECTOR_FRAGMENTATION_KINDS = frozenset({"fragmented_symbol_matrix", "unowned_bond_chains"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,7 +141,7 @@ def assess_layout_pages(
             if conflict := vector_conflict(blocks, size, geometry, source_lines=lazy_lines):
                 kind, reason = conflict
                 target = "fragmentation" if kind in _VECTOR_FRAGMENTATION_KINDS else "container_integrity"
-                _record_domain(domains, target, 60, reason)
+                _record_domain(domains, target, 12 if kind == "unowned_bond_chains" else 60, reason)
 
         if (
             source_lines is not None

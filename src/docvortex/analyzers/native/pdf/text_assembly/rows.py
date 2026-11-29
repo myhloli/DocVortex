@@ -758,7 +758,9 @@ def _cjk_prose_break_sources(lane: _TextLane, regular_gap: float, gap_mad: float
             continue
         gap = _effective_body_text_row_gap((previous, before), (current, bounds))
         threshold = max((0.5 if labelled else 0.65) * em, regular_gap + (0.2 if labelled else 0.3) * em + 3 * gap_mad)
-        if threshold <= gap <= 3 * em:
+        # 短冒号标签与上一独立首行同缩进，随后回到栏左缘，也构成真实段首。
+        indented_label = labelled and 0.8 * em <= bounds[0] - lane.left <= 3 * em and before[2] <= lane.right - 0.6 * em
+        if (threshold <= gap or indented_label and -0.2 * em <= gap) and gap <= 3 * em:
             output.add(current.source_index)
     return output
 

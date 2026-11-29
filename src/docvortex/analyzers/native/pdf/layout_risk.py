@@ -411,7 +411,10 @@ def _embedded_formula_risk(blocks: list[_LocatedBlock], equations: list[BBox], e
 
 
 def _overlapping_equation_risk(equations: list[BBox]) -> _Risk | None:
-    """识别两个独立展示公式框按较小框面积计算交叠达到一半以上的严重冲突。"""
+    """按较小框侵入比例计分，孤立的极小公式片段仅产生中等风险。"""
+    best = None
+    pairs = 0
+    tiny_pairs = 0
     equation_tops = [box[1] for box in equations]
     for index, first in enumerate(equations):
         end = bisect_left(equation_tops, first[3], lo=index + 1)
@@ -419,16 +422,35 @@ def _overlapping_equation_risk(equations: list[BBox]) -> _Risk | None:
             second = equations[pos]
             smaller, larger = (first, second) if _bbox_area(first) <= _bbox_area(second) else (second, first)
             overlap = _bbox_overlap_in_first(smaller, larger)
+            if overlap < 0.25:
+                continue
             if overlap >= 0.50:
+                tiny = _bbox_area(smaller) < min(0.0012, 0.08 * _bbox_area(larger))
+                points = 22 if tiny else _STRONG
+                tiny_pairs += tiny
+            else:
+                width = min(first[2], second[2]) - max(first[0], second[0])
+                height = min(first[3], second[3]) - max(first[1], second[1])
+                if (width < 0.01 or height < 0.004) and width * height < 0.0005:
+                    continue
+                points = max(12, round(45 * overlap))
+            pairs += 1
+            if best is None or points > best[0]:
                 bounds = _region(_bbox_union(first, second))
-                return _STRONG, f"两个独立公式框交叠 {overlap:.0%}（按较小框面积），区域 {bounds}"
-    return None
+                best = points, f"两个独立公式框交叠 {overlap:.0%}（按较小框面积），区域 {bounds}"
+            if best[0] == _STRONG:
+                return best
+    if pairs > 1:
+        points = _STRONG if tiny_pairs >= 2 else best[0] + 2 * min(pairs - 1, 2)
+        return points, f"{pairs} 对独立公式框交叠；{best[1]}"
+    return best
 
 
 def _asset_risk(blocks: list[_LocatedBlock]) -> _Risk | None:
     """识别互相重叠的独立公式、图块组成冲突和整页图的重复裁片。"""
     equations = sorted((box for _, kind, box, _ in blocks if kind == "equation"), key=lambda box: box[1])
-    if overlap := _overlapping_equation_risk(equations):
+    overlap = _overlapping_equation_risk(equations)
+    if overlap and overlap[0] == _STRONG:
         return overlap
     equation_tops = [box[1] for box in equations]
 
@@ -441,7 +463,7 @@ def _asset_risk(blocks: list[_LocatedBlock]) -> _Risk | None:
             for inner in images:
                 if inner is not outer and _bbox_area(inner) >= 0.08 and _bbox_overlap_in_first(inner, outer) >= 0.95:
                     return _STRONG, f"无独立正文的近整页图面又导出内部大裁片，内部框 {_region(inner)}"
-    best = _image_composition_risk(images, blocks)
+    best = max(filter(None, (overlap, _image_composition_risk(images, blocks))), key=lambda risk: risk[0], default=None)
     if best and best[0] == _STRONG:
         return best
 
@@ -557,11 +579,14 @@ def _formula_ownership_risk(located: list[_LocatedBlock]) -> _Risk | None:
     equations = sorted((box for _, kind, box, _ in located if kind == "equation"), key=lambda box: box[1])
     if len(equations) < 2:
         return None
-    if overlap := _overlapping_equation_risk(equations):
+    overlap = _overlapping_equation_risk(equations)
+    if overlap and overlap[0] == _STRONG:
         return overlap
     if len(equations) >= 3:
-        return _embedded_formula_risk(located, equations, [box[1] for box in equations])
-    return None
+        embedded = _embedded_formula_risk(located, equations, [box[1] for box in equations])
+        if embedded and (not overlap or embedded[0] > overlap[0]):
+            return embedded
+    return overlap
 
 
 def extract_scored_layout_risk(blocks: list[dict]) -> dict[str, tuple[int, str]]:

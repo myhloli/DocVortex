@@ -41,6 +41,12 @@ def _classify_paragraph_titles_in_lane(
 
     lane_width = max(0.1, lane.right - lane.left)
     rows = lane.lines
+    nominal_sizes = [
+        line.native_typographic_scale
+        for line, box in rows
+        if line.native_typographic_scale and box[2] - box[0] >= 0.8 * lane_width
+    ]
+    body_size = statistics.median(nominal_sizes) if len(nominal_sizes) >= 3 else None
     selected_indices: set[int] = set()
     front_matter_boundary = _infer_front_matter_boundary(
         lane,
@@ -248,6 +254,17 @@ def _classify_paragraph_titles_in_lane(
             continue
         if not weight_emphasized and _is_full_width_sentence_body_run(rows, index, lane_width, profile):
             continue
+        full_width_prose = False
+        if width_ratio >= 0.88 and not (weight_emphasized or style_differs or compact_local_transition):
+            same_body_size = (
+                body_size and line.native_typographic_scale and abs(line.native_typographic_scale / body_size - 1) < 0.03
+            )
+            follows_in_column = index + 1 < len(rows) and (
+                rows[index + 1][0].starts_lowercase and abs(rows[index + 1][1][0] - lane.left) <= 0.75 * profile.body_height
+            )
+            full_width_prose = height_ratio < 1.30 and (
+                same_body_size or line.starts_lowercase or follows_in_column and not line.paragraph_terminal
+            )
         prototype_promotion = (
             title_prototype is not None
             and (width_ratio <= 0.9 or (bbox[2] - bbox[0]) / max(0.1, local_page_width) <= 0.8)
@@ -272,7 +289,7 @@ def _classify_paragraph_titles_in_lane(
                 profile,
             )
         )
-        if prototype_promotion and not prototype_inline_heading:
+        if prototype_promotion and not prototype_inline_heading and not full_width_prose:
             line.semantic_type = "paragraph_title"
             selected_indices.add(index)
             continue
@@ -344,7 +361,7 @@ def _classify_paragraph_titles_in_lane(
                 index,
                 lane_width,
                 profile,
-            ):
+            ) or full_width_prose:
                 continue
             line.semantic_type = "paragraph_title"
             selected_indices.add(index)

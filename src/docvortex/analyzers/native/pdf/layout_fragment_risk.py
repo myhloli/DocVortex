@@ -6,7 +6,7 @@ from bisect import bisect_left, bisect_right
 import re
 from statistics import median
 from typing import NamedTuple
-from unicodedata import category
+from unicodedata import category, normalize
 
 from ....content.spans import inline_span_plain_text
 from .geometry import _bbox_axis_overlap_ratio, _bbox_overlap_in_first, _bbox_union, _coerce_bbox
@@ -211,7 +211,7 @@ def fragmented_region(blocks):
 
 _MATH_SIGN = re.compile(r"[=±×÷∑∫∂√∞∝≈≤≥∈⊂∪∩→←α-ωΑ-Ω∇∆\uf8eb-\uf8fe]|(?<=[A-Za-z0-9])\s*[/^]\s*(?=[A-Za-z0-9.])")
 _DELIMITER = re.compile(r"[\[\]{}()]+")
-_MATH_ATOM = re.compile(r"(?:[A-Za-z]{1,3}|\d+(?:\.\d+)?)(?:[/^=][A-Za-z0-9.]+)?")
+_MATH_ATOM = re.compile(r"(?:(?:[A-Za-zΑ-Ωα-ω]\d+){1,3}|[A-Za-zΑ-Ωα-ω]{1,3}|\d+(?:\.\d+)?)(?:[/^=][A-Za-zΑ-Ωα-ω0-9.]+)?")
 
 
 class _MathShard(NamedTuple):
@@ -303,8 +303,9 @@ def shattered_math_risk(blocks):
         styled = isinstance(spans, list) and any(
             set(s.get("styles") or ()) & {"subscript", "superscript"} for s in spans if isinstance(s, dict)
         )
-        sign = bool(_MATH_SIGN.search(text) or _DELIMITER.fullmatch(text) or styled or _short_math_symbol(text))
-        atom = len(text) <= 12 and bool(_MATH_ATOM.fullmatch("".join(text.split())))
+        normalized = normalize("NFKC", text)
+        sign = bool(_MATH_SIGN.search(normalized) or _DELIMITER.fullmatch(text) or styled or _short_math_symbol(text))
+        atom = len(text) <= 12 and bool(_MATH_ATOM.fullmatch("".join(normalized.split())))
         shards.append(_MathShard(index, box, kind, text, sign, atom))
     if sum(s.sign for s in shards) < 2:
         return None

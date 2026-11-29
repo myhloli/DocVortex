@@ -4,10 +4,16 @@ from __future__ import annotations
 
 import re
 import statistics
-from typing import Any
+from typing import Any, Sequence
 
 from .....schema import BBox
-from ..geometry import _bbox_axis_overlap_ratio, _bbox_center_y, _bbox_union_many, _rotate_bbox_from_upright
+from ..geometry import (
+    _bbox_axis_overlap_ratio,
+    _bbox_center_y,
+    _bbox_overlap_in_first,
+    _bbox_union_many,
+    _rotate_bbox_from_upright,
+)
 from .common import (
     _FIGURE_CAPTION_MARKER_RE,
     _INLINE_MATH_RECOVERY_MARKER,
@@ -346,11 +352,12 @@ def _component_local_union_bbox(
 def _merge_paragraph_formula_context_blocks(
     blocks: list[dict[str, Any]],
     page_size: tuple[float, float],
+    equation_bboxes: Sequence[BBox] = (),
 ) -> list[dict[str, Any]]:
     """把误似行间公式的复杂行内分式与同栏前后正文恢复成一个块。"""
 
     terminal_re = re.compile(
-        r"[.!?。！？][\]\)}）】》”’'\"]*$",
+        r"[.!?:。！？：][\]\)}）】》”’'\"]*$",
     )
     consumed: set[int] = set()
     replacements: dict[int, dict[str, Any]] = {}
@@ -358,6 +365,14 @@ def _merge_paragraph_formula_context_blocks(
         index
         for index, block in enumerate(blocks)
         if block.get("type") == "text" and block.get(_PARAGRAPH_FORMULA_CONTEXT_MARKER) is True
+    ]
+    if not seed_indices:
+        return blocks
+    # 即使中间数学碎片逐个可达，合框也不能越过本栏已确认的编号段首。
+    run_ins = [
+        (block["bbox"], lines[0].bbox)
+        for block in blocks
+        if (lines := block.get("_text_lines")) and lines[0].numbered_run_in_lead and not block.get("angle")
     ]
     for seed_index in seed_indices:
         if seed_index in consumed:
@@ -399,18 +414,23 @@ def _merge_paragraph_formula_context_blocks(
                     )
                     if vertical_gap > 1.5 * pair_height:
                         continue
-                    candidate_below = candidate_bbox[1] >= member_bbox[3]
-                    member_below = member_bbox[1] >= candidate_bbox[3]
-                    if candidate_below and (
-                        candidate.get("_hard_break_before") is True
-                        or terminal_re.search(str(member.get("content") or "").rstrip()) is not None
-                    ):
-                        continue
-                    if member_below and (
-                        member.get("_hard_break_before") is True
-                        or terminal_re.search(str(candidate.get("content") or "").rstrip()) is not None
-                    ):
-                        continue
+                    delta = _bbox_center_y(candidate_bbox) - _bbox_center_y(member_bbox)
+                    if abs(delta) > 0.35 * pair_height:
+                        upper, lower = (member, candidate) if delta > 0 else (candidate, member)
+                        if lower.get("_hard_break_before") or terminal_re.search(str(upper.get("content", "")).rstrip()):
+                            continue
+                    if run_ins and not member.get("angle"):
+                        top = min(candidate_bbox[1], member_bbox[1])
+                        bottom = max(candidate_bbox[1], member_bbox[1])
+                        if any(
+                            top < lead[1] <= bottom and _bbox_axis_overlap_ratio(candidate_bbox, box, axis="x") > 0
+                            and _bbox_axis_overlap_ratio(member_bbox, box, axis="x") > 0 for box, lead in run_ins
+                        ):
+                            continue
+                    if equation_bboxes:
+                        bounds = _bbox_union_many([candidate["bbox"], *(blocks[i]["bbox"] for i in group)])
+                        if any(_bbox_overlap_in_first(eq, bounds) >= 0.99 for eq in equation_bboxes):
+                            continue
                     group.add(candidate_index)
                     changed = True
                     break

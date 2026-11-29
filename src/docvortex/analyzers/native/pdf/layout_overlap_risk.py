@@ -25,6 +25,7 @@ _OVERLAP_WEIGHTS = {
     "equation_text": (18, 8),
     "image_text": (10, 6),
     "title_text": (10, 6),
+    "title_title": (6, 2),
     "text_in_text": (8, 5),
 }
 
@@ -61,6 +62,13 @@ def _overlap_strength(first, second):
                 if coverage < 0.85:
                     return None
             return "text_in_text", coverage
+    elif role == other_role == "title" and coverage >= 0.50:
+        if _block_text(block).strip() and _block_text(other).strip():
+            lines = block.get("_tagged_line_boxes") or _line_boxes(block) or [box]
+            peers = other.get("_tagged_line_boxes") or _line_boxes(other) or [other_box]
+            strength = min(coverage, max(_bbox_overlap_in_smaller(a, b) for a in lines for b in peers))
+            if strength >= 0.50:
+                return "title_title", strength
     elif {role, other_role} == {"image", "table"}:
         # 图表都应有明显部分被侵占且各自延伸到交集外；完整位于表格单元内的图可正常交付。
         if coverage < 0.90 and min(_bbox_overlap_in_first(box, other_box), _bbox_overlap_in_first(other_box, box)) >= 0.10:

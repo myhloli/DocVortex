@@ -111,6 +111,34 @@ def _caption_graphic_display_heading_floor(source: _PageSource, caption_bbox: BB
     return floor
 
 
+def _graphic_math_floor(candidates, lines, width, em, floor):
+    """仅剔除主图上方与分子分母或等式紧邻的独立横线，保留图内标签及刻度。"""
+    core = [b for b in candidates if b[3] - b[1] > 0.25 * em or b[2] - b[0] >= 0.5 * width]
+    if not core:
+        return floor
+    top = min(b[1] for b in core)
+    for stroke in candidates:
+        if stroke[3] > top - 1.5 * em:
+            continue
+        near = [
+            (line, line.ink_bbox or line.bbox)
+            for line in lines
+            if not line.angle
+            and _bbox_axis_overlap_ratio(stroke, line.ink_bbox or line.bbox, axis="x") > 0
+            and _bbox_distance(stroke, line.ink_bbox or line.bbox) <= em
+        ]
+        if (
+            any(box[3] <= stroke[1] for _, box in near)
+            and any(box[1] >= stroke[3] for _, box in near)
+            or any(
+                len(line.text) <= 48 and re.search(r"[=＝±×÷]", line.text) and _bbox_distance(stroke, box) <= 0.8 * em
+                for line, box in near
+            )
+        ):
+            floor = max(floor, stroke[3], *(line.bbox[3] for line, _ in near))
+    return floor
+
+
 def _build_caption_graphic_blocks(
     source: _PageSource, *, caption_line_indices: set[int], table_bboxes: list[BBox], code_bboxes: list[BBox]
 ) -> tuple[list[dict[str, Any]], set[int]]:
@@ -243,7 +271,11 @@ def _build_caption_graphic_blocks(
         if cb[1] - bottom > 8 * em:
             continue
         # 同一图题上方直到正文、表格或前一图题的空白带属于同一绘图区域。
-        selected = candidates
+        math_floor = _graphic_math_floor(candidates, source.lines, right - left, em, floor)
+        selected = [box for box in candidates if box[1] >= math_floor] if math_floor > floor else candidates
+        if not selected:
+            continue
+        floor = math_floor
         bbox = _bbox_union_many(selected)
         raster_cores = [
             image

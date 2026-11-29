@@ -179,6 +179,9 @@ class _LineItem:
     attested_hyphen_tails: frozenset[str] = field(default=frozenset(), compare=False, repr=False)
     two_line_run_in_candidate: bool = field(default=False, compare=False, repr=False)
     numbered_run_in_start: bool = field(default=False, compare=False, repr=False)
+    starts_lowercase: bool = field(default=False, compare=False, repr=False)
+    paint_samples: tuple[int, ...] = field(default=(), compare=False, repr=False)
+    dominant_rgb: tuple[int, int, int] | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         """为旧调用与合成测试补齐可选来源几何字段。"""

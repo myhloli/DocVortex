@@ -1117,6 +1117,31 @@ def _footnote_lane_width_reference(
     )
 
 
+def _top_header_separator(page, angle, evidence):
+    """用页首长线、上方文字及表图排除条件确认页眉分隔线。"""
+    local_page_width, local_page_height = page.page_size[::-1] if angle in {90, 270} else page.page_size
+    local_axis_lines, table_lines = _prepared_local_axis_table_lines(page, angle)
+    candidates = [
+        axis_line
+        for axis_line in local_axis_lines
+        if axis_line.orientation == "horizontal"
+        and _bbox_center_y(axis_line.bbox) <= 0.15 * local_page_height
+        and axis_line.bbox[2] - axis_line.bbox[0] >= 0.6 * local_page_width
+        and any(bbox[3] <= _bbox_center_y(axis_line.bbox) for bbox in evidence)
+        and not _rule_belongs_to_confirmed_table(
+            axis_line,
+            table_lines,
+            local_page_width,
+        )
+        and not _rule_overlaps_fixed_container(
+            axis_line,
+            page.fixed_blocks,
+            page.page_size,
+        )
+    ]
+    return min((_bbox_center_y(rule.bbox) for rule in candidates), default=None)
+
+
 def _classify_rule_delimited_headers(pages: list[_PreparedPage]) -> None:
     """在页码完成跨页判定后，用页首长横线补标其上方未分类文本。"""
 
@@ -1163,29 +1188,9 @@ def _classify_rule_delimited_headers(pages: list[_PreparedPage]) -> None:
         median_height = statistics.median(heights) if heights else 1.0
         canonical_scales = [_line_canonical_style_scale(line, bbox) for line, bbox in local_lines]
         median_scale = statistics.median(canonical_scales) if canonical_scales else median_height
-        local_axis_lines, table_lines = _prepared_local_axis_table_lines(page, dominant_angle)
-        candidates = [
-            axis_line
-            for axis_line in local_axis_lines
-            if axis_line.orientation == "horizontal"
-            and _bbox_center_y(axis_line.bbox) <= 0.15 * local_page_height
-            and axis_line.bbox[2] - axis_line.bbox[0] >= 0.6 * local_page_width
-            and any(bbox[3] <= _bbox_center_y(axis_line.bbox) for bbox in header_evidence_bboxes)
-            and not _rule_belongs_to_confirmed_table(
-                axis_line,
-                table_lines,
-                local_page_width,
-            )
-            and not _rule_overlaps_fixed_container(
-                axis_line,
-                page.fixed_blocks,
-                page.page_size,
-            )
-        ]
-        if not candidates:
+        separator_y = _top_header_separator(page, dominant_angle, header_evidence_bboxes)
+        if separator_y is None:
             continue
-        separator = min(candidates, key=lambda item: _bbox_center_y(item.bbox))
-        separator_y = _bbox_center_y(separator.bbox)
         if not any(_bbox_center_y(bbox) >= separator_y + median_height for _line, bbox in local_lines):
             continue
         for line, bbox in local_lines:
@@ -1405,6 +1410,26 @@ def _classify_page_number_outer_companions(
             if normalized_center_y <= 0.3:
                 target_type: Literal["header", "footer"] = "header"
                 outward_limit = page_number_bbox[1]
+                above = [
+                    _rotate_bbox_to_upright(line.bbox, page.page_size, angle)
+                    for line in page.remaining_lines
+                    if line is not page_number and line.angle == angle and line.semantic_type in {"header", "page_number"}
+                    and _rotate_bbox_to_upright(line.bbox, page.page_size, angle)[3] <= page_number_bbox[1]
+                ]
+                if above:
+                    separator = _top_header_separator(page, angle, above)
+                    if separator is not None and separator < page_number_bbox[1]:
+                        # 装饰框在页码下方还有闭合底边；只允许框内同一行的页眉同行者。
+                        rules, _ = _prepared_local_axis_table_lines(page, angle)
+                        framed = any(r.orientation == "vertical" and abs(r.bbox[1] - separator) <= 1
+                                     and r.bbox[3] >= page_number_bbox[3] for r in rules) and any(
+                            r.orientation == "horizontal" and r.bbox[0] <= _bbox_center_x(page_number_bbox) <= r.bbox[2]
+                            and 0 <= r.bbox[1] - page_number_bbox[3] <= page_number_bbox[3] - page_number_bbox[1]
+                            for r in rules
+                        )
+                        if not framed:
+                            continue
+                        outward_limit = separator
             elif normalized_center_y >= 0.7:
                 target_type = "footer"
                 outward_limit = page_number_bbox[3]
@@ -1492,6 +1517,88 @@ def _classify_split_marginal_row_companions(
                     line.semantic_type = target_type
 
 
+def _fraction_margin_digit(candidate, lines, rules, page_size):
+    """短横线两侧都有紧邻字行时，横线上下的数字属于分式。"""
+    line = candidate.line
+    if not line.text.strip().isdecimal():
+        return False
+    box = _rotate_bbox_to_upright(line.ink_bbox or line.bbox, page_size, line.angle)
+    em = _line_effective_height(line, box)
+    for rule in _transform_axis_lines(rules, page_size, line.angle):
+        bar = rule.bbox
+        if (
+            rule.orientation != "horizontal"
+            or bar[2] - bar[0] > max(6 * em, 0.12 * candidate.local_page_size[0])
+            or _bbox_axis_overlap_ratio(box, bar, axis="x") <= 0
+        ):
+            continue
+        y = _bbox_center_y(bar)
+        above = 0 <= y - box[3] <= 1.2 * em
+        if not above and not 0 <= box[1] - y <= 1.2 * em:
+            continue
+        for other in lines:
+            if other is line or other.angle != line.angle or not other.text.strip():
+                continue
+            peer = _rotate_bbox_to_upright(other.ink_bbox or other.bbox, page_size, line.angle)
+            gap = peer[1] - y if above else y - peer[3]
+            if 0 <= gap <= 1.2 * em and _bbox_axis_overlap_ratio(peer, bar, axis="x") > 0:
+                return True
+    return False
+
+
+def _resolve_competing_page_numbers(pages):
+    """同一边缘若有多个页码，按分隔线、连续页码链长度及外缘位置选择。"""
+    tracks = {}
+    margins = {}
+    for i, page in enumerate(pages):
+        for line in page.remaining_lines:
+            if line.semantic_type != "page_number" or (value := _parse_page_number_value(line.text)) is None:
+                continue
+            box = _rotate_bbox_to_upright(line.bbox, page.page_size, line.angle)
+            height = page.page_size[0 if line.angle in {90, 270} else 1]
+            y = _bbox_center_y(box) / height
+            if 0.30 < y < 0.70:
+                continue
+            key = (line.angle, y <= 0.30, value - i)
+            tracks.setdefault(key, set()).add(i)
+            margins.setdefault((i, *key[:2]), []).append((line, box, key))
+    support = {}
+    for key, indices in tracks.items():
+        chain = []
+        for i in sorted(indices):
+            if chain and i - chain[-1] > 2:
+                support.update(((key, j), len(chain)) for j in chain)
+                chain = []
+            chain.append(i)
+        support.update(((key, j), len(chain)) for j in chain)
+    for (i, angle, top), members in margins.items():
+        if len(members) < 2:
+            continue
+        # 对开扫描的两个相邻页码各有自己的纸页和中心，不能当成上下竞争轨迹。
+        if len(members) == 2:
+            a, b = sorted(members, key=lambda m: m[1][0])
+            width, height = pages[i].page_size[::-1] if angle in {90, 270} else pages[i].page_size
+            if (
+                width > height
+                and b[2][-1] - a[2][-1] == 1
+                and _bbox_center_x(b[1]) - _bbox_center_x(a[1]) > 0.35 * width
+                and _bbox_axis_overlap_ratio(a[1], b[1], axis="y") >= 0.8
+            ):
+                continue
+        rule = _top_header_separator(pages[i], angle, [b for _, b, _ in members]) if top else None
+        winner = max(
+            members,
+            key=lambda m: (
+                rule is not None and m[1][3] <= rule,
+                support[m[2], i],
+                -_bbox_center_y(m[1]) if top else _bbox_center_y(m[1]),
+            ),
+        )
+        for member in members:
+            if member is not winner:
+                member[0].semantic_type = None
+
+
 def _classify_raw_page_marginals(sources: list[_PageSource]) -> None:
     """在视觉容器认领前保护强跨页页码、页眉和页脚文本。"""
 
@@ -1520,6 +1627,7 @@ def _classify_raw_page_marginals(sources: list[_PageSource]) -> None:
                 )
             )
         )
+        and not _fraction_margin_digit(candidate, source.lines, source.drawing_lines, source.page_size)
     ]
     _classify_marginal_candidates(candidates)
 
@@ -1534,9 +1642,11 @@ def _classify_repeated_page_marginals(pages: list[_PreparedPage]) -> None:
         for page_index, page in enumerate(pages)
         for line in page.remaining_lines
         if (candidate := _build_marginal_candidate(page_index, line, page.page_size)) is not None
+        and not _fraction_margin_digit(candidate, page.remaining_lines, page.drawing_lines, page.page_size)
     ]
 
     _classify_marginal_candidates(candidates)
+    _resolve_competing_page_numbers(pages)
 
 
 def _classify_marginal_candidates(

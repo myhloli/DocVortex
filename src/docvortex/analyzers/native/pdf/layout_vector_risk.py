@@ -356,6 +356,62 @@ def _partial_ruled_table(objects, size, drawing_lines):
     return None
 
 
+def _unowned_bond_chains(objects, size, paths):
+    """相接的短斜线反复与独立标签同行时，量化缺少载体的结构图碎片。"""
+    # 三组至少三笔的链才可能成立，无需为简单图形扫描所有块。
+    if len(paths) < 9:
+        return None
+    owners = [b for kind, b, _, _ in objects if kind in {"image", "chart", "table", "equation", "code", "algorithm"}]
+    labels = [
+        b
+        for kind, b, text, _ in objects
+        if kind in {"text", "paragraph_title"}
+        and 0 < len(text.strip()) <= 12
+        and b[2] - b[0] <= 0.16
+        and b[3] - b[1] <= 0.035
+        and not any(_bbox_overlap_in_first(b, owner) >= 0.5 for owner in owners)
+    ]
+    if len(labels) < 4:
+        return None
+    # 两点直线的外框在两个方向都有明显跨度，可排除表线、边框及闭合箭头。
+    width, height = size
+    strokes = set()
+    for path in paths:
+        if path.segment_count != 2 or not path.stroke_visible or path.fill_visible or path.rectangle_bboxes:
+            continue
+        x, y, r, b = path.bbox
+        if not (0.006 * width <= r - x <= 0.045 * width and 0.35 * (r - x) <= b - y <= 2 * (r - x)):
+            continue
+        box = (x / width, y / height, r / width, b / height)
+        if not any(_bbox_overlap_in_first(box, owner) >= 0.25 for owner in owners):
+            strokes.add(box)
+    # 相邻等高斜线的边缘相接且上下端对齐，形成锯齿链。仅靠笔画数量不足以认定结构缺失。
+    chains = []
+    for x, y, r, b in sorted(strokes):
+        for i, (left, top, right, bottom, count) in enumerate(chains):
+            if abs(x - right) <= 0.2 * (r - x) and max(abs(y - top), abs(b - bottom)) <= 0.25 * (b - y):
+                chains[i] = (left, top, r, bottom, count + 1)
+                break
+        else:
+            chains.append((x, y, r, b, 1))
+    labelled = []
+    for x, y, r, b, count in chains:
+        if count < 3:
+            continue
+        nearby = {
+            i
+            for i, label in enumerate(labels)
+            if max(y - label[3], label[1] - b) <= 0.5 * (b - y) and max(x - label[2], label[0] - r) <= 4.5 * (r - x) / count
+        }
+        if nearby:
+            labelled.append((y, nearby))
+    for top, _ in labelled:
+        local = [(y, ids) for y, ids in labelled if top <= y <= top + 0.12]
+        if len(local) >= 3 and len(set.union(*(ids for _, ids in local))) >= 4:
+            return f"同一局部区域有 {len(local)} 组未归入图或公式的斜线链，与多个独立短标签交错，起点 y={top:.3f}"
+    return None
+
+
 def vector_conflict(blocks, size, geometry, *, source_lines=None):
     """核对绘制区域与输出载体，只有真实图形或表格证据才产生接管理由。"""
     width, height = size
@@ -473,4 +529,6 @@ def vector_conflict(blocks, size, geometry, *, source_lines=None):
                 region = _bbox_union(region, n)
             if _bbox_area(region) > 0.038 * area:
                 return "missing_diagram", f"多个带框节点有跨空白的连线，图面未被承接，区域 {region} pt"
+    if reason := _unowned_bond_chains(objects, size, paths):
+        return "unowned_bond_chains", reason
     return None

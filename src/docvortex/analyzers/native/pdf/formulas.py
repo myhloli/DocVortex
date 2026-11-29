@@ -40,18 +40,24 @@ from .line_layout import (
     _line_tight_output_bbox,
     _lines_tight_output_bbox,
 )
-from .line_merging import _join_formula_visual_row, _merge_overlapping_inline_cluster
+from .line_merging import _merge_dense_split_visual_row, _join_formula_visual_row, _merge_overlapping_inline_cluster
 from .models import _AxisLine, _FormulaAnchor, _LineItem, _PageSource, _TextLane
 from .native_text import _sanitize_pdf_control_text
 from .text_roles import has_prose, prose_residue, publication_text
 from .layout_evidence import build_layout_evidence
-from .layout_diagnostics import combined_line_ranges, retain_line_members
+from .layout_diagnostics import block_glyphs, combined_line_ranges, retain_glyph_members, retain_line_members
 
-_FORMULA_NUMBER_SUFFIX_RE = re.compile(r"^(?P<prefix>.*?)(?P<marker>[(（﹙][^()（）﹙﹚\r\n]+[)）﹚])\s*$")
-_FORMULA_NUMBER_MARKER_RE = re.compile(
-    r"^[（(﹙]\s*(?:(?:[A-Za-z][.]?)?\d+(?:[.\-]\d+)*)\s*[)）﹚]$",
+# 部分嵌入字体使用私用区字形排印小数点，仅在两组十进制数字之间接受。
+_NUMBER_SEPARATOR = r"[.．\-－\ue000-\uf8ff\U000f0000-\U000ffffd\U00100000-\U0010fffd]"
+_FORMULA_NUMBER = (
+    rf"[(（﹙]\s*(?:(?:[A-Za-z]\s*\.?\s*)?\d+(?:\s*{_NUMBER_SEPARATOR}\s*\d+)*\s*[a-z]?"
+    r"|[ivx]{1,4}|[IVX]{1,4}|[Ⅰ-Ⅻⅰ-ⅻ]|\*)\s*[)）﹚]"
 )
+_FORMULA_NUMBER_SUFFIX_RE = re.compile(rf"^(?:(?P<prefix>.*[\s.…·•—\-]))?(?P<marker>{_FORMULA_NUMBER})$")
+_FORMULA_NUMBER_MARKER_RE = re.compile(_FORMULA_NUMBER)
 _FORMULA_OPERATOR_CHARS = frozenset("=<>≤≥≠≈∝∈∑∫√±×÷−")
+_DISPLAY_ITEM = re.compile(r"^(?:\([a-zivx]+\)|\d+\.(?:\s|$))", re.I)
+_ROW_OPERATORS = frozenset("=+−-≈≤≥<>·×→∝,")
 _FORMULA_CROP_DELIMITER_RE = re.compile(r"[()\[\]{}]")
 
 
@@ -824,12 +830,16 @@ def _standalone_formula_number_marker(text: str) -> str | None:
     return marker if not prefix else None
 
 
-_PIECEWISE_WORDS = frozenset({"otherwise", "else", "if", "for", "where"})
+_PIECEWISE_CONDITION = re.compile(r"(?:otherwise|else|if|for|where)(?:[.,]?|\s+.{1,42})$", re.I)
 
 
 def _piecewise_condition_members(lines):
     """释放字形前，用高左括号、另一分支和同行的逗号定位分段函数条件词。"""
-    conditions = [line for line in lines if not line.angle and line.text.strip() in _PIECEWISE_WORDS]
+    conditions = [
+        line
+        for line in lines
+        if not line.angle and len(line.text.strip()) <= 48 and _PIECEWISE_CONDITION.fullmatch(line.text.strip())
+    ]
     evidence = {}
     for word in conditions:
         first = next((c for c in word.chars if c["char"].strip()), None)
@@ -854,8 +864,20 @@ def _piecewise_condition_members(lines):
             for line in lines
             if not line.angle and line.bbox[0] < x
             for char in line.chars
-            if char["char"] in {"{", "(", "[", "⎨"}
-            and (box := char.get("tight_bbox"))
+            if (box := char.get("tight_bbox"))
+            and (
+                char["char"] in {"{", "(", "[", "⎨", "⎧"}
+                or (
+                    box[3] - box[1] >= max(2.2 * em, 2 * (box[2] - box[0]))
+                    and any(
+                        not lhs.angle
+                        and lhs.text.rstrip().endswith("=")
+                        and 0 <= box[0] - lhs.bbox[2] <= 1.5 * em
+                        and box[1] <= _bbox_center_y(lhs.bbox) <= box[3]
+                        for lhs in lines
+                    )
+                )
+            )
             and box[3] - box[1] >= 1.8 * em
             and box[2] < x
             and box[1] <= baseline <= box[3]
@@ -950,6 +972,43 @@ def _tighten_spatial_formula_crop(
             return
 
 
+def _exclude_numbered_formula_prose_edges(members, anchor, em):
+    """右侧编号带只保留实际算式；左上方独立冒号引句、左下方另起的编号标题归还正文。"""
+    math = [
+        line.ink_bbox or box for line, box in members if line is not anchor and "=" in unicodedata.normalize("NFKC", line.text)
+    ]
+    if not math:
+        return members
+    axis = _bbox_union_many(math)
+    kept = []
+    for line, box in members:
+        ink = line.ink_bbox or box
+        text = unicodedata.normalize("NFKC", line.text.strip())
+        lead = text.endswith(":") and ink[2] < axis[0] and ink[3] <= axis[1] - 0.6 * em
+        heading = re.fullmatch(r"\d{1,2}[^\w\s]\s*[\u3400-\u9fff]{2,12}", text) and ink[1] >= axis[3] + 0.4 * em
+        if line is not anchor and ink[0] < axis[0] - em and re.search(r"[\u3400-\u9fff]", text) and (lead or heading):
+            continue
+        kept.append((line, box))
+    return kept
+
+
+def _isolated_display_above_inline_fraction(members, hosts):
+    """正文夹住下方分式时，从误连的成员中保留有独立墨迹带的完整上行等式。"""
+    host_top = min((host.ink_bbox or host.bbox)[1] for host in hosts)
+    upper = min(members, key=lambda line: (line.ink_bbox or line.bbox)[1])
+    box = upper.ink_bbox or upper.bbox
+    if "=" not in unicodedata.normalize("NFKC", upper.text) or box[3] >= host_top - 0.5 * _line_effective_height(
+        upper, upper.bbox
+    ):
+        return None
+    rest = _bbox_union_many([line.ink_bbox or line.bbox for line in members if line is not upper])
+    if box[3] >= rest[1]:
+        return None
+    if any(host.bbox[2] <= rest[0] + 2 for host in hosts) and any(host.bbox[0] >= rest[2] - 2 for host in hosts):
+        return upper
+    return None
+
+
 @_formula_page_scope
 def _build_formula_like_blocks(
     lines: list[_LineItem],
@@ -960,6 +1019,7 @@ def _build_formula_like_blocks(
     crop_ink: dict[int, tuple[str, BBox, bool]] | None = None,
     piecewise_conditions: dict[int, tuple[int, int, str]] | None = None,
     terminal_rows=None,
+    visual_bboxes=(),
 ) -> tuple[list[dict[str, Any]], list[_LineItem]]:
     """仅依据栏带、右侧短锚点和空间连通关系聚合公式状区域。"""
 
@@ -1111,6 +1171,17 @@ def _build_formula_like_blocks(
                     dominant_body_font,
                     median_height,
                 )
+                if _standalone_formula_number_marker(anchor_line.text) and any(c.isspace() for c in anchor_line.text.strip()):
+                    # 右缘序号不能越过上下正文；按墨迹而非字体框确定分数线两侧的成员。
+                    anchor_box = anchor_line.ink_bbox or anchor_line.bbox
+                    blockers = [box for line, box in members if _substantial_formula_prose(line.text)]
+                    if blockers and not angle:
+                        top = max((box[3] for box in blockers if box[3] < anchor_box[1]), default=None)
+                        bottom = min((box[1] for box in blockers if box[1] > anchor_box[3]), default=None)
+                        if top is not None and bottom is not None:
+                            members = [(line, box) for line, box in members if top <= _bbox_center_y(box) <= bottom]
+                if not angle and _standalone_formula_number_marker(anchor_line.text):
+                    members = _exclude_numbered_formula_prose_edges(members, anchor_line, median_height)
                 has_isolated_numbered_fraction = _formula_component_has_isolated_numbered_fraction(
                     members,
                     lane,
@@ -1175,6 +1246,25 @@ def _build_formula_like_blocks(
                     continue
                 if crop_ink:
                     _tighten_spatial_formula_crop(block, members, anchor_line, crop_ink)
+                # 多行空间锚点只能认领自己的成员；独立字行纵贯多个基线时不可整块裁出。
+                tight = block.get("_tight_output_bbox", block["bbox"])
+                if not angle and tight[3] - tight[1] > 3 * median_height and not has_isolated_numbered_fraction:
+                    member_ids = set(block["_formula_members"])
+                    enclosed = [
+                        other.ink_bbox or other.bbox
+                        for other in lines
+                        if other.angle == angle
+                        and other.source_index not in member_ids
+                        and (other.ink_bbox or other.bbox)[2] - (other.ink_bbox or other.bbox)[0] >= 3 * median_height
+                        and _bbox_overlap_in_first(other.ink_bbox or other.bbox, tight) >= 0.8
+                    ]
+                    if any(
+                        abs(_bbox_center_y(a) - _bbox_center_y(b)) > 2 * median_height
+                        and _bbox_axis_overlap_ratio(a, b, axis="x") >= 0.45
+                        for i, a in enumerate(enclosed)
+                        for b in enclosed[i + 1 :]
+                    ):
+                        continue
                 blocks.append(block)
                 claimed_source_indices.update(line.source_index for line, _bbox in members)
 
@@ -1201,19 +1291,27 @@ def _build_formula_like_blocks(
         table_bboxes,
         page_size,
         drawing_lines=drawing_lines,
+        visual_bboxes=visual_bboxes,
         _prose_flags=detached_prose_flags,
     )
+    accepted_wholes = set()
     for whole in whole_blocks:
         members = set(whole.get("_formula_members", []))
         intersecting = [block for block in blocks if members.intersection(block.get("_formula_members", []))]
         previous_members = {index for block in intersecting for index in block.get("_formula_members", [])}
+        if sum("\\tag{" in block["content"] for block in intersecting) > 1:
+            continue
         if len(intersecting) == 1 and members <= previous_members:
             continue
         if any(not set(block.get("_formula_members", [])) <= members for block in intersecting):
             continue
+        if _new_formula_block_collision(whole.get("_tight_output_bbox", whole["bbox"]), intersecting, blocks, 0.25):
+            continue
         blocks = [block for block in blocks if block not in intersecting]
         blocks.append(whole)
+        accepted_wholes.add(id(whole))
         claimed_source_indices.update(members)
+    # 小公式同样检查正文宿主，避免回填时把连续段落拆成独立裁图。
     retained = []
     for block in blocks:
         member_ids = set(block.get("_formula_members", []))
@@ -1222,17 +1320,73 @@ def _build_formula_like_blocks(
             line
             for line in lines
             if line.source_index not in member_ids
+            and not (
+                piecewise_conditions
+                and line.source_index in piecewise_conditions
+                and set(piecewise_conditions[line.source_index][:2]) <= member_ids
+            )
+            and line.angle == block.get("angle", 0)
             and _has_sentence_words(line.text)
+            and not re.fullmatch(r"(?:and|or|where|which implies)", line.text.strip(), re.I)
             and line.source_index not in claimed_source_indices
             and line.ink_bbox is not None
             and _bbox_axis_overlap_ratio(bbox, line.ink_bbox or line.bbox, axis="y") >= 0.25
             and max(0.0, bbox[0] - line.bbox[2], line.bbox[0] - bbox[2]) <= 3 * _line_effective_height(line, line.bbox)
         ]
+        if hosts and len(member_ids) > 1:
+            # 位于正文基线上方的独立括注是上一印刷行的组成部分，正文不能认领整个双行图式。
+            annotations = [
+                line.ink_bbox or line.bbox
+                for line in lines
+                if line.source_index in member_ids
+                and re.fullmatch(r"(?:[−－-]?\d+\s+)?[(（][A-Za-zＡ-Ｚａ-ｚ]{1,3}[)）]", line.text.strip())
+            ]
+            hosts = [
+                host
+                for host in hosts
+                if not any(
+                    box[3] < (host.ink_bbox or host.bbox)[1] and bbox[0] <= _bbox_center_x(box) <= bbox[2]
+                    for box in annotations
+                )
+            ]
         if member_ids and hosts and "\\tag{" not in block["content"] and not block.get("_spatial_display_band"):
+            if len(member_ids) > 1:
+                members = [line for line in lines if line.source_index in member_ids]
+                display_line = _isolated_display_above_inline_fraction(members, hosts)
+                if display_line is not None:
+                    display = _formula_members_to_block(
+                        [(display_line, display_line.ink_bbox or display_line.bbox)],
+                        page_size,
+                        display_line.angle,
+                        anchor_source_index=display_line.source_index,
+                        include_member_ids=True,
+                    )
+                    if display:
+                        retained.append(display)
+                        member_ids.remove(display_line.source_index)
             claimed_source_indices.difference_update(member_ids)
+            # 横跨两条独立宿主行的成员仍回到正文，但不能作为一个自然段的传递合并种子。
+            shared_row = max((host.ink_bbox or host.bbox)[1] for host in hosts) < min(
+                (host.ink_bbox or host.bbox)[3] for host in hosts
+            )
+            aligned_hosts = max(host.bbox[0] for host in hosts) - min(host.bbox[0] for host in hosts) <= _line_effective_height(
+                hosts[0], hosts[0].bbox
+            )
+            crosses_hosts = (
+                not shared_row
+                and aligned_hosts
+                and any(
+                    all(
+                        _bbox_axis_overlap_ratio(line.ink_bbox or line.bbox, host.ink_bbox or host.bbox, axis="y") >= 0.5
+                        for host in hosts
+                    )
+                    for line in lines
+                    if line.source_index in member_ids
+                )
+            )
             for line in lines:
                 if line.source_index in member_ids:
-                    line.paragraph_formula_context = True
+                    line.paragraph_formula_context = not crosses_hosts
                     line.formula_candidate_only = False
                     line.compact_formula_cluster = False
         else:
@@ -1269,12 +1423,16 @@ def _build_formula_like_blocks(
                 for other in lines
             ):
                 continue
+            expanded = _bbox_union(core, ink)
+            if id(block) in accepted_wholes and _new_formula_block_collision(expanded, [block], blocks, 0.25):
+                continue
             block["bbox"] = _bbox_union(block["bbox"], line.bbox)
-            block["_tight_output_bbox"] = _bbox_union(core, ink)
+            block["_tight_output_bbox"] = expanded
             block["content"] += "\n" + text
             block.setdefault("_formula_members", []).append(line.source_index)
             retain_line_members(block, [line], enabled=bool(line.layout_glyph_ranges))
             claimed_source_indices.add(line.source_index)
+    _recover_fraction_chains(lines, blocks, claimed_source_indices, drawing_lines, [*table_bboxes, *visual_bboxes], page_size)
     bands, _ = _build_spatial_numbered_bands(lines, table_bboxes, page_size, drawing_lines or [])
     recovered_band_ids = set()
     for band in bands:
@@ -1303,25 +1461,35 @@ def _build_formula_like_blocks(
             if (
                 line.source_index in claimed_source_indices
                 or line.source_index not in piecewise_conditions
-                or line.text.strip() not in _PIECEWISE_WORDS
             ):
                 continue
             brace, branch, tail = piecewise_conditions[line.source_index]
             for block in blocks:
                 if {brace, branch}.issubset(block.get("_formula_members", ())) and block["content"].count(tail) == 1:
-                    block["content"] = block["content"].replace(tail, tail + " " + line.text.strip())
+                    bounds = _bbox_union(block.get("_tight_output_bbox", block["bbox"]), line.ink_bbox or line.bbox)
+                    if _new_formula_block_collision(bounds, (block,), blocks, 0.01, check_growth=True):
+                        if not _claim_matching_branch_condition(block, line, tail, blocks, lines, bounds):
+                            continue
+                    before, after = block["content"].split(tail, 1)
+                    separator = "\n" if after and not after[0].isspace() and not after.startswith("\\tag{") else ""
+                    block["content"] = before + tail + " " + line.text.strip() + separator + after
                     block["bbox"] = _bbox_union(block["bbox"], line.bbox)
                     if "_tight_output_bbox" in block:
                         block["_tight_output_bbox"] = _bbox_union(block["_tight_output_bbox"], line.ink_bbox or line.bbox)
                     retain_line_members(block, [line], enabled=bool(line.layout_glyph_ranges))
+                    block["_formula_members"].append(line.source_index)
                     claimed_source_indices.add(line.source_index)
                     break
+    _claim_enclosed_math_accents(blocks, lines, claimed_source_indices)
     _join_coincident_display_fragments(blocks, lines, page_size)
     paragraph_lines = [line for line in paragraph_lines if line.source_index not in recovered_band_ids]
     if terminal_rows:
         paragraph_lines = _release_terminal_rows(
             terminal_rows, lines, blocks, claimed_source_indices, paragraph_lines, page_size
         )
+    paragraph_lines.extend(_release_inline_equations(
+        blocks, lines, claimed_source_indices, [*table_bboxes, *visual_bboxes], page_size, drawing_lines or []
+    ))
     for block in blocks:
         block.pop("_formula_members", None)
     remaining_lines = [
@@ -1331,6 +1499,89 @@ def _build_formula_like_blocks(
         and (not line.formula_candidate_only or line.paragraph_formula_context)
     ]
     return blocks, remaining_lines + paragraph_lines
+
+
+def _claim_matching_branch_condition(owner, lower, tail, blocks, lines, bounds):
+    """上一支条件已单独成式时，用已认领的同行逗号确认其归属，连同末支一次检查整框。"""
+    if lower.text.strip().rstrip(".,").casefold() not in {"otherwise", "else"}:
+        return False
+    before, after = owner["content"].split(tail, 1)
+    if before.count(",") != 1:
+        return False
+    em = _line_effective_height(lower, lower.bbox)
+    lower_box = lower.ink_bbox or lower.bbox
+    peers = [
+        b
+        for b in blocks
+        if b is not owner
+        and len(b.get("_formula_members", ())) == 1
+        and re.fullmatch(r"(?:if|for|where)\s+[^,;\n]+", b["content"].strip(), re.I)
+        and _bbox_intersects(bounds, b.get("_tight_output_bbox", b["bbox"]))
+    ]
+    if len(peers) != 1:
+        return False
+    peer = peers[0]
+    box = peer.get("_tight_output_bbox", peer["bbox"])
+    if abs(box[0] - lower_box[0]) > 0.5 * em or not 0 < lower_box[1] - box[3] <= 2 * em:
+        return False
+    commas = [
+        line.ink_bbox or line.bbox
+        for line in lines
+        if line.source_index in owner["_formula_members"] and line.text.strip() == ","
+    ]
+    if not any(comma[2] <= box[0] and abs(_bbox_center_y(comma) - _bbox_center_y(box)) <= 0.5 * em for comma in commas):
+        return False
+    union = _bbox_union(bounds, box)
+    if _new_formula_block_collision(union, (owner, peer), blocks, 0.01, check_growth=True):
+        return False
+    owner["content"] = before.replace(",", ", " + peer["content"].strip(), 1) + tail + after
+    owner["bbox"] = _bbox_union(owner["bbox"], peer["bbox"])
+    owner["_tight_output_bbox"] = union
+    owner["_formula_members"].extend(peer["_formula_members"])
+    retain_glyph_members(owner, block_glyphs({"content": [owner, peer]}))
+    blocks.remove(peer)
+    return True
+
+
+def _claim_enclosed_math_accents(blocks, lines, claimed):
+    """将紧贴公式数字的根号横划和松框定界符归还给唯一数学宿主。"""
+    digits = {line.source_index: line.ink_bbox or line.bbox for line in lines if line.text.strip().isdecimal()}
+    for line in lines:
+        ink = line.ink_bbox
+        if line.source_index in claimed or not line.paragraph_formula_context or line.angle or not ink:
+            continue
+        height = ink[3] - ink[1]
+        if height <= 0:
+            continue
+        if not (height < 0.25 * (ink[2] - ink[0]) or line.bbox[3] - line.bbox[1] >= 2 * height):
+            continue
+        owners = [
+            block
+            for block in blocks
+            if not block.get("angle")
+            and block.get("_tight_output_bbox")
+            and len(block.get("_formula_members", ())) > 1
+            and ink[2] - ink[0] <= 1.5 * (block["_tight_output_bbox"][3] - block["_tight_output_bbox"][1])
+            and _bbox_overlap_in_first(ink, block["_tight_output_bbox"]) >= 0.8
+            and any(
+                i in digits and _bbox_axis_overlap_ratio(ink, digits[i], axis="x") >= 0.7
+                and _bbox_distance(ink, digits[i]) <= 0.4 * (digits[i][3] - digits[i][1])
+                and block["_tight_output_bbox"][3] - block["_tight_output_bbox"][1] <= 3 * (digits[i][3] - digits[i][1])
+                for i in block["_formula_members"]
+            )
+        ]
+        if len(owners) != 1:
+            continue
+        owner = owners[0]
+        bounds = _bbox_union(ink, owner["_tight_output_bbox"])
+        if _new_formula_block_collision(bounds, (owner,), blocks, 0.01, check_growth=True):
+            continue
+        owner["bbox"] = _bbox_union(owner["bbox"], line.bbox)
+        owner["_tight_output_bbox"] = bounds
+        owner["content"] = _join_equation_content(owner["content"], line.text)
+        owner["_formula_members"].append(line.source_index)
+        retain_line_members(owner, [line], enabled=bool(line.layout_glyph_ranges))
+        claimed.add(line.source_index)
 
 
 def _join_coincident_display_fragments(blocks, lines, page_size):
@@ -1682,6 +1933,1010 @@ def _wrapped_quantity_row(line, bounds, geometry, em):
     )
 
 
+def recover_aligned_derivation_rows(lines, rules, barriers, page_size, *, diagnostics=False):
+    """在释放字符前，以重复对齐的等号和分数线重分跨物理行的高字形 run。"""
+    bars = [r.bbox for r in rules if r.orientation == "horizontal"]
+    if len(bars) < 3 or sum("=" in line.text for line in lines) < 3:
+        return [], lines
+    em = statistics.median(_line_effective_height(line, line.bbox) for line in lines)
+    if not any(line.bbox[3] - line.bbox[1] > 3 * em and len(line.chars) > 1 for line in lines):
+        return [], lines
+    math = []
+    anchors = []
+    for line in lines:
+        if line.angle or line.semantic_type or _detached_math_line_has_prose(line):
+            continue
+        glyphs = [(c, _coerce_bbox(c.get("tight_bbox"))) for c in line.chars if c.get("char", "").strip()]
+        if not glyphs or any(b is None for _, b in glyphs):
+            continue
+        math.append((line, glyphs))
+        for c, b in glyphs:
+            if c["char"] == "=" and any(
+                0.4 * em <= bar[2] - bar[0] <= 0.5 * page_size[0]
+                and bar[0] > b[2]
+                and abs(_bbox_center_y(bar) - _bbox_center_y(b)) <= 0.4 * em
+                for bar in bars
+            ):
+                anchors.append(b)
+    if len(anchors) < 3:
+        return [], lines
+    barriers = [*barriers, *(r.bbox for r in rules if r.orientation == "vertical")]
+    claimed, blocks = set(), []
+    for anchor in sorted(anchors, key=lambda b: (b[1], b[0])):
+        axis = [_bbox_center_y(anchor)]
+        for other in sorted(anchors, key=_bbox_center_y):
+            if abs(other[0] - anchor[0]) <= 0.5 * em and 2.2 * em <= _bbox_center_y(other) - axis[-1] <= 5 * em:
+                axis.append(_bbox_center_y(other))
+        if len(axis) < 3:
+            continue
+        rows = [[] for _ in axis]
+        available = {}
+        for line, glyphs in math:
+            if line.source_index in claimed:
+                continue
+            partitions = {}
+            for c, ink in glyphs:
+                cy = _bbox_center_y(ink)
+                k = min(range(len(axis)), key=lambda j: abs(axis[j] - cy))
+                if abs(axis[k] - cy) > 1.8 * em:
+                    break
+                partitions.setdefault(k, []).append((c, ink))
+            else:
+                for k, group in partitions.items():
+                    rows[k].append((line, group, _bbox_union_many([b for _, b in group])))
+                available[line.source_index] = len(partitions)
+        selected = []
+        for k, row in enumerate(rows):
+            # 只取由等号起始、横向投影连续的整条数学行，不跨越独立题项或栏沟。
+            chains = []
+            right = 0.0
+            for item in sorted(row, key=lambda item: item[2][0]):
+                if not chains or item[2][0] - right > 2 * em:
+                    chains.append([])
+                    right = item[2][2]
+                chains[-1].append(item)
+                right = max(right, item[2][2])
+            chain = next(
+                (
+                    chain
+                    for chain in chains
+                    if any(c["char"] == "=" and abs(b[0] - anchor[0]) <= 0.5 * em for _, group, _ in chain for c, b in group)
+                ),
+                [],
+            )
+            if not chain:
+                break
+            bounds = _bbox_union_many([b for _, _, b in chain])
+            if not any(
+                bounds[0] <= bar[0] < bar[2] <= bounds[2] + 0.2 * em and abs(_bbox_center_y(bar) - axis[k]) < 0.4 * em
+                for bar in bars
+            ):
+                break
+            selected.append((chain, bounds))
+        if len(selected) != len(axis) or any(a[1][3] >= b[1][1] for a, b in zip(selected, selected[1:])):
+            continue
+        ids = [line.source_index for chain, _ in selected for line, _, _ in chain]
+        owners = set(ids)
+        if len(ids) == len(owners) or any(ids.count(i) != available[i] for i in owners):
+            continue
+        union = _bbox_union_many([box for _, box in selected])
+        if any(_bbox_intersects(union, b) for b in barriers) or any(
+            line.source_index not in owners and _bbox_intersects(union, line.ink_bbox or line.bbox) for line in lines
+        ):
+            continue
+        glyph_ids = [c.get("char_idx") for chain, _ in selected for _, group, _ in chain for c, _ in group]
+        if None in glyph_ids or len(glyph_ids) != len(set(glyph_ids)):
+            continue
+        padding = min(0.5, min(b[1][1] - a[1][3] for a, b in zip(selected, selected[1:])) / 3)
+        for chain, bounds in selected:
+            members = []
+            for line, group, ink in chain:
+                chars = [c for c, _ in group]
+                text = line.text if available[line.source_index] == 1 else "".join(c["char"] for c in chars)
+                member = replace(line, chars=chars, text=text, bbox=ink, ink_bbox=ink, layout_glyph_ranges=b"")
+                members.append((member, ink))
+            block = _formula_members_to_block(members, page_size, 0, anchor_source_index=-1)
+            block["bbox"] = block["_tight_output_bbox"] = _expand_bbox(bounds, padding)
+            retain_line_members(block, [line for line, _ in members], enabled=diagnostics)
+            blocks.append(block)
+        claimed.update(owners)
+    return blocks, [line for line in lines if line.source_index not in claimed]
+
+
+def _recover_fraction_chains(lines, blocks, claimed, rules, barriers, page_size):
+    """用同一基线上多个有分母的横线恢复算式行，整行必须连续且与独立字行互斥。"""
+    if not rules:
+        return
+    geometry = [(line, line.ink_bbox or line.bbox) for line in lines if not line.angle]
+    denominators = [
+        (line, box)
+        for line, box in geometry
+        if line.source_index not in claimed and (line.text.strip().isdecimal() or re.fullmatch(r"[a-zα-ω]", line.text.strip()))
+    ]
+    bars = []
+    for denominator, box in denominators:
+        em = _line_effective_height(denominator, box)
+        for rule in rules:
+            bar = rule.bbox
+            if (
+                rule.orientation == "horizontal"
+                and 0.35 * em <= bar[2] - bar[0] <= 4 * em
+                and bar[0] <= _bbox_center_x(box) <= bar[2]
+                and 0 <= box[1] - bar[3] <= em
+            ):
+                bars.append((bar, em))
+    for bar, em in bars:
+        aligned = [b for b, _ in bars if abs(_bbox_center_y(b) - _bbox_center_y(bar)) <= 0.4 * em]
+        if len(set(aligned)) < 2:
+            continue
+        y = _bbox_center_y(bar)
+        row = sorted(
+            (
+                (line, box)
+                for line, box in geometry
+                if line.semantic_type is None
+                and line.source_index not in claimed
+                and y - 1.6 * em <= _bbox_center_y(box) <= y + 1.3 * em
+                and box[3] - box[1] <= 3.5 * em
+            ),
+            key=lambda pair: pair[1][0],
+        )
+        parts = []
+        right = float("-inf")
+        for item in row:
+            if not parts or item[1][0] > right + 2 * em:
+                parts.append([])
+                right = item[1][2]
+            else:
+                right = max(right, item[1][2])
+            parts[-1].append(item)
+        for members in parts:
+            ids = {line.source_index for line, _ in members}
+            if len(ids) < 5 or claimed.intersection(ids):
+                continue
+            if any(_has_sentence_words(line.text) for line, _ in members) and re.search(
+                r"[.。▲A-Za-z]$", members[-1][0].text.rstrip()
+            ):
+                continue
+            bounds = _bbox_union_many([box for _, box in members])
+            local_bars = [b for b in aligned if bounds[0] - em <= b[0] < b[2] <= bounds[2] + em]
+            if len(set(local_bars)) < 2 or not any("=" in unicodedata.normalize("NFKC", line.text) for line, _ in members):
+                continue
+            # 一个算式需同时有横线上的分子和下方数字。分子可能和主行文字共用同一原生 run。
+            if not all(
+                any(box[1] < b[1] and _bbox_axis_overlap_ratio(box, b, axis="x") >= 0.45 for _, box in members)
+                for b in local_bars
+            ):
+                continue
+            if (
+                any(_bbox_intersects(bounds, other) for other in barriers)
+                or any(line.source_index not in ids and _bbox_overlap_in_first(box, bounds) >= 0.25 for line, box in geometry)
+                or _new_formula_block_collision(bounds, [], blocks, 0.15)
+            ):
+                continue
+            block = _formula_members_to_block(members, page_size, 0, anchor_source_index=-1, include_member_ids=True)
+            if block:
+                blocks.append(block)
+                claimed.update(ids)
+
+
+def _new_formula_block_collision(bounds, replaced, blocks, threshold, *, check_growth=False):
+    """裁图扩张若首次覆盖独立输出块，则保留各原块的成员和边界。"""
+    original = [block.get("_tight_output_bbox", block["bbox"]) for block in replaced]
+    replaced_ids = {id(block) for block in replaced}
+    for other in blocks:
+        if id(other) in replaced_ids:
+            continue
+        box = other.get("_tight_output_bbox", other["bbox"])
+        if check_growth and other.get("type") == "equation" and _bbox_intersects(bounds, box):
+            if not any(_bbox_intersects(part, box) for part in original):
+                return True
+        if _bbox_overlap_in_smaller(bounds, box) < threshold:
+            continue
+        overlaps = [_bbox_overlap_in_smaller(part, box) for part in original]
+        if all(value < threshold for value in overlaps):
+            return True
+        if check_growth and any(value < threshold for value in overlaps):
+            added = _bbox_overlap_in_first(box, bounds) - sum(_bbox_overlap_in_first(box, part) for part in original)
+            if added * _bbox_area(box) >= threshold * min(_bbox_area(bounds), _bbox_area(box)):
+                return True
+    return False
+
+
+_EQUATION_TAG = re.compile(r"\\tag\{[^{}]+\}")
+
+
+def _join_equation_content(first, second, *, nested=False):
+    """将编号移到末尾，仅在嵌套裁片确有重复文字时省略重复正文。"""
+    tags = dict.fromkeys(_EQUATION_TAG.findall(first + " " + second))
+    a, b = (_EQUATION_TAG.sub("", text).strip() for text in (first, second))
+    if nested and b and re.search(r"(?<!\w)" + re.escape(b) + r"(?!\w)", a):
+        body = a
+    elif nested and a and re.search(r"(?<!\w)" + re.escape(a) + r"(?!\w)", b):
+        body = b
+    else:
+        body = (a + " " + b).strip()
+    return body + "".join(tags)
+
+
+def _attach_enclosed_piecewise_words(blocks, equations):
+    """先将条件词归还各分支，嵌套公式横向拼接时保留两式之间的连词。"""
+    for owner in equations:
+        if not _EQUATION_TAG.search(owner["content"]) or not re.search(r"[{⎨⎧]", _EQUATION_TAG.sub("", owner["content"])):
+            continue
+        if not re.search(r"\b(?:for|if|where)\b", owner["content"]):
+            continue
+        crop = owner.get("_tight_output_bbox", owner["bbox"])
+        branches = [
+            eq
+            for eq in equations
+            if eq is not owner
+            and _bbox_overlap_in_first(eq.get("_tight_output_bbox", eq["bbox"]), crop) >= 0.99
+            and not _EQUATION_TAG.search(eq["content"])
+        ]
+        for word in blocks[:]:
+            if word.get("angle") or word["type"] not in {"text", "paragraph_title"}:
+                continue
+            token = word.get("content", "").strip()
+            if not re.fullmatch(r"(?:otherwise[.,]?|and)", token, re.I):
+                continue
+            box = word.get("_tight_output_bbox", word["bbox"])
+            if _bbox_overlap_in_first(box, crop) < 0.99:
+                continue
+            target = next(
+                (eq for eq in branches if _bbox_overlap_in_first(box, eq.get("_tight_output_bbox", eq["bbox"])) >= 0.99), owner
+            )
+            following = [eq for eq in branches if eq["bbox"][0] >= box[2]]
+            if token.lower() == "and" and following:
+                right = min(following, key=lambda eq: eq["bbox"][0])
+                right["content"] = token + " " + right["content"]
+            else:
+                tags = _EQUATION_TAG.findall(target["content"])
+                base = _EQUATION_TAG.sub("", target["content"]).rstrip()
+                # 下支的闭括号可能独占末行，条件应跟在分支值后面。
+                match = re.search(r"(,)(\s*[⎩}]*$)", base)
+                if match and token.lower() != "and":
+                    base = base[: match.end(1)] + " " + token + base[match.end(1) :]
+                else:
+                    base += " " + token
+                target["content"] = base + "".join(tags)
+            retain_glyph_members(target, block_glyphs({"content": [target, word]}))
+            blocks.remove(word)
+
+
+def _absorb_nested_equations(blocks):
+    """把几何上从属的小裁片归给最小的包含公式，独立编号始终保留。"""
+    equations = sorted(
+        (b for b in blocks if b["type"] == "equation" and not b.get("angle")),
+        key=lambda b: _bbox_area(b.get("_tight_output_bbox", b["bbox"])),
+    )
+    _attach_enclosed_piecewise_words(blocks, equations)
+    for i, inner in enumerate(equations):
+        box = inner.get("_tight_output_bbox", inner["bbox"])
+        for outer in equations[i + 1 :]:
+            parent = outer.get("_tight_output_bbox", outer["bbox"])
+            if _bbox_area(box) >= _bbox_area(parent) or _bbox_overlap_in_first(box, parent) < 0.85:
+                continue
+            if len(set(_EQUATION_TAG.findall(outer["content"] + inner["content"]))) > 1:
+                continue
+            outer["_tight_output_bbox"] = _bbox_union(box, parent)
+            outer["bbox"] = _bbox_union(outer["bbox"], inner["bbox"])
+            outer["content"] = _join_equation_content(outer["content"], inner["content"], nested=True)
+            retain_glyph_members(outer, block_glyphs({"content": [outer, inner]}))
+            blocks.remove(inner)
+            break
+
+
+def _bridged_math_gap(a, b, ink, em, width):
+    """计算两段同行公式间被高定界符填充后的最大空隙，拒绝跨栏或远距离连接。"""
+    gap = b[0] - a[2]
+    limit = min(2 * em, 0.025 * width)
+    if gap <= limit:
+        return True
+    if gap > min(4.5 * em, 0.08 * width):
+        return False
+    edge = a[2]
+    for box in sorted(ink):
+        if box[3] - box[1] < 1.2 * em or not a[2] <= _bbox_center_x(box) <= b[0]:
+            continue
+        if min(a[3], b[3], box[3]) <= max(a[1], b[1], box[1]):
+            continue
+        if box[0] - edge > limit:
+            return False
+        edge = max(edge, box[2])
+    return b[0] - edge <= limit
+
+
+def _stacked_display_fractions(blocks, equations, ink, rules, em, barriers=()):
+    """仅在两侧已有显示公式且高括号包住分数线上下两行时，重建中间分式。"""
+    fragments = [
+        b
+        for b in blocks
+        if b["type"] in {"text", "paragraph_title"}
+        and not b.get("angle")
+        and re.fullmatch(r"(?:[A-Za-z]{1,2}\d*|\d+)(?:\s+(?:[A-Za-z]{1,2}\d*|\d+))*", str(b["content"]).strip())
+        and len(b["content"]) <= 16
+    ]
+    if len(fragments) < 2 or not ink:
+        return []
+    displays = [b.get("_tight_output_bbox", b["bbox"]) for b in equations]
+    result = []
+    for upper in fragments:
+        if upper not in blocks:
+            continue
+        a = upper.get("_tight_output_bbox", upper["bbox"])
+        for lower in fragments:
+            if lower is upper or lower not in blocks:
+                continue
+            b = lower.get("_tight_output_bbox", lower["bbox"])
+            if not 0 <= b[1] - a[3] <= em or _bbox_axis_overlap_ratio(a, b, axis="x") < 0.65:
+                continue
+            u = _bbox_union(a, b)
+            if any(_bbox_intersects(u, obstacle) for obstacle in barriers) or _new_formula_block_collision(
+                u, (upper, lower), blocks, 0.15
+            ):
+                continue
+            if not any(
+                r.orientation == "horizontal"
+                and a[3] - 1 <= _bbox_center_y(r.bbox) <= b[1] + 1
+                and _bbox_axis_overlap_ratio(u, r.bbox, axis="x") >= 0.8
+                for r in rules
+            ):
+                continue
+            delimiters = [d for d in ink if d[3] - d[1] >= 1.2 * em and _bbox_axis_overlap_ratio(d, u, axis="y") >= 0.8]
+            if not any(abs(d[2] - u[0]) <= em for d in delimiters) or not any(abs(d[0] - u[2]) <= em for d in delimiters):
+                continue
+            sides = [box for box in displays if _bbox_axis_overlap_ratio(box, u, axis="y") >= 0.7]
+            if not any(abs(box[2] - u[0]) <= 2 * em for box in sides) or not any(abs(box[0] - u[2]) <= 2 * em for box in sides):
+                continue
+            part = dict(
+                type="equation", angle=0, bbox=u, _tight_output_bbox=u, content=upper["content"] + "\n" + lower["content"]
+            )
+            retain_glyph_members(part, block_glyphs({"content": [upper, lower]}))
+            blocks[blocks.index(upper)] = part
+            blocks.remove(lower)
+            result.append(part)
+            break
+    return result
+
+
+def _restore_split_calculation_rows(lines, page_size, ink_boxes, formula_blocks, barriers):
+    """合回同一印刷行的变量、数值和运算项，防止碎片单独参与栏标题原型匹配。"""
+    if not ink_boxes:
+        return lines
+    rows = {}
+    for line in lines:
+        if line.angle == 0 and line.visual_row_id is not None:
+            rows.setdefault(line.visual_row_id, []).append(line)
+    replacements = {}
+    consumed = set()
+    for members in rows.values():
+        if len(members) < 3 or not all(line.split_from_row and line.semantic_type is None for line in members):
+            continue
+        if not any(re.fullmatch(r"[A-Za-z]{1,3}", line.text.strip()) for line in members):
+            continue
+        if not any(re.search(r"(?:\)\d|\d\s*[A-Za-z]+\d|\d\s*[/×=])", line.text) for line in members):
+            continue
+        ordered = sorted(members, key=lambda line: line.bbox[0])
+        em = statistics.median(_line_effective_height(line, line.bbox) for line in members)
+        bounds = _bbox_union_many([line.bbox for line in members])
+        if bounds[3] - bounds[1] > 1.9 * em or any(_bbox_intersects(bounds, barrier) for barrier in barriers):
+            continue
+        edge = bounds[0]
+        bridges = 0
+        for line in ordered:
+            gap = line.bbox[0] - edge
+            if gap > 0.65 * em:
+                if gap > 1.7 * em or not any(
+                    edge <= _bbox_center_x(ink) <= line.bbox[0] and ink[1] >= bounds[1] and ink[3] <= bounds[3]
+                    for ink in ink_boxes
+                ):
+                    break
+                bridges += 1
+            edge = max(edge, line.bbox[2])
+        if bridges < 2 or edge < bounds[2] or _new_formula_block_collision(bounds, (), formula_blocks, 0.01):
+            continue
+        if any(_substantial_formula_prose(line.text) for line in ordered):
+            merged = _merge_dense_split_visual_row(ordered, page_size)
+            merged.title_suppressed = True
+            replacements[id(members[0])] = merged
+            consumed.update(id(line) for line in members[1:])
+        else:
+            items = [(line, line.ink_bbox or line.bbox) for line in ordered]
+            block = _formula_members_to_block(items, page_size, 0, anchor_source_index=-1)
+            if block:
+                formula_blocks.append(block)
+                consumed.update(map(id, members))
+    if not consumed:
+        return lines
+    return [replacements.get(id(line), line) for line in lines if id(line) not in consumed]
+
+
+def reconcile_display_peers(blocks, formula_blocks, page_size, rules, formula_ink_bboxes=()):
+    """输出框生效前，按物理行、栏内留白和屏障合并同行的文字公式与短数学块。"""
+    equations = {id(b) for b in formula_blocks}
+    if not equations:
+        return
+    barriers = [b["bbox"] for b in blocks if b["type"] in {"image", "table"}]
+    barriers.extend(r.bbox for r in rules if r.orientation == "vertical")
+    body = [
+        line
+        for b in blocks
+        if b["type"] == "text"
+        for line in b.get("_text_lines", ())
+        if _substantial_formula_prose(line.text)
+    ]
+    layout = build_layout_evidence(body, page_size, barriers=barriers)
+    if not layout.lanes:
+        return
+    fractions = _stacked_display_fractions(blocks, formula_blocks, formula_ink_bboxes, rules, layout.em, barriers)
+    equations.update(map(id, fractions))
+    # 单栏短引言只证明正文左缘；完整正文投影及对侧页边补足显示公式使用的栏宽。
+    single = len(layout.lanes) == 1
+    if single:
+        lane = layout.lanes[0]
+        lane.left = min(lane.left, *(box[0] for _, box in layout.geometry))
+        lane.right = max(lane.right, *(box[2] for _, box in layout.geometry))
+        if lane.right < page_size[0] * 0.75:
+            lane.right = max(lane.right, page_size[0] - lane.left)
+    peers = []
+    for b in blocks:
+        if b.get("angle"):
+            continue
+        if id(b) not in equations:
+            text = b.get("content", "")
+            if (
+                b["type"] not in {"text", "paragraph_title"}
+                or not isinstance(text, str)
+                or len(text) > 48
+                or _display_math_has_prose(text)
+                or not (_formula_line_has_math_operator(text) or text.strip().isdecimal())
+            ):
+                continue
+        peers.append(b)
+    peers.sort(key=lambda b: b.get("_tight_output_bbox", b["bbox"])[0])
+    consumed = set()
+    for i, first in enumerate(peers):
+        if id(first) in consumed:
+            continue
+        a = first.get("_tight_output_bbox", first["bbox"])
+        for second in peers[i + 1 :]:
+            if id(second) in consumed or not (id(first) in equations or id(second) in equations):
+                continue
+            b = second.get("_tight_output_bbox", second["bbox"])
+            gap = b[0] - a[2]
+            if gap > 4.5 * layout.em:
+                break
+            if (
+                _DISPLAY_ITEM.match(second["content"].lstrip())
+                or layout.separated(a, b)
+                or "\\tag{" in first["content"]
+                and "\\tag{" in second["content"]
+            ):
+                continue
+            union = _bbox_union(a, b)
+            lane = next((lane for lane in layout.lanes if lane.left <= _bbox_center_x(union) <= lane.right), None)
+            if not lane:
+                continue
+            width = lane.right - lane.left
+            clearance = max(1.2 * layout.em, 0.025 * width)
+            tagged_edge = (
+                "\\tag{" in second["content"] and abs(lane.right - b[2]) <= layout.em and a[2] <= lane.right - clearance
+            )
+            both_equations = id(first) in equations and id(second) in equations
+            # 同一显示带中高括号证明两侧属于一个算式，可一直延伸到正文栏缘。
+            delimiter_band = (
+                single
+                and both_equations
+                and any(
+                    ink[3] - ink[1] >= 1.2 * layout.em
+                    and a[2] - layout.em <= _bbox_center_x(ink) <= b[0] + layout.em
+                    and _bbox_axis_overlap_ratio(ink, union, axis="y") >= 0.7
+                    for ink in formula_ink_bboxes
+                )
+            )
+            if not _bridged_math_gap(a, b, formula_ink_bboxes, layout.em, width) or (
+                not delimiter_band
+                and (union[0] - lane.left < clearance or lane.right - union[2] < clearance and not tagged_edge)
+            ):
+                continue
+            short, tall = sorted((a, b), key=lambda box: box[3] - box[1])
+            if _bbox_axis_overlap_ratio(a, b, axis="y") < 0.40 and not tall[1] <= _bbox_center_y(short) <= tall[3]:
+                continue
+            # 高度相交的上下两条式子，及完全重叠的裁片，均无横向续接证据。
+            moderate_overlap = (
+                both_equations
+                and b[2] - a[2] >= 2 * layout.em
+                and (
+                    _bbox_axis_overlap_ratio(a, b, axis="y") >= 0.45
+                    or tall[1] <= _bbox_center_y(short) <= tall[3]
+                    and short[3] - short[1] <= 0.75 * (tall[3] - tall[1])
+                )
+            )
+            if _bbox_axis_overlap_ratio(a, b, axis="x") >= (0.45 if moderate_overlap else 0.25):
+                continue
+            if any(_bbox_intersects(union, obstacle) for obstacle in barriers) or any(
+                lane.left <= _bbox_center_x(box) <= lane.right and _bbox_axis_overlap_ratio(union, box, axis="y") >= 0.4
+                for _, box in layout.geometry
+            ):
+                continue
+            if _new_formula_block_collision(union, (first, second), blocks, 0.15, check_growth=True):
+                continue
+            content = _join_equation_content(first["content"], second["content"])
+            merged = {
+                "type": "equation",
+                "angle": 0,
+                "content": content,
+                "bbox": _bbox_union(first["bbox"], second["bbox"]),
+                "_tight_output_bbox": union,
+            }
+            retain_glyph_members(merged, block_glyphs({"content": [first, second]}))
+            blocks[blocks.index(first)] = merged
+            blocks.remove(second)
+            consumed.add(id(second))
+            equations.add(id(merged))
+            first, a = merged, union
+
+
+def _substantial_formula_prose(text):
+    """只用含连续说明文字的物理行判定行内归属，排除短连接词和题号。"""
+    residue = prose_residue(text)
+    return _has_sentence_words(text) and (
+        len(re.findall(r"[\u3400-\u9fff]", residue)) >= 4 or len(re.findall(r"\b[a-zA-Z]{2,}\b", residue)) >= 3
+    )
+
+
+def _inline_equation_text(members, rules, page_size):
+    """恢复单个物理行的横向顺序；只有横线上下各一个完整词元时才写出分式斜线。"""
+    row = list(members)
+    for rule in rules:
+        if rule.orientation != "horizontal":
+            continue
+        bar = rule.bbox
+        above, below = [], []
+        for member in row:
+            line, box = member
+            if (
+                not line.text.strip().isalnum()
+                or not bar[0] - 1 <= _bbox_center_x(box) <= bar[2] + 1
+                or _bbox_axis_overlap_ratio(box, bar, axis="x") < 0.8
+            ):
+                continue
+            em = _line_effective_height(line, box)
+            if 0 <= _bbox_center_y(bar) - box[3] <= em:
+                above.append(member)
+            elif 0 <= box[1] - _bbox_center_y(bar) <= em:
+                below.append(member)
+        if len(above) == len(below) == 1:
+            numerator, denominator = above[0], below[0]
+            row.remove(numerator)
+            row.remove(denominator)
+            part = replace(numerator[0], text=numerator[0].text + "/" + denominator[0].text)
+            row.append((part, _bbox_union(numerator[1], denominator[1])))
+    return _join_formula_visual_row(row, page_size)
+
+
+def _restore_inline_fraction_sentences(lines, rules, page_size):
+    """完整编号陈述下方，按分数线和同行续文将简单分式交给解题行。"""
+    if not rules:
+        return lines
+    geometry = [(line, line.ink_bbox or line.bbox) for line in lines if not line.angle and line.semantic_type is None]
+    statements = [box for line, box in geometry if line.numbered_run_in_lead and line.paragraph_terminal]
+    if not statements:
+        return lines
+    leads = [
+        (line, box) for line, box in geometry if line.text.rstrip().endswith("=") and re.search(r"\b[A-Za-z]{3,}\b", line.text)
+    ]
+    if not leads:
+        return lines
+    consumed = set()
+    replacements = {}
+    for lead, left in leads:
+        em = _line_effective_height(lead, left)
+        if not any(
+            0 <= left[1] - statement[3] <= em and statement[0] <= left[0] <= statement[0] + 3 * em
+            and left[2] <= statement[2] for statement in statements
+        ):
+            continue
+        for rule in rules:
+            bar = rule.bbox
+            if (
+                rule.orientation != "horizontal"
+                or not 0 < bar[2] - bar[0] <= 1.25 * em
+                or not 0 <= bar[0] - left[2] <= em
+                or not left[1] <= _bbox_center_y(bar) <= left[3]
+            ):
+                continue
+            nearby = [
+                (line, box)
+                for line, box in geometry
+                if box[0] >= left[2] and box[0] <= bar[2] + em and abs(_bbox_center_y(box) - _bbox_center_y(bar)) <= em
+            ]
+            tails = [
+                (line, box)
+                for line, box in nearby
+                if bar[2] <= box[0]
+                and _substantial_formula_prose(line.text)
+                and _bbox_axis_overlap_ratio(box, left, axis="y") >= 0.7
+            ]
+            if len(tails) != 1 or len(nearby) != 3:
+                continue
+            fraction = [(line, box) for line, box in nearby if line is not tails[0][0]]
+            if not all(line.text.strip().isdecimal() for line, _ in fraction):
+                continue
+            value = _inline_equation_text(fraction, [rule], page_size)
+            if "/" not in value:
+                continue
+            members = [(lead, left), *fraction, tails[0]]
+            if any(id(line) in consumed for line, _ in members):
+                continue
+            merged = _merge_overlapping_inline_cluster(members, page_size, em, compact_formula_cluster=False)
+            merged.text = " ".join((lead.text.rstrip(), value, tails[0][0].text.lstrip()))
+            merged.title_suppressed = True
+            merged.layout_glyph_ranges = combined_line_ranges([line for line, _ in members])
+            replacements[id(lead)] = merged
+            consumed.update(id(line) for line, _ in members)
+            break
+    return [replacements.get(id(line), line) for line in lines if id(line) not in consumed or id(line) in replacements]
+
+
+def _release_inline_equations(blocks, lines, claimed, barriers, page_size, rules):
+    """所有文字公式完成后，按实际正文基线或齐栏换行证据归还小公式的成员。"""
+    restored = []
+    if not blocks:
+        return restored
+    body = [
+        line for line in lines if not line.angle and line.source_index not in claimed and _substantial_formula_prose(line.text)
+    ]
+    if not body:
+        return restored
+    layout = build_layout_evidence(body, page_size, barriers=barriers)
+    by_id = {line.source_index: line for line in lines}
+    for block in list(blocks):
+        ids = block.get("_formula_members", ())
+        if not ids or block.get("angle") or "\\tag{" in block["content"]:
+            continue
+        box = block.get("_tight_output_bbox", block["bbox"])
+        em = max(layout.em, statistics.median(_line_effective_height(by_id[i], by_id[i].bbox) for i in ids))
+        bounds = _row_corridor(layout, box)
+        lane = next((lane for lane in layout.lanes if lane.left - em <= _bbox_center_x(box) <= lane.right + em), None)
+        left, right = (lane.left, lane.right) if lane else bounds
+        if box[3] - box[1] > 2.2 * em or box[2] - box[0] > 0.45 * (right - left):
+            continue
+        for line in body:
+            if line.source_index in claimed:
+                continue
+            host = line.ink_bbox or line.bbox
+            gap = max(0, box[0] - host[2], host[0] - box[2])
+            same = (
+                gap <= 2.5 * em
+                and _bbox_axis_overlap_ratio(box, host, axis="y") >= 0.45
+                and abs(_bbox_center_y(box) - _bbox_center_y(host)) <= 0.65 * em
+            )
+            wrap = (
+                lane is not None
+                and abs(box[0] - left) <= 0.75 * em
+                and host[2] >= right - 2 * em
+                and host[0] <= left + 2 * em
+                and 0 < box[1] - host[3] <= 1.2 * em
+                and not line.text.rstrip().endswith((".", "!", "?", "。", "！", "？", ":", "："))
+            )
+            if not (same or wrap) or _connection_crosses_table(host, box, barriers):
+                continue
+            if layout.separated(host, box) and not (
+                same
+                and sum(
+                    abs(_bbox_center_y(other) - _bbox_center_y(host)) <= 8 * em
+                    and other[0] <= host[2] - 3 * em
+                    and other[2] >= box[2] - em
+                    for _, other in layout.geometry
+                )
+                >= 1
+            ):
+                continue
+            blocks.remove(block)
+            members = [by_id[i] for i in ids]
+            for member in members:
+                member.paragraph_formula_context = member.title_suppressed = True
+                member.formula_candidate_only = member.compact_formula_cluster = False
+            physical = [(member, member.ink_bbox or member.bbox) for member in members]
+            merged = _merge_overlapping_inline_cluster(physical, page_size, em, compact_formula_cluster=False)
+            merged.text = _inline_equation_text(physical, rules, page_size)
+            if same:
+                merged.layout_glyph_ranges = combined_line_ranges(members)
+                physical = [(line, host), (merged, box)]
+                merged = _merge_overlapping_inline_cluster(physical, page_size, em, compact_formula_cluster=False)
+                merged.text = _join_formula_visual_row(physical, page_size)
+                members.append(line)
+                claimed.add(line.source_index)
+            elif wrap:
+                markers = [
+                    peer
+                    for peer in lines
+                    if peer.source_index not in claimed
+                    and peer.text.strip() == "▲"
+                    and peer.angle == line.angle
+                    and abs(peer.bbox[2] - right) <= em
+                    and peer.bbox[0] >= box[2]
+                    and _bbox_axis_overlap_ratio(peer.ink_bbox or peer.bbox, box, axis="y") >= 0.8
+                ]
+                if (
+                    len(markers) == 1
+                    and not _connection_crosses_table(box, markers[0].bbox, barriers)
+                    and not any(
+                        peer is not markers[0]
+                        and peer.source_index not in ids
+                        and box[2] <= peer.bbox[0] < markers[0].bbox[0]
+                        and _bbox_axis_overlap_ratio(peer.ink_bbox or peer.bbox, box, axis="y") >= 0.4
+                        for peer in lines
+                    )
+                ):
+                    marker = markers[0]
+                    merged.text += " " + marker.text.strip()
+                    merged.bbox = _bbox_union(merged.bbox, marker.bbox)
+                    merged.ink_bbox = _bbox_union(merged.ink_bbox or box, marker.ink_bbox or marker.bbox)
+                    merged.paragraph_terminal = True
+                    members.append(marker)
+                    claimed.add(marker.source_index)
+            merged.layout_glyph_ranges = combined_line_ranges(members)
+            merged.paragraph_formula_context = merged.title_suppressed = True
+            merged.semantic_type = None
+            restored.append(merged)
+            break
+    return restored
+
+
+def _row_corridor(layout, box):
+    """返回容纳裁图的栏走廊，通栏时使用页面宽度。"""
+    lane = next((lane for lane in layout.lanes if lane.left <= _bbox_center_x(box) <= lane.right), None)
+    return (lane.left, lane.right) if lane else layout.corridor(box) or (0.0, layout.width)
+
+
+def _split_stacked_fraction_rows(candidates, groups, fractions, em, obstacles, prose):
+    """原生分量纵向粘连时，用逐行独立的等号与分数线还原完整行，不拆只有一个左式的推导。"""
+    for group in groups[:]:
+        if group not in groups:
+            continue
+        levels = sorted({y for ids, y in fractions if ids <= group})
+        if len(levels) < 2 or any(b - a < 2 * em for a, b in zip(levels, levels[1:])):
+            continue
+        rows = []
+        for y in levels:
+            rhs = set.union(*(ids for ids, bar_y in fractions if ids <= group and bar_y == y))
+            right_box = _bbox_union_many([candidates[i][1] for i in rhs])
+            if not any(
+                line.text.rstrip().endswith("=")
+                and 0 <= right_box[0] - box[2] <= 2 * em
+                and abs(_bbox_center_y(box) - y) <= 0.6 * em
+                for line, box in candidates
+            ):
+                break
+            # 同行等号左侧若有已命名的等式起点，收回中间各分式的上下层。
+            starts = [
+                box[0]
+                for line, box in candidates
+                if "=" in line.text
+                and line.text.split("=")[0].strip()
+                and box[2] <= right_box[0]
+                and abs(_bbox_center_y(box) - y) <= 0.6 * em
+            ]
+            left = max(starts, default=right_box[0] - 2 * em)
+            row = {
+                i
+                for i, (_, box) in enumerate(candidates)
+                if left <= box[0]
+                and box[2] <= right_box[2] + 0.2 * em
+                and abs(_bbox_center_y(box) - y) <= 1.4 * em
+                and min(levels, key=lambda level: abs(level - _bbox_center_y(box))) == y
+            }
+            if not rhs <= row or not row:
+                break
+            # 乘除续项若右侧还紧接运算项，说明候选只截取了长等式的中段。
+            first = min(row, key=lambda i: candidates[i][1][0])
+            if candidates[first][0].text.lstrip().startswith(("·", "×", "÷", "∕", "/")) and any(
+                i not in row and 0 <= box[0] - right_box[2] <= 2.2 * em and abs(_bbox_center_y(box) - y) <= em
+                for i, (_, box) in enumerate(candidates)
+            ):
+                break
+            boxes = sorted(candidates[i][1] for i in row)
+            edge = boxes[0][2]
+            for box in boxes[1:]:
+                if box[0] - edge > 2.2 * em:
+                    break
+                edge = max(edge, box[2])
+            else:
+                bounds = _bbox_union_many(boxes)
+                if (
+                    not any(_bbox_intersects(bounds, barrier) for barrier in obstacles)
+                    and not any(_bbox_intersects(bounds, box) for _, box in prose)
+                    and sum(bool(_split_trailing_formula_number(candidates[i][0].text)) for i in row) <= 1
+                ):
+                    rows.append(row)
+        if len(rows) != len(levels):
+            continue
+        used = set.union(*rows)
+        if group <= used and all(old <= used or old.isdisjoint(used) for old in groups):
+            groups = [old for old in groups if old.isdisjoint(used)] + rows
+    return groups
+
+
+def _assemble_fraction_components(candidates, groups, rules, prose, layout, em, barriers):
+    """以双侧分数线绑定上下层，再用同栏同行证据连接未达独立公式门槛的成员。"""
+    # 双行或多行面板并列时，只冻结相应高度的独立网格，其他显示行仍可连接。
+    panels = []
+    grid_bands = []
+    for group in groups:
+        starts = [
+            candidates[i][1]
+            for i in group
+            if candidates[i][0].text.rstrip().endswith("=") and candidates[i][1][2] - candidates[i][1][0] >= 3 * em
+        ]
+        for upper in starts:
+            for lower in starts:
+                if abs(upper[0] - lower[0]) >= em or not 2 * em < lower[1] - upper[1] < 8 * em:
+                    continue
+                if any(abs(x - upper[0]) > 5 * em and abs(y - upper[1]) < em and abs(z - lower[1]) < em for x, y, z in panels):
+                    grid_bands.append((upper[1] - 2 * em, lower[3] + 2 * em))
+                panels.append((upper[0], upper[1], lower[1]))
+    boxes = [box for _, box in candidates]
+    obstacles = [*barriers, *(r.bbox for r in rules if r.orientation == "vertical")]
+
+    def collision(joined, components):
+        """用完整归属集合检查新裁图，避免多次横接后越过不属于公式的字行。"""
+        parts = [_bbox_union_many([boxes[i] for i in group]) for group in components]
+        bounds = _bbox_union_many(parts)
+        if any(_bbox_intersects(bounds, box) for box in obstacles) or any(_bbox_intersects(bounds, box) for _, box in prose):
+            return True
+        return any(
+            i not in joined
+            and _bbox_overlap_in_first(box, bounds) >= 0.35
+            and all(_bbox_overlap_in_first(box, part) < 0.35 for part in parts)
+            for i, box in enumerate(boxes)
+        )
+
+    fractions = []
+    for rule in rules:
+        bar = rule.bbox
+        left, right = _row_corridor(layout, bar)
+        if (
+            rule.orientation != "horizontal"
+            or not 0.4 * em <= bar[2] - bar[0] <= 0.75 * (right - left)
+            or any(_bbox_intersects(bar, barrier) for barrier in obstacles)
+        ):
+            continue
+        y = _bbox_center_y(bar)
+        if any(top <= y <= bottom for top, bottom in grid_bands):
+            continue
+        above, below = [], []
+        for i, box in enumerate(boxes):
+            if (
+                not (0 <= y - box[3] <= 0.85 * em or 0 <= box[1] - y <= 0.85 * em)
+                or _bbox_axis_overlap_ratio(box, bar, axis="x") <= 0
+                or (box[0] < bar[0] - em and box[2] > bar[2] + em)
+                or layout.separated(box, bar)
+            ):
+                continue
+            if 0 <= y - box[3] <= 0.85 * em:
+                above.append(i)
+            elif 0 <= box[1] - y <= 0.85 * em:
+                below.append(i)
+        if above and below:
+            # 贴在分子右上方的窄数字是幂次；先绑定它，再检查整行的其它独立分量。
+            exponents = [
+                i
+                for i, (line, box) in enumerate(candidates)
+                if i not in above
+                and line.text.strip().isdecimal()
+                and bar[0] <= _bbox_center_x(box) <= bar[2]
+                and any(
+                    0 <= box[0] - boxes[j][2] <= 0.45 * em
+                    and abs(_bbox_center_y(box) - boxes[j][1]) < 0.45 * em
+                    and box[3] <= _bbox_center_y(boxes[j])
+                    for j in above
+                )
+            ]
+            fractions.append((set(above + below + exponents), y))
+
+    # 合并只扩展原生分量，已存在的编号、独立题项和正文屏障不能被传递连接绕过。
+    tags = {i for i, (line, _) in enumerate(candidates) if _split_trailing_formula_number(line.text)}
+    groups = [set(group) for group in groups]
+    # 并列分式的分母可能已由原生分量相连，依据两条同基线横线及夹在中间的关系符一次绑定。
+    for pos, (indices, y) in enumerate(fractions):
+        for other, other_y in fractions[pos + 1 :]:
+            if abs(y - other_y) > 0.45 * em or not any(group & indices and group & other for group in groups):
+                continue
+            a, b = sorted((_bbox_union_many([boxes[i] for i in ids]) for ids in (indices, other)), key=lambda box: box[0])
+            between = {
+                i
+                for i, (line, box) in enumerate(candidates)
+                if line.text.strip() in {"=", "·", "×", "+", "−"}
+                and a[2] <= _bbox_center_x(box) <= b[0]
+                and abs(_bbox_center_y(box) - y) <= 0.65 * em
+            }
+            if between and b[0] - a[2] <= 2.5 * em:
+                indices.update(other | between)
+    for indices, _ in fractions:
+        matched = [group for group in groups if not indices.isdisjoint(group)]
+        if len(matched) <= 1 or sum(bool(group & tags) for group in matched) > 1:
+            continue
+        joined = set.union(*matched)
+        if collision(joined, matched):
+            continue
+        groups = [group for group in groups if group.isdisjoint(indices)] + [joined]
+
+    groups = _split_stacked_fraction_rows(candidates, groups, fractions, em, obstacles, prose)
+    pieces = []
+    for group in groups:
+        bounds = _bbox_union_many([boxes[i] for i in group])
+        bars = [y for ids, y in fractions if ids <= group]
+        pieces.append((bounds, group, bars))
+    pieces.sort(key=lambda p: p[0][0])
+    owners = [group for _, group, _ in pieces]
+    for i, (a, first, bars) in enumerate(pieces):
+        if any(top <= _bbox_center_y(a) <= bottom for top, bottom in grid_bands):
+            continue
+        for j, (b, second, other_bars) in enumerate(pieces[i + 1 :], i + 1):
+            gap = b[0] - a[2]
+            left, right = _row_corridor(layout, a)
+            if gap > 2 * em:
+                break
+            if gap > 0.025 * (right - left):
+                # 等号墨迹与已确认的分数线共基线时，窄栏宽度不应截断一个字身内的连接。
+                if gap > em or not any(
+                    unicodedata.normalize("NFKC", candidates[k][0].text).rstrip().endswith("=")
+                    and a[2] - boxes[k][2] <= 0.2 * em
+                    and any(abs(_bbox_center_y(boxes[k]) - y) <= 0.3 * em for y in other_bars)
+                    for k in first
+                ):
+                    continue
+            if gap < 0 or (first & tags and second & tags) or layout.separated(a, b):
+                continue
+            short, tall = sorted((a, b), key=lambda box: box[3] - box[1])
+            cy = _bbox_center_y(short)
+            tall_bars = bars if tall is a else other_bars
+            if (
+                _bbox_axis_overlap_ratio(a, b, axis="y") < 0.25
+                and not tall[1] <= cy <= tall[3]
+                and not any(abs(cy - y) <= 0.75 * em for y in tall_bars)
+            ):
+                continue
+            edge1 = candidates[max(first, key=lambda j: boxes[j][2])][0].text.rstrip()
+            edge2 = candidates[min(second, key=lambda j: boxes[j][0])][0].text.lstrip()
+            if _DISPLAY_ITEM.match(edge2) or edge1.lower() in {"and", "or", "where"} or edge2.lower() in {"and", "or", "where"}:
+                continue
+            facing = edge1[-1:] in _ROW_OPERATORS or edge2[:1] in _ROW_OPERATORS
+            if not (bars or other_bars or facing or gap <= 1.5 * em):
+                continue
+            if not (bars or other_bars or any(_formula_line_has_math_operator(candidates[j][0].text) for j in first | second)):
+                continue
+            one, two = owners[i], owners[j]
+            if one is two or (one & tags and two & tags):
+                continue
+            joined = one | two
+            components = [one, two]
+            # 对齐在同一侧的行首等号属于同一多行推导，必须一起认领，防止扩框吞掉另一行的等号。
+            if any(len(group) == 1 and candidates[next(iter(group))][0].text.strip() == "=" for group in components):
+                bounds = _bbox_union_many([boxes[k] for k in joined])
+                equals = [boxes[k] for k in joined if candidates[k][0].text.strip() == "="]
+                for group in owners:
+                    if len(group) != 1 or not joined.isdisjoint(group):
+                        continue
+                    k = next(iter(group))
+                    if (
+                        candidates[k][0].text.strip() == "="
+                        and _bbox_overlap_in_first(boxes[k], bounds) >= 0.95
+                        and any(abs(boxes[k][0] - box[0]) <= 0.4 * em for box in equals)
+                    ):
+                        components.append(group)
+                        joined.update(group)
+            if collision(joined, components):
+                continue
+            for k, group in enumerate(owners):
+                if group <= joined:
+                    owners[k] = joined
+    return [sorted(group) for group in {id(group): group for group in owners}.values()]
+
+
 def _recover_detached_display_components(
     lines: list[_LineItem],
     table_bboxes: list[BBox],
@@ -1689,6 +2944,7 @@ def _recover_detached_display_components(
     *,
     drawing_lines: list[_AxisLine] | None = None,
     _prose_flags: dict[int, bool] | None = None,
+    visual_bboxes=(),
 ) -> tuple[list[dict[str, Any]], set[int]]:
     """在编号和字体分类前聚合独立二维数学带，正文同行连通时保留为行内内容。"""
     blocks, claimed = [], set()
@@ -1707,6 +2963,36 @@ def _recover_detached_display_components(
             if _prose_flags is not None
             else {id(line): _detached_math_line_has_prose(line) for line, _ in geometry}
         )
+        rules = _transform_axis_lines(drawing_lines or [], page_size, angle)
+        # 带逻辑连接词的数学子式可以横跨分数线；同一片段含说明句时仍是正文屏障。
+        if rules:
+            allowed = [id(line) for line, box in geometry if prose_flags[id(line)]
+                       and re.fullmatch(r"(?:implies|iff|hence|thus)\s+[^\s]{1,3}\s*=.+", line.text.strip(), re.I)
+                       and not _display_math_has_prose(line.text.split(maxsplit=1)[1])
+                       and any(rule.orientation == "horizontal" and box[0] <= rule.bbox[0] < rule.bbox[2] <= box[2] + em
+                               and box[1] < _bbox_center_y(rule.bbox) < box[3] for rule in rules)]
+            # 共用描述词、分别标注两个区间且上下紧贴同一条横线时，两行都属于分式。
+            labels = [
+                (line, box, match[1])
+                for line, box in geometry
+                if prose_flags[id(line)]
+                and (match := re.fullmatch(r"([A-Za-z]+(?: [A-Za-z]+){0,2}) \[[a-z],\s*[a-z]\]", line.text.strip(), re.I))
+            ]
+            for rule in rules if labels else ():
+                if rule.orientation != "horizontal":
+                    continue
+                bar = rule.bbox
+                aligned = [
+                    (line, box, prefix)
+                    for line, box, prefix in labels
+                    if abs(box[0] - bar[0]) <= 0.5 * em and abs(box[2] - bar[2]) <= 0.5 * em
+                ]
+                above = [(line, prefix) for line, box, prefix in aligned if 0 <= bar[1] - box[3] <= em]
+                below = [(line, prefix) for line, box, prefix in aligned if 0 <= box[1] - bar[3] <= em]
+                if len(above) == len(below) == 1 and above[0][1] == below[0][1]:
+                    allowed.extend((id(above[0][0]), id(below[0][0])))
+            if allowed:
+                prose_flags = {**prose_flags, **dict.fromkeys(allowed, False)}
         prose = [(line, bbox) for line, bbox in geometry if prose_flags[id(line)]]
         prose_layout = (
             build_layout_evidence([line for line, _ in prose], page_size, barriers=table_bboxes) if angle == 0 else None
@@ -1723,9 +3009,20 @@ def _recover_detached_display_components(
         boxes = [bbox for _, bbox in candidates]
         pending = set(range(len(candidates)))
         native = get_native()
+        groups = []
         while pending:
             component = native.detached_formula_component(boxes, operator_flags, em, sorted(pending))
             pending.difference_update(component)
+            groups.append(component)
+        initial_groups = {frozenset(group): group for group in groups}
+        if drawing_lines is not None and prose_layout is not None and groups:
+            groups = _assemble_fraction_components(candidates, groups, rules, prose, prose_layout, em, [*table_bboxes, *visual_bboxes])
+            groups = [initial_groups.get(frozenset(group), group) for group in groups]
+            groups.sort(key=min)
+        for component in groups:
+            component = [i for i in component if candidates[i][0].source_index not in claimed]
+            if not component:
+                continue
             members = [candidates[index] for index in component]
             if any(prose_flags[id(line)] for line, _bbox in members):
                 continue
@@ -1774,7 +3071,7 @@ def _recover_detached_display_components(
                 and bbox[1] + 0.3 * em < rule.bbox[1] < bbox[3] - 0.3 * em
                 and any(box[3] <= rule.bbox[1] + 0.35 * em for _, box in members)
                 and any(box[1] >= rule.bbox[1] - 0.35 * em for _, box in members)
-                for rule in _transform_axis_lines(drawing_lines or [], page_size, angle)
+                for rule in rules
             )
             stacked_fraction = (
                 len(members) >= 3
@@ -1793,7 +3090,10 @@ def _recover_detached_display_components(
                 numbered or strong_math or typed_fraction or fraction_rule or stacked_fraction
             ):
                 continue
-            if bbox[3] - bbox[1] > 8 * em or bbox[2] - bbox[0] < 3 * em:
+            # 多层分式的上下标可能主导中位字号，用等号所在主行估计整带高度上限。
+            relation_heights = [_line_effective_height(line, box) for line, box in members if line.text.strip() == "="]
+            component_em = max(em, statistics.median(relation_heights)) if fraction_rule and relation_heights and frozenset(component) not in initial_groups else em
+            if bbox[3] - bbox[1] > 8 * component_em or bbox[2] - bbox[0] < 3 * em:
                 continue
             # 原生外框可能很松，使用 ink 判断正文是否与公式同处一行；栏间正文不构成宿主。
             corridor = prose_layout.corridor(bbox) if prose_layout is not None else None
@@ -1815,7 +3115,7 @@ def _recover_detached_display_components(
             marker_peers = [
                 (line, box)
                 for line, box in candidates
-                if line.source_index not in {member.source_index for member, _ in members}
+                if line.source_index not in claimed and line.source_index not in {member.source_index for member, _ in members}
                 and _standalone_formula_number_marker(line.text)
                 and box[0] > bbox[2]
                 and abs(_bbox_center_y(box) - _bbox_center_y(bbox)) <= 0.6 * em
@@ -1826,10 +3126,10 @@ def _recover_detached_display_components(
                     for _, pb in prose
                 )
             ]
-            if len(marker_peers) == 1:
+            # 原分量已有序号时，不再吸收同一水平带内其它算式的序号。
+            if len(marker_peers) == 1 and not numbered:
                 members.extend(marker_peers)
                 claimed.update(line.source_index for line, _ in marker_peers)
-                pending.difference_update(index for index, (line, _) in enumerate(candidates) if line.source_index in claimed)
             block = _formula_members_to_block(
                 members,
                 page_size,
@@ -2204,6 +3504,14 @@ def _is_wide_tagged_formula_member(
         and _FORMULA_NUMBER_MARKER_RE.fullmatch(marker)
         and 0.75 * lane_width < member_width <= 0.95 * lane_width
         and _formula_line_has_math_operator(member_line.text)
+        and len(re.findall(r"[\u3400-\u9fff]", prose_residue(member_line.text))) < 4
+        and not _formula_prefix_has_prose(
+            re.split(
+                f"[{re.escape(''.join(_FORMULA_OPERATOR_CHARS))}]",
+                unicodedata.normalize("NFKC", member_line.text),
+                maxsplit=1,
+            )[0]
+        )
     )
 
 
@@ -3331,13 +4639,31 @@ def _is_detached_formula_sidecar(
     )
 
 
+def restore_equation_number_spacing(lines):
+    """原生字流漏掉空格时，用闭合定界符与末尾编号之间的真实墨迹间距恢复空格。"""
+    for line in lines:
+        if line.angle or not line.chars or not line.text.endswith((")", "）", "﹚")):
+            continue
+        match = re.search(rf"(?<=[|)）\]}}]){_FORMULA_NUMBER}$", line.text)
+        if not match or not _formula_line_has_math_operator(line.text[: match.start()]):
+            continue
+        marker = "".join(match[0].split())
+        glyphs = [c for c in line.chars if c.get("char", "").strip()]
+        if len(glyphs) <= len(marker) or "".join(c["char"] for c in glyphs[-len(marker) :]) != marker:
+            continue
+        previous = _coerce_bbox(glyphs[-len(marker) - 1].get("tight_bbox"))
+        opening = _coerce_bbox(glyphs[-len(marker)].get("tight_bbox"))
+        if previous and opening and opening[0] - previous[2] >= 0.45 * _line_effective_height(line, line.bbox):
+            line.text = line.text[:match.start()] + " " + match[0]
+
+
 def _split_trailing_formula_number(text: str) -> tuple[str, str] | None:
     """拆出右缘文本末尾的圆括号公式序号，并保留序号前的标点或正文。"""
 
     match = _FORMULA_NUMBER_SUFFIX_RE.fullmatch(str(text or "").strip())
     if match is None:
         return None
-    return match.group("prefix").rstrip(), match.group("marker").strip()
+    return (match.group("prefix") or "").rstrip(), match.group("marker")
 
 
 def _formula_members_to_block(

@@ -82,6 +82,12 @@ def _should_connect_semantic_rows(
 
     previous_line, previous_bbox = previous
     current_line, current_bbox = current
+    if (
+        previous_line.dominant_rgb
+        and current_line.dominant_rgb
+        and any(abs(a - b) >= 48 for a, b in zip(previous_line.dominant_rgb, current_line.dominant_rgb))
+    ):
+        return False
     if previous_line.semantic_type != current_line.semantic_type:
         return False
     if (

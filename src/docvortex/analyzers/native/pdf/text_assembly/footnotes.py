@@ -7,7 +7,14 @@ import statistics
 from typing import Any, Sequence
 
 from .....schema import BBox
-from ..geometry import _bbox_center_y, _bbox_union_many, _rotate_bbox_from_upright, _rotate_bbox_to_upright
+from ..geometry import (
+    _bbox_axis_overlap_ratio,
+    _bbox_overlap_in_first,
+    _bbox_center_y,
+    _bbox_union_many,
+    _rotate_bbox_from_upright,
+    _rotate_bbox_to_upright,
+)
 from ..line_layout import _effective_text_row_gap, _line_effective_height, _lines_tight_output_bbox, _title_fonts_compatible
 from ..layout_diagnostics import retain_line_members
 from ..models import _LineItem
@@ -25,6 +32,12 @@ def _build_grouped_page_footnote_blocks(
     footnote_by_source = {line.source_index: line for line in lines if line.semantic_type == "page_footnote"}
     blocks: list[dict[str, Any]] = []
     consumed_source_indices: set[int] = set()
+    # 页码仲裁后才释放的脚注编号仍可按实际脚注行认领。
+    markers = [
+        line
+        for line in lines
+        if not line.angle and line.semantic_type is None and re.fullmatch(r"\d{1,4}[.)]?", line.text.strip())
+    ]
     for source_group in source_groups:
         group_lines = [footnote_by_source[source_index] for source_index in source_group if source_index in footnote_by_source]
         for angle in sorted({line.angle for line in group_lines}):
@@ -37,8 +50,32 @@ def _build_grouped_page_footnote_blocks(
                 directional_lines,
                 page_size,
             ):
+                duplicates = set()
+                if not angle and markers:
+                    bounds = _bbox_union_many([tight_bboxes[line.source_index] for line in entry_lines])
+                    attached = []
+                    for marker in markers:
+                        box = marker.ink_bbox or marker.bbox
+                        em = _line_effective_height(marker, marker.bbox)
+                        if marker.source_index in consumed_source_indices or box[2] - box[0] > 4 * em:
+                            continue
+                        adjacent = any(
+                            _bbox_axis_overlap_ratio(box, line.bbox, axis="y") >= 0.4 and abs(box[2] - line.bbox[0]) <= 0.5 * em
+                            for line in entry_lines
+                        )
+                        if _bbox_overlap_in_first(box, bounds) >= 0.55 or adjacent and box[2] >= bounds[0]:
+                            if any(
+                                re.match(re.escape(marker.text.strip()) + r"(?!\d)", line.text.lstrip())
+                                and _bbox_axis_overlap_ratio(box, line.bbox, axis="y") >= 0.4
+                                and abs(box[0] - line.bbox[0]) <= 0.5 * em
+                                for line in entry_lines
+                            ):
+                                duplicates.add(marker.source_index)
+                            attached.append(marker)
+                            tight_bboxes[marker.source_index] = box
+                    entry_lines = [*entry_lines, *attached]
                 ordered_lines = _order_page_footnote_entry_lines(entry_lines, page_size)
-                content = _merge_text_line_content([line.text for line in ordered_lines])
+                content = _merge_text_line_content([line.text for line in ordered_lines if line.source_index not in duplicates])
                 if not content:
                     continue
                 visual_row_ids = {line.visual_row_id for line in ordered_lines if line.visual_row_id is not None}
