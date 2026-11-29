@@ -760,15 +760,15 @@ def _detached_fraction_members(lines: list[_LineItem], rules: list[_AxisLine], c
     for rule in rules:
         bar = rule.bbox
         if not (
-            rule.orientation == "horizontal" and em <= bar[2] - bar[0] <= 4 * em
-            and core[0] <= bar[0] < bar[2] <= core[2] and 2 * em <= core[1] - bar[3] <= 5 * em
+            rule.orientation == "horizontal"
+            and em <= bar[2] - bar[0] <= 4 * em
+            and core[0] <= bar[0] < bar[2] <= core[2]
+            and 2 * em <= core[1] - bar[3] <= 5 * em
         ):
             continue
         band = [(line, line.ink_bbox or line.bbox) for line in lines if not line.angle and line.semantic_type is None]
         band = [(line, box) for line, box in band if abs(_bbox_center_y(box) - bar[1]) <= 1.8 * em]
-        left = next((
-            box[0] for line, box in band if line.text.rstrip().endswith("=") and 0 <= bar[0] - box[2] <= em
-        ), None)
+        left = next((box[0] for line, box in band if line.text.rstrip().endswith("=") and 0 <= bar[0] - box[2] <= em), None)
         if left is None:
             continue
         # 从等号左式向右只收连续的数学碎片；带关系符的条件可以由一个字空隔开。
@@ -778,9 +778,7 @@ def _detached_fraction_members(lines: list[_LineItem], rules: list[_AxisLine], c
             if box[0] < left:
                 continue
             condition = re.match(r"^(?:for|if|where)\b.*[<>=≤≥]", line.text.strip(), re.I)
-            if box[0] - right > (4 if condition else 2.5) * em or (
-                not condition and re.search(r"[a-zA-Z]{4,}", line.text)
-            ):
+            if box[0] - right > (4 if condition else 2.5) * em or (not condition and re.search(r"[a-zA-Z]{4,}", line.text)):
                 break
             members.append((line, box))
             right = max(right, box[2])
@@ -1015,9 +1013,16 @@ def _build_graphic_like_blocks(
         if len(members) < 2 and not equation_ids:
             continue
         # 图中文字也可能全由路径画出，已确认的矢量图核本身仍需物化。
-        block = _graphic_members_to_block(candidate, members, source.page_size) if members else {
-            "type": "image", "content": "", "bbox": candidate.core_bbox, "angle": 0,
-        }
+        block = (
+            _graphic_members_to_block(candidate, members, source.page_size)
+            if members
+            else {
+                "type": "image",
+                "content": "",
+                "bbox": candidate.core_bbox,
+                "angle": 0,
+            }
+        )
         if block is None:
             continue
         block["_native_numeric_grid"] = _graphic_members_are_numeric_grid(members)

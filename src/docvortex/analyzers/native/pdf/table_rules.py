@@ -294,7 +294,9 @@ def _build_rule_table_candidates(
     rule_groups = _group_long_horizontal_rules(axis_lines, median_height)
     if any(len(group) >= 6 for group in rule_groups):
         numbered = _numbered_rule_captions(lines, caption_candidates or [], page_size, angle)
-        rule_groups = _separate_captioned_rule_groups(rule_groups, numbered, vertical_axis_lines, median_height, caption_edges=caption_edges)
+        rule_groups = _separate_captioned_rule_groups(
+            rule_groups, numbered, vertical_axis_lines, median_height, caption_edges=caption_edges
+        )
     for rule_group in rule_groups:
         active_first_index = -1
         interval_prefix: _RuleIntervalPrefix | None = None
@@ -633,7 +635,9 @@ def _has_narrow_table_values(rows, columns, component, paths):
 
     def word(value):
         """跨文字系统判定列名或非单符号格值，单个汉字等表意文字可有独立语义。"""
-        return sum(c.isalpha() for c in value) >= 2 or any(c.isalpha() and unicodedata.east_asian_width(c) in {"W", "F"} for c in value)
+        return sum(c.isalpha() for c in value) >= 2 or any(
+            c.isalpha() and unicodedata.east_asian_width(c) in {"W", "F"} for c in value
+        )
 
     header_columns = {}
     body_values = {}
@@ -761,7 +765,8 @@ def _build_closed_rule_grid_candidates(
             continue
 
         if grid_bbox[2] - grid_bbox[0] < min_long and (
-            len(vertical_positions) < 3 or len(core_rows) < 3
+            len(vertical_positions) < 3
+            or len(core_rows) < 3
             or not _has_narrow_table_values(core_rows, vertical_positions, component, path_infos)
         ):
             continue
@@ -1089,7 +1094,8 @@ def _rule_bands_share_grid_tracks(
 
 _RULE_CAPTION_NUMBER = re.compile(
     r"^(?:table|tab\.?|表格?)\s*[.:：–—-]?\s*"
-    r"(?P<number>\d+(?:[.．‑–－-]\d+)*|[ivxlcdm]+|[一二三四五六七八九十百]+)(?P<suffix>.*)$", re.IGNORECASE,
+    r"(?P<number>\d+(?:[.．‑–－-]\d+)*|[ivxlcdm]+|[一二三四五六七八九十百]+)(?P<suffix>.*)$",
+    re.IGNORECASE,
 )
 _JOINED_CHINESE_RULE_CAPTION = re.compile(r"^表格?\s*\d+(?:[.．‑–－-]\d+)*[\u3400-\u9fff]")
 
@@ -1133,10 +1139,15 @@ def _separate_captioned_rule_groups(groups, numbered, verticals, em, *, caption_
             # 表格内分组、跨列文字或指向其他表的数据单元不能截断贯穿的竖线。
             if 0 < gap < len(group):
                 top, bottom = group[gap - 1].bbox[3], group[gap].bbox[1]
-                if box[1] < top or box[3] > bottom or any(
-                    first[0] - em <= _bbox_center_x(v.bbox) <= last[2] + em
-                    and v.bbox[1] <= top + 0.2 * em and v.bbox[3] >= bottom - 0.2 * em
-                    for v in verticals
+                if (
+                    box[1] < top
+                    or box[3] > bottom
+                    or any(
+                        first[0] - em <= _bbox_center_x(v.bbox) <= last[2] + em
+                        and v.bbox[1] <= top + 0.2 * em
+                        and v.bbox[3] >= bottom - 0.2 * em
+                        for v in verticals
+                    )
                 ):
                     continue
             if gap < len(group) and 0 <= group[gap].bbox[1] - box[3] <= 2 * em:

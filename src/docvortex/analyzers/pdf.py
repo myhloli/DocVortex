@@ -162,7 +162,13 @@ def prepare_text_evidence(
         else ()
     )
     return PDFTextEvidence(
-        page_size, geometry, tuple(styles), tuple(links), tuple(scripts), visual_lines, vector_geometry if include_lines else None
+        page_size,
+        geometry,
+        tuple(styles),
+        tuple(links),
+        tuple(scripts),
+        visual_lines,
+        vector_geometry if include_lines else None,
     )
 
 

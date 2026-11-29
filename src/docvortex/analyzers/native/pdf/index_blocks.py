@@ -66,7 +66,9 @@ def _extract_index_blocks(
                 for line in row.members:
                     line.semantic_type = BlockType.INDEX
                     claimed_line_ids.add(id(line))
-            blocks.append(_index_rows_to_block(candidate, angle, page_size, collect_layout_diagnostics=collect_layout_diagnostics))
+            blocks.append(
+                _index_rows_to_block(candidate, angle, page_size, collect_layout_diagnostics=collect_layout_diagnostics)
+            )
         eligible_rows = [row for row in eligible_rows if not any(id(line) in claimed_line_ids for line in row.members)]
         for band in _split_index_bands(eligible_rows):
             candidate = _trim_index_band_edges(band)
@@ -91,7 +93,9 @@ def _extract_index_blocks(
                 for line in row.members:
                     line.semantic_type = BlockType.INDEX
                     claimed_line_ids.add(id(line))
-            blocks.append(_index_rows_to_block(candidate, angle, page_size, collect_layout_diagnostics=collect_layout_diagnostics))
+            blocks.append(
+                _index_rows_to_block(candidate, angle, page_size, collect_layout_diagnostics=collect_layout_diagnostics)
+            )
 
     remaining_lines = [line for line in lines if id(line) not in claimed_line_ids]
     return blocks, remaining_lines
@@ -342,7 +346,11 @@ def _split_index_bands(rows: list[_IndexRow]) -> list[list[_IndexRow]]:
     bands: list[list[_IndexRow]] = [[rows[0]]]
     for row in rows[1:]:
         previous = bands[-1][-1]
-        if _bbox_center_y(row.local_bbox) - _bbox_center_y(previous.local_bbox) > maximum_pitch:
+        # 明确的目录标题另起候选带，避免上方图例的数字尾缀被误作第一条页码。
+        if (
+            _is_index_heading(row.content)
+            or _bbox_center_y(row.local_bbox) - _bbox_center_y(previous.local_bbox) > maximum_pitch
+        ):
             bands.append([row])
         else:
             bands[-1].append(row)

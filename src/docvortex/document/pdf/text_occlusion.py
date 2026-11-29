@@ -107,7 +107,9 @@ def _allow_native_cover_prefilter():
     return (_opaque_rectangle, _get_raw_object_rgba) == _PAINT_COVER_PREFILTER_REFERENCES
 
 
-def exclude_fully_overpainted_text(page, page_bbox, rotation, visibility, page_reader, *, roots=None, paint=None, uncertain_coverage=None):
+def exclude_fully_overpainted_text(
+    page, page_bbox, rotation, visibility, page_reader, *, roots=None, paint=None, uncertain_coverage=None
+):
     """共享Python/Rust可见性结果，仅在绘制顺序、完整包含和资源状态均证明遮挡时排除对象。"""
     covers = []
     texts = []

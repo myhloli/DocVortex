@@ -187,8 +187,16 @@ def _text_object_visibility(
         if len(output) != len(records):
             # 非标准重复对象地址需要使用最终映射重新读框，保持原有合并可见性的语义。
             roots, paint = None, None
-        output = exclude_fully_overpainted_text(page, page_bbox, rotation, output, paint_page_reader, roots=roots, paint=paint,
-                                              **({"uncertain_coverage": uncertain_coverage} if uncertain_coverage is not None else {}))
+        output = exclude_fully_overpainted_text(
+            page,
+            page_bbox,
+            rotation,
+            output,
+            paint_page_reader,
+            roots=roots,
+            paint=paint,
+            **({"uncertain_coverage": uncertain_coverage} if uncertain_coverage is not None else {}),
+        )
     return output
 
 

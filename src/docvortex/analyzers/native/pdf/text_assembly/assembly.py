@@ -8,7 +8,14 @@ from typing import TYPE_CHECKING, Any, Sequence
 
 from .....foundation._text import is_hyphen_at_line_end
 from .....schema import BBox
-from ..geometry import _bbox_axis_overlap_ratio, _bbox_overlap_in_first, _bbox_union, _bbox_union_many, _rotate_bbox_to_upright, _transform_axis_lines
+from ..geometry import (
+    _bbox_axis_overlap_ratio,
+    _bbox_overlap_in_first,
+    _bbox_union,
+    _bbox_union_many,
+    _rotate_bbox_to_upright,
+    _transform_axis_lines,
+)
 from ..line_layout import (
     _title_fonts_compatible,
     _estimate_lane_gap,
@@ -288,7 +295,8 @@ def _build_text_blocks(
                 if should_connect and current[0].paragraph_formula_context and equation_bboxes and not angle:
                     # 短引词与公式同行时，不能让上一满行的宽度把独立公式包进正文框。
                     if any(
-                        current[1][2] <= eq[0] and _bbox_axis_overlap_ratio(current[1], eq, axis="y") >= 0.7
+                        current[1][2] <= eq[0]
+                        and _bbox_axis_overlap_ratio(current[1], eq, axis="y") >= 0.7
                         and _bbox_overlap_in_first(eq, _bbox_union(previous[1], current[1])) >= 0.5
                         for eq in equation_bboxes
                     ):

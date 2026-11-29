@@ -132,11 +132,7 @@ def _figure_inversions(blocks: list[dict], roles: dict[str, str]) -> dict[tuple[
                     candidates[(i, j)] = direction
     by_caption = Counter(caption for _, caption in candidates)
     by_image = Counter(image for image, _ in candidates)
-    return {
-        pair: direction
-        for pair, direction in candidates.items()
-        if by_caption[pair[1]] == by_image[pair[0]] == 1
-    }
+    return {pair: direction for pair, direction in candidates.items() if by_caption[pair[1]] == by_image[pair[0]] == 1}
 
 
 def _reverse_adjacent_above_captions(blocks: list[dict], geometry: list[int]) -> list[tuple[int, int]]:
@@ -335,15 +331,9 @@ def sort_tagged_blocks(blocks: Sequence[dict], size: tuple[float, float]) -> lis
         body_indices.append(i)
 
     # 识别正文中唯一可归属的视觉父子组，以并集外框整体参与切分，防止拆散已绑定的图与题注。
-    node_counts = Counter(
-        node
-        for i in body_indices
-        if (node := _marker(blocks[i]).get("node_id")) is not None
-    )
+    node_counts = Counter(node for i in body_indices if (node := _marker(blocks[i]).get("node_id")) is not None)
     owner_by_node = {
-        node: i
-        for i in body_indices
-        if (node := _marker(blocks[i]).get("node_id")) is not None and node_counts[node] == 1
+        node: i for i in body_indices if (node := _marker(blocks[i]).get("node_id")) is not None and node_counts[node] == 1
     }
     group_members: dict[int, list[int]] = {}
     grouped_children: set[int] = set()
@@ -540,9 +530,7 @@ def _has_severe_vertical_backtrack(blocks: list[dict], *, trusted_only: bool) ->
     return False
 
 
-def _has_same_band_column_reentry(
-    blocks: list[dict], *, trusted_only: bool, require_same_column_for_lrl: bool = False
-) -> bool:
+def _has_same_band_column_reentry(blocks: list[dict], *, trusted_only: bool, require_same_column_for_lrl: bool = False) -> bool:
     """以 O(N²) 枢轴扫描识别同一纵带内 L→R→L 或 R→L→R 的水平栏折返，排除上下分带双栏页。"""
     indices = _body_prose_indices(blocks, trusted_only=trusted_only)
     if len(indices) < 3:
@@ -583,9 +571,7 @@ def _fallback_severe_non_ua_order(blocks: list[dict], size: tuple[float, float])
         return None
     has_vertical = _has_severe_vertical_backtrack(blocks, trusted_only=True)
     has_reentry = (
-        False
-        if has_vertical
-        else _has_same_band_column_reentry(blocks, trusted_only=True, require_same_column_for_lrl=True)
+        False if has_vertical else _has_same_band_column_reentry(blocks, trusted_only=True, require_same_column_for_lrl=True)
     )
     if not (has_vertical or has_reentry):
         return None
@@ -626,13 +612,9 @@ def prefer_geometric_tagged_order(
             for (fig, cap), direction in possibilities.items():
                 p_fig, p_cap = pos_in_geo[fig], pos_in_geo[cap]
                 if direction == "image_above":
-                    in_order = p_fig < p_cap and all(
-                        blocks[k]["type"] == "image" for k in geometry[p_fig + 1 : p_cap]
-                    )
+                    in_order = p_fig < p_cap and all(blocks[k]["type"] == "image" for k in geometry[p_fig + 1 : p_cap])
                 else:
-                    in_order = p_cap < p_fig and all(
-                        blocks[k]["type"] == "image" for k in geometry[p_cap + 1 : p_fig]
-                    )
+                    in_order = p_cap < p_fig and all(blocks[k]["type"] == "image" for k in geometry[p_cap + 1 : p_fig])
                 if in_order:
                     matched[cap] = (fig, direction)
             if matched:
@@ -656,7 +638,9 @@ def prefer_geometric_tagged_order(
                     roles,
                 )
                 record(page.page_index, "figure_inversion")
-                if (folio_res := _normalize_confirmed_edge_folio(ordered, pages, physical_positions, document, page.page_index)) is not None:
+                if (
+                    folio_res := _normalize_confirmed_edge_folio(ordered, pages, physical_positions, document, page.page_index)
+                ) is not None:
                     ordered, folio_action = folio_res
                     record(page.page_index, folio_action)
                 pages[i] = ordered
@@ -674,7 +658,9 @@ def prefer_geometric_tagged_order(
                     continue
 
         # 确认页首错置的页底页码归位，或将已在首/尾的跨三页确认边缘页码标注为 page_number。
-        if (folio_res := _normalize_confirmed_edge_folio(blocks, pages, physical_positions, document, page.page_index)) is not None:
+        if (
+            folio_res := _normalize_confirmed_edge_folio(blocks, pages, physical_positions, document, page.page_index)
+        ) is not None:
             blocks, folio_action = folio_res
             pages[i] = blocks
             record(page.page_index, folio_action)

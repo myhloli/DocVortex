@@ -149,9 +149,15 @@ def _closed_table_frame(bounds, body, external_text, rules, paths):
         return bounds
     if not all(abs(v[1] - top_edge[3]) <= 1 and abs(v[3] - bottom_edge[1]) <= 1 for v in (left_edge, right_edge)):
         return bounds
-    if not any(left_edge[2] < v[0] < right_edge[0] and abs(v[1] - left_edge[1]) <= 1 and abs(v[3] - left_edge[3]) <= 1 for v in vertical):
+    if not any(
+        left_edge[2] < v[0] < right_edge[0] and abs(v[1] - left_edge[1]) <= 1 and abs(v[3] - left_edge[3]) <= 1
+        for v in vertical
+    ):
         return bounds
-    if not any(top_edge[3] < h[1] < bottom_edge[1] and abs(h[0] - top_edge[0]) <= 1 and abs(h[2] - top_edge[2]) <= 1 for h in horizontal):
+    if not any(
+        top_edge[3] < h[1] < bottom_edge[1] and abs(h[0] - top_edge[0]) <= 1 and abs(h[2] - top_edge[2]) <= 1
+        for h in horizontal
+    ):
         return bounds
     black = [rect for path in paths if path.fill_visible and path.fill_rgba == (0, 0, 0, 255) for rect in path.rectangle_bboxes]
     for edge, axis in ((top_edge, 0), (bottom_edge, 0), (left_edge, 1), (right_edge, 1)):
@@ -692,14 +698,19 @@ class _PageAssembler:
             return False
         if any(
             (not char.get("is_generated") and re.search(r"[\r\n]", char.get("char", "")))
-            for obj in members for char in obj.chars
+            for obj in members
+            for char in obj.chars
         ) or any(mark[2] and re.search(r"[\r\n]", mark[2]) for obj in members for mark in obj.marks):
             return True
         indices = {obj.index for obj in members}
         pending = [node]
         while pending:
             child = pending.pop()
-            if child.actual_text and re.search(r"[\r\n]", child.actual_text) and any(o.index in indices for o in self.objects(child)):
+            if (
+                child.actual_text
+                and re.search(r"[\r\n]", child.actual_text)
+                and any(o.index in indices for o in self.objects(child))
+            ):
                 return True
             pending.extend(c for c in child.children if isinstance(c, StructureNode))
         return False
@@ -717,7 +728,8 @@ class _PageAssembler:
             lines = None
             if node.role == "P" and box:
                 if (
-                    node.actual_text is None and box[3] - box[1] >= 0.22
+                    node.actual_text is None
+                    and box[3] - box[1] >= 0.22
                     and len("".join(inline_span_plain_text(content).split())) >= 250
                     and not self._explicit_segment_break(node, spans, members)
                 ):
@@ -725,7 +737,9 @@ class _PageAssembler:
                     if reason := collapse_reason(lines, self.page.size[1]):
                         self.pending_flattened_text.update(obj.index for obj in members)
                         self.pending_flattened_diagnostics.append(
-                            Diagnostic("pdf_structure_flattened_p_fallback", f"node={node.identity}: {reason}", self.page.page_index)
+                            Diagnostic(
+                                "pdf_structure_flattened_p_fallback", f"node={node.identity}: {reason}", self.page.page_index
+                            )
                         )
                         return
                 if lines is None and (self.collect_layout_diagnostics or node.actual_text is None):
@@ -880,17 +894,19 @@ class _PageAssembler:
                 output.extend(items)
                 continue
             first = items[0][STRUCTURE_KEY]
-            output.append({
-                "type": "list",
-                "content": items,
-                "bbox": list(_bbox_union_many([item["bbox"] for item in items])),
-                STRUCTURE_KEY: {
-                    "node_id": node.identity,
-                    "logical_id": first["logical_id"],
-                    "order": first["order"],
-                },
-                "_paragraph_boundary": True,
-            })
+            output.append(
+                {
+                    "type": "list",
+                    "content": items,
+                    "bbox": list(_bbox_union_many([item["bbox"] for item in items])),
+                    STRUCTURE_KEY: {
+                        "node_id": node.identity,
+                        "logical_id": first["logical_id"],
+                        "order": first["order"],
+                    },
+                    "_paragraph_boundary": True,
+                }
+            )
         return output
 
     def _table(self, node: StructureNode) -> dict:
@@ -966,7 +982,9 @@ class _PageAssembler:
                 frame = _closed_table_frame(bounds, body, external, *self.table_geometry())
                 block["bbox"] = _normalized_box(frame, self.page.size) if frame != bounds else block["bbox"]
         if self.collect_layout_diagnostics:
-            retain_glyph_members(block, glyph_ranges(char for cell in projected_cells for obj in self.objects(cell) for char in obj.chars))
+            retain_glyph_members(
+                block, glyph_ranges(char for cell in projected_cells for obj in self.objects(cell) for char in obj.chars)
+            )
         return block
 
     def _list(self, node: StructureNode) -> list[dict]:
@@ -1055,7 +1073,9 @@ class _PageAssembler:
                 kind = "image_caption" if self.roles[visual_parent] == "Figure" else "table_caption"
             blocks = self._paragraph(node, kind)
             if not blocks:
-                if node.actual_text == "" or all(obj.index in self.pending_actual_members or obj.index in self.pending_flattened_text for obj in objects):
+                if node.actual_text == "" or all(
+                    obj.index in self.pending_actual_members or obj.index in self.pending_flattened_text for obj in objects
+                ):
                     return []
                 raise _RejectedStructure(f"Empty text for {node.identity}")
             for block in blocks:
@@ -1166,13 +1186,15 @@ class _PageAssembler:
         if glyph and span["type"] == "text" and glyph["char"].isdecimal() and span["content"].endswith(glyph["char"]):
             box = glyph.get("loose_bbox") or glyph["bbox"]
             if (
-                box[3] - box[1] < 0.85 * last.em and glyph.get("origin")
+                box[3] - box[1] < 0.85 * last.em
+                and glyph.get("origin")
                 and 0.12 * last.em <= glyph["origin"][1] - last.baseline <= 0.65 * last.em
                 and not {"subscript", "superscript"}.intersection(span.get("styles", ()))
             ):
                 content.pop()
                 append_text_span(content, span["content"][:-1], span.get("styles", ()))
                 append_text_span(content, glyph["char"], [*span.get("styles", ()), "subscript"])
+
     def _join_paragraph_tail(self, left_node, left, right_node, right):
         """仅拼回落在前段末行空位的同级 P；用原始字形核对基线、栏界与方向。"""
         a, b = left["bbox"], right["bbox"]
@@ -1181,7 +1203,8 @@ class _PageAssembler:
         previous = inline_span_plain_text(left["content"])
         following = inline_span_plain_text(right["content"])
         if (
-            not following[:1].isalpha() or previous.endswith((".", "!", "?", "。", "！", "？", ":", "："))
+            not following[:1].isalpha()
+            or previous.endswith((".", "!", "?", "。", "！", "？", ":", "："))
             or re.match(r"^[A-Za-z][.)]\s", following)
         ):
             return False
@@ -1192,7 +1215,8 @@ class _PageAssembler:
         last, continuation = rows[-1], tail[0]
         em = min(last.em, continuation.em)
         if not (
-            em > 0 and abs(last.baseline - continuation.baseline) <= 0.25 * em
+            em > 0
+            and abs(last.baseline - continuation.baseline) <= 0.25 * em
             and -0.15 * em <= continuation.box[0] - last.box[2] <= 1.5 * em
             and b[2] * self.page.size[0] <= a[2] * self.page.size[0] + 0.5 * em
             and all(not ch.get("rotation") for obj in (*left_members, *right_members) for ch in obj.chars)
@@ -1202,9 +1226,7 @@ class _PageAssembler:
         if not continuation.text.startswith(following[0]):
             return False
         edge = left_members[-1].chars
-        if not edge or not (
-            edge[-1]["char"].isspace() or continuation.box[0] - last.box[2] >= 0.3 * em
-        ):
+        if not edge or not (edge[-1]["char"].isspace() or continuation.box[0] - last.box[2] >= 0.3 * em):
             return False
         # 尾 P 必须补完整行。若右边仍有同基线文字，下一个结构片段也属于此行，不能只合前两段。
         next_x = right["bbox"][2] * self.page.size[0]
@@ -1212,9 +1234,10 @@ class _PageAssembler:
         if any(
             next_x <= ink[0] <= min(next_x + 1.5 * em, column_right + 0.5 * em)
             and abs(ch["origin"][1] - last.baseline) <= 0.25 * em
-            for obj in self.page.objects if obj.index > right_members[-1].index
-            for ch in obj.chars if ch["char"].strip() and ch.get("origin")
-            and (ink := ch.get("tight_bbox") or ch.get("bbox"))
+            for obj in self.page.objects
+            if obj.index > right_members[-1].index
+            for ch in obj.chars
+            if ch["char"].strip() and ch.get("origin") and (ink := ch.get("tight_bbox") or ch.get("bbox"))
         ):
             return False
         content = left["content"]
@@ -1240,8 +1263,10 @@ class _PageAssembler:
                 continue
             blocks = self.visit(node)
             paragraph = (
-                node.raw_role == node.role == "P" and len(self.node_pages.get(node.identity, ())) == 1
-                and len(blocks) == 1 and blocks[0]["type"] == "text"
+                node.raw_role == node.role == "P"
+                and len(self.node_pages.get(node.identity, ())) == 1
+                and len(blocks) == 1
+                and blocks[0]["type"] == "text"
                 and blocks[0][STRUCTURE_KEY]["node_id"] == node.identity
             )
             if paragraph and previous and self._join_paragraph_tail(previous, output[-1], node, blocks[0]):
@@ -1341,12 +1366,11 @@ class _ResidualSource:
                 snapshot = self.document._extract_native_page(page.page_index)
             owner_ids = self.claimed[page_idx] if self.claimed is not None else set()
             rendered = {
-                member
-                for block in self.trusted_blocks[page_idx]
-                for member in block.get(STRUCTURE_KEY, {}).get("members", ())
+                member for block in self.trusted_blocks[page_idx] for member in block.get(STRUCTURE_KEY, {}).get("members", ())
             }
             unrendered_paths = {
-                obj.path_index for obj in page.objects
+                obj.path_index
+                for obj in page.objects
                 if obj.path_index is not None and obj.index in owner_ids and obj.index not in rendered and not obj.artifact
             }
             self.full_layout_pages[page_idx] = _tagged_layout_evidence(
@@ -1377,7 +1401,10 @@ class _ResidualSource:
         from .text_assembly.continuity import _is_reference_heading
 
         if any(
-            obj.artifact and obj.chars and obj.bbox and obj.bbox[3] <= 0.10 * page.size[1]
+            obj.artifact
+            and obj.chars
+            and obj.bbox
+            and obj.bbox[3] <= 0.10 * page.size[1]
             and _is_reference_heading("".join(c.get("char", "") for c in obj.chars))
             for obj in removed
         ):
@@ -1435,7 +1462,8 @@ def _tagged_layout_evidence(
     artifacts = [obj for obj in page.objects if obj.artifact]
     artifact_indices = {index for obj in artifacts for index in obj.raw_indices}
     chars = [
-        char for char in snapshot.text_geometry.chars
+        char
+        for char in snapshot.text_geometry.chars
         if not artifact_indices.intersection(char.get("source_indices", (char["char_idx"],)))
     ]
     chars = _filter_native_direction_chars(chars, page_rotation=snapshot.rotation)
@@ -1462,7 +1490,8 @@ def _tagged_layout_evidence(
     )
     have_prose = len(lines) >= 3 and sum(len(line.text.strip()) for line in lines) >= 60
     raster_boxes = [
-        info.bbox for info in images
+        info.bbox
+        for info in images
         if not (info.smooth_background and have_prose) and not _raster_is_native_text_background(source, info.bbox)
     ]
     source.raster_composite_infos = tuple(info for info in images if info.occluded_inner_bboxes)
@@ -1476,7 +1505,8 @@ def _tagged_layout_evidence(
         # 已交付的结构图由自身成员验证，几何候选只补查被结构文字或表格认领的路径。
         source.path_infos = [info for info in snapshot.path_infos if info.source_index in unrendered_paths]
         source.drawing_lines = [
-            line for line in drawing_lines
+            line
+            for line in drawing_lines
             if any(
                 path.bbox[0] <= line.bbox[0] <= line.bbox[2] <= path.bbox[2]
                 and path.bbox[1] <= line.bbox[1] <= line.bbox[3] <= path.bbox[3]
@@ -1489,7 +1519,9 @@ def _tagged_layout_evidence(
 
             numeric_tables = _detect_aligned_numeric_tables(source, [])
             evidence.record_vector_visuals(
-                box for box in strong_graphics if not any(
+                box
+                for box in strong_graphics
+                if not any(
                     _bbox_overlap_in_smaller(box, table.bbox) >= 0.5 and _bbox_area(box) >= 0.25 * _bbox_area(table.bbox)
                     for table in numeric_tables
                 )
@@ -1540,11 +1572,7 @@ def _ordered_merge(trusted: list[dict], fallback: list[dict], page_size: tuple[f
 
     all_blocks = [*trusted, *fallback, *moved]
     ordered = sort_tagged_blocks(all_blocks, page_size)
-    ranks = {
-        id(all_blocks[idx]): pos
-        for pos, idx in enumerate(ordered)
-        if all_blocks[idx].get("bbox")
-    }
+    ranks = {id(all_blocks[idx]): pos for pos, idx in enumerate(ordered) if all_blocks[idx].get("bbox")}
     pending_all = [*fallback, *moved]
     pending_pos = [block for block in pending_all if id(block) in ranks]
     pending_unpos = [block for block in pending_all if id(block) not in ranks]
@@ -1621,7 +1649,10 @@ class TaggedAnalysis:
         from .pipeline import _analyze_native_document
 
         residual = _ResidualSource(
-            self.document, self.pages, self.claimed if self.trusted_order else None, self.blocks,
+            self.document,
+            self.pages,
+            self.claimed if self.trusted_order else None,
+            self.blocks,
             layout_body_glyphs=self.layout_body_glyphs if self.collect_layout_diagnostics else None,
         )
         layout_pages = [] if self.collect_layout_diagnostics else None
@@ -1681,7 +1712,9 @@ class TaggedAnalysis:
                     evidence.visual_sources.extend(fallback_evidence.visual_sources)
                     evidence.marginal_visual_keys.update(fallback_evidence.marginal_visual_keys)
                     evidence.visual_tables = tuple(dict.fromkeys((*evidence.visual_tables, *fallback_evidence.visual_tables)))
-                    evidence.program_controls = tuple(dict.fromkeys((*evidence.program_controls, *fallback_evidence.program_controls)))
+                    evidence.program_controls = tuple(
+                        dict.fromkeys((*evidence.program_controls, *fallback_evidence.program_controls))
+                    )
                 evidence.accepted_suppressed_glyphs = self.suppressed_layout_glyphs.get(page_idx, b"")
                 objects = {obj.index: obj for obj in page.objects if not obj.artifact}
                 for block in blocks:
@@ -1694,7 +1727,9 @@ class TaggedAnalysis:
                 final_layout_pages.append(evidence)
         if layout_pages is not None:
             suppress_repeated_marginal_visuals(final_layout_pages)
-            self.layout_program_controls = {i: ev.program_controls for i, ev in enumerate(final_layout_pages) if ev.program_controls}
+            self.layout_program_controls = {
+                i: ev.program_controls for i, ev in enumerate(final_layout_pages) if ev.program_controls
+            }
             self.layout_vector_summaries = {
                 i: ev.vector_summary for i, ev in enumerate(final_layout_pages) if ev.vector_summary is not None
             }
@@ -1852,7 +1887,13 @@ def prepare_tagged_analysis(document, *, collect_layout_diagnostics: bool = Fals
             for index in indices
         ]
         return TaggedAnalysis(
-            source, structure, pages, [[] for _ in indices], [set() for _ in indices], diagnostics, False,
+            source,
+            structure,
+            pages,
+            [[] for _ in indices],
+            [set() for _ in indices],
+            diagnostics,
+            False,
             collect_layout_diagnostics=collect_layout_diagnostics,
         )
     for index in indices:

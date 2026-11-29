@@ -1413,7 +1413,9 @@ def _classify_page_number_outer_companions(
                 above = [
                     _rotate_bbox_to_upright(line.bbox, page.page_size, angle)
                     for line in page.remaining_lines
-                    if line is not page_number and line.angle == angle and line.semantic_type in {"header", "page_number"}
+                    if line is not page_number
+                    and line.angle == angle
+                    and line.semantic_type in {"header", "page_number"}
                     and _rotate_bbox_to_upright(line.bbox, page.page_size, angle)[3] <= page_number_bbox[1]
                 ]
                 if above:
@@ -1421,9 +1423,12 @@ def _classify_page_number_outer_companions(
                     if separator is not None and separator < page_number_bbox[1]:
                         # 装饰框在页码下方还有闭合底边；只允许框内同一行的页眉同行者。
                         rules, _ = _prepared_local_axis_table_lines(page, angle)
-                        framed = any(r.orientation == "vertical" and abs(r.bbox[1] - separator) <= 1
-                                     and r.bbox[3] >= page_number_bbox[3] for r in rules) and any(
-                            r.orientation == "horizontal" and r.bbox[0] <= _bbox_center_x(page_number_bbox) <= r.bbox[2]
+                        framed = any(
+                            r.orientation == "vertical" and abs(r.bbox[1] - separator) <= 1 and r.bbox[3] >= page_number_bbox[3]
+                            for r in rules
+                        ) and any(
+                            r.orientation == "horizontal"
+                            and r.bbox[0] <= _bbox_center_x(page_number_bbox) <= r.bbox[2]
                             and 0 <= r.bbox[1] - page_number_bbox[3] <= page_number_bbox[3] - page_number_bbox[1]
                             for r in rules
                         )

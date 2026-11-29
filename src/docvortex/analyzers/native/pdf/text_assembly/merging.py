@@ -423,8 +423,10 @@ def _merge_paragraph_formula_context_blocks(
                         top = min(candidate_bbox[1], member_bbox[1])
                         bottom = max(candidate_bbox[1], member_bbox[1])
                         if any(
-                            top < lead[1] <= bottom and _bbox_axis_overlap_ratio(candidate_bbox, box, axis="x") > 0
-                            and _bbox_axis_overlap_ratio(member_bbox, box, axis="x") > 0 for box, lead in run_ins
+                            top < lead[1] <= bottom
+                            and _bbox_axis_overlap_ratio(candidate_bbox, box, axis="x") > 0
+                            and _bbox_axis_overlap_ratio(member_bbox, box, axis="x") > 0
+                            for box, lead in run_ins
                         ):
                             continue
                     if equation_bboxes:

@@ -5,7 +5,14 @@ from itertools import combinations
 import math
 import re
 
-from .geometry import _bbox_area, _bbox_union_many, _bbox_axis_overlap_ratio, _bbox_overlap_in_first, _bbox_overlap_in_smaller, _coerce_bbox
+from .geometry import (
+    _bbox_area,
+    _bbox_union_many,
+    _bbox_axis_overlap_ratio,
+    _bbox_overlap_in_first,
+    _bbox_overlap_in_smaller,
+    _coerce_bbox,
+)
 from .layout_risk import _block_text, _line_boxes, body_collision_kind
 
 # 各类重叠在空间碰撞域内分别按严重度与频次分级，域内上限保持 60 分。
@@ -232,20 +239,28 @@ def _short_math_peer(block, box):
 def fragmented_marginal_equation(blocks):
     """多段数值页眉侵入同一个公式且公式内部另有数学正文，表明页眉识别切碎了推导。"""
     headers = [
-        box for block in blocks if block.get("type") == "header" and not block.get("angle")
-        and (box := _coerce_bbox(block.get("bbox"))) and _short_math_peer({**block, "type": "text"}, box)
+        box
+        for block in blocks
+        if block.get("type") == "header"
+        and not block.get("angle")
+        and (box := _coerce_bbox(block.get("bbox")))
+        and _short_math_peer({**block, "type": "text"}, box)
     ]
     if len(headers) < 2:
         return False
     fragments = [
-        box for block in blocks if block.get("type") == "text" and not block.get("angle")
-        and (box := _coerce_bbox(block.get("bbox"))) and _short_math_peer(block, box)
+        box
+        for block in blocks
+        if block.get("type") == "text"
+        and not block.get("angle")
+        and (box := _coerce_bbox(block.get("bbox")))
+        and _short_math_peer(block, box)
     ]
     return any(
         sum(_bbox_overlap_in_first(header, box) >= 0.2 for header in headers) >= 2
         and any(_bbox_overlap_in_first(fragment, box) >= 0.9 for fragment in fragments)
-        for block in blocks if block.get("type") == "equation" and not block.get("angle")
-        and (box := _coerce_bbox(block.get("bbox")))
+        for block in blocks
+        if block.get("type") == "equation" and not block.get("angle") and (box := _coerce_bbox(block.get("bbox")))
     )
 
 

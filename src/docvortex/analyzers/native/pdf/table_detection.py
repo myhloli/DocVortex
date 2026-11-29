@@ -242,7 +242,8 @@ def _bind_confirmed_rule_captions(source, candidates, edges_by_angle, caption_ow
             continue
         bodies = [
             (candidate, _rotate_bbox_to_upright(candidate.core_bbox or candidate.bbox, source.page_size, angle))
-            for candidate in candidates if candidate.angle == angle
+            for candidate in candidates
+            if candidate.angle == angle
         ]
         owners = {}
         for label, edge, above, em, outside in set(edges):
@@ -428,27 +429,28 @@ def _has_intertable_prose(source: _PageSource, gap: BBox, *, closed_grids: bool)
     ):
         return False
     lines = [
-        line for line in source.lines
-        if line.angle == 0 and top < _bbox_center_y(line.bbox) < bottom
-        and left <= _bbox_center_x(line.bbox) <= right
+        line
+        for line in source.lines
+        if line.angle == 0 and top < _bbox_center_y(line.bbox) < bottom and left <= _bbox_center_x(line.bbox) <= right
     ]
     if closed_grids:
         # 上下网格已分别通过闭合表判定。区带还须有两条相继的长正文行及句末；
         # 单位/表题/单独一行表注不能用来切开真表。
         prose = [
-            line for line in lines
+            line
+            for line in lines
             if line.bbox[2] - line.bbox[0] >= 0.3 * (right - left)
-            and not line.caption_start and not _is_table_note_text(line.text)
+            and not line.caption_start
+            and not _is_table_note_text(line.text)
             and sum(char.isalpha() for char in line.text) >= 6
         ]
         if len(prose) < 2:
             return False
         first = min(prose, key=lambda line: _bbox_center_y(line.bbox))
         last = max(prose, key=lambda line: _bbox_center_y(line.bbox))
-        return (
-            _bbox_center_y(last.bbox) - _bbox_center_y(first.bbox) > max(first.effective_height, last.effective_height)
-            and any(line.text.rstrip().endswith((".", "。", "!", "！", "?", "？", ":", "：")) for line in prose)
-        )
+        return _bbox_center_y(last.bbox) - _bbox_center_y(first.bbox) > max(
+            first.effective_height, last.effective_height
+        ) and any(line.text.rstrip().endswith((".", "。", "!", "！", "?", "？", ":", "：")) for line in prose)
     if len(lines) < 6:
         return False
     layout = build_layout_evidence(lines, source.page_size)
@@ -499,8 +501,10 @@ def _column_prose_rule_conflicts(source: _PageSource, candidates) -> set[int]:
         if gap[3] - gap[1] < 3 * em or gap[2] - gap[0] < 0.8 * max(upper[2] - upper[0], lower[2] - lower[0]):
             continue
         crossing = {
-            index for index, first, last in drafts
-            if first[1] <= upper[3] and last[3] >= lower[1]
+            index
+            for index, first, last in drafts
+            if first[1] <= upper[3]
+            and last[3] >= lower[1]
             and max(first[0], last[0]) <= gap[0] + em
             and min(first[2], last[2]) >= gap[2] - em
         }

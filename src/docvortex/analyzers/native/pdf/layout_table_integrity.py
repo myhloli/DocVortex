@@ -57,9 +57,7 @@ def _joined_columns(rows, cells, depth, *, measurement_pair=False):
                 if paired_subvalue:
                     continue
             split_number = depth == 2 and (
-                values[0].endswith((".", ","))
-                or values[1].startswith((".", ","))
-                or ("." in values[0] and values[1].isdigit())
+                values[0].endswith((".", ",")) or values[1].startswith((".", ",")) or ("." in values[0] and values[1].isdigit())
             )
             if measurement_pair and not all(_MEASUREMENT.fullmatch(value) for value in values):
                 continue
@@ -114,8 +112,10 @@ def _collapsed_rows(block, bounds, lines):
         depths.append(3)
     if count >= max(3, len(html_rows) + 2):
         depths.append(2)
-    if count == len(html_rows) + 1 and count >= 3 and any(
-        _joined_columns(rows, cells, 2, measurement_pair=True) for cells in candidates
+    if (
+        count == len(html_rows) + 1
+        and count >= 3
+        and any(_joined_columns(rows, cells, 2, measurement_pair=True) for cells in candidates)
     ):
         return f"表格 {count} 条物理多列行仅输出 {len(html_rows)} 条 HTML 行，同一行两列精确粘连相邻测量值"
     if any(_joined_columns(rows, cells, depth) for cells in candidates for depth in depths):

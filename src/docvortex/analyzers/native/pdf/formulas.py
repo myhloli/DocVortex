@@ -1458,10 +1458,7 @@ def _build_formula_like_blocks(
     _attach_formula_domain_suffixes(blocks, lines, claimed_source_indices, table_bboxes, page_size)
     if piecewise_conditions:
         for line in lines:
-            if (
-                line.source_index in claimed_source_indices
-                or line.source_index not in piecewise_conditions
-            ):
+            if line.source_index in claimed_source_indices or line.source_index not in piecewise_conditions:
                 continue
             brace, branch, tail = piecewise_conditions[line.source_index]
             for block in blocks:
@@ -1487,9 +1484,11 @@ def _build_formula_like_blocks(
         paragraph_lines = _release_terminal_rows(
             terminal_rows, lines, blocks, claimed_source_indices, paragraph_lines, page_size
         )
-    paragraph_lines.extend(_release_inline_equations(
-        blocks, lines, claimed_source_indices, [*table_bboxes, *visual_bboxes], page_size, drawing_lines or []
-    ))
+    paragraph_lines.extend(
+        _release_inline_equations(
+            blocks, lines, claimed_source_indices, [*table_bboxes, *visual_bboxes], page_size, drawing_lines or []
+        )
+    )
     for block in blocks:
         block.pop("_formula_members", None)
     remaining_lines = [
@@ -1564,7 +1563,8 @@ def _claim_enclosed_math_accents(blocks, lines, claimed):
             and ink[2] - ink[0] <= 1.5 * (block["_tight_output_bbox"][3] - block["_tight_output_bbox"][1])
             and _bbox_overlap_in_first(ink, block["_tight_output_bbox"]) >= 0.8
             and any(
-                i in digits and _bbox_axis_overlap_ratio(ink, digits[i], axis="x") >= 0.7
+                i in digits
+                and _bbox_axis_overlap_ratio(ink, digits[i], axis="x") >= 0.7
                 and _bbox_distance(ink, digits[i]) <= 0.4 * (digits[i][3] - digits[i][1])
                 and block["_tight_output_bbox"][3] - block["_tight_output_bbox"][1] <= 3 * (digits[i][3] - digits[i][1])
                 for i in block["_formula_members"]
@@ -1587,14 +1587,18 @@ def _claim_enclosed_math_accents(blocks, lines, claimed):
 def _join_coincident_display_fragments(blocks, lines, page_size):
     """起点重合且在宽高两维包住另一裁图的无编号公式，用连续且互斥的源成员核实归属。"""
     candidates = [
-        block for block in blocks if not block.get("angle") and len(block.get("_formula_members", ())) >= 3
-        and "\\tag{" not in block["content"] and block.get("_tight_output_bbox")
+        block
+        for block in blocks
+        if not block.get("angle")
+        and len(block.get("_formula_members", ())) >= 3
+        and "\\tag{" not in block["content"]
+        and block.get("_tight_output_bbox")
     ]
     if len(candidates) < 2:
         return
     consumed = set()
     for i, first in enumerate(candidates):
-        for second in candidates[i + 1:]:
+        for second in candidates[i + 1 :]:
             if id(first) in consumed or id(second) in consumed:
                 continue
             inner, outer = sorted((first, second), key=lambda b: _bbox_area(b["_tight_output_bbox"]))
@@ -1638,7 +1642,10 @@ def _release_terminal_rows(rows, lines, blocks, claimed, paragraph_lines, page_s
             if remaining:
                 formula = _formula_members_to_block(
                     [(line, line.ink_bbox or line.bbox) for line in remaining],
-                    page_size, block.get("angle", 0), anchor_source_index=-1, include_member_ids=True,
+                    page_size,
+                    block.get("angle", 0),
+                    anchor_source_index=-1,
+                    include_member_ids=True,
                 )
                 if formula:
                     blocks.append(formula)
@@ -2534,8 +2541,8 @@ def _restore_inline_fraction_sentences(lines, rules, page_size):
     for lead, left in leads:
         em = _line_effective_height(lead, left)
         if not any(
-            0 <= left[1] - statement[3] <= em and statement[0] <= left[0] <= statement[0] + 3 * em
-            and left[2] <= statement[2] for statement in statements
+            0 <= left[1] - statement[3] <= em and statement[0] <= left[0] <= statement[0] + 3 * em and left[2] <= statement[2]
+            for statement in statements
         ):
             continue
         for rule in rules:
@@ -2966,11 +2973,19 @@ def _recover_detached_display_components(
         rules = _transform_axis_lines(drawing_lines or [], page_size, angle)
         # 带逻辑连接词的数学子式可以横跨分数线；同一片段含说明句时仍是正文屏障。
         if rules:
-            allowed = [id(line) for line, box in geometry if prose_flags[id(line)]
-                       and re.fullmatch(r"(?:implies|iff|hence|thus)\s+[^\s]{1,3}\s*=.+", line.text.strip(), re.I)
-                       and not _display_math_has_prose(line.text.split(maxsplit=1)[1])
-                       and any(rule.orientation == "horizontal" and box[0] <= rule.bbox[0] < rule.bbox[2] <= box[2] + em
-                               and box[1] < _bbox_center_y(rule.bbox) < box[3] for rule in rules)]
+            allowed = [
+                id(line)
+                for line, box in geometry
+                if prose_flags[id(line)]
+                and re.fullmatch(r"(?:implies|iff|hence|thus)\s+[^\s]{1,3}\s*=.+", line.text.strip(), re.I)
+                and not _display_math_has_prose(line.text.split(maxsplit=1)[1])
+                and any(
+                    rule.orientation == "horizontal"
+                    and box[0] <= rule.bbox[0] < rule.bbox[2] <= box[2] + em
+                    and box[1] < _bbox_center_y(rule.bbox) < box[3]
+                    for rule in rules
+                )
+            ]
             # 共用描述词、分别标注两个区间且上下紧贴同一条横线时，两行都属于分式。
             labels = [
                 (line, box, match[1])
@@ -3016,7 +3031,9 @@ def _recover_detached_display_components(
             groups.append(component)
         initial_groups = {frozenset(group): group for group in groups}
         if drawing_lines is not None and prose_layout is not None and groups:
-            groups = _assemble_fraction_components(candidates, groups, rules, prose, prose_layout, em, [*table_bboxes, *visual_bboxes])
+            groups = _assemble_fraction_components(
+                candidates, groups, rules, prose, prose_layout, em, [*table_bboxes, *visual_bboxes]
+            )
             groups = [initial_groups.get(frozenset(group), group) for group in groups]
             groups.sort(key=min)
         for component in groups:
@@ -3092,7 +3109,11 @@ def _recover_detached_display_components(
                 continue
             # 多层分式的上下标可能主导中位字号，用等号所在主行估计整带高度上限。
             relation_heights = [_line_effective_height(line, box) for line, box in members if line.text.strip() == "="]
-            component_em = max(em, statistics.median(relation_heights)) if fraction_rule and relation_heights and frozenset(component) not in initial_groups else em
+            component_em = (
+                max(em, statistics.median(relation_heights))
+                if fraction_rule and relation_heights and frozenset(component) not in initial_groups
+                else em
+            )
             if bbox[3] - bbox[1] > 8 * component_em or bbox[2] - bbox[0] < 3 * em:
                 continue
             # 原生外框可能很松，使用 ink 判断正文是否与公式同处一行；栏间正文不构成宿主。
@@ -3115,7 +3136,8 @@ def _recover_detached_display_components(
             marker_peers = [
                 (line, box)
                 for line, box in candidates
-                if line.source_index not in claimed and line.source_index not in {member.source_index for member, _ in members}
+                if line.source_index not in claimed
+                and line.source_index not in {member.source_index for member, _ in members}
                 and _standalone_formula_number_marker(line.text)
                 and box[0] > bbox[2]
                 and abs(_bbox_center_y(box) - _bbox_center_y(bbox)) <= 0.6 * em
@@ -4654,7 +4676,7 @@ def restore_equation_number_spacing(lines):
         previous = _coerce_bbox(glyphs[-len(marker) - 1].get("tight_bbox"))
         opening = _coerce_bbox(glyphs[-len(marker)].get("tight_bbox"))
         if previous and opening and opening[0] - previous[2] >= 0.45 * _line_effective_height(line, line.bbox):
-            line.text = line.text[:match.start()] + " " + match[0]
+            line.text = line.text[: match.start()] + " " + match[0]
 
 
 def _split_trailing_formula_number(text: str) -> tuple[str, str] | None:

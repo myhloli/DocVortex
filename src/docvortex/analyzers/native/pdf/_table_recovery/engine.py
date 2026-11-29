@@ -580,11 +580,7 @@ def _evaluate_native_pdf_table(
             selected = centered
             generated_candidates.append(centered)
             candidates.append(centered)
-    if (
-        sparse_hybrid_allowed
-        and not nested_evidence
-        and (selected is None or "evidence=rule_band" in selected.issues)
-    ):
+    if sparse_hybrid_allowed and not nested_evidence and (selected is None or "evidence=rule_band" in selected.issues):
         row_groups = build_row_group_candidate(table_input, text)
         if (
             row_groups is not None
@@ -595,8 +591,7 @@ def _evaluate_native_pdf_table(
             generated_candidates.append(row_groups)
             candidates.append(row_groups)
     if selected is not None and (
-        _is_verified_line_candidate(selected)
-        or selected.score >= 0.98 and "evidence=rule_band" in selected.issues
+        _is_verified_line_candidate(selected) or selected.score >= 0.98 and "evidence=rule_band" in selected.issues
     ):
         refined = refine_repeated_body_bands(table_input, text, selected)
         if refined is not None:

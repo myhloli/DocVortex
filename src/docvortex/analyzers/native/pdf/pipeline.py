@@ -564,7 +564,9 @@ def _collect_document_sources(pdf_doc: NativePdfSource, *, collect_layout_finger
         if has_independent_text:
             # 低纹理整页图只是底色，原生文字和内容图片仍由独立规则处理；无原生文字的图页保留。
             if source.form_infos:
-                smooth_ids = {info.form_raster_id for info in image_infos if info.form_raster_id is not None and info.smooth_background}
+                smooth_ids = {
+                    info.form_raster_id for info in image_infos if info.form_raster_id is not None and info.smooth_background
+                }
             image_infos = [info for info in image_infos if not info.smooth_background]
         if collect_layout_fingerprints:
             source.layout_raster_fingerprints = {
@@ -581,15 +583,20 @@ def _collect_document_sources(pdf_doc: NativePdfSource, *, collect_layout_finger
             discarded_ids=repeat_ids,
         )
         if smooth_ids or repeat_ids:
-            source.discarded_raster_forms = discarded_raster_forms(source, original_image_infos, smooth_ids, repeat_ids or set())
+            source.discarded_raster_forms = discarded_raster_forms(
+                source, original_image_infos, smooth_ids, repeat_ids or set()
+            )
         # 用原生连线补足位图的图外范围，并保留原位图身份供页面 Form 判断。
         source.raster_callout_bboxes = {raster: box for raster, box in placements.items() if raster != box}
         source.image_bboxes = [source.raster_callout_bboxes.get(box, box) for box in source.image_bboxes]
         source.image_bboxes = _exclude_proven_blank_top_under_display_title(source, image_infos)
         if len(source.image_bboxes) >= 2:
             source.inset_base_bboxes = frozenset(
-                info.bbox for info in image_infos
-                if info.fingerprint and not info.smooth_background and not info.quiet_band_backdrop
+                info.bbox
+                for info in image_infos
+                if info.fingerprint
+                and not info.smooth_background
+                and not info.quiet_band_backdrop
                 and _bbox_area(info.bbox) >= 0.5 * source.page_size[0] * source.page_size[1]
             )
         source.raster_composite_infos = tuple(
@@ -920,7 +927,8 @@ def _build_caption_supported_graphics(source: _PageSource) -> tuple[list[dict[st
         if (table_captions and candidate.annotations) or has_native_closed_grid(source, candidate):
             table_bboxes.append(box)
         elif not candidate.angle and any(
-            label.source_index in caption_indices and label.source_index not in candidate.line_indices
+            label.source_index in caption_indices
+            and label.source_index not in candidate.line_indices
             and 0 <= max(label.bbox[1] - box[3], box[1] - label.bbox[3]) <= 1.5 * _line_effective_height(label, label.bbox)
             and _bbox_axis_overlap_ratio(label.bbox, box, axis="x") >= 0.8
             for label in table_captions
@@ -930,7 +938,9 @@ def _build_caption_supported_graphics(source: _PageSource) -> tuple[list[dict[st
                 from .layout_visual_role_risk import collect_visual_tables
 
                 verified_tables = collect_visual_tables(source.lines, source.drawing_lines, source.path_infos, source.page_size)
-            if any(min(_bbox_overlap_in_first(box, r.bbox), _bbox_overlap_in_first(r.bbox, box)) >= 0.9 for r in verified_tables):
+            if any(
+                min(_bbox_overlap_in_first(box, r.bbox), _bbox_overlap_in_first(r.bbox, box)) >= 0.9 for r in verified_tables
+            ):
                 table_bboxes.append(box)
     code_bboxes = [block["bbox"] for block in _build_code_blocks(source, [], set())[0]]
     code_bboxes.extend(
@@ -954,7 +964,9 @@ def _build_detached_equations(groups: list[list[_LineItem]], source: _PageSource
         if indices & claimed:
             continue
         block = _formula_members_to_block(
-            [(line, line.ink_bbox or line.bbox) for line in group], source.page_size, 0,
+            [(line, line.ink_bbox or line.bbox) for line in group],
+            source.page_size,
+            0,
             anchor_source_index=group[0].source_index,
         )
         if block is not None:
@@ -1052,7 +1064,10 @@ def _prepare_page_source(
     form_bboxes = [
         bbox
         for bbox in _select_form_image_bboxes(source)
-        if not any(_bbox_overlap_in_first(bbox, expanded) >= 0.8 and _bbox_overlap_in_first(expanded, bbox) >= 0.8 for expanded in _expanded_form_bboxes)
+        if not any(
+            _bbox_overlap_in_first(bbox, expanded) >= 0.8 and _bbox_overlap_in_first(expanded, bbox) >= 0.8
+            for expanded in _expanded_form_bboxes
+        )
         and not any(_bbox_overlap_in_smaller(bbox, graphic) >= 0.8 for graphic in caption_graphic_bboxes)
     ]
     strong_graphic_bboxes = _detect_strong_graphic_bboxes(analysis_source) + caption_graphic_bboxes
@@ -1206,14 +1221,19 @@ def _prepare_page_source(
     if source.inset_base_bboxes and graphic_blocks:
         protected = [block["bbox"] for block in fixed_raster_containers + form_image_blocks]
         layers, insets = resolve_raster_insets(
-            source, raster_source.image_bboxes, graphic_blocks, graphic_members,
+            source,
+            raster_source.image_bboxes,
+            graphic_blocks,
+            graphic_members,
             [*protected, *confirmed_raster_bboxes, *source.trusted_text_bboxes, *source.signature_bboxes],
         )
         if insets:
             for key in insets:
                 claimed_graphic_line_indices.difference_update(graphic_members[key])
             graphic_blocks = [block for block in graphic_blocks if id(block) not in insets]
-            raster_source = replace(raster_source, image_bboxes=[box for box in raster_source.image_bboxes if box not in layers])
+            raster_source = replace(
+                raster_source, image_bboxes=[box for box in raster_source.image_bboxes if box not in layers]
+            )
     raster_image_blocks, claimed_raster_line_indices = _build_raster_image_blocks(
         raster_source,
         table_blocks + rule_code_blocks + code_blocks + form_image_blocks + graphic_blocks + caption_graphics,
@@ -1226,7 +1246,8 @@ def _prepare_page_source(
 
         original_raster_boxes = {projected: original for original, projected in source.raster_callout_bboxes.items()}
         raster_boxes = [
-            original_raster_boxes.get(box, box) for box in raster_source.image_bboxes
+            original_raster_boxes.get(box, box)
+            for box in raster_source.image_bboxes
             if not _raster_is_native_text_background(source, box)
         ]
         hidden = occluded_raster_boxes(source, set(raster_boxes)) if source.raster_composite_infos else set()
@@ -1382,8 +1403,11 @@ def _prepare_page_source(
     restore_equation_number_spacing(remaining_lines)
 
     derivation_blocks, remaining_lines = recover_aligned_derivation_rows(
-        remaining_lines, source.drawing_lines, table_bboxes + [block["bbox"] for block in image_containers],
-        source.page_size, diagnostics=layout_page is not None,
+        remaining_lines,
+        source.drawing_lines,
+        table_bboxes + [block["bbox"] for block in image_containers],
+        source.page_size,
+        diagnostics=layout_page is not None,
     )
     terminal_rows = terminal_triangle_rows(
         remaining_lines, table_bboxes + [block["bbox"] for block in image_containers], source.page_size, source.drawing_lines
@@ -1741,8 +1765,10 @@ def _join_terminal_text_blocks(blocks, rows):
 
     for sources, host in rows.items():
         touched = [
-            i for i, block in enumerate(blocks)
-            if block["type"] in {"text", "paragraph_title"} and any(line.source_index in sources for line in block.get("_text_lines", ()))
+            i
+            for i, block in enumerate(blocks)
+            if block["type"] in {"text", "paragraph_title"}
+            and any(line.source_index in sources for line in block.get("_text_lines", ()))
         ]
         members = [line for i in touched for line in blocks[i]["_text_lines"]]
         if not sources <= {line.source_index for line in members} or not any(line.text.strip() == "▲" for line in members):
@@ -1758,7 +1784,8 @@ def _join_terminal_text_blocks(blocks, rows):
         if any(
             _bbox_overlap_in_first(other["bbox"], merged["bbox"]) >= 0.9
             and all(_bbox_overlap_in_first(other["bbox"], blocks[i]["bbox"]) < 0.85 for i in touched)
-            for j, other in enumerate(blocks) if j not in touched
+            for j, other in enumerate(blocks)
+            if j not in touched
         ):
             continue
         merged["type"] = "text"
@@ -1776,7 +1803,9 @@ def _join_terminal_text_blocks(blocks, rows):
                 geometry.extend(box for line, box in zip(lines, boxes) if line.source_index not in sources)
             else:
                 owned = [
-                    box for i in touched for line, box in zip(blocks[i]["_text_lines"], blocks[i][key])
+                    box
+                    for i in touched
+                    for line, box in zip(blocks[i]["_text_lines"], blocks[i][key])
                     if line.source_index in sources
                 ]
                 merged[key] = geometry + [_bbox_union_many(owned)]
@@ -1884,7 +1913,11 @@ def _finalize_prepared_page(
     caption_container_bboxes = [block["bbox"] for block in prepared.fixed_blocks if block.get("type") in {"image", "code"}]
     remaining_lines = _restore_inline_fraction_sentences(remaining_lines, prepared.drawing_lines, prepared.page_size)
     remaining_lines = _restore_split_calculation_rows(
-        remaining_lines, prepared.page_size, prepared.formula_ink_bboxes, formula_blocks, title_container_bboxes,
+        remaining_lines,
+        prepared.page_size,
+        prepared.formula_ink_bboxes,
+        formula_blocks,
+        title_container_bboxes,
     )
     _classify_explicit_section_titles(
         remaining_lines,
@@ -2035,7 +2068,9 @@ def _finalize_prepared_page(
         from .graphics import materialize_deferred_filled_regions
 
         materialize_deferred_filled_regions(
-            absolute_blocks, prepared.deferred_filled_regions, prepared.page_size,
+            absolute_blocks,
+            prepared.deferred_filled_regions,
+            prepared.page_size,
             collect_layout_diagnostics=layout_page is not None,
         )
     recover_image_annotation_bands(absolute_blocks, prepared.page_size, prepared.drawing_lines)

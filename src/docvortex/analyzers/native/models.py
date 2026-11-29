@@ -68,7 +68,9 @@ class PdfModel:
                     pages = pipeline._analyze_native_document(pdf_doc, layout_pages=layout_pages)
                     suppress_repeated_marginal_visuals(layout_pages)
                     program_controls = {i: ev.program_controls for i, ev in enumerate(layout_pages) if ev.program_controls}
-                    vector_summaries = {i: ev.vector_summary for i, ev in enumerate(layout_pages) if ev.vector_summary is not None}
+                    vector_summaries = {
+                        i: ev.vector_summary for i, ev in enumerate(layout_pages) if ev.vector_summary is not None
+                    }
                     major_missing_visuals = {
                         index: reason
                         for index, (evidence, blocks) in enumerate(zip(layout_pages, pages, strict=True))
@@ -111,7 +113,9 @@ class PdfModel:
                     return pdf_doc.get_page_lines(index, visible_only=True)
 
                 skip_vector_conflict = {
-                    index for index, (drawing_count, visible_paths, _) in vector_summaries.items() if drawing_count < 2 and visible_paths < 3
+                    index
+                    for index, (drawing_count, visible_paths, _) in vector_summaries.items()
+                    if drawing_count < 2 and visible_paths < 3
                 }
                 assessments = assess_layout_pages(
                     pages,
@@ -123,7 +127,8 @@ class PdfModel:
                     major_missing_visuals=major_missing_visuals,
                     skip_vector_conflict=skip_vector_conflict,
                     skip_grid_risk={
-                        index for index, (drawing_count, visible_paths, _) in vector_summaries.items()
+                        index
+                        for index, (drawing_count, visible_paths, _) in vector_summaries.items()
                         if drawing_count < 7 and visible_paths < 6
                     },
                 )

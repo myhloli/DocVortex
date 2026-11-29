@@ -144,11 +144,14 @@ def _lost_table_rows(blocks):
 
 def grouping_loss_risk(blocks, read_lines=None) -> tuple[int, str] | None:
     """返回最重归组缺失及其实际成因，表格每行至少缺三处水平边界。"""
-    points, reason = max((
-        (_collapsed_paragraph_points(blocks, read_lines), "collapsed_paragraph"),
-        (3 * _lost_code_breaks(blocks), "lost_code_breaks"),
-        (9 * _lost_table_rows(blocks), "lost_table_rows"),
-    ), key=lambda risk: risk[0])
+    points, reason = max(
+        (
+            (_collapsed_paragraph_points(blocks, read_lines), "collapsed_paragraph"),
+            (3 * _lost_code_breaks(blocks), "lost_code_breaks"),
+            (9 * _lost_table_rows(blocks), "lost_table_rows"),
+        ),
+        key=lambda risk: risk[0],
+    )
     return (min(30, points), reason) if points else None
 
 

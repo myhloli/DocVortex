@@ -363,7 +363,7 @@ def _project_numbered_panel_rows(members: list[_LineItem], page_lines: list[_Lin
 
 
 def _restore_split_closing_braces(content: str, members: list[_LineItem], bbox: BBox) -> str:
-    """只有投影把多个实际独立闭括号叠到同行，且其他非空行逐字相同时，采用源物理行。"""
+    """按源物理行恢复被合并的闭括号或遗漏的空行，要求其余非空行连同缩进逐字相同。"""
     monospace, widths = _monospace_character_support(members)
     if monospace < 0.8 or not _monospace_advances_are_stable(widths):
         return content
@@ -389,7 +389,8 @@ def _restore_split_closing_braces(content: str, members: list[_LineItem], bbox: 
             return content
         position += count
         corrected = True
-    return physical if corrected and position == len(physical_lines) else content
+    missing_blank_rows = physical.count("\n") > content.count("\n")
+    return physical if position == len(physical_lines) and (corrected or missing_blank_rows) else content
 
 
 def _project_physical_code_rows(ordered: list[_LineItem]) -> str | None:

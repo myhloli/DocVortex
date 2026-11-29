@@ -18,7 +18,7 @@ from docvortex.analyzers.native.pdf.table_rules import _RuleCandidateDraft
 def test_separate_tables_do_not_claim_intervening_prose(case, scale, dx, control):
     """独立正文只能否决跨区草稿；保留短表，贯穿真格线或非叙述字段时保留原合并能力。"""
     path = Path(__file__).parents[1] / "fixtures/flash_table_prose_gap.json"
-    sample = json.loads(path.read_text())[case]
+    sample = json.loads(path.read_text(encoding="utf-8"))[case]
 
     def transform(box):
         """同时偏移和缩放冻结坐标，验证区带判定不依赖原件绝对位置。"""

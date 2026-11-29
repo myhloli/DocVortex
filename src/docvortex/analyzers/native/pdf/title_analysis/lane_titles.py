@@ -356,12 +356,15 @@ def _classify_paragraph_titles_in_lane(
             or compact_text_section
         )
         if score >= 4.0 and (has_spacing_signal or compact_local_transition) and strong_layout_signal:
-            if _is_full_width_inline_heading(
-                rows,
-                index,
-                lane_width,
-                profile,
-            ) or full_width_prose:
+            if (
+                _is_full_width_inline_heading(
+                    rows,
+                    index,
+                    lane_width,
+                    profile,
+                )
+                or full_width_prose
+            ):
                 continue
             line.semantic_type = "paragraph_title"
             selected_indices.add(index)

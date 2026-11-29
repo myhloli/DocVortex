@@ -364,7 +364,10 @@ def test_rendered_pixels_match_display_bbox_for_rotations_and_offsets(rotation: 
     assert tuple(result_page.cropbox) == crop
     assert result_page.rotation == rotation
     assert result_page["/Annots"][0].get_object()["/A"]["/URI"] == "https://example.com/"
-    assert [line.strip() for line in result_page.extract_text().splitlines()] == ["Original page 0", "text: 0"]
+    # 分别核对原页文字和叠加标签；pypdf 在旋转页上推断的换行随版本而异。
+    fragments = []
+    result_page.extract_text(visitor_text=lambda text, *_: fragments.append(text.strip()))
+    assert [text for text in fragments if text] == ["Original page 0", "text: 0"]
     pixels = _render_pixels(output)
     red, green, blue = pixels[:, :, 0], pixels[:, :, 1], pixels[:, :, 2]
     mask = (red > 100) & (red < 220) & (green < 70) & (blue > 40) & (blue < 160)
