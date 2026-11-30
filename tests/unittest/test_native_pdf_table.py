@@ -27,6 +27,7 @@ from docvortex.analyzers.native.pdf._table_recovery.engine import (
 )
 from docvortex.analyzers.native.pdf._table_recovery.text import build_cell_text, build_cell_text_parts, build_native_table_text
 from docvortex.analyzers.native.pdf._table_recovery.vector import MAX_PRIMITIVES_PER_TABLE, build_vector_candidates
+from docvortex.api import parse
 from docvortex.document.pdf._document import PDFDocument
 
 
@@ -386,8 +387,8 @@ def _candidate(
     )
 
 
-def _build_reportlab_table_pdf() -> bytes:
-    """生成带真实 PDF drawing 和文本层的二行二列表格 fixture。"""
+def _build_reportlab_table_pdf(*, wrapped_values: bool = False) -> bytes:
+    """生成带矢量网格和文本层的 PDF，可将独立型号与换行金额置于不同的格中。"""
 
     output = BytesIO()
     canvas = Canvas(output, pagesize=(200, 200))
@@ -396,10 +397,16 @@ def _build_reportlab_table_pdf() -> bytes:
         canvas.line(20, y, 180, y)
     for x in (20, 100, 180):
         canvas.line(x, 40, x, 160)
-    canvas.drawString(35, 130, "A")
+    if wrapped_values:
+        canvas.drawString(35, 140, "1582")
+        canvas.drawString(35, 118, "1582N")
+        canvas.drawString(115, 82, "7,059.9")
+        canvas.drawString(115, 60, "4")
+    else:
+        canvas.drawString(35, 130, "A")
+        canvas.drawString(115, 70, "D")
     canvas.drawString(115, 130, "B")
     canvas.drawString(35, 70, "C")
-    canvas.drawString(115, 70, "D")
     canvas.showPage()
     canvas.save()
     return output.getvalue()
@@ -1492,6 +1499,15 @@ def test_reportlab_pdf_primitives_recover_expected_html() -> None:
     assert result.html == ("<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>")
 
 
+def test_native_pdf_parse_separates_identifiers_and_joins_wrapped_decimals() -> None:
+    """验证公开 PDF 原生解析按物理断点分开独立型号，并还原窄列折行的完整金额。"""
+    parsed = parse(_build_reportlab_table_pdf(wrapped_values=True), file_suffix="pdf", parse_mode="txt")
+    table = next(block for block in parsed.middle_json.pages[0].blocks if block.type == "table")
+    assert table.content[0].content == (
+        "<table><tbody><tr><td>1582 1582N</td><td>B</td></tr><tr><td>C</td><td>7,059.94</td></tr></tbody></table>"
+    )
+
+
 @pytest.mark.parametrize(
     ("vertical_range", "horizontal_range", "expected_attribute"),
     [
@@ -1556,8 +1572,9 @@ def test_vector_grid_rejects_non_rectangular_merge_component() -> None:
     assert build_vector_candidates(table_input, text) == []
 
 
-def test_vector_cell_joins_latin_visual_lines_with_space() -> None:
-    """验证同一逻辑单元格中的 Latin 多行补空格但不写入 HTML 换行。"""
+@pytest.mark.parametrize(("first", "second"), [("A", "B"), ("17", "32")])
+def test_vector_cell_joins_visual_lines_with_space(first: str, second: str) -> None:
+    """验证同格的 Latin 或数字断点补空格，保留表格结构和源字符索引。"""
 
     table_input = NativeTableInput(
         table_bbox=(0.0, 0.0, 100.0, 60.0),
@@ -1565,8 +1582,8 @@ def test_vector_cell_joins_latin_visual_lines_with_space() -> None:
         angle=0,
         chars=_char_items(
             [
-                ("A", (10.0, 6.0, 15.0, 12.0)),
-                ("B", (10.0, 18.0, 15.0, 24.0)),
+                (first, (10.0, 6.0, 15.0, 12.0)),
+                (second, (10.0, 18.0, 15.0, 24.0)),
                 ("X", (60.0, 10.0, 65.0, 18.0)),
                 ("C", (10.0, 40.0, 15.0, 48.0)),
                 ("D", (60.0, 40.0, 65.0, 48.0)),
@@ -1578,8 +1595,35 @@ def test_vector_cell_joins_latin_visual_lines_with_space() -> None:
     result = recover_native_pdf_table(table_input)
 
     assert result is not None
-    assert "<td>A B</td>" in result.html
+    assert (result.rows, result.cols) == (2, 2)
+    assert (result.cells[0].rowspan, result.cells[0].colspan) == (1, 1)
+    assert result.cells[0].source_char_indices == tuple(range(len(first + second)))
+    assert f"<td>{first} {second}</td>" in result.html
     assert "<br>" not in result.html
+
+
+def test_only_cell_width_forces_a_compact_identifier_wrap() -> None:
+    """同一对大写代号在窄格折成一词，在宽格按两项输出；邻格及来源索引各自独立。"""
+    table = NativeTableInput(
+        table_bbox=(0.0, 0.0, 150.0, 60.0),
+        page_size=(150.0, 60.0),
+        angle=0,
+        chars=_char_items([
+            ("HL20X900A", (2.5, 5.0, 47.5, 11.0)),
+            ("QF32", (15.0, 17.0, 35.0, 23.0)),
+            ("Right", (85.0, 10.0, 115.0, 16.0)),
+            ("Left", (15.0, 40.0, 35.0, 46.0)),
+            ("HL20X900A", (77.5, 35.0, 122.5, 41.0)),
+            ("QF32", (90.0, 47.0, 110.0, 53.0)),
+        ]),
+        drawing_lines=_grid_rules(width=150.0, internal_horizontal=(0.0, 150.0)),
+    )
+    result = recover_native_pdf_table(table)
+    assert result is not None and (result.rows, result.cols) == (2, 2)
+    assert [cell.content for cell in result.cells] == ["HL20X900AQF32", "Right", "Left", "HL20X900A QF32"]
+    assert [(cell.rowspan, cell.colspan) for cell in result.cells] == [(1, 1)] * 4
+    offsets = [0, 13, 18, 22, 35]
+    assert [cell.source_char_indices for cell in result.cells] == [tuple(range(i, j)) for i, j in zip(offsets, offsets[1:])]
 
 
 @pytest.mark.parametrize(
@@ -1591,11 +1635,43 @@ def test_vector_cell_joins_latin_visual_lines_with_space() -> None:
         (["Neural Networks:", "Unlocking"], "Neural Networks: Unlocking"),
         (["RF-", "based"], "RF-based"),
         (["https://example.test/path", "/next"], "https://example.test/path/next"),
+        (["http://localhost/12", "34"], "http://localhost/1234"),
+        (["https://example.org/path/", "12", "34"], "https://example.org/path/1234"),
         (["https://example.test/one", "https://example.test/two"], "https://example.test/one https://example.test/two"),
         (["40.5000", "00"], "40.500000"),
+        (["7,059.9", "4"], "7,059.94"),
+        (["1582", "1582N"], "1582 1582N"),
+        (["1.", "17", "32"], "1.17 32"),
+        (["12", "3"], "123"),
+        (["MF000", "4"], "MF0004"),
+        (["石墨、碳素制品，0", "1"], "石墨、碳素制品，01"),
+        (["第17", "32例"], "第17 32例"),
+        (["1732"], "1732"),
+        (["１７", "32"], "１７32"),
+        (["17", "٣٢"], "17٣٢"),
+        (["SOJ2", "QFP4"], "SOJ2 QFP4"),
+        (["ABC/DEF", "GHI/JKL"], "ABC/DEF GHI/JKL"),
+        (["SOP, SOJ", "QFP, PLCC", "BGA"], "SOP, SOJ QFP, PLCC BGA"),
+        (["1001N", "4528※1"], "1001N 4528※1"),
+        (["1005R/C", "1608R/C", "SS-Mini Tr/Di"], "1005R/C 1608R/C SS-Mini Tr/Di"),
+        (["4532R/C", "TAN-X/B/C/D", "Al 电解-A/B/C"], "4532R/C TAN-X/B/C/D Al 电解-A/B/C"),
+        (["Al 电解-D/E/F", "SOP, SOJ", "PLCC", "BGA, CSP"], "Al 电解-D/E/F SOP, SOJ PLCC BGA, CSP"),
+        (["0.35", "0.18"], "0.35 0.18"),
+        (["12.", "34"], "12.34"),
+        (["金额12.5", "00"], "金额12.500"),
+        (["金额12.", "50"], "金额12.50"),
+        (["设备000", "4"], "设备0004"),
+        (["-", "120,000"], "-120,000"),
+        (["NH3", "-", "N"], "NH3-N"),
+        (["80℃ ～", "120℃"], "80℃ ～120℃"),
+        (["(3)", "＝", "(2)/(1)"], "(3)＝(2)/(1)"),
+        (["监测标准HJ/T", "373"], "监测标准HJ/T 373"),
+        (["inter-", "national"], "inter-national"),
+        (["inter\u00ad", "national"], "international"),
+        (["AB\u00ad", "CD"], "ABCD"),
         (["1.0mg/N", "m3"], "1.0mg/Nm3"),
-        (["RFC3986", "URL"], "RFC3986URL"),
-        (["Привет", "мир"], "Приветмир"),
+        (["RFC3986", "URL"], "RFC3986 URL"),
+        (["Привет", "мир"], "Привет мир"),
     ],
 )
 def test_cell_visual_line_join_is_language_aware(
@@ -1616,6 +1692,10 @@ def test_cell_visual_line_separator_has_no_source_index() -> None:
 
     assert (" ", None) in parts
     assert "".join(text for text, _source_index in parts) == "Latin text"
+
+    soft_parts = build_cell_text_parts(_cell_glyph_rows(["AB\u00ad", "CD"]), 8.0)
+    assert soft_parts == [("A", 0), ("B", 1), ("", 2), ("C", 3), ("D", 4)]
+
 
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
@@ -1685,7 +1765,7 @@ def test_text_grid_groups_tight_subset_continuation_without_break() -> None:
 
     assert result is not None
     assert (result.rows, result.cols) == (3, 3)
-    assert "<tr><td>A1A2</td><td>B1</td><td>C1</td></tr>" in result.html
+    assert "<tr><td>A1 A2</td><td>B1</td><td>C1</td></tr>" in result.html
 
 
 def test_text_grid_rejects_tight_equal_dense_baselines() -> None:
@@ -2053,7 +2133,7 @@ def test_sparse_multiline_recovers_keyed_long_records() -> None:
     assert result is not None
     assert result.source == "sparse_multiline"
     assert (result.rows, result.cols) == (4, 2)
-    assert "<td>Alpha(A1)</td><td>Title A body a1 body a2 body a3</td>" in result.html
+    assert "<td>Alpha (A1)</td><td>Title A body a1 body a2 body a3</td>" in result.html
 
 
 def test_sparse_multiline_recovers_filled_record_continuations() -> None:
@@ -2098,7 +2178,7 @@ def test_sparse_multiline_recovers_filled_record_continuations() -> None:
     assert result is not None
     assert result.source == "sparse_multiline"
     assert (result.rows, result.cols) == (4, 3)
-    assert "<td>D1</td><td>S1</td><td>AA2</td>" in result.html
+    assert "<td>D1</td><td>S1</td><td>A A2</td>" in result.html
 
 
 def test_sparse_multiline_merges_one_level_multiline_header() -> None:

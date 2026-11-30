@@ -2868,10 +2868,10 @@ def test_unnumbered_centered_bold_table_caption_is_not_a_cell_or_heading():
 
 @pytest.mark.parametrize('previous,following,expected',[
     ('Different month 19,','2035',' '),('Another description,','15',' '),('12,','345',''),
-    ('C,','2',''),('https://example.org/','123',''),('17','32',''),
+    ('C,','2',''),('https://example.org/','123',''),('17','32',' '),
 ])
 def test_multiline_cell_punctuation_separates_prose_and_numeric_tail(previous,following,expected):
-    """文字日期和短语逗号后的数字有空格，数字分组、短变量、URL及紧凑数字不增加词界。"""
+    """验证日期、短语和两端数字的行间空格，以及逗号分组、短变量和 URL 的紧凑边界。"""
     from docvortex.analyzers.native.pdf._table_recovery.text import _cell_row_separator
     assert _cell_row_separator(previous,previous,following)==expected
 

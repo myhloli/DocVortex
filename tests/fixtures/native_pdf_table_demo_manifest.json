@@ -4402,7 +4402,7 @@
       "angle": 0,
       "expected_output": "html",
       "review_status": "existing_verified",
-      "content_sha256": "c8d35b637a4f1a93c91dd3855ac22b6811f4965084119c5177786e737ae55705",
+      "content_sha256": "19a5a087bcfbadd65b001e95fbbd545862adb1639ad8a3fc4381057cd3a4fe80",
       "expected_source": "sparse_hybrid",
       "rows": 7,
       "cols": 14,
@@ -4497,7 +4497,7 @@
           "col": 5,
           "rowspan": 2,
           "colspan": 1,
-          "text": "市值(百万)(当地币种)"
+          "text": "市值(百万) (当地币种)"
         },
         {
           "row": 0,
@@ -23211,7 +23211,7 @@
       "angle": 0,
       "expected_output": "html",
       "review_status": "target_verified",
-      "content_sha256": "8b5a16fb797203354d52dc5323f7ef31b643ef6e396b35f67b0f3d7330a29471",
+      "content_sha256": "c1ee031f0f5f85c166ee2ba73eca4748ee6d074ff049c7fa9ed36e83562e374c",
       "expected_source": "sparse_multiline",
       "rows": 5,
       "cols": 2,
@@ -23257,7 +23257,7 @@
           "col": 1,
           "rowspan": 1,
           "colspan": 1,
-          "text": "110 M - 2*512*768+ 12*12*13 =110 M - 0.8 M + 0.002 M"
+          "text": "110 M - 2*512*768 + 12*12*13 = 110 M - 0.8 M + 0.002 M"
         },
         {
           "row": 3,
@@ -23285,7 +23285,7 @@
           "col": 1,
           "rowspan": 1,
           "colspan": 1,
-          "text": "340 M - 2*512*1024+ 24*16*13 =340 M - 1.0 M + 0.005M"
+          "text": "340 M - 2*512*1024 + 24*16*13 = 340 M - 1.0 M + 0.005M"
         }
       ]
     },
@@ -25212,7 +25212,7 @@
       "angle": 0,
       "expected_output": "html",
       "review_status": "target_verified",
-      "content_sha256": "7d525b88a5b6481bef729f75e57bfdd160276c57d9e4c0e1f168a53620cef88d",
+      "content_sha256": "8dba61c40081177ed8ab3d07421a85480c50364a386a73f2af671c5f71d92554",
       "expected_source": "sparse_multiline",
       "rows": 7,
       "cols": 5,
@@ -25237,7 +25237,7 @@
           "col": 2,
           "rowspan": 1,
           "colspan": 1,
-          "text": "Acid ConcentrationµEq/mL"
+          "text": "Acid Concentration µEq/mL"
         },
         {
           "row": 0,
@@ -25251,7 +25251,7 @@
           "col": 4,
           "rowspan": 1,
           "colspan": 1,
-          "text": "Ecabet bound to Mucosaµg"
+          "text": "Ecabet bound to Mucosa µg"
         },
         {
           "row": 1,
