@@ -1602,6 +1602,30 @@ def test_vector_cell_joins_visual_lines_with_space(first: str, second: str) -> N
     assert "<br>" not in result.html
 
 
+def test_only_cell_width_forces_a_compact_identifier_wrap() -> None:
+    """同一对大写代号在窄格折成一词，在宽格按两项输出；邻格及来源索引各自独立。"""
+    table = NativeTableInput(
+        table_bbox=(0.0, 0.0, 150.0, 60.0),
+        page_size=(150.0, 60.0),
+        angle=0,
+        chars=_char_items([
+            ("HL20X900A", (2.5, 5.0, 47.5, 11.0)),
+            ("QF32", (15.0, 17.0, 35.0, 23.0)),
+            ("Right", (85.0, 10.0, 115.0, 16.0)),
+            ("Left", (15.0, 40.0, 35.0, 46.0)),
+            ("HL20X900A", (77.5, 35.0, 122.5, 41.0)),
+            ("QF32", (90.0, 47.0, 110.0, 53.0)),
+        ]),
+        drawing_lines=_grid_rules(width=150.0, internal_horizontal=(0.0, 150.0)),
+    )
+    result = recover_native_pdf_table(table)
+    assert result is not None and (result.rows, result.cols) == (2, 2)
+    assert [cell.content for cell in result.cells] == ["HL20X900AQF32", "Right", "Left", "HL20X900A QF32"]
+    assert [(cell.rowspan, cell.colspan) for cell in result.cells] == [(1, 1)] * 4
+    offsets = [0, 13, 18, 22, 35]
+    assert [cell.source_char_indices for cell in result.cells] == [tuple(range(i, j)) for i, j in zip(offsets, offsets[1:])]
+
+
 @pytest.mark.parametrize(
     ("rows", "expected"),
     [
@@ -1625,9 +1649,29 @@ def test_vector_cell_joins_visual_lines_with_space(first: str, second: str) -> N
         (["1732"], "1732"),
         (["１７", "32"], "１７32"),
         (["17", "٣٢"], "17٣٢"),
+        (["SOJ2", "QFP4"], "SOJ2 QFP4"),
+        (["ABC/DEF", "GHI/JKL"], "ABC/DEF GHI/JKL"),
+        (["SOP, SOJ", "QFP, PLCC", "BGA"], "SOP, SOJ QFP, PLCC BGA"),
+        (["1001N", "4528※1"], "1001N 4528※1"),
+        (["1005R/C", "1608R/C", "SS-Mini Tr/Di"], "1005R/C 1608R/C SS-Mini Tr/Di"),
+        (["4532R/C", "TAN-X/B/C/D", "Al 电解-A/B/C"], "4532R/C TAN-X/B/C/D Al 电解-A/B/C"),
+        (["Al 电解-D/E/F", "SOP, SOJ", "PLCC", "BGA, CSP"], "Al 电解-D/E/F SOP, SOJ PLCC BGA, CSP"),
+        (["0.35", "0.18"], "0.35 0.18"),
+        (["12.", "34"], "12.34"),
+        (["金额12.5", "00"], "金额12.500"),
+        (["金额12.", "50"], "金额12.50"),
+        (["设备000", "4"], "设备0004"),
+        (["-", "120,000"], "-120,000"),
+        (["NH3", "-", "N"], "NH3-N"),
+        (["80℃ ～", "120℃"], "80℃ ～120℃"),
+        (["(3)", "＝", "(2)/(1)"], "(3)＝(2)/(1)"),
+        (["监测标准HJ/T", "373"], "监测标准HJ/T 373"),
+        (["inter-", "national"], "inter-national"),
+        (["inter\u00ad", "national"], "international"),
+        (["AB\u00ad", "CD"], "ABCD"),
         (["1.0mg/N", "m3"], "1.0mg/Nm3"),
-        (["RFC3986", "URL"], "RFC3986URL"),
-        (["Привет", "мир"], "Приветмир"),
+        (["RFC3986", "URL"], "RFC3986 URL"),
+        (["Привет", "мир"], "Привет мир"),
     ],
 )
 def test_cell_visual_line_join_is_language_aware(
@@ -1648,6 +1692,10 @@ def test_cell_visual_line_separator_has_no_source_index() -> None:
 
     assert (" ", None) in parts
     assert "".join(text for text, _source_index in parts) == "Latin text"
+
+    soft_parts = build_cell_text_parts(_cell_glyph_rows(["AB\u00ad", "CD"]), 8.0)
+    assert soft_parts == [("A", 0), ("B", 1), ("", 2), ("C", 3), ("D", 4)]
+
 
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
@@ -1717,7 +1765,7 @@ def test_text_grid_groups_tight_subset_continuation_without_break() -> None:
 
     assert result is not None
     assert (result.rows, result.cols) == (3, 3)
-    assert "<tr><td>A1A2</td><td>B1</td><td>C1</td></tr>" in result.html
+    assert "<tr><td>A1 A2</td><td>B1</td><td>C1</td></tr>" in result.html
 
 
 def test_text_grid_rejects_tight_equal_dense_baselines() -> None:
@@ -2085,7 +2133,7 @@ def test_sparse_multiline_recovers_keyed_long_records() -> None:
     assert result is not None
     assert result.source == "sparse_multiline"
     assert (result.rows, result.cols) == (4, 2)
-    assert "<td>Alpha(A1)</td><td>Title A body a1 body a2 body a3</td>" in result.html
+    assert "<td>Alpha (A1)</td><td>Title A body a1 body a2 body a3</td>" in result.html
 
 
 def test_sparse_multiline_recovers_filled_record_continuations() -> None:
@@ -2130,7 +2178,7 @@ def test_sparse_multiline_recovers_filled_record_continuations() -> None:
     assert result is not None
     assert result.source == "sparse_multiline"
     assert (result.rows, result.cols) == (4, 3)
-    assert "<td>D1</td><td>S1</td><td>AA2</td>" in result.html
+    assert "<td>D1</td><td>S1</td><td>A A2</td>" in result.html
 
 
 def test_sparse_multiline_merges_one_level_multiline_header() -> None:

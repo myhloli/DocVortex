@@ -183,7 +183,7 @@ def _make_label_cell(row: int, col: int, span: int, bbox: BBox, glyphs: list[Nat
         1,
         span,
         bbox,
-        build_cell_text(glyphs, em),
+        build_cell_text(glyphs, em, cell_bbox=bbox),
         tuple(glyph.source_index for glyph in glyphs),
     )
 

@@ -954,6 +954,32 @@ def test_owned_typography_unsupported_font_conversion_keeps_complete_fallback(mo
     assert actual == expected
 
 
+def _frozen_cell_parts_with_word_boundaries(glyphs, frozen):
+    """保留冻结分组内的所有片段与来源，在物理行之间按正文词界重建本次预期。"""
+    from docvortex.content.text import resolve_text_line_boundary
+
+    parts = [tuple(part) for part in frozen["parts"]]
+    positions = {source: index for index, (_, source) in enumerate(parts) if source is not None}
+    expected = []
+    previous = ""
+    for group in frozen["groups"]:
+        indices = [positions[glyphs[i].source_index] for i in group if glyphs[i].source_index in positions]
+        if not indices:
+            continue
+        row_parts = parts[min(indices) : max(indices) + 1]
+        current = "".join(value for value, _ in row_parts)
+        if not current:
+            continue
+        if expected and not previous[-1].isspace() and not current[0].isspace():
+            _, separator = resolve_text_line_boundary(previous, next_content=current)
+            # 冻结生成器的数字字形只有 1；单个数字尾行属于表格的紧凑续接。
+            if separator and not (previous.endswith("1") and current.strip() == "1"):
+                expected.append((separator, None))
+        expected.extend(row_parts)
+        previous = current
+    return expected
+
+
 @pytest.mark.parametrize("seed", range(80))
 def test_cell_visual_geometry_retains_complete_text_parts_and_source_refs(seed):
     """单行、双行、水印、上下标与阈值邻居均比较完整片段，不能丢失或重排任何源字形。"""
@@ -971,15 +997,7 @@ def test_cell_visual_geometry_retains_complete_text_parts_and_source_refs(seed):
                                      rng.choice([False, True]), rng.choice([False, True])))
     actual = text.build_cell_text_parts(glyphs, 5.0)
     expected = table_golden()["cell"][seed]
-    expected_parts = [tuple(part) for part in expected["parts"]]
-    # 协议 35 的冻结样本早于数字断行规则；只在核对过的相邻源字符之间补无来源空格。
-    numeric_row_breaks = {5: (14, 10), 32: (0, 1), 53: (14, 36)}
-    if seed in numeric_row_breaks:
-        previous_source, next_source = numeric_row_breaks[seed]
-        boundary = expected_parts.index(("1", next_source))
-        assert expected_parts[boundary - 1] == ("1", previous_source)
-        expected_parts.insert(boundary, (" ", None))
-    assert actual == expected_parts
+    assert actual == _frozen_cell_parts_with_word_boundaries(glyphs, expected)
     grouped = text._native_cell_visual_groups(glyphs, 5.0)
     assert [[id(g) for g in row] for row in grouped] == [[id(glyphs[index]) for index in row] for row in expected["groups"]]
 @pytest.mark.parametrize("seed", range(48))

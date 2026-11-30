@@ -403,7 +403,7 @@ def _render_styled_cell(
 ) -> str:
     """按原字符来源安全插入上下标及可选的粗斜体，文字不匹配时保持转义回退。"""
 
-    parts = build_cell_text_parts(glyphs, median_height)
+    parts = build_cell_text_parts(glyphs, median_height, cell_bbox=cell.bbox)
     if "".join(text for text, _source_index in parts) != cell.content:
         return html.escape(cell.content, quote=False)
     source_spacing = (
@@ -438,6 +438,8 @@ def _render_styled_cell(
 
     previous_source = None
     for index, (text, source_index) in enumerate(parts):
+        if not text:
+            continue
         if text.isspace() and source_index is None and index + 1 < len(parts) and parts[index + 1][1] in source_spacing:
             continue
         if preserve_printed_spacing:

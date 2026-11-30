@@ -44,8 +44,8 @@ def test_sparse_paired_continuations_keep_unique_glyph_ownership(defect):
     for i, key in enumerate(keys, 1):
         assert [cell.content for cell in result.cells if cell.row == i] == [
             key,
-            "570 ± 210(540 ± 220)",
-            "6750(6390)",
+            "570 ± 210 (540 ± 220)",
+            "6750 (6390)",
             "Mineral",
         ]
     members = [index for cell in result.cells for index in cell.source_char_indices]

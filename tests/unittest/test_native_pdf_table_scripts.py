@@ -152,6 +152,7 @@ def test_table_script_serialization_escapes_text_and_marks_superscript() -> None
     [
         ("ModelNameH2", "Model Name H2", "Model Name H<sub>2</sub>"),
         ("Group123456", "Group 1234 56", "Group 1234 5<sub>6</sub>"),
+        ("GroupABC\u00adXY", "Group ABCXY", "Group ABCX<sub>Y</sub>"),
     ],
 )
 def test_table_script_serialization_preserves_row_separator(
