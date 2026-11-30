@@ -288,14 +288,13 @@ def _cell_row_separator(
     next_head = next_text[:1]
     if "0" <= previous_tail <= "9" and "0" <= next_head <= "9":
         # 小数尾数或单独一位数字通常是窄列折行，保持金额和编号完整。
-        return "" if "." in previous_line or len(next_text) == 1 else " "
+        if "." in previous_line or len(next_text) == 1:
+            return ""
+        # 复用累计上下文识别跨多行的 URL；普通数字断点按词界分隔。
+        return resolve_text_line_boundary(accumulated_content, next_content=next_line)[1]
 
     # 日期或自然短语在逗号后续接数字仍有词界，短变量与单位断行保持紧凑。
-    if (
-        previous_tail in (",", ";")
-        and re.search(r"[A-Za-z]{3,}", previous_line)
-        and next_head.isdigit()
-    ):
+    if previous_tail in (",", ";") and re.search(r"[A-Za-z]{3,}", previous_line) and next_head.isdigit():
         return " "
     previous_letter = _nearest_alphabetic_char(previous_line, reverse=True)
     next_letter = _nearest_alphabetic_char(next_line, reverse=False)

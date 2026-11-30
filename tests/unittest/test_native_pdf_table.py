@@ -1611,6 +1611,8 @@ def test_vector_cell_joins_visual_lines_with_space(first: str, second: str) -> N
         (["Neural Networks:", "Unlocking"], "Neural Networks: Unlocking"),
         (["RF-", "based"], "RF-based"),
         (["https://example.test/path", "/next"], "https://example.test/path/next"),
+        (["http://localhost/12", "34"], "http://localhost/1234"),
+        (["https://example.org/path/", "12", "34"], "https://example.org/path/1234"),
         (["https://example.test/one", "https://example.test/two"], "https://example.test/one https://example.test/two"),
         (["40.5000", "00"], "40.500000"),
         (["7,059.9", "4"], "7,059.94"),
