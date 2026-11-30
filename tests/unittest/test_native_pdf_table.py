@@ -27,6 +27,7 @@ from docvortex.analyzers.native.pdf._table_recovery.engine import (
 )
 from docvortex.analyzers.native.pdf._table_recovery.text import build_cell_text, build_cell_text_parts, build_native_table_text
 from docvortex.analyzers.native.pdf._table_recovery.vector import MAX_PRIMITIVES_PER_TABLE, build_vector_candidates
+from docvortex.api import parse
 from docvortex.document.pdf._document import PDFDocument
 
 
@@ -386,8 +387,8 @@ def _candidate(
     )
 
 
-def _build_reportlab_table_pdf() -> bytes:
-    """生成带真实 PDF drawing 和文本层的二行二列表格 fixture。"""
+def _build_reportlab_table_pdf(*, wrapped_values: bool = False) -> bytes:
+    """生成带矢量网格和文本层的 PDF，可将独立型号与换行金额置于不同的格中。"""
 
     output = BytesIO()
     canvas = Canvas(output, pagesize=(200, 200))
@@ -396,10 +397,16 @@ def _build_reportlab_table_pdf() -> bytes:
         canvas.line(20, y, 180, y)
     for x in (20, 100, 180):
         canvas.line(x, 40, x, 160)
-    canvas.drawString(35, 130, "A")
+    if wrapped_values:
+        canvas.drawString(35, 140, "1582")
+        canvas.drawString(35, 118, "1582N")
+        canvas.drawString(115, 82, "7,059.9")
+        canvas.drawString(115, 60, "4")
+    else:
+        canvas.drawString(35, 130, "A")
+        canvas.drawString(115, 70, "D")
     canvas.drawString(115, 130, "B")
     canvas.drawString(35, 70, "C")
-    canvas.drawString(115, 70, "D")
     canvas.showPage()
     canvas.save()
     return output.getvalue()
@@ -1492,6 +1499,15 @@ def test_reportlab_pdf_primitives_recover_expected_html() -> None:
     assert result.html == ("<table><tbody><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></tbody></table>")
 
 
+def test_native_pdf_parse_separates_identifiers_and_joins_wrapped_decimals() -> None:
+    """验证公开 PDF 原生解析按物理断点分开独立型号，并还原窄列折行的完整金额。"""
+    parsed = parse(_build_reportlab_table_pdf(wrapped_values=True), file_suffix="pdf", parse_mode="txt")
+    table = next(block for block in parsed.middle_json.pages[0].blocks if block.type == "table")
+    assert table.content[0].content == (
+        "<table><tbody><tr><td>1582 1582N</td><td>B</td></tr><tr><td>C</td><td>7,059.94</td></tr></tbody></table>"
+    )
+
+
 @pytest.mark.parametrize(
     ("vertical_range", "horizontal_range", "expected_attribute"),
     [
@@ -1556,8 +1572,9 @@ def test_vector_grid_rejects_non_rectangular_merge_component() -> None:
     assert build_vector_candidates(table_input, text) == []
 
 
-def test_vector_cell_joins_latin_visual_lines_with_space() -> None:
-    """验证同一逻辑单元格中的 Latin 多行补空格但不写入 HTML 换行。"""
+@pytest.mark.parametrize(("first", "second"), [("A", "B"), ("17", "32")])
+def test_vector_cell_joins_visual_lines_with_space(first: str, second: str) -> None:
+    """验证同格的 Latin 或数字断点补空格，保留表格结构和源字符索引。"""
 
     table_input = NativeTableInput(
         table_bbox=(0.0, 0.0, 100.0, 60.0),
@@ -1565,8 +1582,8 @@ def test_vector_cell_joins_latin_visual_lines_with_space() -> None:
         angle=0,
         chars=_char_items(
             [
-                ("A", (10.0, 6.0, 15.0, 12.0)),
-                ("B", (10.0, 18.0, 15.0, 24.0)),
+                (first, (10.0, 6.0, 15.0, 12.0)),
+                (second, (10.0, 18.0, 15.0, 24.0)),
                 ("X", (60.0, 10.0, 65.0, 18.0)),
                 ("C", (10.0, 40.0, 15.0, 48.0)),
                 ("D", (60.0, 40.0, 65.0, 48.0)),
@@ -1578,7 +1595,10 @@ def test_vector_cell_joins_latin_visual_lines_with_space() -> None:
     result = recover_native_pdf_table(table_input)
 
     assert result is not None
-    assert "<td>A B</td>" in result.html
+    assert (result.rows, result.cols) == (2, 2)
+    assert (result.cells[0].rowspan, result.cells[0].colspan) == (1, 1)
+    assert result.cells[0].source_char_indices == tuple(range(len(first + second)))
+    assert f"<td>{first} {second}</td>" in result.html
     assert "<br>" not in result.html
 
 
@@ -1593,6 +1613,16 @@ def test_vector_cell_joins_latin_visual_lines_with_space() -> None:
         (["https://example.test/path", "/next"], "https://example.test/path/next"),
         (["https://example.test/one", "https://example.test/two"], "https://example.test/one https://example.test/two"),
         (["40.5000", "00"], "40.500000"),
+        (["7,059.9", "4"], "7,059.94"),
+        (["1582", "1582N"], "1582 1582N"),
+        (["1.", "17", "32"], "1.17 32"),
+        (["12", "3"], "123"),
+        (["MF000", "4"], "MF0004"),
+        (["石墨、碳素制品，0", "1"], "石墨、碳素制品，01"),
+        (["第17", "32例"], "第17 32例"),
+        (["1732"], "1732"),
+        (["１７", "32"], "１７32"),
+        (["17", "٣٢"], "17٣٢"),
         (["1.0mg/N", "m3"], "1.0mg/Nm3"),
         (["RFC3986", "URL"], "RFC3986URL"),
         (["Привет", "мир"], "Приветмир"),

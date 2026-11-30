@@ -147,12 +147,21 @@ def test_table_script_serialization_escapes_text_and_marks_superscript() -> None
     assert BeautifulSoup(styled, "html.parser").get_text() == "<A2"
 
 
-def test_table_script_serialization_preserves_latin_row_separator(
+@pytest.mark.parametrize(
+    ("texts", "content", "expected_markup"),
+    [
+        ("ModelNameH2", "Model Name H2", "Model Name H<sub>2</sub>"),
+        ("Group123456", "Group 1234 56", "Group 1234 5<sub>6</sub>"),
+    ],
+)
+def test_table_script_serialization_preserves_row_separator(
     monkeypatch: pytest.MonkeyPatch,
+    texts: str,
+    content: str,
+    expected_markup: str,
 ) -> None:
-    """验证无来源行间空格与后续上下标 HTML 可以同时保留。"""
+    """验证 Latin 与数字断点的无来源空格和后续下标 HTML 可以同时保留。"""
 
-    texts = "ModelNameH2"
     bboxes = tuple(
         (5.0 + index * 5.0, 40.0, 9.0 + index * 5.0, 50.0)
         if index < 9
@@ -171,7 +180,7 @@ def test_table_script_serialization_preserves_latin_row_separator(
         )
         for index, text in enumerate(texts)
     )
-    result = _result("Model Name H2", glyphs)
+    result = _result(content, glyphs)
     table_input = NativeTableInput((0.0, 0.0, 60.0, 60.0), (60.0, 60.0), 0, chars)
     monkeypatch.setattr(
         pdf_table_text_styles,
@@ -186,8 +195,8 @@ def test_table_script_serialization_preserves_latin_row_separator(
         {index: (bbox[0], bbox[3]) for index, bbox in enumerate(bboxes)},
     )
 
-    assert "Model Name H<sub>2</sub>" in styled
-    assert BeautifulSoup(styled, "html.parser").get_text() == "Model Name H2"
+    assert expected_markup in styled
+    assert BeautifulSoup(styled, "html.parser").get_text() == content
 
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])

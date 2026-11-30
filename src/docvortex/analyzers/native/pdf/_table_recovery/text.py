@@ -281,13 +281,20 @@ def _cell_row_separator(
     previous_line: str,
     next_line: str,
 ) -> str:
-    """按相邻行边界词元返回安全分隔符，非 Latin 边界保持直连。"""
+    """按物理行断点的数字和词界决定单元格行间分隔符。"""
 
-    # 日期或自然短语在逗号后续接数字仍有词界；纯数字、短变量与单位断行保持原紧凑规则。
+    previous_tail = previous_line.rstrip()[-1:]
+    next_text = next_line.strip()
+    next_head = next_text[:1]
+    if "0" <= previous_tail <= "9" and "0" <= next_head <= "9":
+        # 小数尾数或单独一位数字通常是窄列折行，保持金额和编号完整。
+        return "" if "." in previous_line or len(next_text) == 1 else " "
+
+    # 日期或自然短语在逗号后续接数字仍有词界，短变量与单位断行保持紧凑。
     if (
-        previous_line.rstrip().endswith((",", ";"))
+        previous_tail in (",", ";")
         and re.search(r"[A-Za-z]{3,}", previous_line)
-        and next_line.lstrip()[:1].isdigit()
+        and next_head.isdigit()
     ):
         return " "
     previous_letter = _nearest_alphabetic_char(previous_line, reverse=True)
