@@ -16,6 +16,7 @@ from .native_contracts import (
 )
 from .native_lifecycle import _try_close
 from .native_objects import _text_object_visibility
+from .raster import clamp_render_scale_to_max_edge
 from .text._contracts import Char
 from .text.dedup import deduplicate_chars
 from .text.extract import get_chars
@@ -49,9 +50,7 @@ def _restore_pdfium_surrogate_pairs(
 
 def _page_to_image(page: pdfium.PdfPage, scale: float, max_edge: int) -> PDFPageImage:
     """按原缩放与长边上限复制页面像素，并返回独立持有的图片。"""
-    long_edge_length = max(*page.get_size())
-    if (long_edge_length * scale) > max_edge:
-        scale = max_edge / long_edge_length
+    scale = clamp_render_scale_to_max_edge(scale, max(page.get_size()), max_edge)
 
     bitmap = None
     try:

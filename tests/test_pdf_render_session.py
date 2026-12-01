@@ -211,7 +211,7 @@ def test_sessions_reuse_worker_after_document_close_ack(session_pdf):
         canvas.drawString(5, 20, "Second")
         canvas.save()
         with PDFRenderSession(output.getvalue()) as second:
-            result = second.render(dpi=72)
+            result = second.render(dpi=72, auto_upscale=False)
             assert second.worker_diagnostics[0]["pid"] == first_pid
             assert result[0]["img_pil"].size == (80, 90)
             result[0]["img_pil"].close()

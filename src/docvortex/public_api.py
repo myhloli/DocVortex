@@ -219,6 +219,16 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
         "pdf_page_to_image",
         "shutdown_pdf_render_executor",
     ),
+    "docvortex.document.pdf.raster": (
+        "clamp_render_scale_to_max_edge",
+        "compute_render_scale",
+        "estimate_page_image_bytes",
+        "get_default_pdf_render_dpi",
+        "get_pdf_auto_upscale",
+        "get_pdf_max_upscale_dpi",
+        "page_to_image",
+        "resolve_page_render_scale",
+    ),
     "docvortex.document.pdf.pdfium": (
         "pdfium_guard",
         "safe_rewrite_pdf_bytes_with_pdfium_result",

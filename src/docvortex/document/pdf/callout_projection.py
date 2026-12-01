@@ -9,7 +9,7 @@ from ...foundation.image_encoding import image_to_b64str
 from .drawing_visibility import DrawingIsolationError, hide_drawings, render_source_patch
 from .marked_visibility import _pixel_crop
 from .native_objects import _clipped_objects_of_type, _image_bbox_from_matrix, _clip_object_visual_bbox
-from .raster import DEFAULT_MAX_RENDER_EDGE, DEFAULT_PDF_IMAGE_DPI
+from .raster import DEFAULT_PDF_IMAGE_DPI, compute_render_scale
 
 
 def visible_callout_underlay(page, base, note, normalized):
@@ -17,7 +17,7 @@ def visible_callout_underlay(page, base, note, normalized):
     if page.get_rotation():
         return None
     size = page.get_size()
-    scale = min(DEFAULT_PDF_IMAGE_DPI / 72, DEFAULT_MAX_RENDER_EDGE / max(size))
+    scale = compute_render_scale(size, DEFAULT_PDF_IMAGE_DPI, auto_upscale=False)
     crop = _pixel_crop(normalized, size, scale)
     if crop is None:
         return None

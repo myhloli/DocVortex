@@ -9,7 +9,7 @@ from ...schema import BBox
 from .drawing_visibility import DrawingIsolationError, hide_drawings, render_source_patch
 from .native_coordinates import _normalize_pdf_page_bbox
 from .native_objects import _clip_object_visual_bbox, _clipped_objects_of_type, _image_bbox_from_matrix
-from .raster import DEFAULT_MAX_RENDER_EDGE, DEFAULT_PDF_IMAGE_DPI
+from .raster import DEFAULT_PDF_IMAGE_DPI, compute_render_scale
 
 _MAX_PROBE_PIXELS = 1_300_000
 _PIXEL_DELTA = 12
@@ -63,7 +63,7 @@ def verify_raster_repaint(page, base: BBox, overlay: BBox, vector: BBox) -> bool
         return False
 
     width, height = page.get_size()
-    scale = min(DEFAULT_PDF_IMAGE_DPI / 72, DEFAULT_MAX_RENDER_EDGE / max(width, height))
+    scale = compute_render_scale((width, height), DEFAULT_PDF_IMAGE_DPI, auto_upscale=False)
     frame = (min(base[0], overlay[0]), min(base[1], overlay[1]), max(base[2], overlay[2]), max(base[3], overlay[3]))
     # 取三处候选的并集，在与最终资产相同的相位验证落在框内和框外的绘制。
     left, top = min(frame[0], vector[0]), min(frame[1], vector[1])

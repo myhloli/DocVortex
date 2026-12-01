@@ -21,7 +21,7 @@ from ...foundation._geometry import normalize_to_int_bbox
 from ...foundation.image_encoding import image_to_b64str
 from ...schema import BBox, IntBBox
 from .pdfium import close_pdfium_child, close_pdfium_document, initialize_pdfium_runtime, pdfium_guard
-from .raster import page_to_image
+from .raster import DEFAULT_PDF_IMAGE_DPI as DEFAULT_PDF_IMAGE_DPI, _positive_int_env, _resolve_render_options, page_to_image
 
 
 class ImageType:
@@ -29,18 +29,6 @@ class ImageType:
 
     PIL = "pil_img"
     BASE64 = "base64_img"
-
-
-def _positive_int_env(name: str, default: int) -> int:
-    """读取正整数环境变量，缺失或非法时返回默认值。"""
-    raw_value = os.getenv(name)
-    if raw_value is None:
-        return default
-    try:
-        value = int(raw_value)
-    except ValueError:
-        return default
-    return value if value > 0 else default
 
 
 def get_pdf_render_backend() -> str:
@@ -61,8 +49,6 @@ def get_load_images_threads() -> int:
     return _positive_int_env("DOCVORTEX_PDF_RENDER_THREADS", 3)
 
 
-DEFAULT_PDF_IMAGE_DPI = 200
-# DEFAULT_PDF_IMAGE_DPI = 144
 MAX_PDF_RENDER_PROCESSES = 3
 MIN_PAGES_PER_RENDER_PROCESS = 30
 PDF_RENDER_PROCESS_SPAWN_DELAY_SECONDS = 0.1
@@ -79,11 +65,15 @@ _pdf_render_spawn_submit_count = 0
 
 def pdf_page_to_image(
     page: pdfium.PdfPage,
-    dpi: int = DEFAULT_PDF_IMAGE_DPI,
+    dpi: int | None = None,
     image_type: Literal["pil_img", "base64_img"] = ImageType.PIL,
+    *,
+    auto_upscale: bool | None = None,
+    max_upscale_dpi: int | None = None,
 ) -> dict[str, Any]:
     """将单个 PDFium 页面渲染为 Pillow 图像或 base64 载荷。"""
-    pil_img, scale = page_to_image(page, dpi=dpi)
+    dpi, auto_upscale, max_upscale_dpi = _resolve_render_options(dpi, auto_upscale, max_upscale_dpi)
+    pil_img, scale = page_to_image(page, dpi=dpi, auto_upscale=auto_upscale, max_upscale_dpi=max_upscale_dpi)
     image_dict: dict[str, Any] = {"scale": scale}
     if image_type == ImageType.BASE64:
         try:
@@ -102,6 +92,8 @@ def _load_images_from_pdf_worker(
     start_page_id: int,
     end_page_id: int,
     image_type: Literal["pil_img", "base64_img"],
+    auto_upscale: bool | None = None,
+    max_upscale_dpi: int | None = None,
 ) -> list[dict[str, Any]]:
     """用于进程池的包装函数"""
     started_at = time.monotonic()
@@ -112,7 +104,18 @@ def _load_images_from_pdf_worker(
         f"image_type={image_type}, pdf_bytes={len(pdf_bytes)}"
     )
     try:
-        images = load_images_from_pdf_core(pdf_bytes, dpi, start_page_id, end_page_id, image_type)
+        if auto_upscale is None and max_upscale_dpi is None:
+            images = load_images_from_pdf_core(pdf_bytes, dpi, start_page_id, end_page_id, image_type)
+        else:
+            images = load_images_from_pdf_core(
+                pdf_bytes,
+                dpi,
+                start_page_id,
+                end_page_id,
+                image_type,
+                auto_upscale=auto_upscale,
+                max_upscale_dpi=max_upscale_dpi,
+            )
     except Exception:
         elapsed = time.monotonic() - started_at
         logger.exception(f"PDF render worker failed: pid={worker_pid}, pages={page_range}, elapsed={elapsed:.3f}s")
@@ -137,13 +140,17 @@ def _close_image_dicts(images_list: list[dict[str, Any]] | None) -> None:
             pass
 
 
-def _load_visual_crops_worker(pdf_bytes, dpi, start_page_id, end_page_id, prepared_pages):
+def _load_visual_crops_worker(
+    pdf_bytes, dpi, start_page_id, end_page_id, prepared_pages, auto_upscale=None, max_upscale_dpi=None
+):
     """在渲染进程内裁剪并编码视觉素材，只向父进程传递原块索引和 JPEG。"""
     from .visuals import _attach_prepared_visual_block_images
 
     images = None
     try:
-        images = load_images_from_pdf_core(pdf_bytes, dpi, start_page_id, end_page_id, ImageType.PIL)
+        images = _load_images_from_pdf_worker(
+            pdf_bytes, dpi, start_page_id, end_page_id, ImageType.PIL, auto_upscale, max_upscale_dpi
+        )
         _attach_prepared_visual_block_images(prepared_pages, images, start_page_id)
         return [[(index, block.get("image_base64")) for index, block in page] for page in prepared_pages]
     finally:
@@ -154,26 +161,54 @@ def _load_visual_crops_worker(pdf_bytes, dpi, start_page_id, end_page_id, prepar
 
 
 def _load_visual_crops_from_pdf_bytes_range(
-    pdf_bytes, prepared_pages, start_page_id, end_page_id, timeout, threads, *, session=None
+    pdf_bytes,
+    prepared_pages,
+    start_page_id,
+    end_page_id,
+    timeout,
+    threads,
+    *,
+    session=None,
+    dpi=None,
+    auto_upscale=None,
+    max_upscale_dpi=None,
 ):
     """沿原进程池、窗口预算和超时路径获取已编码素材，不更改公共页图接口。"""
+    dpi, auto_upscale, max_upscale_dpi = _resolve_render_options(dpi, auto_upscale, max_upscale_dpi)
     if session is not None:
         session.validate_input(pdf_bytes)
-        return session.render(start_page_id, end_page_id, timeout=timeout, prepared_crops=prepared_pages)
+        return session.render(
+            start_page_id,
+            end_page_id,
+            timeout=timeout,
+            prepared_crops=prepared_pages,
+            dpi=dpi,
+            auto_upscale=auto_upscale,
+            max_upscale_dpi=max_upscale_dpi,
+        )
     if get_pdf_render_backend() == "session":
         from .render_session import PDFRenderSession
 
         with PDFRenderSession(pdf_bytes, threads=threads, timeout=timeout) as owned_session:
-            return owned_session.render(start_page_id, end_page_id, prepared_crops=prepared_pages)
+            return owned_session.render(
+                start_page_id,
+                end_page_id,
+                prepared_crops=prepared_pages,
+                dpi=dpi,
+                auto_upscale=auto_upscale,
+                max_upscale_dpi=max_upscale_dpi,
+            )
     return _load_pdf_render_tasks(
         pdf_bytes,
-        DEFAULT_PDF_IMAGE_DPI,
+        dpi,
         start_page_id,
         end_page_id,
         ImageType.PIL,
         timeout,
         threads,
         prepared_pages,
+        auto_upscale=auto_upscale,
+        max_upscale_dpi=max_upscale_dpi,
     )
 
 
@@ -439,7 +474,7 @@ def shutdown_pdf_render_executor() -> None:
 
 def load_images_from_pdf_bytes_range(
     pdf_bytes: bytes,
-    dpi: int = DEFAULT_PDF_IMAGE_DPI,
+    dpi: int | None = None,
     start_page_id: int = 0,
     end_page_id: int = 0,
     image_type: Literal["pil_img", "base64_img"] = ImageType.PIL,
@@ -447,20 +482,60 @@ def load_images_from_pdf_bytes_range(
     threads: int | None = None,
     *,
     session=None,
+    auto_upscale: bool | None = None,
+    max_upscale_dpi: int | None = None,
 ) -> list[dict[str, Any]]:
     """批量渲染指定闭区间页面，可显式复用文档级渲染会话。"""
+    dpi, auto_upscale, max_upscale_dpi = _resolve_render_options(dpi, auto_upscale, max_upscale_dpi)
     if session is not None:
         session.validate_input(pdf_bytes)
-        return session.render(start_page_id, end_page_id, dpi=dpi, image_type=image_type, timeout=timeout)
+        return session.render(
+            start_page_id,
+            end_page_id,
+            dpi=dpi,
+            image_type=image_type,
+            timeout=timeout,
+            auto_upscale=auto_upscale,
+            max_upscale_dpi=max_upscale_dpi,
+        )
     if get_pdf_render_backend() == "session":
         from .render_session import PDFRenderSession
 
         with PDFRenderSession(pdf_bytes, threads=threads, timeout=timeout) as owned_session:
-            return owned_session.render(start_page_id, end_page_id, dpi=dpi, image_type=image_type)
-    return _load_pdf_render_tasks(pdf_bytes, dpi, start_page_id, end_page_id, image_type, timeout, threads)
+            return owned_session.render(
+                start_page_id,
+                end_page_id,
+                dpi=dpi,
+                image_type=image_type,
+                auto_upscale=auto_upscale,
+                max_upscale_dpi=max_upscale_dpi,
+            )
+    return _load_pdf_render_tasks(
+        pdf_bytes,
+        dpi,
+        start_page_id,
+        end_page_id,
+        image_type,
+        timeout,
+        threads,
+        auto_upscale=auto_upscale,
+        max_upscale_dpi=max_upscale_dpi,
+    )
 
 
-def _load_pdf_render_tasks(pdf_bytes, dpi, start_page_id, end_page_id, image_type, timeout, threads, prepared_crops=None):
+def _load_pdf_render_tasks(
+    pdf_bytes,
+    dpi,
+    start_page_id,
+    end_page_id,
+    image_type,
+    timeout,
+    threads,
+    prepared_crops=None,
+    *,
+    auto_upscale=None,
+    max_upscale_dpi=None,
+):
     """将旧池的整个任务窗口登记到共享并发预算。"""
     from .render_session import legacy_render_scope
 
@@ -468,11 +543,32 @@ def _load_pdf_render_tasks(pdf_bytes, dpi, start_page_id, end_page_id, image_typ
         return []
     with legacy_render_scope():
         return _load_pdf_render_tasks_core(
-            pdf_bytes, dpi, start_page_id, end_page_id, image_type, timeout, threads, prepared_crops
+            pdf_bytes,
+            dpi,
+            start_page_id,
+            end_page_id,
+            image_type,
+            timeout,
+            threads,
+            prepared_crops,
+            auto_upscale=auto_upscale,
+            max_upscale_dpi=max_upscale_dpi,
         )
 
 
-def _load_pdf_render_tasks_core(pdf_bytes, dpi, start_page_id, end_page_id, image_type, timeout, threads, prepared_crops=None):
+def _load_pdf_render_tasks_core(
+    pdf_bytes,
+    dpi,
+    start_page_id,
+    end_page_id,
+    image_type,
+    timeout,
+    threads,
+    prepared_crops=None,
+    *,
+    auto_upscale=None,
+    max_upscale_dpi=None,
+):
     """共享任务提交、结果顺序和异常回收，裁图任务使用相同的进程数与超时规则。"""
     if end_page_id < start_page_id:
         return []
@@ -522,6 +618,8 @@ def _load_pdf_render_tasks_core(pdf_bytes, dpi, start_page_id, end_page_id, imag
                 range_start,
                 range_end,
                 last_argument,
+                auto_upscale,
+                max_upscale_dpi,
             )
             futures.append(future)
             future_to_range[future] = (range_start, range_end)
@@ -627,12 +725,16 @@ def _terminate_executor_processes(executor: ProcessPoolExecutor) -> None:
 
 def load_images_from_pdf_core(
     pdf_bytes: bytes,
-    dpi: int = DEFAULT_PDF_IMAGE_DPI,
+    dpi: int | None = None,
     start_page_id: int = 0,
     end_page_id: int | None = None,
     image_type: Literal["pil_img", "base64_img"] = ImageType.PIL,
+    *,
+    auto_upscale: bool | None = None,
+    max_upscale_dpi: int | None = None,
 ) -> list[dict[str, Any]]:
     """在当前进程中依次渲染 PDF 页面范围。"""
+    dpi, auto_upscale, max_upscale_dpi = _resolve_render_options(dpi, auto_upscale, max_upscale_dpi)
     images_list = []
     pdf_doc = None
     try:
@@ -648,7 +750,9 @@ def load_images_from_pdf_core(
                 page = None
                 try:
                     page = pdf_doc[index]
-                    image_dict = pdf_page_to_image(page, dpi=dpi, image_type=image_type)
+                    image_dict = pdf_page_to_image(
+                        page, dpi=dpi, image_type=image_type, auto_upscale=auto_upscale, max_upscale_dpi=max_upscale_dpi
+                    )
                     images_list.append(image_dict)
                 finally:
                     close_pdfium_child(page)

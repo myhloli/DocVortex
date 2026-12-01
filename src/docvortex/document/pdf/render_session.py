@@ -186,7 +186,7 @@ def _render_session_worker(connection):
                     if document is None:
                         raise RuntimeError("Document not open")
                     result = []
-                    for page_id, dpi, image_type, crops, output_path in payload:
+                    for page_id, (dpi, auto_upscale, max_upscale_dpi), image_type, crops, output_path in payload:
                         page = image = None
                         try:
                             with pdfium_guard():
@@ -195,18 +195,30 @@ def _render_session_worker(connection):
                                     if isinstance(output_path, tuple):
                                         name, output_path = output_path
                                         try:
-                                            result.append(page_to_shared_pixels(page, name, dpi))
+                                            result.append(
+                                                page_to_shared_pixels(
+                                                    page, name, dpi, auto_upscale=auto_upscale, max_upscale_dpi=max_upscale_dpi
+                                                )
+                                            )
                                             continue
                                         except OSError:
                                             # 不支持或无法分配共享内存时完整沿用既有文件交付路径。
                                             pass
-                                    result.append(page_to_pixel_file(page, output_path, dpi))
+                                    result.append(
+                                        page_to_pixel_file(
+                                            page, output_path, dpi, auto_upscale=auto_upscale, max_upscale_dpi=max_upscale_dpi
+                                        )
+                                    )
                                     continue
                                 if crops is not None:
-                                    bitmap = page_to_owned_bitmap(page, dpi)
+                                    bitmap = page_to_owned_bitmap(
+                                        page, dpi, auto_upscale=auto_upscale, max_upscale_dpi=max_upscale_dpi
+                                    )
                                 else:
                                     bitmap = None
-                                    item = pdf_page_to_image(page, dpi, image_type)
+                                    item = pdf_page_to_image(
+                                        page, dpi, image_type, auto_upscale=auto_upscale, max_upscale_dpi=max_upscale_dpi
+                                    )
                             if bitmap is not None:
                                 _attach_owned_bitmap_crops(crops, bitmap, native, page_id)
                                 result.append([(index, block.get("image_base64")) for index, block in crops])
@@ -454,9 +466,23 @@ class PDFRenderSession:
         finally:
             self._lock.release()
 
-    def render(self, start_page_id=0, end_page_id=0, *, dpi=200, image_type="pil_img", timeout=None, prepared_crops=None):
+    def render(
+        self,
+        start_page_id=0,
+        end_page_id=0,
+        *,
+        dpi=None,
+        image_type="pil_img",
+        timeout=None,
+        prepared_crops=None,
+        auto_upscale=None,
+        max_upscale_dpi=None,
+    ):
         """按原顺序返回页图或裁图；整页像素不经过进程管道序列化。"""
         from .images import MAX_PDF_RENDER_PROCESSES, _calculate_render_process_count
+        from .raster import _resolve_render_options
+
+        render_options = _resolve_render_options(dpi, auto_upscale, max_upscale_dpi)
 
         if end_page_id < start_page_id:
             return []
@@ -499,7 +525,7 @@ class PDFRenderSession:
                         name = "dvx-" + secrets.token_hex(12)
                         self._shared_pixel_names.add(name)
                         output_path = (name, output_path)
-                    tasks[index % count].append((page_id, dpi, image_type, crops, output_path))
+                    tasks[index % count].append((page_id, render_options, image_type, crops, output_path))
                 pending = [
                     (worker, self._send(worker, "task", task), task) for worker, task in zip(self._workers, tasks) if task
                 ]

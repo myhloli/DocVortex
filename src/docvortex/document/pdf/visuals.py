@@ -89,7 +89,7 @@ def attach_visual_block_images_from_pdf(
 ) -> None:
     """按当前 PDF 全部物理页的视觉块需求原地补图；页图由本函数释放，文档仍归调用方。"""
     from .images import _load_visual_crops_from_pdf_bytes_range, get_pdf_render_backend
-    from .raster import estimate_page_image_bytes
+    from .raster import _resolve_render_options, estimate_page_image_bytes
 
     if isinstance(window_size, bool) or not isinstance(window_size, int) or window_size <= 0:
         raise ValueError("window_size must be a positive integer")
@@ -97,8 +97,13 @@ def attach_visual_block_images_from_pdf(
         raise ValueError(f"PDF visual crop page count mismatch: model_list={len(model_list)}, document={document.page_count}")
 
     prepared_visuals = [_prepare_page_visual_blocks(page) for page in model_list]
+    dpi, auto_upscale, max_upscale_dpi = _resolve_render_options(None, None, None)
     image_bytes = {
-        index: estimate_page_image_bytes(document.page_size(index)) for index, blocks in enumerate(prepared_visuals) if blocks
+        index: estimate_page_image_bytes(
+            document.page_size(index), dpi, auto_upscale=auto_upscale, max_upscale_dpi=max_upscale_dpi
+        )
+        for index, blocks in enumerate(prepared_visuals)
+        if blocks
     }
     ranges = _visual_page_ranges(prepared_visuals, image_bytes, window_size=window_size)
     if ranges and session is None and get_pdf_render_backend() == "session":
@@ -115,6 +120,9 @@ def attach_visual_block_images_from_pdf(
             end_page_id=end,
             timeout=timeout,
             threads=threads,
+            dpi=dpi,
+            auto_upscale=auto_upscale,
+            max_upscale_dpi=max_upscale_dpi,
             **({"session": session} if session is not None else {}),
         )
         if len(crops) != end - start + 1:

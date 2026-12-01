@@ -13,7 +13,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from .drawing_visibility import DrawingIsolationError, hide_drawings, render_source_patch
-from .raster import DEFAULT_MAX_RENDER_EDGE, DEFAULT_PDF_IMAGE_DPI
+from .raster import DEFAULT_PDF_IMAGE_DPI, compute_render_scale
 from .raster_composites import confirmed_card_pairs
 
 _BOX_TOLERANCE = 0.05
@@ -103,7 +103,7 @@ def _unchanged_with_inner_disabled(page, inner, bbox, size):
     x1, y1, x2, y2 = bbox
     width, height = size
     crop = tuple(max(0, margin - 1) for margin in (x1, height - y2, width - x2, y1))
-    primary = min(DEFAULT_PDF_IMAGE_DPI / 72, DEFAULT_MAX_RENDER_EDGE / max(size))
+    primary = compute_render_scale(size, DEFAULT_PDF_IMAGE_DPI, auto_upscale=False)
     scales = (primary, 6)
     if max((ceil((x2 - x1 + 2) * scale) * ceil((y2 - y1 + 2) * scale) for scale in scales)) > _MAX_CROP_PIXELS:
         return False
@@ -131,7 +131,7 @@ def _mostly_repainted(page, low, high, box, size):
     """量出早图在后图关闭时的可见贡献，以及两层按原序绘制后真实剩余的贡献。"""
     x1, y1, x2, y2 = box
     width, height = size
-    scale = min(DEFAULT_PDF_IMAGE_DPI / 72, DEFAULT_MAX_RENDER_EDGE / max(size))
+    scale = compute_render_scale(size, DEFAULT_PDF_IMAGE_DPI, auto_upscale=False)
     if (ceil((x2 - x1 + 2) * scale) * ceil((y2 - y1 + 2) * scale)) > _MAX_CROP_PIXELS:
         return False
     if not all(_is_active(m.raw) and raw.FPDFPageObj_GetMarkedContentID(m.raw) < 0 for m in (low, high)):

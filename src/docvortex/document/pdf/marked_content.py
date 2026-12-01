@@ -268,7 +268,7 @@ def render_marked_visuals(
     """渲染所属成员和装饰背景，避免组合矢量图的矩形裁图带入邻近正文。"""
     from ...foundation._image import crop_pil_image
     from ...foundation.image_encoding import encode_image
-    from .raster import page_to_image
+    from .raster import DEFAULT_PDF_IMAGE_DPI, page_to_image
     from .drawing_visibility import hide_drawings
     from .marked_visibility import marked_visibility_patches, fully_covered_figures
 
@@ -314,13 +314,19 @@ def render_marked_visuals(
             for block in candidates:
                 if id(block) in absorbed:
                     continue
+                patch = patches.get(id(block))
                 selected = set(block["_pdf_structure"]["members"]) | background_members
                 with hide_drawings(
                     obj for index, (obj, kind) in enumerate(objects) if index not in selected and kind != raw.FPDF_PAGEOBJ_FORM
                 ):
-                    image, _ = page_to_image(page)
+                    # 补丁和掩模在默认基础 DPI 下生成，底图必须使用相同的像素坐标。
+                    image, _ = page_to_image(
+                        page,
+                        dpi=DEFAULT_PDF_IMAGE_DPI if patch is not None else None,
+                        auto_upscale=False if patch is not None else None,
+                    )
                 with image, crop_pil_image(tuple(block["bbox"]), image) as crop:
-                    if (patch := patches.get(id(block))) is not None:
+                    if patch is not None:
                         crop.paste(patch[0], (0, 0), patch[1])
                     artifact = encode_image(crop, image_format="png")
                 block["image_base64"] = "data:image/png;base64," + base64.b64encode(artifact.data).decode("ascii")

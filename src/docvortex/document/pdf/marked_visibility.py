@@ -11,7 +11,7 @@ import pypdfium2.raw as raw
 from ...foundation._geometry import normalize_to_int_bbox
 from .native_coordinates import _get_raw_object_matrix
 from .drawing_visibility import hide_drawings, render_source_patch
-from .raster import DEFAULT_MAX_RENDER_EDGE, DEFAULT_PDF_IMAGE_DPI
+from .raster import DEFAULT_PDF_IMAGE_DPI, compute_render_scale
 
 _MAX_PROOFS = 4
 _MAX_CROP_PIXELS = 2_000_000
@@ -190,7 +190,7 @@ def marked_visibility_patches(page, marked, handles, candidates, frame_parents, 
     """有限地核验可见图层，返回与现有 Figure 裁图同尺寸的像素和修改掩模。"""
     if page.get_rotation() or len(marked.objects) != len(handles):
         return {}
-    scale = min(DEFAULT_PDF_IMAGE_DPI / 72, DEFAULT_MAX_RENDER_EDGE / max(page.get_size()))
+    scale = compute_render_scale(page.get_size(), DEFAULT_PDF_IMAGE_DPI, auto_upscale=False)
     pairs = list(islice(_replacement_pairs(marked.objects, candidates), _MAX_PROOFS + 1))
     if len(pairs) > _MAX_PROOFS:
         return {}
@@ -244,7 +244,7 @@ def _covered_figure_pairs(marked, blocks, parents):
 
 def _cover_still_visible(page, size, box, handle):
     """关闭后层重绘公开范围，防止另一个不可见层被当作最终图。"""
-    scale = min(DEFAULT_PDF_IMAGE_DPI / 72, DEFAULT_MAX_RENDER_EDGE / max(size))
+    scale = compute_render_scale(size, DEFAULT_PDF_IMAGE_DPI, auto_upscale=False)
     crop = _pixel_crop(box, size, scale)
     if crop is None:
         return False

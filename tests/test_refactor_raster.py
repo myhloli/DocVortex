@@ -326,11 +326,15 @@ def test_encoded_crop_results_keep_page_order_and_pool(monkeypatch):
     monkeypatch.setenv("DOCVORTEX_PDF_RENDER_BACKEND", "legacy")
     from docvortex.document.pdf import images
 
+    monkeypatch.setenv("DOCVORTEX_PDF_RENDER_DPI", "100")
+    monkeypatch.setenv("DOCVORTEX_PDF_AUTO_UPSCALE", "off")
+    monkeypatch.setenv("DOCVORTEX_PDF_MAX_UPSCALE_DPI", "220")
     executor = object()
     submitted = []
 
-    def submit(pool, worker, payload, dpi, start, end, prepared):
+    def submit(pool, worker, payload, dpi, start, end, prepared, auto_upscale, max_upscale_dpi):
         """返回独立完成的 Future，记录实际传入的 worker 和切片索引。"""
+        assert (dpi, auto_upscale, max_upscale_dpi) == (100, False, 220)
         assert pool is executor and worker is images._load_visual_crops_worker
         submitted.append((start, prepared))
         future = Future()
