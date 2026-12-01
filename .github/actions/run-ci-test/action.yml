@@ -1,0 +1,54 @@
+name: run-ci-test
+description: Test the verified CI wheel on the selected platform and Python.
+inputs:
+  os:
+    description: Runner OS label used in artifact names.
+    required: true
+  python:
+    description: Python version for the wheel consumer.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v7
+      with:
+        python-version: ${{ inputs.python }}
+    - shell: bash
+      run: uv venv
+    - uses: actions/download-artifact@v7
+      with:
+        name: ci-wheel-${{ github.sha }}-${{ inputs.os }}
+        path: wheelhouse
+    - name: Install with the minimum platform ONNX Runtime
+      shell: bash
+      run: >-
+        uv run --no-project python tools/ci_wheel_reuse.py install wheelhouse "pypdfium2==5.13.0" "${{ inputs.os == 'windows-latest' && 'onnxruntime-directml' || 'onnxruntime' }}==1.24.4"
+    - name: Verify shared wheel ABI on this Python
+      shell: bash
+      run: uv run --no-project python tools/verify_native_abi.py wheelhouse
+    - name: Verify non-PDF installed public paths
+      shell: bash
+      run: uv run --no-project python tools/verify_nonpdf_wheel.py --output build/nonpdf-wheel
+    - name: Test installed package
+      shell: bash
+      run: >-
+        uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name tests --
+        uv run --no-project python -m pytest -q -n auto --dist loadgroup --no-loadscope-reorder --durations=25 --durations-min=1.0
+    - uses: actions/upload-artifact@v6
+      if: ${{ always() }}
+      with:
+        name: nonpdf-wheel-${{ inputs.os }}-${{ inputs.python }}
+        path: build/nonpdf-wheel/
+        retention-days: 14
+    - name: Verify independent installation
+      shell: bash
+      run: uv run --no-project python -c "import importlib.util, docvortex; assert importlib.util.find_spec('docgale') is None; assert importlib.util.find_spec('mineru') is None; assert importlib.util.find_spec('pdftext') is None; assert importlib.util.find_spec('fast_langdetect') is None; assert importlib.util.find_spec('fasttext') is None; assert importlib.util.find_spec('cv2') is None"
+    - name: Verify platform runtime distributions
+      shell: bash
+      run: uv run --no-project python tools/verify_runtime_dependencies.py
+    - uses: actions/upload-artifact@v6
+      if: ${{ always() }}
+      with:
+        name: ci-metrics-test-${{ inputs.os }}-${{ inputs.python }}
+        path: build/ci-metrics/
+        retention-days: 14

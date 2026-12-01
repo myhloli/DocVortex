@@ -7,6 +7,9 @@ inputs:
   python-command:
     description: Python command for ABI binding and clean-cache recovery.
     default: uv run --no-project python
+  prepare-pyo3-env:
+    description: Bind PYO3_PYTHON and PYO3_ENVIRONMENT_SIGNATURE in GITHUB_ENV. Set false when cibuildwheel selects the build Python.
+    default: 'true'
   disabled:
     description: Set to true to run on a clean runner without restoring Cargo caches.
     default: 'false'
@@ -18,6 +21,7 @@ runs:
   using: composite
   steps:
     - name: Bind PyO3 to the selected Python
+      if: ${{ inputs.prepare-pyo3-env == 'true' }}
       shell: bash
       run: ${{ inputs.python-command }} tools/ci_build_metrics.py prepare-cache
     # 此版本自动区分 OS/架构、rustc host/release/hash、Cargo.lock、crate 清单与编译环境。
@@ -28,7 +32,7 @@ runs:
       with:
         prefix-key: docvortex-ci-v2
         key: ${{ inputs.key }}
-        env-vars: PYO3 SETUPTOOLS_RUST MACOSX_DEPLOYMENT_TARGET
+        env-vars: PYO3 SETUPTOOLS_RUST MACOSX_DEPLOYMENT_TARGET CARGO_PROFILE_RELEASE_LTO CARGO_PROFILE_RELEASE_CODEGEN_UNITS
         cache-bin: 'false'
         # 仅复用依赖；当前仓库的三个 crate 仍由本次源码构建，不能直接交付旧扩展。
         cache-workspace-crates: 'false'

@@ -1,0 +1,50 @@
+name: run-platform-artifacts
+description: Capture layout and historical geometry from the verified CI wheel.
+inputs:
+  os:
+    description: Runner OS label used in artifact names.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v7
+      with:
+        python-version: '3.14'
+    - shell: bash
+      run: uv venv
+    - uses: actions/download-artifact@v7
+      with:
+        name: ci-wheel-${{ github.sha }}-${{ inputs.os }}
+        path: wheelhouse
+    - name: Install platform artifact environment
+      shell: bash
+      run: >-
+        uv run --no-project python tools/ci_wheel_reuse.py install wheelhouse "pydantic==2.12.5" "pypdfium2==5.13.0"
+    - name: Capture platform layout
+      shell: bash
+      run: >-
+        uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name platform-layout --
+        uv run --no-project python tools/capture_platform_layout.py --output platform-output
+    - uses: actions/upload-artifact@v6
+      if: ${{ !cancelled() }}
+      with:
+        name: platform-layout-${{ inputs.os }}
+        path: platform-output/
+        retention-days: 14
+    - shell: bash
+      run: >-
+        uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name history-geometry --
+        uv run --no-project python tools/review_flash_regression.py --output history-output
+      if: ${{ !cancelled() }}
+    - uses: actions/upload-artifact@v6
+      if: ${{ !cancelled() }}
+      with:
+        name: history-geometry-${{ inputs.os }}
+        path: history-output/summary.json
+        retention-days: 14
+    - uses: actions/upload-artifact@v6
+      if: ${{ always() }}
+      with:
+        name: ci-metrics-platform-artifacts-${{ inputs.os }}
+        path: build/ci-metrics/
+        retention-days: 14

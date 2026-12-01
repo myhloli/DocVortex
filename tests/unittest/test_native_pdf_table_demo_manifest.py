@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+import pytest
 from bs4 import BeautifulSoup
 
 from docvortex.analyzers.native import PdfModel
@@ -22,6 +22,27 @@ from docvortex.document.pdf._document import PDFDocument
 
 _PROJECT_ROOT = Path(__file__).parents[2]
 _MANIFEST_PATH = _PROJECT_ROOT / "tests" / "fixtures" / "native_pdf_table_demo_manifest.json"
+
+# 每份原件实测的表格总数、HTML 数和投影数。
+EXPECTED_DOCUMENT_COUNTS = {
+    "2407.00079v4_origi-10.pdf": (0, 0, 0),
+    "IEBM_A_2667169_O-5.pdf": (0, 0, 0),
+    "caibao1.pdf": (20, 19, 1),
+    "demo1.pdf": (5, 5, 0),
+    "demo2.pdf": (2, 2, 0),
+    "demo3.pdf": (9, 9, 0),
+    "demo4.pdf": (1, 1, 0),
+    "demo6.pdf": (0, 0, 0),
+    "mixed_elements_pages_03_06.pdf": (1, 1, 0),
+    "mixed_elements_pages_07_10.pdf": (2, 2, 0),
+    "mixed_elements_pages_11_15.pdf": (1, 1, 0),
+    "mixed_elements_pages_39_40.pdf": (0, 0, 0),
+    "small_ocr.pdf": (0, 0, 0),
+    "中文论文.pdf": (3, 1, 2),
+    "中文论文2.pdf": (2, 2, 0),
+    "中文论文3.pdf": (0, 0, 0),
+    "中文论文4.pdf": (5, 5, 0),
+}
 
 
 def _is_html_table(content: object) -> bool:
@@ -101,63 +122,65 @@ def _load_manifest() -> dict[str, Any]:
     return json.loads(_MANIFEST_PATH.read_text(encoding="utf-8"))
 
 
-def test_demo_sparse_table_confidence_manifest() -> None:
-    """验证全部 demo 表格的逐格真值和保守回退保持固定。"""
+@pytest.mark.parametrize("pdf_name", sorted(EXPECTED_DOCUMENT_COUNTS))
+def test_demo_sparse_table_confidence_manifest(pdf_name: str) -> None:
+    """逐份核对实测表格数量、逐格真值和保守回退。"""
+    manifest = _load_manifest()
+    pdf_path = _PROJECT_ROOT / manifest["source_root"] / pdf_name
+    targets = [target for target in manifest["tables"] if target["file"] == pdf_name]
+    observed_tables = observed_html = observed_projection = 0
+    assert pdf_path.is_file()
+    with PDFDocument(pdf_path.read_bytes()) as pdf_document:
+        model_list = PdfModel().predict(pdf_document)
+        for page in model_list:
+            for block in page:
+                if block.get("type") != "table":
+                    continue
+                observed_tables += 1
+                if _is_html_table(block.get("content")):
+                    observed_html += 1
+                else:
+                    observed_projection += 1
+        for target in targets:
+            page_index = target["page_index"]
+            page_tables = [block for block in model_list[page_index] if block.get("type") == "table"]
+            block = page_tables[target["table_index"]]
+            assert block["bbox"] == target["bbox"]
+            content = block["content"]
+            assert hashlib.sha256(content.encode("utf-8")).hexdigest() == target["content_sha256"]
+            table_input = _native_table_input(
+                pdf_document,
+                target,
+            )
+            if target["expected_output"] == "html":
+                assert _is_html_table(content)
+                assert _html_shape(content) == (
+                    target["rows"],
+                    target["cols"],
+                )
+                assert _html_cell_truth(content) == target["cell_truth"]
+                result = recover_native_pdf_table(table_input)
+                assert result is not None
+                assert result.source == target["expected_source"]
+            else:
+                assert not _is_html_table(content)
+                assert recover_native_pdf_table(table_input) is None
+                diagnostics = diagnose_native_pdf_table(table_input)
+                multiline_attempt = diagnostics["sparse_multiline_attempts"][0]
+                assert multiline_attempt["first_rejection_gate"] == target["rejection_reason"]
 
+    assert (observed_tables, observed_html, observed_projection) == EXPECTED_DOCUMENT_COUNTS[pdf_name]
+
+
+def test_demo_sparse_table_confidence_manifest_inventory_and_totals() -> None:
+    """核对原件清单、逐项真值归属以及分类数量之和。"""
     manifest = _load_manifest()
     source_root = _PROJECT_ROOT / manifest["source_root"]
-    targets_by_file: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for target in manifest["tables"]:
-        targets_by_file[target["file"]].append(target)
-
-    observed_html = 0
-    observed_projection = 0
-    observed_tables = 0
-    for pdf_path in sorted(source_root.glob("*.pdf")):
-        file_name = pdf_path.name
-        targets = targets_by_file.get(file_name, [])
-        pdf_path = source_root / file_name
-        assert pdf_path.is_file()
-        with PDFDocument(pdf_path.read_bytes()) as pdf_document:
-            model_list = PdfModel().predict(pdf_document)
-            for page in model_list:
-                for block in page:
-                    if block.get("type") != "table":
-                        continue
-                    observed_tables += 1
-                    if _is_html_table(block.get("content")):
-                        observed_html += 1
-                    else:
-                        observed_projection += 1
-            for target in targets:
-                page_index = target["page_index"]
-                page_tables = [block for block in model_list[page_index] if block.get("type") == "table"]
-                block = page_tables[target["table_index"]]
-                assert block["bbox"] == target["bbox"]
-                content = block["content"]
-                assert hashlib.sha256(content.encode("utf-8")).hexdigest() == target["content_sha256"]
-                table_input = _native_table_input(
-                    pdf_document,
-                    target,
-                )
-                if target["expected_output"] == "html":
-                    assert _is_html_table(content)
-                    assert _html_shape(content) == (
-                        target["rows"],
-                        target["cols"],
-                    )
-                    assert _html_cell_truth(content) == target["cell_truth"]
-                    result = recover_native_pdf_table(table_input)
-                    assert result is not None
-                    assert result.source == target["expected_source"]
-                else:
-                    assert not _is_html_table(content)
-                    assert recover_native_pdf_table(table_input) is None
-                    diagnostics = diagnose_native_pdf_table(table_input)
-                    multiline_attempt = diagnostics["sparse_multiline_attempts"][0]
-                    assert multiline_attempt["first_rejection_gate"] == target["rejection_reason"]
-
     totals = manifest["totals"]
-    assert observed_tables == totals["tables"]
-    assert observed_html == totals["expected_html"]
-    assert observed_projection == totals["expected_projection"]
+    assert sorted(p.name for p in source_root.glob("*.pdf")) == sorted(EXPECTED_DOCUMENT_COUNTS)
+    assert len(EXPECTED_DOCUMENT_COUNTS) == totals["documents"]
+    tables, html, projection = zip(*EXPECTED_DOCUMENT_COUNTS.values(), strict=True)
+    assert sum(tables) == totals["tables"]
+    assert sum(html) == totals["expected_html"]
+    assert sum(projection) == totals["expected_projection"]
+    assert all(target["file"] in EXPECTED_DOCUMENT_COUNTS for target in manifest["tables"])

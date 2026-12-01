@@ -109,6 +109,16 @@ def test_context_records_compiler_target_and_source_without_registry_tokens(tmp_
     assert "must-not-appear" not in json.dumps(context)
 
 
+def test_context_records_release_profile_overrides(monkeypatch) -> None:
+    """耗时记录须保留 CI 编译实际使用的 LTO 和代码生成单元数。"""
+    monkeypatch.setattr(metrics, "command_output", lambda *args: "host: fixture-target")
+    monkeypatch.setenv("CARGO_PROFILE_RELEASE_LTO", "off")
+    monkeypatch.setenv("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16")
+    environment = metrics.build_context("release")["build_environment"]
+    assert environment["CARGO_PROFILE_RELEASE_LTO"] == "off"
+    assert environment["CARGO_PROFILE_RELEASE_CODEGEN_UNITS"] == "16"
+
+
 def test_cache_recovery_only_removes_restored_paths(tmp_path, monkeypatch) -> None:
     """恢复失败只清理 target、registry、git，保留工具链二进制、配置和仓库源码。"""
     root = tmp_path / "repo"

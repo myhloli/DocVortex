@@ -42,10 +42,11 @@ def test_explicit_paragraph_boundaries(name: str, page: int, prefixes: list[str]
         assert sum(prefix in visible(block["content"]) for prefix in prefixes) == 1
 
 
-def test_runin_paragraph_prompts_keep_bold() -> None:
+@pytest.mark.parametrize("name", ["nougat"])
+def test_runin_paragraph_prompts_keep_bold(name: str) -> None:
     """段落拆分不丢失原有段首粗体。"""
     for prefix in ["Utility", "Generation Speed", "Future work"]:
-        block = _starting("nougat", 9, prefix)
+        block = _starting(name, 9, prefix)
         assert any(prefix in visible(span) and "bold" in span.get("styles", []) for span in block["content"])
 
 
@@ -64,22 +65,24 @@ def test_independent_recurrent_headings(document: dict, case: dict) -> None:
     assert visible(block["content"]) == expected
 
 
-def test_nougat_numbered_url_footnotes_are_not_fraction_neighbors() -> None:
+@pytest.mark.parametrize("name", ["nougat"])
+def test_nougat_numbered_url_footnotes_are_not_fraction_neighbors(name: str) -> None:
     """短正文尾行和 URL 脚注不构成分式，三个编号链接都归入脚注。"""
-    page = _model("nougat")[4]
+    page = _model(name)[4]
     for url in ["https://github.com/phfaist/pylatexenc", "https://mupdf.com/", "https://github.com/taleinat/fuzzysearch"]:
         found = [b for b in page if url in visible(b["content"])]
         assert len(found) == 1 and found[0]["type"] == "page_footnote"
 
 
-def test_mmlu_native_form_owns_last_options_and_caption_binds() -> None:
+@pytest.mark.parametrize("name", ["mmlu_redux"])
+def test_mmlu_native_form_owns_last_options_and_caption_binds(name: str) -> None:
     """图中最后一行选项进入图，图题前不再残留假正文屏障。"""
-    page = _model("mmlu_redux")[1]
+    page = _model(name)[1]
     found = [b for b in page if "A. Clark" in visible(b["content"])]
     assert len(found) == 1 and found[0]["type"] == "image"
     assert "D. Ebbinghaus" in visible(found[0]["content"])
     assert found[0]["bbox"][3] >= 0.546
-    caption = _starting("mmlu_redux", 2, "Figure 1:")
+    caption = _starting(name, 2, "Figure 1:")
     assert caption["type"] == "caption"
     assert (
         visible(caption["content"])
@@ -89,11 +92,12 @@ def test_mmlu_native_form_owns_last_options_and_caption_binds() -> None:
     assert found[0]["bbox"][3] < caption["bbox"][1]
 
 
-def test_mmlu_wrapped_body_merges_above_independent_wide_tail() -> None:
+@pytest.mark.parametrize("name", ["mmlu_redux"])
+def test_mmlu_wrapped_body_merges_above_independent_wide_tail(name: str) -> None:
     """图旁原块 4、5、6 的窄行连续成段，恢复通栏的尾行独立且不混入 caption。"""
-    body = _starting("mmlu_redux", 2, "We identify numerous errors")
-    tail = _starting("mmlu_redux", 2, "documentation, it is difficult")
-    caption = _starting("mmlu_redux", 2, "Figure 1:")
+    body = _starting(name, 2, "We identify numerous errors")
+    tail = _starting(name, 2, "documentation, it is difficult")
+    caption = _starting(name, 2, "Figure 1:")
     assert body["type"] == tail["type"] == "text"
     assert visible(body["content"]).endswith(
         "as missing context. These errors appear randomly, and due to the lack of comprehensive"
@@ -105,9 +109,10 @@ def test_mmlu_wrapped_body_merges_above_independent_wide_tail() -> None:
     assert "Human Aging." not in visible(body["content"]) + visible(tail["content"])
 
 
-def test_confirmed_algorithm_is_complete_and_excluded_from_figure() -> None:
+@pytest.mark.parametrize("name", ["frames_v1"])
+def test_confirmed_algorithm_is_complete_and_excluded_from_figure(name: str) -> None:
     """算法全部十二行只属于代码，图形边界不能侵入其末四行。"""
-    page = _model("frames_v1")[7]
+    page = _model(name)[7]
     code = [b for b in page if b["type"] == "code"]
     images = [b for b in page if b["type"] == "image"]
     assert len(code) == len(images) == 1
@@ -116,9 +121,10 @@ def test_confirmed_algorithm_is_complete_and_excluded_from_figure() -> None:
     assert "return R" not in visible(images[0]["content"])
 
 
-def test_full_width_affiliation_footnote_keeps_visual_row_order() -> None:
+@pytest.mark.parametrize("name", ["nash_review"])
+def test_full_width_affiliation_footnote_keeps_visual_row_order(name: str) -> None:
     """通栏机构脚注恢复三条实际行，不按上标拆出来的片段交错排列。"""
-    page = _model("nash_review")[10]
+    page = _model(name)[10]
     notes = [b for b in page if b["type"] == "page_footnote"]
     assert len(notes) == 1
     text = re.sub(r"\s+", "", visible(notes[0]["content"]))
@@ -129,9 +135,10 @@ def test_full_width_affiliation_footnote_keeps_visual_row_order() -> None:
     assert not any(b["type"] == "text" and b["bbox"][1] > 0.82 for b in page)
 
 
-def test_inline_footnote_fragment_is_reunited_with_its_own_note() -> None:
+@pytest.mark.parametrize("name", ["k2_treap"])
+def test_inline_footnote_fragment_is_reunited_with_its_own_note(name: str) -> None:
     """上标附近的同行续文与下一行属于同一脚注，右栏正文不被认领。"""
-    page = _model("k2_treap")[9]
+    page = _model(name)[9]
     found = [b for b in page if "which allow us to use it for" in visible(b["content"])]
     assert len(found) == 1 and found[0]["type"] == "page_footnote"
     assert "The dataset belongs to" in visible(found[0]["content"])
@@ -139,19 +146,21 @@ def test_inline_footnote_fragment_is_reunited_with_its_own_note() -> None:
     assert found[0]["bbox"][2] < 0.5
 
 
-def test_article_info_and_abstract_are_independent_text_regions() -> None:
+@pytest.mark.parametrize("name", ["k2_treap"])
+def test_article_info_and_abstract_are_independent_text_regions(name: str) -> None:
     """弱表中的元数据与摘要恢复独立文本分区，不能把真正单元格表当作同类候选。"""
-    page = _model("k2_treap")[0]
+    page = _model(name)[0]
     assert not any(b["type"] == "table" and 0.3 < b["bbox"][1] < 0.6 for b in page)
     for text in ["articleinfo", "abstract"]:
         found = [b for b in page if re.sub(r"\s+", "", visible(b["content"])).casefold() == text]
         assert len(found) == 1 and found[0]["type"] == "paragraph_title"
-    assert _starting("k2_treap", 1, "Efficient processing")["type"] == "text"
+    assert _starting(name, 1, "Efficient processing")["type"] == "text"
 
 
-def test_clipped_browser_footer_is_not_visible_text() -> None:
+@pytest.mark.parametrize("name", ["nougat"])
+def test_clipped_browser_footer_is_not_visible_text(name: str) -> None:
     """嵌套 Form 外的浏览器页脚不参与任何分类，可见论文页码仍保留。"""
-    page = _model("nougat")[16]
+    page = _model(name)[16]
     assert not any(
         value in visible(b["content"]) for b in page for value in ["3.86.159.32", "10/03/2023, 17:22", "latex-ocr-demo"]
     )

@@ -9,6 +9,8 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
+from _xdist_scheduling import ungrouped_nodeid
+
 _CURRENT_TEST = None
 _CALL_COUNTS: dict[str, int] = {}
 
@@ -56,7 +58,7 @@ def _decode(value, memo=None):
 def native_pdf_golden(label):
     """按原测试位置和参数读取独立副本，循环中的多次期望保持生成顺序。"""
     global _CURRENT_TEST
-    node = os.environ["PYTEST_CURRENT_TEST"].split(" (")[0]
+    node = ungrouped_nodeid(os.environ["PYTEST_CURRENT_TEST"].rsplit(" (", 1)[0])
     if node != _CURRENT_TEST:
         _CURRENT_TEST = node
         _CALL_COUNTS.clear()

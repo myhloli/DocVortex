@@ -73,17 +73,18 @@ def test_titles_and_explicit_paragraph_boundaries(name, page, prefix, kind):
     assert block["type"] == kind
 
 
-def test_indented_paragraph_first_word_has_one_owner_and_matching_bounds():
+@pytest.mark.parametrize("name", ["dual_caption"])
+def test_indented_paragraph_first_word_has_one_owner_and_matching_bounds(name):
     """段首宽空格拆开的单词完整回到本段，文字及行框不再残留在上一段。"""
-    previous = _starting("dual_caption", 10, "Prednisolone,")
-    current = _starting("dual_caption", 10, "Prescribing an intermediate-acting")
+    previous = _starting(name, 10, "Prednisolone,")
+    current = _starting(name, 10, "Prescribing an intermediate-acting")
     assert visible(previous["content"]).endswith("day.")
-    assert sum(visible(block["content"]).count("Prescribing") for block in _model("dual_caption")[9]) == 1
+    assert sum(visible(block["content"]).count("Prescribing") for block in _model(name)[9]) == 1
     assert previous["bbox"][3] < current["bbox"][1]
     assert max(line["bbox"][3] for line in previous["lines"]) < min(line["bbox"][1] for line in current["lines"])
     pages = model_json_to_pages(
         ModelJson(
-            pages=_model("dual_caption"),
+            pages=_model(name),
             page_index_map=[],
             metadata={"file_suffix": "pdf", "producer": {"name": "docvortex", "version": "test"}},
         )
@@ -93,12 +94,13 @@ def test_indented_paragraph_first_word_has_one_owner_and_matching_bounds():
     assert not result.continues_prev
 
 
-def test_small_multiline_heading_is_one_complete_title_band():
+@pytest.mark.parametrize("name", ["dual_caption"])
+def test_small_multiline_heading_is_one_complete_title_band(name):
     """已确认的双行小标题保持一个块，不能在语义行连接时再次拆分。"""
-    block = _starting("dual_caption", 15, "Nutritional, Psychological,")
+    block = _starting(name, 15, "Nutritional, Psychological,")
     assert block["type"] == "paragraph_title"
     assert visible(block["content"]).endswith("Behavioral Therapies")
-    assert not any(visible(item["content"]) == "Therapies" for item in _model("dual_caption")[14])
+    assert not any(visible(item["content"]) == "Therapies" for item in _model(name)[14])
 
 
 @pytest.mark.parametrize(
@@ -120,15 +122,16 @@ def test_continuous_body_members_are_not_split(name, page, prefix, tail):
     assert tail in visible(block["content"])
 
 
-def test_mixed_columns_do_not_turn_body_into_reference_rows():
+@pytest.mark.parametrize("name", ["dual_caption"])
+def test_mixed_columns_do_not_turn_body_into_reference_rows(name):
     """同页双栏正文与三栏参考区各用自己的范围和行序。"""
     prefixes = ["trials,", "We need to define", "The outcomes of drug studies", "Effective communication"]
-    blocks = [_starting("dual_caption", 17, prefix) for prefix in prefixes]
+    blocks = [_starting(name, 17, prefix) for prefix in prefixes]
     assert all(block["type"] == "text" for block in blocks)
     assert len({id(block) for block in blocks}) == 4
-    page = _model("dual_caption")[16]
-    assert page.index(_starting("dual_caption", 17, "Furthermore,")) < page.index(blocks[0])
-    assert not any(block["type"] == "page_footnote" for block in _model("dual_caption")[16])
+    page = _model(name)[16]
+    assert page.index(_starting(name, 17, "Furthermore,")) < page.index(blocks[0])
+    assert not any(block["type"] == "page_footnote" for block in _model(name)[16])
 
 
 @pytest.mark.parametrize(
@@ -172,9 +175,10 @@ def test_each_numbered_reference_has_one_entry(name, first, last, pattern, count
         (18, (0.085, 0.336, 0.484, 0.388)),
     ],
 )
-def test_complete_display_equation_owns_number_and_fragments(page, region):
+@pytest.mark.parametrize("name", ["fix"])
+def test_complete_display_equation_owns_number_and_fragments(name, page, region):
     """从源页字形确定的数学区域只被一个完整公式认领，正文不能覆盖公式。"""
-    blocks = _model("fix")[page - 1]
+    blocks = _model(name)[page - 1]
     matches = [
         b
         for b in blocks
@@ -190,11 +194,12 @@ def test_complete_display_equation_owns_number_and_fragments(page, region):
         assert overlap < 0.0001, (page, visible(block["content"]), b)
 
 
-def test_table_note_is_external_and_unique():
+@pytest.mark.parametrize("name", ["dual_caption"])
+def test_table_note_is_external_and_unique(name):
     """外围横线以内的说明文字仍为表注，不进入 HTML 单元格或投影表体。"""
-    page = _model("dual_caption")[4]
+    page = _model(name)[4]
     table = next(b for b in page if b["type"] == "table")
-    note = _starting("dual_caption", 5, "*There are several reports")
+    note = _starting(name, 5, "*There are several reports")
     assert note["type"] == "footnote"
     assert "There are several reports" not in visible(table["content"])
     assert table["bbox"][3] < note["bbox"][1]
@@ -226,18 +231,20 @@ def test_full_caption_band_keeps_first_line_and_followers(name, page, prefix, ta
         ("Hydrazine sulfate", "C"),
     ],
 )
-def test_legend_names_and_symbols_keep_same_row(prefix, markers):
+@pytest.mark.parametrize("name", ["dual_caption"])
+def test_legend_names_and_symbols_keep_same_row(name, prefix, markers):
     """药名及其同行圈字母作为一个图注释行输出。"""
-    block = _starting("dual_caption", 6, prefix)
+    block = _starting(name, 6, prefix)
     assert block["type"] == "footnote"
     assert visible(block["content"]).endswith(markers)
 
 
-def test_public_pages_keep_reference_boundaries_and_legend_ownership():
+@pytest.mark.parametrize("name", ["dual_caption"])
+def test_public_pages_keep_reference_boundaries_and_legend_ownership(name):
     """公共转换消费临时证据后保留段界、跨栏续项及完整图注释归属。"""
     pages = model_json_to_pages(
         ModelJson(
-            pages=_model("dual_caption"),
+            pages=_model(name),
             page_index_map=[],
             metadata={"file_suffix": "pdf", "producer": {"name": "docvortex", "version": "test"}},
         )

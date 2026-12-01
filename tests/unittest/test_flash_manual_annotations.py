@@ -44,9 +44,10 @@ def test_appendix_numbered_list_does_not_absorb_figure_description(name: str, pa
         assert any(visible(block.get("content")).startswith(f"{number}. ") for block in blocks)
 
 
-def test_numeric_comparison_rows_are_not_joined_as_justified_prose():
+@pytest.mark.parametrize("name", ["nougat"])
+def test_numeric_comparison_rows_are_not_joined_as_justified_prose(name):
     """原件中数值表的两条比较记录不因宽空格恢复而合为一个自然段。"""
-    blocks = _model("nougat")[16]
+    blocks = _model(name)[16]
     assert not any(
         "Language model" in visible(block["content"]) and "Hierarchical Model" in visible(block["content"]) for block in blocks
     )
@@ -140,47 +141,55 @@ def test_caption_survives_final_visual_grouping(name: str, page: int, prefix: st
     assert len(found) == 1
 
 
-def test_table_description_rows_are_complete() -> None:
+@pytest.mark.parametrize("name", ["frames_v1", "frames_v2"])
+def test_table_description_rows_are_complete(name: str) -> None:
     """两版长描述表均保留表头和五种推理类型，逐格恢复不只扩大表框。"""
-    for name in ("frames_v1", "frames_v2"):
-        tables = [block for block in _model(name)[3] if block["type"] == "table"]
-        assert len(tables) == 1
-        soup = BeautifulSoup(tables[0]["content"], "html.parser")
-        rows = soup.find_all("tr")
-        assert len(rows) == 6
-        assert [row.find_all(["td", "th"])[0].get_text(" ", strip=True) for row in rows][-2:] == [
-            "Temporal Reasoning",
-            "Post-Processing",
-        ]
-        assert "Roman numerals" in rows[-1].get_text(" ", strip=True)
+    tables = [block for block in _model(name)[3] if block["type"] == "table"]
+    assert len(tables) == 1
+    soup = BeautifulSoup(tables[0]["content"], "html.parser")
+    rows = soup.find_all("tr")
+    assert len(rows) == 6
+    assert [row.find_all(["td", "th"])[0].get_text(" ", strip=True) for row in rows][-2:] == [
+        "Temporal Reasoning",
+        "Post-Processing",
+    ]
+    assert "Roman numerals" in rows[-1].get_text(" ", strip=True)
 
 
-def test_repeated_bold_prompts_form_five_paragraphs() -> None:
+@pytest.mark.parametrize("name", ["mmlu_redux"])
+def test_repeated_bold_prompts_form_five_paragraphs(name: str) -> None:
     """紧排行距中的五个粗体引导段单独成段，粗体仍由行内样式表达。"""
-    paragraphs = [block for block in _model("mmlu_redux")[6] if block["type"] == "text" and 0.41 < block["bbox"][1] < 0.58]
+    paragraphs = [block for block in _model(name)[6] if block["type"] == "text" and 0.41 < block["bbox"][1] < 0.58]
     assert len(paragraphs) == 5
     assert all(
         any("bold" in span.get("styles", []) for span in block["content"] if isinstance(span, dict)) for block in paragraphs
     )
 
 
-def test_reference_entries_do_not_merge_or_turn_into_equations() -> None:
+@pytest.mark.parametrize("name", ["frames_v2"])
+def test_reference_entries_do_not_merge_or_turn_into_equations(name: str) -> None:
     """参考条目边界、年份及 DOI 普通尾行不会被误合并或公式化。"""
-    page = _model("frames_v2")[8]
+    page = _model(name)[8]
     references = [block for block in page if block["type"] == "text" and block["bbox"][0] > 0.5 and block["bbox"][1] > 0.27]
     google = [block for block in references if visible(block["content"]).startswith("Google.")]
     assert len(google) == 2
     assert "2024a" in visible(google[0]["content"]) and "2024b" not in visible(google[0]["content"])
     assert "2024b" in visible(google[1]["content"])
     assert not any(block["type"] == "equation" for block in page)
-    final = _model("connexin")[4]
+
+
+@pytest.mark.parametrize("name", ["connexin"])
+def test_final_reference_entries_keep_numbering_and_type(name: str) -> None:
+    """末页的两条编号文献均保持正文类型。"""
+    final = _model(name)[4]
     assert sum(bool(re.match(r"^2[12][.] ", visible(block["content"]))) for block in final if block["type"] == "text") == 2
     assert not any(block["type"] == "equation" for block in final)
 
 
-def test_page_footnote_does_not_capture_neighboring_column() -> None:
+@pytest.mark.parametrize("name", ["fornax"])
+def test_page_footnote_does_not_capture_neighboring_column(name: str) -> None:
     """短脚注线只认领同栏文字；同高度的右栏正文仍保持正文身份。"""
-    page = _model("fornax")[5]
+    page = _model(name)[5]
     notes = [block for block in page if block["type"] == "page_footnote"]
     assert notes and all(block["bbox"][2] < 0.5 for block in notes)
     assert "and x − z planes" not in " ".join(visible(block["content"]) for block in notes)
@@ -188,9 +197,10 @@ def test_page_footnote_does_not_capture_neighboring_column() -> None:
     assert "and x − z planes" in body
 
 
-def test_numbered_discussion_items_keep_separate_members() -> None:
+@pytest.mark.parametrize("name", ["fornax"])
+def test_numbered_discussion_items_keep_separate_members(name: str) -> None:
     """两个编号论点各自包含续行，第二项的解释不能留在第一项或另成一块。"""
-    page = _model("fornax")[10]
+    page = _model(name)[10]
     first = [block for block in page if block["type"] == "text" and visible(block["content"]).startswith("1. Two")]
     second = [block for block in page if block["type"] == "text" and visible(block["content"]).startswith("2. ")]
     assert len(first) == len(second) == 1
@@ -209,9 +219,10 @@ def test_numbered_discussion_items_keep_separate_members() -> None:
         (14, 0.07, 0.28, 1),
     ],
 )
-def test_vector_chart_labels_stay_in_the_figure(page: int, top: float, bottom: float, count: int) -> None:
+@pytest.mark.parametrize("name", ["k2_treap"])
+def test_vector_chart_labels_stay_in_the_figure(name: str, page: int, top: float, bottom: float, count: int) -> None:
     """图例、坐标文字和子图标题不能残留为正文、页眉或伪代码。"""
-    blocks = _model("k2_treap")[page - 1]
+    blocks = _model(name)[page - 1]
     assert sum(block["type"] == "image" for block in blocks) == count
     assert not [
         block
@@ -220,43 +231,47 @@ def test_vector_chart_labels_stay_in_the_figure(page: int, top: float, bottom: f
     ]
 
 
-def test_independent_matrix_figures_are_not_joined_across_captions() -> None:
+@pytest.mark.parametrize("name", ["k2_treap"])
+def test_independent_matrix_figures_are_not_joined_across_captions(name: str) -> None:
     """同页三个矩阵和一张树图各有独立图题，不能一并扩成整页图片。"""
-    page = _model("k2_treap")[2]
+    page = _model(name)[2]
     assert sum(block["type"] == "image" for block in page) == 4
     captions = [visible(block["content"]) for block in page if block["type"] == "caption"]
     assert all(any(text.startswith(f"Fig. {index}.") for text in captions) for index in range(1, 5))
 
 
-def test_inline_bold_titles_keep_emphasis_and_real_section_titles() -> None:
+@pytest.mark.parametrize("name", ["nougat"])
+def test_inline_bold_titles_keep_emphasis_and_real_section_titles(name: str) -> None:
     """段首强调并入正文后保持粗体，独立节标题仍按标题输出。"""
-    page = _model("nougat")[1]
+    page = _model(name)[1]
     for prefix in ("Encoder", "Decoder"):
         blocks = [block for block in page if visible(block["content"]).startswith(prefix)]
         assert len(blocks) == 1 and blocks[0]["type"] == "text"
         assert any(prefix in visible(span) and "bold" in span.get("styles", []) for span in blocks[0]["content"])
     assert any(block["type"] == "paragraph_title" and visible(block["content"]) == "3 Model" for block in page)
-    page = _model("nougat")[3]
+    page = _model(name)[3]
     assert not any(
         block["type"] == "paragraph_title" and visible(block["content"]) in {"arXiv", "PMC", "IDL"} for block in page
     )
 
 
-def test_reference_tail_is_not_a_repeated_header() -> None:
+@pytest.mark.parametrize("name", ["nash_review"])
+def test_reference_tail_is_not_a_repeated_header(name: str) -> None:
     """同一位置的不同卷页编号仍归属于各自参考条目。"""
     for page_index, number, year in ((13, 97, "2013;190"), (14, 138, "2015;63")):
-        page = _model("nash_review")[page_index]
+        page = _model(name)[page_index]
         entry = next(block for block in page if block["type"] == "text" and visible(block["content"]).startswith(f"[{number}]"))
         assert year in visible(entry["content"])
         assert not any(block["type"] == "header" and year in visible(block["content"]) for block in page)
 
 
-def test_public_parse_materializes_formula_images_and_bold_html() -> None:
+@pytest.mark.parametrize("name", ["nougat"])
+def test_public_parse_materializes_formula_images_and_bold_html(name: str) -> None:
     """通过真实公共入口及 HTML 导出验证图片载荷与行内粗体，不使用检测金标补丁。"""
     from docvortex import parse, render_artifact
     from docvortex.schema import EquationBlock
 
-    result = parse(ROOT / DOCUMENTS["nougat"]["path"], keep_model_json=True)
+    result = parse(ROOT / DOCUMENTS[name]["path"], keep_model_json=True)
     for index in (7, 8):
         equations = [block for block in result.middle_json.pages[index].blocks if isinstance(block, EquationBlock)]
         assert len(equations) == 1
@@ -267,9 +282,10 @@ def test_public_parse_materializes_formula_images_and_bold_html() -> None:
     assert len(soup.find_all("img")) >= 4
 
 
-def test_front_matter_institutions_keep_numbers_order_and_email() -> None:
+@pytest.mark.parametrize("name", ["fornax"])
+def test_front_matter_institutions_keep_numbers_order_and_email(name: str) -> None:
     """首页机构逐条归组，分离上标编号仍归入机构，日期不会进入最后一个机构。"""
-    blocks = _model("fornax")[0]
+    blocks = _model(name)[0]
     institutions = [block for block in blocks if block["type"] == "text" and 0.21 < block["bbox"][1] < 0.36]
     assert [re.match(r"^\d+", visible(block["content"])).group() for block in institutions] == list(map(str, range(1, 10)))
     assert "pierfrancesco.dicintio@cnr.it" in visible(institutions[0]["content"])
@@ -277,9 +293,10 @@ def test_front_matter_institutions_keep_numbers_order_and_email() -> None:
     assert any(visible(block["content"]).startswith("Draft, August") for block in blocks)
 
 
-def test_hanging_references_mix_single_and_wrapped_entries() -> None:
+@pytest.mark.parametrize("name", ["fornax"])
+def test_hanging_references_mix_single_and_wrapped_entries(name: str) -> None:
     """紧排参考文献依靠悬挂缩进成条，续行年份与期刊尾行不能游离。"""
-    blocks = _model("fornax")[12]
+    blocks = _model(name)[12]
     references = [block for block in blocks if block["type"] == "text" and (block["bbox"][0] > 0.5 or block["bbox"][1] > 0.44)]
     assert len(references) == 82
     assert visible(references[0]["content"]).startswith("Andrade,")
@@ -294,9 +311,10 @@ def test_hanging_references_mix_single_and_wrapped_entries() -> None:
     assert not any(block["type"] == "equation" for block in blocks)
 
 
-def test_fraction_bar_does_not_claim_denominator_or_body_as_footnote() -> None:
+@pytest.mark.parametrize("name", ["fornax"])
+def test_fraction_bar_does_not_claim_denominator_or_body_as_footnote(name: str) -> None:
     """编号分式完整包含分子与分母，分数线下方正文不被误认成脚注。"""
-    blocks = _model("fornax")[4]
+    blocks = _model(name)[4]
     equations = [block for block in blocks if block["type"] == "equation"]
     assert len(equations) == 1 and contains(equations[0]["bbox"], [0.538, 0.716, 0.614, 0.744], 0.001)
     for prefix in ("The initial conditions", "We present here the results"):

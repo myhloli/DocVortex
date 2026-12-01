@@ -17,51 +17,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-wheels:
-    # 每个平台仅用最低 CPython 构建一次 ABI3 wheel，其他环境独立解析并安装依赖。
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  build-wheel-ubuntu:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:
       - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/build-ci-wheel
         with:
-          toolchain: '1.98.1'
-      - uses: astral-sh/setup-uv@v7
+          os: ubuntu-latest
+          disable-cargo-cache: ${{ vars.DOCVORTEX_DISABLE_CARGO_CACHE == '1' }}
+
+  build-wheel-macos:
+    runs-on: macos-latest
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/build-ci-wheel
         with:
-          python-version: '3.11'
-      - run: uv venv
-      - uses: ./.github/actions/cargo-cache
+          os: macos-latest
+          disable-cargo-cache: ${{ vars.DOCVORTEX_DISABLE_CARGO_CACHE == '1' }}
+
+  build-wheel-windows:
+    runs-on: windows-latest
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/build-ci-wheel
         with:
-          key: release-abi3-py3.11-${{ hashFiles('Cargo.toml', 'setup.py', 'pyproject.toml') }}
-          disabled: ${{ vars.DOCVORTEX_DISABLE_CARGO_CACHE == '1' }}
-      - name: Build current platform ABI3 wheel
-        run: >-
-          uv run --no-project python tools/ci_build_metrics.py run --name build --require-cargo --
-          uv build --wheel --out-dir wheelhouse
-      - name: Verify minimum Python ABI
-        run: uv run --no-project python tools/verify_native_abi.py wheelhouse
-      - name: Bind wheel to this source and workflow run
-        run: uv run --no-project python tools/ci_wheel_reuse.py publish wheelhouse
-      - uses: actions/upload-artifact@v6
-        with:
-          name: ci-wheel-${{ github.sha }}-${{ matrix.os }}
-          path: wheelhouse/
-          if-no-files-found: error
-          retention-days: 14
-      - uses: actions/upload-artifact@v6
-        if: ${{ always() }}
-        with:
-          name: ci-metrics-build-wheels-${{ matrix.os }}
-          path: build/ci-metrics/
-          retention-days: 14
+          os: windows-latest
+          disable-cargo-cache: ${{ vars.DOCVORTEX_DISABLE_CARGO_CACHE == '1' }}
 
   windows-arm64-native-abi:
     # 独立核验 ARM64 内核 ABI；包含 pyclipper 的应用安装由发行物矩阵验收。
     runs-on: windows-11-arm
     env:
+      CARGO_PROFILE_RELEASE_LTO: 'off'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
       # 缓存恢复和实际构建必须看到同一个目标 triple。
       CARGO_BUILD_TARGET: aarch64-pc-windows-msvc
     steps:
@@ -117,53 +114,50 @@ jobs:
           path: build/ci-metrics/
           retention-days: 14
 
-  test:
-    needs: build-wheels
+  test-ubuntu:
+    needs: build-wheel-ubuntu
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        # ABI3 轮子验证最低 cp311 与最新 3.14 两个端点。
         python: ['3.11', '3.14']
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
+      - uses: ./.github/actions/run-ci-test
         with:
-          python-version: ${{ matrix.python }}
-      - run: uv venv
-      - uses: actions/download-artifact@v7
+          os: ubuntu-latest
+          python: ${{ matrix.python }}
+
+  test-macos:
+    needs: build-wheel-macos
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.14']
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/run-ci-test
         with:
-          name: ci-wheel-${{ github.sha }}-${{ matrix.os }}
-          path: wheelhouse
-      - name: Install with the minimum platform ONNX Runtime
-        run: >-
-          uv run --no-project python tools/ci_wheel_reuse.py install wheelhouse "pypdfium2==5.13.0" "${{ matrix.os == 'windows-latest' && 'onnxruntime-directml' || 'onnxruntime' }}==1.24.4"
-      - name: Verify shared wheel ABI on this Python
-        run: uv run --no-project python tools/verify_native_abi.py wheelhouse
-      - name: Verify non-PDF installed public paths
-        run: uv run --no-project python tools/verify_nonpdf_wheel.py --output build/nonpdf-wheel
-      - name: Test installed package
-        run: uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name tests -- uv run --no-project python -m pytest -q -n auto
-      - uses: actions/upload-artifact@v6
-        if: ${{ always() }}
+          os: macos-latest
+          python: ${{ matrix.python }}
+
+  test-windows:
+    needs: build-wheel-windows
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.14']
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/run-ci-test
         with:
-          name: nonpdf-wheel-${{ matrix.os }}-${{ matrix.python }}
-          path: build/nonpdf-wheel/
-          retention-days: 14
-      - name: Verify independent installation
-        run: uv run --no-project python -c "import importlib.util, docvortex; assert importlib.util.find_spec('docgale') is None; assert importlib.util.find_spec('mineru') is None; assert importlib.util.find_spec('pdftext') is None; assert importlib.util.find_spec('fast_langdetect') is None; assert importlib.util.find_spec('fasttext') is None; assert importlib.util.find_spec('cv2') is None"
-      - name: Verify platform runtime distributions
-        run: uv run --no-project python tools/verify_runtime_dependencies.py
-      - uses: actions/upload-artifact@v6
-        if: ${{ always() }}
-        with:
-          name: ci-metrics-test-${{ matrix.os }}-${{ matrix.python }}
-          path: build/ci-metrics/
-          retention-days: 14
+          os: windows-latest
+          python: ${{ matrix.python }}
 
   python-minors:
-    needs: build-wheels
+    needs: build-wheel-ubuntu
     # 中间版本验证 Python 数值语义和公开接口，PDFium 统一使用 5.13.0。
     strategy:
       fail-fast: false
@@ -241,7 +235,7 @@ jobs:
           retention-days: 14
 
   pydantic-minimum:
-    needs: build-wheels
+    needs: build-wheel-ubuntu
     strategy:
       fail-fast: false
       matrix:
@@ -261,7 +255,9 @@ jobs:
         run: >-
           uv run --no-project python tools/ci_wheel_reuse.py install wheelhouse "pydantic==2.12.5" "pypdfium2==5.13.0"
       - name: Test installed package
-        run: uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name tests -- uv run --no-project python -m pytest -q -n auto
+        run: >-
+          uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name tests --
+          uv run --no-project python -m pytest -q -n auto --dist loadgroup --no-loadscope-reorder --durations=25 --durations-min=1.0
       - uses: actions/upload-artifact@v6
         if: ${{ always() }}
         with:
@@ -269,51 +265,35 @@ jobs:
           path: build/ci-metrics/
           retention-days: 14
 
-  platform-artifacts:
-    needs: build-wheels
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  platform-artifacts-ubuntu:
+    needs: build-wheel-ubuntu
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
+      - uses: ./.github/actions/run-platform-artifacts
         with:
-          python-version: '3.14'
-      - run: uv venv
-      - uses: actions/download-artifact@v7
+          os: ubuntu-latest
+
+  platform-artifacts-macos:
+    needs: build-wheel-macos
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/run-platform-artifacts
         with:
-          name: ci-wheel-${{ github.sha }}-${{ matrix.os }}
-          path: wheelhouse
-      - name: Install platform artifact environment
-        run: >-
-          uv run --no-project python tools/ci_wheel_reuse.py install wheelhouse "pydantic==2.12.5" "pypdfium2==5.13.0"
-      - name: Capture platform layout
-        run: uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name platform-layout -- uv run --no-project python tools/capture_platform_layout.py --output platform-output
-      - uses: actions/upload-artifact@v6
-        if: ${{ !cancelled() }}
+          os: macos-latest
+
+  platform-artifacts-windows:
+    needs: build-wheel-windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/run-platform-artifacts
         with:
-          name: platform-layout-${{ matrix.os }}
-          path: platform-output/
-          retention-days: 14
-      - run: uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name history-geometry -- uv run --no-project python tools/review_flash_regression.py --output history-output
-        if: ${{ !cancelled() }}
-      - uses: actions/upload-artifact@v6
-        if: ${{ !cancelled() }}
-        with:
-          name: history-geometry-${{ matrix.os }}
-          path: history-output/summary.json
-          retention-days: 14
-      - uses: actions/upload-artifact@v6
-        if: ${{ always() }}
-        with:
-          name: ci-metrics-platform-artifacts-${{ matrix.os }}
-          path: build/ci-metrics/
-          retention-days: 14
+          os: windows-latest
 
   font-platform-consistency:
-    needs: platform-artifacts
+    needs: [platform-artifacts-ubuntu, platform-artifacts-macos, platform-artifacts-windows]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
