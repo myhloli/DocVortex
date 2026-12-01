@@ -2,12 +2,24 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, BinaryIO, Protocol, TypedDict
 
 from ...schema import BBox
 
 if TYPE_CHECKING:
     from ...document.pdf._document import _PDFPageSnapshot
+
+
+@dataclass(frozen=True, slots=True)
+class PageLayoutAssessment:
+    """保存单物理页的伪置信度、四域风险分及可解释归因。"""
+
+    confidence: float
+    risk_points: int
+    domain_points: dict[str, int]
+    primary_domain: str | None
+    reasons: tuple[str, ...]
 
 
 class RawBlock(TypedDict, total=False):
@@ -41,4 +53,4 @@ class NativePdfSource(Protocol):
         """在单个页面生命周期内收集原生证据。"""
 
 
-__all__ = ["RawBlock", "NativeBinaryAnalyzer", "NativePdfSource"]
+__all__ = ["RawBlock", "NativeBinaryAnalyzer", "NativePdfSource", "PageLayoutAssessment"]

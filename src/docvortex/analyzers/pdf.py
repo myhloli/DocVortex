@@ -10,6 +10,7 @@ from typing import Any
 from ..document.pdf import Char, PDFPage, PDFPageSnapshot, PDFPageTextGeometry, PDFPageVectorGeometry
 from ..schema import BBox
 from ..document.pdf.text.spacing import is_generated_cjk_space, is_ligature_expansion_space, join_tight_text, needs_tight_space
+from .native.contracts import PageLayoutAssessment
 from .native.pdf._script_geometry import ScriptRole, classify_char_script_roles
 from .native.pdf._table_recovery.contracts import NativeTableRectangle, NativeTableRule, PDFTableRecoveryError
 from .native.pdf.inline.types import (
@@ -65,6 +66,13 @@ class PDFTableResult:
     source: str
     confidence: float
     diagnostics: tuple[str, ...] = ()
+
+
+def assess_layout_page(blocks: list[dict[str, Any]]) -> PageLayoutAssessment:
+    """按单页原始模型块的内容和归一化坐标评估版面质量，调用方无需提供 PDF 句柄。"""
+    from .native.pdf.layout_risk_scoring import assess_layout_pages
+
+    return assess_layout_pages([blocks])[0]
 
 
 def prepare_text_evidence(
@@ -251,6 +259,8 @@ def project_native_table_text(page: PDFTablePage, bbox: BBox, *, angle: int = 0)
 
 
 __all__ = [
+    "PageLayoutAssessment",
+    "assess_layout_page",
     "is_generated_cjk_space",
     "is_ligature_expansion_space",
     "join_tight_text",

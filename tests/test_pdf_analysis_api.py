@@ -21,7 +21,9 @@ from docvortex.analyzers.pdf import (
     PDFTextLine,
     PDFTextScriptLine,
     PDFTextScriptRange,
+    PageLayoutAssessment,
     apply_text_evidence,
+    assess_layout_page,
     is_generated_cjk_space,
     is_ligature_expansion_space,
     prepare_table_page,
@@ -70,6 +72,8 @@ def test_public_api_facades_preserve_shared_types_and_entrypoints() -> None:
 def test_new_api_annotations_resolve() -> None:
     """公共类型和函数不依赖调用方预加载旧模块才能解析注解。"""
     for value in (
+        PageLayoutAssessment,
+        assess_layout_page,
         is_generated_cjk_space,
         is_ligature_expansion_space,
         PDFTablePage,
@@ -83,6 +87,22 @@ def test_new_api_annotations_resolve() -> None:
         project_native_table_text,
     ):
         assert get_type_hints(value)
+
+
+def test_assess_layout_page_scores_candidate_blocks_without_a_document() -> None:
+    """同一对公式块分离时通过、交叠时触发碎裂，评分不修改候选布局。"""
+    first = {"type": "equation", "bbox": [0.2, 0.40, 0.52, 0.48], "content": ""}
+    separate = {"type": "equation", "bbox": [0.3, 0.50, 0.50, 0.56], "content": ""}
+    overlapping = {"type": "equation", "bbox": [0.3, 0.41, 0.50, 0.47], "content": ""}
+    blocks = [first, overlapping]
+    original = deepcopy(blocks)
+
+    assert assess_layout_page([first, separate]).confidence == 1.0
+    assessment = assess_layout_page(blocks)
+    assert isinstance(assessment, PageLayoutAssessment)
+    assert assessment.confidence == 0.40
+    assert assessment.domain_points["fragmentation"] == 60
+    assert blocks == original
 
 
 @pytest.mark.parametrize(

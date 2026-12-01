@@ -8,6 +8,7 @@ from docvortex.document.contracts import HtmlSourceContext
 
 if TYPE_CHECKING:
     from ...document.pdf._document import PDFDocument
+    from .contracts import PageLayoutAssessment
 
 
 class PdfModel:
@@ -17,7 +18,7 @@ class PdfModel:
         """保存本次结构分析结果与诊断，各文档间使用独立实例状态。"""
         self.diagnostics = ()
         self.layout_page_confidences: tuple[float, ...] = ()
-        self.layout_page_assessments: tuple[Any, ...] = ()
+        self.layout_page_assessments: tuple[PageLayoutAssessment, ...] = ()
         self.extensions = {}
         self._tagged = None
         self._prepared_document = None

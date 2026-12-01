@@ -34,6 +34,7 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
         "XlsxModel",
     ),
     "docvortex.analyzers.pdf": (
+        "PageLayoutAssessment",
         "PDFTableRecoveryError",
         "PDFTablePage",
         "PDFTableResult",
@@ -48,6 +49,7 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
         "PDF_NATIVE_SCRIPT_MARKUP_KEY",
         "ScriptRole",
         "apply_text_evidence",
+        "assess_layout_page",
         "classify_char_script_roles",
         "is_generated_cjk_space",
         "is_ligature_expansion_space",

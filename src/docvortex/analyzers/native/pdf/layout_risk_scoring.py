@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from ....schema import BBox
+from ..contracts import PageLayoutAssessment
 from . import TEXT_OWNERSHIP, VISUAL_ROLE_CONFLICT
 from .geometry import _bbox_area
 from .layout_fragment_risk import fragmented_region, shattered_math_risk
@@ -23,17 +22,6 @@ from .layout_vector_risk import vector_conflict, wants_vectors
 
 _DOMAIN_ORDER = ("container_integrity", "fragmentation", "spatial_collision", "grouping_and_order")
 _VECTOR_FRAGMENTATION_KINDS = frozenset({"fragmented_symbol_matrix", "unowned_bond_chains"})
-
-
-@dataclass(frozen=True, slots=True)
-class PageLayoutAssessment:
-    """保存单物理页的伪置信度、四域风险分及可解释归因。"""
-
-    confidence: float
-    risk_points: int
-    domain_points: dict[str, int]
-    primary_domain: str | None
-    reasons: tuple[str, ...]
 
 
 def _record_domain(

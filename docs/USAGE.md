@@ -332,6 +332,13 @@ page order, and `model.layout_page_assessments` exposes the corresponding
 from 0 to 1. A page with no scored conflicts receives 1.0. Callers choose how to
 use these scores.
 
+To score an alternative layout for one page, pass its raw model blocks to
+`docvortex.analyzers.pdf.assess_layout_page(blocks)`. Use the same normalized
+page coordinates as `PdfModel.predict()`. The function returns a
+`PageLayoutAssessment` from the block contents and geometry. It works after the
+PDF has closed. Native prediction can also use source evidence such as vector
+drawings and text ownership diagnostics.
+
 The scorer groups evidence into four orthogonal risk domains—`container_integrity`,
 `fragmentation`, `spatial_collision`, and `grouping_and_order`. Within each domain,
 only the strongest penalty applies; across domains, active penalties combine via
