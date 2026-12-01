@@ -35,7 +35,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest", "pytest-cov", "pytest-xdist>=3.8,<4", "markdown", "jsonschema>=4,<5", "packaging", "psutil", "scipy"]
+# pytest-xdist 3.8 在 pytest 9.2 上会丢失 loadgroup 分组，见 pytest-dev/pytest-xdist#1407。
+test = ["pytest<9.2", "pytest-cov", "pytest-xdist>=3.8,<4", "markdown", "jsonschema>=4,<5", "packaging", "psutil", "scipy"]
 dev = ["ruff==0.14.2", "build", "twine"]
 
 [project.urls]
