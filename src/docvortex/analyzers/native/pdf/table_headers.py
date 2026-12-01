@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, replace
@@ -39,6 +40,15 @@ class _RecoveredTableHeader:
     result: NativeTableResult
 
 
+_HEX_TOKEN = r"0[xX][0-9a-fA-F]+"
+_HEX_VALUES = re.compile(rf"{_HEX_TOKEN}(?:(?:\s*,\s*|\s+){_HEX_TOKEN})*")
+
+
+def _is_structured_measure_value(value: str) -> bool:
+    """识别含数字的度量值或完整的十六进制值列表，拒绝残缺分隔符及说明文字。"""
+    return (_numeric_value(value) and any(char.isdecimal() for char in value)) or bool(_HEX_VALUES.fullmatch(value.strip()))
+
+
 def _leading_measures(body: NativeTableResult) -> dict[int, tuple[NativeTableCell, ...]]:
     """在正文首批记录中确认各数值列，已有文字表头不得充当首条记录。"""
     samples = defaultdict(list)
@@ -46,7 +56,7 @@ def _leading_measures(body: NativeTableResult) -> dict[int, tuple[NativeTableCel
         if cell.row >= 3 or cell.colspan != 1 or cell.rowspan != 1:
             continue
         value = cell.content.strip()
-        if _numeric_value(value) and any(char.isdecimal() for char in value):
+        if _is_structured_measure_value(value):
             samples[cell.col].append(cell)
     return {col: tuple(values) for col, values in samples.items() if len(values) >= 2 and any(cell.row == 0 for cell in values)}
 
@@ -275,7 +285,7 @@ def recover_preceding_table_header(
     else:
         # 形似正文数据的行需要不同的度量表示，如文字列名或列名整数与小数数据。
         changes = sum(
-            not _numeric_value(content[col]) or (content[col].isdecimal() and all("." in cell.content for cell in values))
+            not _is_structured_measure_value(content[col]) or (content[col].isdecimal() and all("." in cell.content for cell in values))
             for col, values in measures.items()
         )
         if changes <= len(measures) / 2:

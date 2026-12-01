@@ -13,6 +13,7 @@ from reportlab.pdfgen.canvas import Canvas
 from docvortex import parse
 from docvortex.analyzers.native.pdf import pipeline, table_materialization
 from docvortex.analyzers.native.pdf.geometry import _rotate_bbox_to_upright
+from docvortex.analyzers.native.pdf.table_headers import _is_structured_measure_value
 from docvortex.analyzers.native.pdf.table_rules import _numbered_rule_captions
 
 _BODY = (
@@ -61,6 +62,8 @@ def _source_pdf(mode: str, font: str, em: float, width: float, angle: int = 0) -
         pdf.drawString(left, rail + 0.35 * em, "Table 2. Comparative results for the supervised fields")
     elif mode == "numeric":
         labels = ("North", "Checked", "12.99", "8.24", "3.03")
+    elif mode == "hex-data":
+        labels = ("East", "Checked", "0xAF", "0x2,0x3", "0X0F")
     elif mode == "complete":
         labels = ()
     else:
@@ -75,6 +78,8 @@ def _source_pdf(mode: str, font: str, em: float, width: float, angle: int = 0) -
             continue
         pdf.drawCentredString(x, rail + 0.35 * em, title)
     for i, values in enumerate(_BODY):
+        if mode in {"hex-header", "hex-data"}:
+            values = (*values[:2], "0xAF", "0x2,0x3", "0X0F")
         y = rail - (1.1 + i * 1.8) * em
         for col, (x, value) in enumerate(zip(centers, values, strict=True)):
             if mode == "styled" and i == 3 and col == 2:
@@ -168,7 +173,9 @@ def test_preceding_printed_header_moves_full_source_lines(mode, font, em, width,
     assert set(ids) == line_chars
 
 
-@pytest.mark.parametrize("mode", ["prose", "caption", "numeric", "no-rail", "complete", "no-partial", "misplaced-partial"])
+@pytest.mark.parametrize(
+    "mode", ["prose", "caption", "numeric", "hex-data", "no-rail", "complete", "no-partial", "misplaced-partial"]
+)
 def test_preceding_material_requires_label_and_physical_rule_evidence(mode, monkeypatch):
     """真实题注和连续正文、数字记录、错位或缺少实体隔线均不会转给表体。"""
     original = table_materialization.recover_preceding_table_header
@@ -208,3 +215,32 @@ def test_preceding_labels_cannot_take_confirmed_joined_caption_line(monkeypatch)
     assert len(marked) == 1
     assert "表3观测" not in html
     assert len(BeautifulSoup(html, "html.parser").select("tr")) == len(_BODY)
+
+
+def test_preceding_labels_above_hex_values_move_out_of_caption():
+    """十六进制度量列可以接回文字表头，题注只保留原句。"""
+    html, caption = _table_contents(_source_pdf("hex-header", "Helvetica", 9, 280))
+    rows = BeautifulSoup(html, "html.parser").select("tr")
+    assert [tuple(td.get_text() for td in row.select("td")) for row in rows] == [
+        _LABELS,
+        *((*row[:2], "0xAF", "0x2,0x3", "0X0F") for row in _BODY),
+    ]
+    assert caption == "Table 1. Measurements from field stations"
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [
+        ("0x4c", True),
+        ("0xA,0Xb 0xC, 0xD", True),
+        ("0x", False),
+        ("Device ID", False),
+        ("0x2066,", False),
+        (",0xF", False),
+        ("0x2,,0x3", False),
+        ("Undocumented 0x36", False),
+    ],
+)
+def test_hex_measure_requires_complete_tokens(value, expected):
+    """仅完整十六进制词元与合法分隔符构成结构化度量值。"""
+    assert _is_structured_measure_value(value) is expected

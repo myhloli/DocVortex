@@ -30,6 +30,7 @@ from .hierarchical import build_hierarchical_candidate, find_nested_table_eviden
 from .row_groups import build_row_group_candidate
 from .sparse_hybrid import build_sparse_hybrid_candidates, diagnose_sparse_hybrid_candidate_builds
 from .sparse_multiline import build_sparse_multiline_candidates, diagnose_sparse_multiline_candidate_builds
+from .ruled_bands import build_ruled_interleaved_band_candidate
 from .rule_band import build_rule_band_candidates
 from .text import build_native_table_text
 from .text_quality import TableTextQuality, measure_table_input_quality, measure_table_text_quality
@@ -490,6 +491,10 @@ def _evaluate_native_pdf_table(
         if _has_alias_affected_physical_blank_row(vector_attempts):
             sparse_multiline_allowed = False
     sparse_multiline_candidates = build_sparse_multiline_candidates(table_input, text) if sparse_multiline_allowed else []
+    if sparse_multiline_allowed and not sparse_multiline_candidates:
+        interleaved = build_ruled_interleaved_band_candidate(table_input, text)
+        if interleaved is not None:
+            sparse_multiline_candidates.append(interleaved)
     banded_candidate = (
         build_banded_numeric_candidate(table_input, text, {})
         if sparse_multiline_allowed and not _retain_column_consistent_candidates(sparse_multiline_candidates, minimum_columns)
@@ -591,7 +596,9 @@ def _evaluate_native_pdf_table(
             generated_candidates.append(row_groups)
             candidates.append(row_groups)
     if selected is not None and (
-        _is_verified_line_candidate(selected) or selected.score >= 0.98 and "evidence=rule_band" in selected.issues
+        _is_verified_line_candidate(selected)
+        or selected.score >= 0.98
+        and {"evidence=rule_band", "evidence=ruled_interleaved_bands"}.intersection(selected.issues)
     ):
         refined = refine_repeated_body_bands(table_input, text, selected)
         if refined is not None:
@@ -600,13 +607,14 @@ def _evaluate_native_pdf_table(
             generated_candidates.append(refined)
     if selected is not None:
         first_rejection_gate = None
+    elif nested_evidence and not candidates:
+        # 后备网格可能在列缝校验阶段就被排除，仍保留已确认的嵌套子列诊断。
+        first_rejection_gate = "nested_cell_undercount"
     elif not generated_candidates:
         first_rejection_gate = "candidate_generation"
     elif not candidates:
         first_rejection_gate = (
-            "nested_cell_undercount"
-            if nested_evidence
-            else "physical_column_undercount"
+            "physical_column_undercount"
             if minimum_columns and any(candidate.cols < minimum_columns for candidate in generated_candidates)
             else "undercount_guard"
         )
@@ -681,6 +689,10 @@ def diagnose_native_pdf_table(table_input: NativeTableInput) -> dict[str, Any]:
         if evaluation.text is not None
         else ()
     )
+    if evaluation.text is not None:
+        interleaved_record: dict[str, Any] = {}
+        build_ruled_interleaved_band_candidate(table_input, evaluation.text, interleaved_record)
+        sparse_multiline_attempts += (interleaved_record,)
     first_rejection_gate = evaluation.first_rejection_gate
     if first_rejection_gate == "candidate_generation":
         text_attempt = next(
