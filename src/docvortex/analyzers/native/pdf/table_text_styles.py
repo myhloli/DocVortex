@@ -55,7 +55,8 @@ def _char_inline_font_styles(char: Char) -> tuple[bool, bool]:
 
 
 def _alnum_style_counts(
-    glyphs: list[NativeTableGlyph], chars_by_source: dict[int, Char],
+    glyphs: list[NativeTableGlyph],
+    chars_by_source: dict[int, Char],
 ) -> dict[tuple[bool, bool] | None, int]:
     """按字体累计字母数字；单列未知来源，避免把不完整的行当成一致样式。"""
     counts = defaultdict(int)
@@ -73,7 +74,9 @@ def _contains_cjk(text: str) -> bool:
 
 
 def _cell_has_internal_style_contrast(
-    glyphs: list[NativeTableGlyph], median_height: float, chars_by_source: dict[int, Char],
+    glyphs: list[NativeTableGlyph],
+    median_height: float,
+    chars_by_source: dict[int, Char],
 ) -> bool:
     """两种已知样式各自形成连续有效片段时才保留强调，排除散落单字和中文伪粗体错配。"""
     if not glyphs or cell_writing_angle(glyphs) is None:
@@ -119,7 +122,9 @@ def _cell_has_internal_style_contrast(
 
 
 def _style_break_predecessors(
-    glyphs: list[NativeTableGlyph], median_height: float, chars_by_source: dict[int, Char],
+    glyphs: list[NativeTableGlyph],
+    median_height: float,
+    chars_by_source: dict[int, Char],
 ) -> dict[int, frozenset[int]]:
     """给跨样式的相邻视觉行建立来源映射，仅两侧均为可靠单一样式时允许换行。"""
     if not glyphs or cell_writing_angle(glyphs) is None:
@@ -522,7 +527,8 @@ def _render_styled_cell(
     if preserve_font_styles and chars_by_source:
         styles_by_source = {
             g.source_index: _char_inline_font_styles(chars_by_source[g.source_index])
-            for g in glyphs if g.source_index in chars_by_source
+            for g in glyphs
+            if g.source_index in chars_by_source
         }
     break_predecessors = (
         _style_break_predecessors(glyphs, median_height, chars_by_source)

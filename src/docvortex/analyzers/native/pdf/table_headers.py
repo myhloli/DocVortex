@@ -285,7 +285,8 @@ def recover_preceding_table_header(
     else:
         # 形似正文数据的行需要不同的度量表示，如文字列名或列名整数与小数数据。
         changes = sum(
-            not _is_structured_measure_value(content[col]) or (content[col].isdecimal() and all("." in cell.content for cell in values))
+            not _is_structured_measure_value(content[col])
+            or (content[col].isdecimal() and all("." in cell.content for cell in values))
             for col, values in measures.items()
         )
         if changes <= len(measures) / 2:
