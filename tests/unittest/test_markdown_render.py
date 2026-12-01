@@ -609,6 +609,22 @@ def test_emphasis_only_spaces_keep_existing_html_behavior() -> None:
     assert "&nbsp;&nbsp;" in rendered
 
 
+def test_text_block_shares_markdown_entity_escaping_rules() -> None:
+    """验证正文与表格共用同一套实体保护规则：普通与无分号 & 保留原文，字符引用安全转义。"""
+    middle = _middle(
+        _page(
+            0,
+            TextBlock(
+                type="text",
+                index=0,
+                content=_inline("R&D / cut&copy / &MadeUp; / &copy; / &#12345678; / &notit;"),
+            ),
+        )
+    )
+
+    assert render_markdown(middle) == "R&D / cut&copy / &MadeUp; / &amp;copy; / &amp;#12345678; / &amp;notit;"
+
+
 def test_text_block_escapes_markdown_prefix_and_malformed_tag() -> None:
     """验证普通 text 不会误变列表，损坏白名单标签按原文转义。"""
     middle = _middle(

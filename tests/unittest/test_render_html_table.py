@@ -1,3 +1,6 @@
+import html
+import re
+
 import markdown
 from bs4 import BeautifulSoup
 
@@ -100,13 +103,68 @@ def test_render_html_table_preserves_ampersands_in_text_and_code() -> None:
     assert parsed.code.get_text() == "R&D / &copy; / &#38;"
 
 
-def test_render_html_table_leaves_invalid_gfm_references_literal() -> None:
-    """验证缺少分号、未知名称和超长数值不会触发 GFM 实体转义。"""
-    html = "<table><tr><td>&amp;copy / &amp;MadeUp; / &amp;#12345678; / &amp;#x1234567;</td></tr></table>"
-
-    assert render_html_table(html, asset_base_url="", delimiters=DELIMITERS) == (
-        "| &copy / &MadeUp; / &#12345678; / &#x1234567; |\n| --- |"
+def test_render_html_table_protects_long_numeric_and_html5_prefix_references() -> None:
+    """验证缺少分号与未知实体保留原文，超长数值和 HTML5 前缀实体在渲染后不失真。"""
+    source_html = (
+        "<table><tr><th>Literal</th><th>Protected</th></tr>"
+        "<tr><td>&amp;copy / cut&amp;copy / &amp;MadeUp;</td>"
+        "<td>&amp;#12345678; / &amp;#x1234567; / &amp;#00000065; / &amp;#x0000041; / &amp;notit; / &amp;copy1;</td>"
+        "</tr></table>"
     )
+
+    rendered = render_html_table(source_html, asset_base_url="", delimiters=DELIMITERS)
+
+    assert rendered == "\n".join(
+        [
+            "| Literal | Protected |",
+            "| --- | --- |",
+            (
+                "| &copy / cut&copy / &MadeUp; | "
+                "&amp;#12345678; / &amp;#x1234567; / &amp;#00000065; / &amp;#x0000041; / "
+                "&amp;notit; / &amp;copy1; |"
+            ),
+        ]
+    )
+    rendered_html = markdown.markdown(rendered, extensions=["tables"])
+    raw_cells = re.findall(r"<td>(.*?)</td>", rendered_html)
+    assert [html.unescape(cell) for cell in raw_cells] == [
+        "&copy / cut&copy / &MadeUp;",
+        "&#12345678; / &#x1234567; / &#00000065; / &#x0000041; / &notit; / &copy1;",
+    ]
+    parsed = BeautifulSoup(rendered_html, "html.parser")
+    assert parsed.find_all("td")[1].get_text() == ("&#12345678; / &#x1234567; / &#00000065; / &#x0000041; / &notit; / &copy1;")
+
+
+def test_render_html_table_preserves_angle_brackets_backslashes_and_backticks_in_code() -> None:
+    """验证表格行内代码不二次转义尖括号与反斜杠，并正确包裹首尾反引号。"""
+    source_html = (
+        "<table><tr><th>Compare</th><th>Tag</th><th>Path</th><th>Backticks</th><th>Pipe</th></tr>"
+        "<tr><td><code>a &lt; b</code></td>"
+        "<td><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></td>"
+        r"<td><code>a\b</code></td>"
+        "<td><code>`x`</code></td>"
+        "<td><code>x|y</code></td></tr></table>"
+    )
+
+    rendered = render_html_table(source_html, asset_base_url="", delimiters=DELIMITERS)
+
+    assert rendered == "\n".join(
+        [
+            "| Compare | Tag | Path | Backticks | Pipe |",
+            "| --- | --- | --- | --- | --- |",
+            r"| `a < b` | `<script>alert(1)</script>` | `a\b` | `` `x` `` | `x\|y` |",
+        ]
+    )
+    parsed = BeautifulSoup(markdown.markdown(rendered, extensions=["tables"]), "html.parser")
+    assert parsed.find("script") is None
+    codes = parsed.find_all("code")
+    assert len(codes) == 5
+    assert [code.get_text() for code in codes[:4]] == [
+        "a < b",
+        "<script>alert(1)</script>",
+        r"a\b",
+        "`x`",
+    ]
 
 
 def test_render_html_table_preserves_reference_split_across_inline_tags() -> None:

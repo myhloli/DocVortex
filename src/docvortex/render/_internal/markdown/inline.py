@@ -9,10 +9,9 @@ from collections.abc import Sequence
 from ....content.inline import join_inline_spans
 from ....options import LatexDelimitersConfig
 from ....schema import CodeInlineSpan, EquationInlineSpan, HyperlinkSpan, InlineSpan, TextSpan
-from .escaping import escape_conservative_markdown_text
+from .escaping import escape_conservative_markdown_text, escape_markdown_entities
 
 _HTML_LIKE_TEXT_RE = re.compile(r"</?[A-Za-z][^<>\n]*>|<!--.*?-->|<![A-Za-z][^<>\n]*>|<\?[^<>\n]*\?>")
-_ENTITY_LIKE_RE = re.compile(r"&(?:#[xX][0-9A-Fa-f]+|#[0-9]+|[A-Za-z][A-Za-z0-9]+);?")
 _SIMPLE_STYLE_WRAPPERS = {
     frozenset({"bold"}): "**",
     frozenset({"italic"}): "*",
@@ -85,22 +84,11 @@ def _escape_plain_markdown_text(content: str) -> str:
     parts: list[str] = []
     cursor = 0
     for match in _HTML_LIKE_TEXT_RE.finditer(content):
-        parts.append(_escape_entity_like_text(escape_conservative_markdown_text(content[cursor : match.start()])))
+        parts.append(escape_markdown_entities(escape_conservative_markdown_text(content[cursor : match.start()])))
         parts.append(html.escape(match.group(0), quote=False))
         cursor = match.end()
-    parts.append(_escape_entity_like_text(escape_conservative_markdown_text(content[cursor:])))
+    parts.append(escape_markdown_entities(escape_conservative_markdown_text(content[cursor:])))
     return "".join(parts)
-
-
-def _escape_entity_like_text(content: str) -> str:
-    """保护会被下游 Markdown 解析器当作 HTML 实体的字面量文本。"""
-
-    def replace(match: re.Match[str]) -> str:
-        """只保护确实会被 HTML 实体解码器改写的候选。"""
-        candidate = match.group(0)
-        return f"&amp;{candidate[1:]}" if html.unescape(candidate) != candidate else candidate
-
-    return _ENTITY_LIKE_RE.sub(replace, content)
 
 
 def _apply_styles(content: str, plain_text: str, styles: Sequence[str]) -> str:

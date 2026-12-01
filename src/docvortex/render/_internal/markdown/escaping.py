@@ -1,9 +1,27 @@
 """Markdown 文本转义与 block 前缀保护。"""
 
+import html
+from html.entities import html5
 import re
 
 CONSERVATIVE_MARKDOWN_SPECIAL_CHARS = ("*", "_", "`", "~", "$")
 TEXT_BLOCK_MARKDOWN_PREFIX_RE = re.compile(r"^(?P<indent>[ \t]{0,3})(?P<marker>#{1,6}|[+-])(?=[ \t])")
+MARKDOWN_ENTITY_RE = re.compile(r"&([A-Za-z][A-Za-z0-9]*;|#[0-9]+;|#[xX][0-9A-Fa-f]+;)")
+
+
+def escape_markdown_entity_match(match: re.Match[str]) -> str:
+    """保护会被 CommonMark/GFM 或 HTML5 解析器解码的带分号字符引用。"""
+    reference = match[1]
+    if reference.startswith("#") or reference in html5 or html.unescape(match[0]) != match[0]:
+        return f"&amp;{reference}"
+    return match[0]
+
+
+def escape_markdown_entities(content: str) -> str:
+    """保留普通 &，仅转义会被下游 Markdown 或 HTML5 解析器改写的字面字符引用。"""
+    if "&" not in content:
+        return content
+    return MARKDOWN_ENTITY_RE.sub(escape_markdown_entity_match, content)
 
 
 # DONE in render
