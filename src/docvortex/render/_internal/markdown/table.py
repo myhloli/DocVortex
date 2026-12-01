@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import html
 import re
+from bisect import bisect_right
+from html.entities import html5
+from itertools import accumulate
 
 from bs4 import BeautifulSoup
 from bs4.element import NavigableString, Tag
@@ -14,6 +17,7 @@ from .inline import markdown_styles_require_html, render_styled_markdown_text
 
 _INLINE_EQ_RE = re.compile(r"<eq>(?P<latex>.*?)</eq>", re.IGNORECASE | re.DOTALL)
 _GFM_FORMULA_PIPE_RE = re.compile(r"(?P<slashes>\\*)\|")
+_GFM_ENTITY_RE = re.compile(r"&([A-Za-z][A-Za-z0-9]*;|#[0-9]{1,7};|#[xX][0-9A-Fa-f]{1,6};)")
 _COMPLEX_CELL_TAGS = {
     "blockquote",
     "div",
@@ -217,7 +221,7 @@ def _render_inline_children(
             parts.append(rendered)
         else:
             parts.append(rendered)
-    return "".join(parts)
+    return _join_cell_parts(parts)
 
 
 def _node_has_complex_text_style(node: Tag, inherited_styles: tuple[str, ...]) -> bool:
@@ -240,7 +244,7 @@ def _render_inline_code(content: str) -> str:
     """使用足够长的反引号包装表格单元格内代码。"""
     longest = max((len(match.group(0)) for match in re.finditer(r"`+", content)), default=0)
     fence = "`" * max(1, longest + 1)
-    return f"{fence}{_escape_cell_text(content)}{fence}"
+    return f"{fence}{_escape_cell_text(content, in_code=True)}{fence}"
 
 
 def _escape_gfm_formula_pipes(latex: str) -> str:
@@ -259,10 +263,34 @@ def _escape_link_url(url: str) -> str:
     return url.replace("\\", "%5C").replace(" ", "%20").replace("(", "%28").replace(")", "%29").replace("|", "%7C")
 
 
-def _escape_cell_text(content: str) -> str:
-    """转义 GFM 单元格中的 HTML、反斜杠与管道符，避免源文本注入活动标签。"""
-    escaped_html = content.replace("&", "&amp;").replace("<", "&lt;")
-    return escaped_html.replace("\\", "\\\\").replace("|", r"\|")
+def _escape_cell_entity(match: re.Match[str]) -> str:
+    """保护 GFM 会解码的字符引用，未知的实体名称按原文输出。"""
+    reference = match[1]
+    if reference.startswith("#") or reference in html5:
+        return f"&amp;{reference}"
+    return match[0]
+
+
+def _join_cell_parts(parts: list[str]) -> str:
+    """拼接行内片段，只额外保护跨片段形成的实体，保留片段内部已渲染的代码和标记。"""
+    content = "".join(parts)
+    if len(parts) < 2 or "&" not in content:
+        return content
+    ends = list(accumulate(map(len, parts)))
+
+    def _escape_split_entity(match: re.Match[str]) -> str:
+        """匹配越过起始片段的结尾时，才会在拼接后形成新的字符引用。"""
+        first_end = ends[bisect_right(ends, match.start())]
+        return _escape_cell_entity(match) if first_end < match.end() else match[0]
+
+    return _GFM_ENTITY_RE.sub(_escape_split_entity, content)
+
+
+def _escape_cell_text(content: str, *, in_code: bool = False) -> str:
+    """保留普通 &，只在行内代码外保护字面实体，并转义尖括号、反斜杠和管道符。"""
+    if not in_code and "&" in content:
+        content = _GFM_ENTITY_RE.sub(_escape_cell_entity, content)
+    return content.replace("<", "&lt;").replace("\\", "\\\\").replace("|", r"\|")
 
 
 def _normalize_cell_text(content: str) -> str:
