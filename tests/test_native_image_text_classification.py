@@ -22,9 +22,9 @@ from test_pdf_classify_image_text import image_text_pdf
 
 @pytest.fixture
 def native():
-    """原生测试必须加载协议 45，扩展不可用时明确失败。"""
+    """原生测试必须加载当前协议，扩展不可用时明确失败。"""
     value = get_native()
-    assert value.PROTOCOL_VERSION == 46
+    assert value.PROTOCOL_VERSION == 50
     return value
 
 

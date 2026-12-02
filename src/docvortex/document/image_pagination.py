@@ -1,0 +1,631 @@
+"""长图分页的不可变契约与原像素 PDF 封装，像素分析由 Rust 内核实现。"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import zlib
+from contextlib import closing, ExitStack, contextmanager
+from dataclasses import asdict, dataclass, field
+from io import BytesIO
+from typing import Iterator, Literal, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import numpy as np
+    from PIL import Image
+
+
+PaginationStatus = Literal["not_needed", "partitioned", "partitioned_with_tall_regions", "no_safe_partition"]
+
+
+class ImagePaginationLimitError(ValueError):
+    """输入或规划超过显式资源预算，区别于不存在安全切点。"""
+
+
+@dataclass(frozen=True)
+class ImagePaginationOptions:
+    """约束目标高宽比和资源上限，内部像素阈值不作为公共参数。"""
+
+    mode: Literal["auto", "none"] = "auto"
+    target_aspect_ratio: float = math.sqrt(2.0)
+    dpi: float = 200.0
+    max_source_pixels: int = 80_000_000
+    max_analysis_pixels: int = 8_000_000
+    max_candidates: int = 20_000
+    max_search_edges: int = 2_000_000
+    max_pages: int = 1_000
+    max_page_height_px: int | None = 3400
+    encoding: Literal["auto", "lossless", "jpeg"] = "auto"
+
+    def __post_init__(self) -> None:
+        """在解码和跨语言调用前拒绝非有限数值、布尔预算与零上限。"""
+        if self.mode not in {"auto", "none"}:
+            raise ValueError("Pagination mode must be auto or none")
+        for name in ("target_aspect_ratio", "dpi"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be a finite positive number")
+        if self.target_aspect_ratio < 1:
+            raise ValueError("target_aspect_ratio must describe a portrait page")
+        for name in ("max_source_pixels", "max_analysis_pixels", "max_candidates", "max_search_edges", "max_pages"):
+            if type(getattr(self, name)) is not int or getattr(self, name) <= 0:
+                raise ValueError(f"{name} must be a positive integer")
+        if self.max_page_height_px is not None and (type(self.max_page_height_px) is not int or self.max_page_height_px < 64):
+            raise ValueError("max_page_height_px must be None or an integer >= 64")
+        if self.encoding not in {"auto", "lossless", "jpeg"}:
+            raise ValueError("encoding must be auto, lossless or jpeg")
+        if self.max_candidates < 2:
+            raise ValueError("max_candidates must allow both source endpoints")
+
+
+@dataclass(frozen=True)
+class PaginationDiagnostic:
+    """保存可定位到原图纵向区间的保守退让或规范化说明。"""
+
+    code: str
+    message: str
+    source_y_range: tuple[int, int] | None = None
+
+    def __post_init__(self) -> None:
+        """诊断只携带不可变且合法的定位信息，不允许隐藏可变容器。"""
+        if not isinstance(self.code, str) or not self.code or not isinstance(self.message, str):
+            raise ValueError("Diagnostic code and message must be strings")
+        value = self.source_y_range
+        if value is not None and (
+            not isinstance(value, tuple)
+            or len(value) != 2
+            or any(type(item) is not int for item in value)
+            or not 0 <= value[0] < value[1]
+        ):
+            raise ValueError("Diagnostic source range must be a non-empty integer interval")
+
+
+@dataclass(frozen=True)
+class ImagePaginationPlan:
+    """冻结切点与规范源身份，避免旧结果随新算法重新分页。"""
+
+    source_sha256: str
+    normalized_sha256: str
+    width_px: int
+    height_px: int
+    cuts: tuple[int, ...]
+    options: ImagePaginationOptions
+    status: PaginationStatus
+    diagnostics: tuple[PaginationDiagnostic, ...] = ()
+    source_mode: str = "RGB"
+    source_orientation: int = 1
+    schema_version: int = 1
+    algorithm_version: str = "image-pagination-v8"
+    pixel_encoding: Literal["flate_rgb", "legacy_jpeg", "passthrough_jpeg", "slice_jpeg"] = "flate_rgb"
+    normalized_icc_sha256: str | None = None
+    _omitted_options: tuple[str, ...] = field(default=(), init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        """校验冻结计划的整数连续覆盖与资源合同，禁止加载退化或可变计划。"""
+        if not isinstance(self.options, ImagePaginationOptions):
+            raise ValueError("Plan options must use ImagePaginationOptions")
+        if type(self.schema_version) is not int or self.schema_version != 1:
+            raise ValueError("Unsupported image pagination plan schema")
+        if not isinstance(self.algorithm_version, str) or not self.algorithm_version:
+            raise ValueError("algorithm_version must be a non-empty string")
+        if not isinstance(self.source_mode, str) or not self.source_mode:
+            raise ValueError("source_mode must be a non-empty string")
+        if type(self.source_orientation) is not int:
+            raise ValueError("source_orientation must be an integer")
+        if self.pixel_encoding not in {"flate_rgb", "legacy_jpeg", "passthrough_jpeg", "slice_jpeg"}:
+            raise ValueError("Unsupported pagination pixel encoding")
+        if self.status not in {"not_needed", "partitioned", "partitioned_with_tall_regions", "no_safe_partition"}:
+            raise ValueError("Invalid pagination status")
+        if type(self.width_px) is not int or type(self.height_px) is not int or min(self.width_px, self.height_px) <= 0:
+            raise ValueError("Plan dimensions must be positive integers")
+        if not isinstance(self.cuts, tuple) or not isinstance(self.diagnostics, tuple):
+            raise ValueError("Plan cuts and diagnostics must be immutable tuples")
+        if any(not isinstance(item, PaginationDiagnostic) for item in self.diagnostics):
+            raise ValueError("Plan diagnostics must use PaginationDiagnostic")
+        if any(item.source_y_range is not None and item.source_y_range[1] > self.height_px for item in self.diagnostics):
+            raise ValueError("Diagnostic range exceeds source height")
+        if len(self.cuts) < 2 or self.cuts[0] != 0 or self.cuts[-1] != self.height_px:
+            raise ValueError("Plan cuts must cover the full source height")
+        if any(type(cut) is not int for cut in self.cuts) or any(a >= b for a, b in zip(self.cuts, self.cuts[1:])):
+            raise ValueError("Plan cuts must be strictly increasing integers")
+        if self.width_px * self.height_px > self.options.max_source_pixels or self.page_count > self.options.max_pages:
+            raise ImagePaginationLimitError("Plan exceeds source pixel or page budget")
+        if self.status in {"not_needed", "no_safe_partition"} and self.page_count != 1:
+            raise ValueError("Single-page statuses cannot contain multiple pages")
+        if self.status in {"partitioned", "partitioned_with_tall_regions"} and self.page_count < 2:
+            raise ValueError("Partitioned statuses require multiple pages")
+        if self.pixel_encoding == "passthrough_jpeg" and self.status != "not_needed":
+            raise ValueError("JPEG passthrough requires a single unpartitioned page")
+        identities = (self.source_sha256, self.normalized_sha256)
+        if self.normalized_icc_sha256 is not None:
+            identities += (self.normalized_icc_sha256,)
+        for value in identities:
+            if not isinstance(value, str) or len(value) != 64 or any(char not in "0123456789abcdef" for char in value):
+                raise ValueError("Plan identities must be lowercase SHA-256 hashes")
+
+    @property
+    def page_count(self) -> int:
+        """根据冻结的半开区间得到派生 PDF 的页数。"""
+        return len(self.cuts) - 1
+
+    @property
+    def source_rects(self) -> tuple[tuple[int, int, int, int], ...]:
+        """返回不重叠且覆盖整个规范源的等宽区域。"""
+        return tuple((0, a, self.width_px, b) for a, b in zip(self.cuts, self.cuts[1:]))
+
+    def to_dict(self) -> dict:
+        """生成独立的 JSON 兼容副本，不泄露可修改的内部容器。"""
+        value = asdict(self)
+        for key in value.pop("_omitted_options"):
+            value["options"].pop(key)
+        # 不添加空字段，历史未标记 ICC 的计划重读后仍保持原来的缓存身份。
+        if self.normalized_icc_sha256 is None:
+            value.pop("normalized_icc_sha256")
+        return json.loads(json.dumps(value, ensure_ascii=False, allow_nan=False))
+
+    def to_json(self) -> str:
+        """稳定序列化完整执行配置与切点，供缓存记录计算身份。"""
+        return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+    @property
+    def sha256(self) -> str:
+        """计算计划身份，PDF 容器时间等变化不参与切点身份。"""
+        return hashlib.sha256(self.to_json().encode("utf-8")).hexdigest()
+
+    @classmethod
+    def from_dict(cls, value: dict) -> ImagePaginationPlan:
+        """严格恢复保存的计划，不运行当前版本的切点算法。"""
+        payload = dict(value)
+        payload["cuts"] = tuple(payload["cuts"])
+        options = payload["options"]
+        omitted = tuple(key for key in ("max_page_height_px", "encoding") if key not in options)
+        payload["options"] = ImagePaginationOptions(**options)
+        payload["diagnostics"] = tuple(
+            PaginationDiagnostic(
+                **{**item, "source_y_range": tuple(item["source_y_range"]) if item.get("source_y_range") is not None else None}
+            )
+            for item in payload.get("diagnostics", ())
+        )
+        plan = cls(**payload)
+        # 保留历史 JSON 的字段形状，使外部持有的计划摘要在读写往返后仍可命中。
+        object.__setattr__(plan, "_omitted_options", omitted)
+        return plan
+
+
+@dataclass(frozen=True)
+class PreparedImagePdf:
+    """保存独立 PDF 字节及生成它的冻结计划，不保留图像或 PDFium 句柄。"""
+
+    pdf_bytes: bytes
+    plan: ImagePaginationPlan
+
+    @property
+    def pdf_sha256(self) -> str:
+        """计算派生 PDF 文件身份，与原图和计划身份分别保存。"""
+        return hashlib.sha256(self.pdf_bytes).hexdigest()
+
+
+@dataclass(frozen=True)
+class PreparedSingleImagePdf:
+    """显式单图 PDF 适配结果；不适用时保留输入字节且不生成伪分页计划。"""
+
+    status: Literal["prepared", "not_applicable"]
+    pdf_bytes: bytes
+    source_pdf_sha256: str
+    plan: ImagePaginationPlan | None = None
+    source_image_sha256: str | None = None
+    source_image_bytes: bytes | None = None
+    source_matrix: tuple[float, float, float, float, float, float] | None = None
+    reason: str | None = None
+
+
+@contextmanager
+def _normalized_image(
+    image_bytes: bytes, max_pixels: int, *, composite_alpha: bool = True
+) -> Iterator[tuple[Image.Image, str, int]]:
+    """在解码前检查尺寸，转正并白底合成透明像素，退出时释放全部图像。"""
+    from PIL import Image, ImageOps
+
+    if not isinstance(image_bytes, bytes) or not image_bytes:
+        raise ValueError("Expected non-empty image bytes")
+    try:
+        opened = Image.open(BytesIO(image_bytes))
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ImagePaginationLimitError("Pillow rejected the decoded source size") from exc
+    with closing(opened) as source, ExitStack() as owned:
+        if source.width * source.height > max_pixels:
+            raise ImagePaginationLimitError("Decoded source exceeds max_source_pixels")
+        if getattr(source, "n_frames", 1) != 1:
+            raise ValueError("Image pagination supports single-frame sources only")
+        mode, orientation = source.mode, source.getexif().get(274, 1)
+        if orientation in {2, 3, 4, 5, 6, 7, 8}:
+            oriented = owned.enter_context(closing(ImageOps.exif_transpose(source)))
+        else:
+            # 无转正动作时直接读取自有源对象，避免 ImageOps 的整幅无效 copy。
+            source.load()
+            oriented = source
+        if composite_alpha and ("A" in oriented.getbands() or "transparency" in oriented.info):
+            rgba = oriented if oriented.mode == "RGBA" else owned.enter_context(closing(oriented.convert("RGBA")))
+            with closing(Image.new("RGB", oriented.size, "white")) as rgb, closing(rgba.getchannel("A")) as alpha:
+                rgb.paste(rgba, mask=alpha)
+                if oriented.mode in {"RGB", "RGBA", "P", "PA"} and "icc_profile" in oriented.info:
+                    rgb.info["icc_profile"] = oriented.info["icc_profile"]
+                yield rgb, mode, orientation
+        elif oriented.mode == "RGB":
+            # 图片归本上下文所有且只读；已经是 RGB 时不再复制一份相同像素。
+            yield oriented, mode, orientation
+        else:
+            with closing(oriented.convert("RGB")) as rgb:
+                # CMYK/灰度 profile 不能当作三通道 RGB profile 写回。
+                if oriented.mode not in {"RGB", "RGBA", "P", "PA"}:
+                    rgb.info.pop("icc_profile", None)
+                yield rgb, mode, orientation
+
+
+def _rgb_icc_profile(image: Image.Image) -> bytes | None:
+    """只保留结构完整的三通道 RGB ICC，不将其他色彩空间的配置错绑到 RGB。"""
+    profile = image.info.get("icc_profile")
+    if not profile:
+        return None
+    if (
+        not isinstance(profile, bytes)
+        or not 128 <= len(profile) <= 4 * 1024 * 1024
+        or int.from_bytes(profile[:4], "big") != len(profile)
+        or profile[16:20] != b"RGB "
+        or profile[36:40] != b"acsp"
+    ):
+        raise ValueError("Unsupported or malformed RGB ICC profile")
+    return profile
+
+
+def _pixel_sha256(image: Image.Image | bytes | memoryview | np.ndarray) -> str:
+    """直接访问连续 RGB 缓冲区；离线工具也可传入尚未转换的 Pillow 图像。"""
+    from PIL import Image
+
+    return hashlib.sha256(image.tobytes() if isinstance(image, Image.Image) else image).hexdigest()
+
+
+def _baseline_jpeg(data: bytes) -> bool:
+    """沿标记段跳过 APP/ICC 等变长元数据，只接受首个图像帧为基线顺序 DCT。"""
+    offset = 2
+    while offset + 4 <= len(data) and data[offset] == 0xFF:
+        marker = data[offset + 1]
+        if marker == 0xFF:
+            offset += 1
+            continue
+        if marker == 0xC0:
+            return True
+        if marker not in {0xC4, 0xDB, 0xDD, 0xFE} and not 0xE0 <= marker <= 0xEF:
+            return False
+        length = int.from_bytes(data[offset + 2 : offset + 4], "big")
+        if length < 2:
+            return False
+        offset += 2 + length
+    return False
+
+
+def _can_pass_jpeg(image: Image.Image, orientation: int, data: bytes) -> bool:
+    """仅当原始 RGB JPEG 无透明、无需转正且颜色配置完整时复用原码流。"""
+    return (
+        image.format == "JPEG"
+        and image.mode == "RGB"
+        and orientation == 1
+        and "transparency" not in image.info
+        and ("icc_profile" not in image.info or bool(image.info["icc_profile"]))
+        and _baseline_jpeg(data)
+    )
+
+
+def _encode_pdf(
+    rgb: bytes | memoryview | np.ndarray,
+    plan: ImagePaginationPlan,
+    *,
+    profile: bytes | None = None,
+    jpeg_source: bytes | None = None,
+    verify_pixel_hash: bool = False,
+) -> bytes:
+    """按半开行区间封装连续像素；仅在外部计划重放时再次校验像素身份。"""
+    from PIL import Image
+    from pypdf import PdfWriter
+    from pypdf.generic import (
+        ArrayObject,
+        DecodedStreamObject,
+        DictionaryObject,
+        FloatObject,
+        NameObject,
+        NumberObject,
+        StreamObject,
+    )
+
+    view = memoryview(rgb)
+    row_bytes = plan.width_px * 3
+    if (
+        view.format != "B"
+        or not view.c_contiguous
+        or view.shape not in {(plan.height_px, plan.width_px, 3), (plan.height_px * row_bytes,)}
+    ):
+        raise ValueError("Image does not match the plan's normalized geometry")
+    pixels = view.cast("B")
+    if plan.pixel_encoding == "legacy_jpeg":
+        raise ValueError("Replay requires a non-legacy image plan")
+    if plan.pixel_encoding == "passthrough_jpeg" and jpeg_source is None:
+        raise ValueError("Frozen plan requires a compatible baseline JPEG source")
+    if verify_pixel_hash and _pixel_sha256(rgb) != plan.normalized_sha256:
+        raise ValueError("Image pixels do not match the frozen plan")
+    with PdfWriter() as writer:
+        # 固定仅必要的生产者字段；不加入时间戳，便于同环境下核对容器字节。
+        writer.add_metadata({"/Producer": "DocVortex image pagination"})
+        color_space = NameObject("/DeviceRGB")
+        if plan.normalized_icc_sha256 is not None:
+            if profile is None or hashlib.sha256(profile).hexdigest() != plan.normalized_icc_sha256:
+                raise ValueError("Image color profile does not match the frozen plan")
+            icc = DecodedStreamObject()
+            icc.set_data(profile)
+            icc[NameObject("/N")] = NumberObject(3)
+            icc[NameObject("/Alternate")] = NameObject("/DeviceRGB")
+            color_space = ArrayObject([NameObject("/ICCBased"), writer._add_object(icc.flate_encode())])
+        for rect in plan.source_rects:
+            width = plan.width_px * 72.0 / plan.options.dpi
+            height = (rect[3] - rect[1]) * 72.0 / plan.options.dpi
+            page = writer.add_blank_page(width=width, height=height)
+            encoded = StreamObject()
+            fragment = pixels[rect[1] * row_bytes : rect[3] * row_bytes]
+            if plan.pixel_encoding == "flate_rgb":
+                payload = zlib.compress(fragment, level=1)
+                pdf_filter = "/FlateDecode"
+            else:
+                if plan.pixel_encoding == "slice_jpeg":
+                    with (
+                        Image.frombuffer("RGB", (plan.width_px, rect[3] - rect[1]), fragment, "raw", "RGB", 0, 1) as image,
+                        BytesIO() as buffer,
+                    ):
+                        image.save(buffer, format="JPEG", quality=95, subsampling=0)
+                        payload = buffer.getvalue()
+                else:
+                    payload = jpeg_source
+                pdf_filter = "/DCTDecode"
+            encoded.set_data(payload)
+            encoded.update(
+                {
+                    NameObject("/Type"): NameObject("/XObject"),
+                    NameObject("/Subtype"): NameObject("/Image"),
+                    NameObject("/Filter"): NameObject(pdf_filter),
+                    NameObject("/Width"): NumberObject(plan.width_px),
+                    NameObject("/Height"): NumberObject(rect[3] - rect[1]),
+                    NameObject("/ColorSpace"): color_space,
+                    NameObject("/BitsPerComponent"): NumberObject(8),
+                }
+            )
+            if plan.normalized_icc_sha256 is not None:
+                encoded[NameObject("/Intent")] = NameObject("/Perceptual")
+            page[NameObject("/Resources")] = DictionaryObject(
+                {NameObject("/XObject"): DictionaryObject({NameObject("/Image0"): writer._add_object(encoded)})}
+            )
+            content = DecodedStreamObject()
+            content.set_data(f"q\n{width:.10f} 0 0 {height:.10f} 0 0 cm\n/Image0 Do\nQ\n".encode("ascii"))
+            page[NameObject("/Contents")] = writer._add_object(content)
+            page[NameObject("/MediaBox")] = ArrayObject(
+                [FloatObject(0), FloatObject(0), FloatObject(width), FloatObject(height)]
+            )
+        with BytesIO() as output:
+            writer.write(output)
+            return output.getvalue()
+
+
+def prepare_image_pdf(image_bytes: bytes, *, pagination: ImagePaginationOptions | None = None) -> PreparedImagePdf:
+    """显式配置时按选定编码安全分页；默认沿用既有图片工厂的单页编码。"""
+    return _prepare_image_pdf(image_bytes, pagination=pagination)
+
+
+def _plan_rgb_array(
+    rgb: bytes | np.ndarray,
+    width: int,
+    height: int,
+    *,
+    options: ImagePaginationOptions,
+    source_sha256: str,
+    algorithm_version: str,
+    protected_ranges: tuple[tuple[int, int], ...] = (),
+    source_mode: str = "RGB",
+    orientation: int = 1,
+    profile: bytes | None = None,
+    passthrough_jpeg: bool = False,
+    legacy: bool = False,
+) -> ImagePaginationPlan:
+    """直接在连续 RGB 缓冲区规划切点，原生矢量分页无需编码分析图或创建图片 PDF。"""
+    cuts = (0, height)
+    status: PaginationStatus = "not_needed"
+    diagnostics: list[PaginationDiagnostic] = []
+    if options.mode == "auto" and (
+        height / width > options.target_aspect_ratio * 1.5
+        or (options.max_page_height_px is not None and height > options.max_page_height_px and height > width)
+    ):
+        from .._compute_backend import get_native
+
+        try:
+            native_cuts, tall, short, summary, table_boundaries, soft_boundaries = get_native().image_partition_plan(
+                memoryview(rgb),
+                width,
+                height,
+                options.target_aspect_ratio,
+                options.max_analysis_pixels,
+                options.max_candidates,
+                options.max_search_edges,
+                options.max_pages,
+                protected_ranges=protected_ranges,
+                max_page_height=options.max_page_height_px,
+            )
+        except MemoryError as exc:
+            raise ImagePaginationLimitError(str(exc)) from exc
+        cuts = tuple(native_cuts)
+        status = "no_safe_partition" if len(cuts) == 2 else "partitioned_with_tall_regions" if tall else "partitioned"
+        diagnostics.append(
+            PaginationDiagnostic(
+                "analysis_summary",
+                json.dumps(
+                    dict(
+                        zip(
+                            (
+                                "analysis_width",
+                                "analysis_height",
+                                "components",
+                                "safe_candidates",
+                                "rejected_candidates",
+                                "search_edges",
+                            ),
+                            summary,
+                            strict=True,
+                        )
+                    ),
+                    sort_keys=True,
+                ),
+            )
+        )
+        for start, end in tall:
+            diagnostics.append(PaginationDiagnostic("tall_region", "保留无法在普通页高内安全分开的区域", (start, end)))
+        for start, end in short:
+            diagnostics.append(PaginationDiagnostic("short_region", "安全边界限制形成较短页面，需检查内容关系", (start, end)))
+        for start, end in table_boundaries:
+            diagnostics.append(
+                PaginationDiagnostic(
+                    "table_row_boundary",
+                    "在原图核验的完整表格横边界顶端分页；边界像素完整归下一页",
+                    (start, end),
+                )
+            )
+        for start, end in soft_boundaries:
+            diagnostics.append(
+                PaginationDiagnostic("soft_split_in_tall_block", "超高区域内部按低纹理横向留白带执行二级安全切分", (start, end))
+            )
+        if len(cuts) == 2:
+            diagnostics.append(PaginationDiagnostic("no_safe_partition", "未找到能够完整覆盖源图的多页安全方案"))
+    elif (
+        options.mode == "auto"
+        and width > height
+        and options.max_page_height_px is not None
+        and width > options.max_page_height_px
+    ):
+        diagnostics.append(PaginationDiagnostic("wide_aspect_not_paginated", "超宽横图不在纵向分页范围内，保持单页"))
+    if protected_ranges:
+        diagnostics.append(PaginationDiagnostic("native_protection", f"保护 {len(protected_ranges)} 个原生纵向区间"))
+    if legacy:
+        encoding = "legacy_jpeg"
+    elif options.encoding == "jpeg":
+        encoding = "slice_jpeg"
+    elif status == "not_needed" and passthrough_jpeg:
+        encoding = "passthrough_jpeg"
+    else:
+        encoding = "flate_rgb"
+    return ImagePaginationPlan(
+        source_sha256=source_sha256,
+        normalized_sha256=_pixel_sha256(rgb),
+        width_px=width,
+        height_px=height,
+        cuts=cuts,
+        options=options,
+        status=status,
+        diagnostics=tuple(diagnostics),
+        source_mode=source_mode,
+        source_orientation=orientation,
+        algorithm_version=algorithm_version,
+        pixel_encoding=encoding,
+        normalized_icc_sha256=hashlib.sha256(profile).hexdigest() if profile is not None else None,
+    )
+
+
+def _prepare_image_pdf(
+    image_bytes: bytes,
+    *,
+    pagination: ImagePaginationOptions | None,
+    protected_ranges: tuple[tuple[int, int], ...] = (),
+) -> PreparedImagePdf:
+    """共享图片规范化及封装，原生 PDF 可附加原像素坐标中的禁止切分区间。"""
+    from PIL import Image, UnidentifiedImageError
+
+    options = pagination if pagination is not None else ImagePaginationOptions(mode="none")
+    if not isinstance(options, ImagePaginationOptions):
+        raise TypeError("pagination must be ImagePaginationOptions or None")
+    try:
+        with _normalized_image(image_bytes, options.max_source_pixels, composite_alpha=pagination is not None) as (
+            image,
+            source_mode,
+            orientation,
+        ):
+            profile = _rgb_icc_profile(image) if pagination is not None else None
+            jpeg_source = (
+                image_bytes if options.encoding == "auto" and _can_pass_jpeg(image, orientation, image_bytes) else None
+            )
+            width, height = image.size
+            raw_bytes = image.tobytes()
+        plan = _plan_rgb_array(
+            raw_bytes,
+            width,
+            height,
+            options=options,
+            source_sha256=hashlib.sha256(image_bytes).hexdigest(),
+            protected_ranges=protected_ranges,
+            source_mode=source_mode,
+            orientation=orientation,
+            profile=profile,
+            passthrough_jpeg=jpeg_source is not None,
+            legacy=pagination is None,
+            algorithm_version=("pdf-pagination-v2" if protected_ranges else "image-pagination-v8")
+            if pagination is not None
+            else "legacy-single-page-v1",
+        )
+        if pagination is None:
+            from .pdf import PDFDocument
+
+            with PDFDocument.from_image(image_bytes) as document:
+                return PreparedImagePdf(document.bytes, plan)
+        return PreparedImagePdf(_encode_pdf(raw_bytes, plan, profile=profile, jpeg_source=jpeg_source), plan)
+    except Image.DecompressionBombError as exc:
+        raise ImagePaginationLimitError("Pillow rejected the decoded source size") from exc
+    except UnidentifiedImageError as exc:
+        raise ValueError("Cannot identify image input") from exc
+
+
+def prepare_single_image_pdf(pdf_bytes: bytes, *, pagination: ImagePaginationOptions) -> PreparedSingleImagePdf:
+    """严格适配单页完整图像 PDF；混合内容等不适用输入原样返回，不隐式栅格化。"""
+    from ._single_image_pdf import prepare
+
+    if not isinstance(pagination, ImagePaginationOptions):
+        raise TypeError("pagination must be ImagePaginationOptions")
+    return prepare(pdf_bytes, pagination)
+
+
+def replay_image_pdf(image_bytes: bytes, *, plan: ImagePaginationPlan) -> PreparedImagePdf:
+    """按冻结的编码方式及切点重建 PDF，校验源身份和规范像素。"""
+    if not isinstance(plan, ImagePaginationPlan):
+        raise TypeError("plan must be ImagePaginationPlan")
+    if plan.pixel_encoding == "legacy_jpeg":
+        raise ValueError("Legacy JPEG replay requires the cached original PDF")
+    if not isinstance(image_bytes, bytes) or hashlib.sha256(image_bytes).hexdigest() != plan.source_sha256:
+        raise ValueError("Source bytes do not match the frozen plan")
+    with _normalized_image(image_bytes, plan.options.max_source_pixels) as (image, _, orientation):
+        profile = _rgb_icc_profile(image) if plan.normalized_icc_sha256 is not None else None
+        jpeg_source = (
+            image_bytes
+            if plan.pixel_encoding == "passthrough_jpeg" and _can_pass_jpeg(image, orientation, image_bytes)
+            else None
+        )
+        if image.size != (plan.width_px, plan.height_px):
+            raise ValueError("Image does not match the plan's normalized geometry")
+        raw_bytes = image.tobytes()
+    return PreparedImagePdf(
+        _encode_pdf(raw_bytes, plan, profile=profile, jpeg_source=jpeg_source, verify_pixel_hash=True), plan
+    )
+
+
+__all__ = [
+    "ImagePaginationLimitError",
+    "ImagePaginationOptions",
+    "PaginationDiagnostic",
+    "ImagePaginationPlan",
+    "PreparedImagePdf",
+    "PreparedSingleImagePdf",
+    "prepare_image_pdf",
+    "prepare_single_image_pdf",
+    "replay_image_pdf",
+]

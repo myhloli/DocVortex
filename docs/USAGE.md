@@ -468,6 +468,162 @@ These protections apply to DocVortex export operations. Direct filesystem writes
 such as `Path.write_bytes()` in the crop example, follow normal Python behavior
 and replace an existing file.
 
+## Prepare a long image as a multipage PDF
+
+The image preparation API can split a vertical screenshot into equal-width PDF
+pages with different heights. The default encoding retains the normalized source pixels and uses
+the target height-to-width ratio as a preference. Regions that cannot be split
+under the safety checks remain taller pages and are listed in the plan diagnostics.
+
+```python
+from pathlib import Path
+from docvortex.document.image_pagination import ImagePaginationOptions, prepare_image_pdf
+
+prepared = prepare_image_pdf(
+    Path("article.png").read_bytes(),
+    pagination=ImagePaginationOptions(),
+)
+Path("article.pages.pdf").write_bytes(prepared.pdf_bytes)
+Path("article.pagination.json").write_text(prepared.plan.to_json(), encoding="utf-8")
+print(prepared.plan.status, prepared.plan.page_count)
+```
+
+This operation prepares images for an OCR-capable downstream application; it does
+not run OCR. Keep the generated PDF with its plan so that later page and block
+lookups use the same page boundaries. Generated page numbers refer to the new PDF.
+
+`max_page_height_px` defaults to 3400 pixels. Set it to `None` to plan by
+aspect ratio alone. A `soft_split_in_tall_block` diagnostic identifies a selected
+low-texture interior band in an oversized region. Wide landscape images stay on one page.
+
+The default `encoding="auto"` embeds the original stream of a compatible, unrotated
+RGB baseline JPEG when pagination is unnecessary. Other inputs use lossless Flate RGB.
+Use `encoding="lossless"` to require Flate or `encoding="jpeg"` for lossy JPEG slices
+at quality 95 with full chroma resolution. The plan records the encoding used for replay.
+
+`ImagePaginationOptions(mode="none")` keeps one page using the selected encoding.
+Omitting `pagination` preserves the legacy single-page encoding.
+`PDFDocument.from_image(data, pagination=ImagePaginationOptions())` uses the same
+preparation logic. The `dpi` option controls the physical size of each page.
+`render_scale` and `render_max_edge` control rendering.
+
+Check `prepared.plan.status` and its diagnostics: `no_safe_partition` is a retained
+single page, not successful long-image pagination. Exceeding an explicit resource
+budget raises `ImagePaginationLimitError`. The original source is not overwritten;
+the direct `Path` writes in this example follow normal filesystem replacement rules.
+
+Oversized ruled tables may split at verified complete row boundaries. A
+`table_row_boundary` diagnostic records the original horizontal rule range; its
+pixels belong entirely to the next page. Headers and borders are not duplicated.
+Broken or ambiguous grids may still remain on a tall page, and downstream table
+continuation needs separate validation.
+
+The image planner also applies a limited preference to keep two or three aligned
+lines of accent-colored heading text with the following body line. This does not
+relax picture or pixel-boundary protection. It is not a general semantic layout
+classifier: continuous columns, image captions and complex infographic panels
+still need separate quality review.
+
+For a PDF that wraps one full-page image, use the separate, explicit adapter:
+
+```python
+from docvortex.document.image_pagination import prepare_single_image_pdf
+
+adapted = prepare_single_image_pdf(
+    Path("scan.pdf").read_bytes(),
+    pagination=ImagePaginationOptions(),
+)
+if adapted.status == "prepared":
+    Path("scan.pages.pdf").write_bytes(adapted.pdf_bytes)
+    print(adapted.source_pdf_sha256, adapted.source_image_sha256)
+else:
+    print(adapted.reason)  # pdf_bytes still contains the original PDF
+```
+
+The adapter accepts one image covering the entire MediaBox, including an offset
+origin and page rotations of 90, 180 or 270 degrees. It applies the page rotation
+to the extracted pixels before planning. RGB/gray JPEG and Flate streams are
+supported, including 8-bit PNG predictors 10 through 15. A single filter name
+takes a parameter dictionary. A one-element filter array takes a matching
+parameter array. Graphics states must
+preserve the opaque image appearance. RGB ICC profiles require matching image
+and PDF color interpretation and Perceptual rendering intent. Partial crops,
+masks, additional drawings and unsupported states return `not_applicable`.
+Malformed streams and exhausted budgets raise errors.
+
+Explicit lossless preparation retains valid RGB ICC profiles and records their
+identity in the plan. The source PDF identity and image-to-page matrix remain
+separate from the extracted image's plan and generated page numbers.
+
+To rebuild a lossless result from an archived plan, load it with
+`ImagePaginationPlan.from_dict(...)` and call
+`replay_image_pdf(original_image_bytes, plan=saved_plan)`. This checks the original
+bytes, normalized pixels and recorded color profile, then uses the saved cuts
+without invoking the current planner. For adapted PDFs, archive
+`adapted.source_image_bytes` too, or retain the generated PDF directly.
+
+## Paginate long pages within a PDF
+
+`prepare_long_page_pdf` checks the visible aspect ratio of each source page.
+A page is eligible when its height exceeds `1.5 * target_aspect_ratio * width`.
+Ordinary pages pass through in their original order. A document with no long
+pages returns the original bytes and `reason="not_long"`.
+
+```python
+from pathlib import Path
+from docvortex.document.image_pagination import ImagePaginationOptions
+from docvortex.document.pdf_pagination import prepare_long_page_pdf
+
+prepared = prepare_long_page_pdf(
+    Path("article.pdf").read_bytes(),
+    pagination=ImagePaginationOptions(),
+)
+if prepared.status == "prepared":
+    Path("article.pages.pdf").write_bytes(prepared.pdf_bytes)
+    for page in prepared.page_mappings:
+        print(page.output_page_index, page.source_page_index, page.source_y_range_pt, page.strategy)
+else:
+    print(prepared.reason)
+```
+
+| Strategy | Output |
+| --- | --- |
+| `extract_image` | The full-page image adapter paginates upright pixels at the configured DPI. |
+| `vector_split` | Each slice retains its own native text and intersecting paths and images. Slices share the source fonts and image resources. |
+| `render_page` | PDFium renders bounded strips including visible annotations, up to the configured DPI and `render_max_width` (default 1440). Text on these pages requires OCR. |
+| `passthrough` | The source page is copied into the combined document. |
+
+The default `native_strategy="auto"` tries image extraction first, then vector
+slicing. It plans vector cuts on an RGB analysis image up to 768 pixels wide.
+Native character and local graphic bounds protect cuts. Larger headings can bind
+to the next line in the same column. A text-enclosing background can span a cut.
+
+The vector path checks the size of each output page, compares character identity,
+multiplicity and position against the original, and renders the final slice.
+Text inside a Form XObject, unsupported drawing operations, annotation appearances
+or a failed check trigger striped rendering. `vector_fallback_reason` records the
+cause. Vector slices carry drawing content. Archive the source PDF to retain its
+links, structure tree and document-level navigation.
+
+Use `native_strategy="raster"` to select rendering after the image check.
+Use `native_strategy="vector"` to require extraction or verified vectors.
+If a long page requires raster fallback in strict mode, the whole input is
+returned with `reason="vector_split_unsupported"`. Encrypted PDFs, documents
+with forms or optional layers, and long pages with nondefault UserUnit also
+return the original bytes. Resource exhaustion raises `ImagePaginationLimitError`.
+
+`page_mappings` uses zero-based page and slice indices and half-open y intervals
+in points measured down from the visible top of the original page. The overall
+strategy is `mixed` when split pages use different strategies. For multipage
+inputs use the mapping and `output_page_count`. For single-page inputs, `plan`
+records the cuts in analysis pixels. Image and raster results expose
+`source_image_bytes` for `replay_image_pdf`. To archive vector output, save
+`pdf_bytes` and its mapping.
+
+`PDFDocument(pdf_bytes, pagination=ImagePaginationOptions())` prepares the PDF
+before exposing its page count, bytes and text. Read `document.pagination_result`
+for the source mapping. Omitting `pagination` reads the source PDF directly.
+
 ## Read metadata without parsing the body
 
 ```python

@@ -9,6 +9,12 @@ dist/
 build/
 *.egg-info/
 .baseline/
+# Keep the published pagination policy alongside local evaluation evidence.
+!/.baseline/
+/.baseline/*
+!/.baseline/long-image-pagination/
+/.baseline/long-image-pagination/*
+!/.baseline/long-image-pagination/evaluation-policy-v2.json
 .baseline-*.log
 .DS_Store
 .idea
@@ -17,8 +23,8 @@ build/
 /demo/output/
 /output/
 
-# Optional local OFD corpus; never part of source distributions
-/tmp/ofd_samples/ofdrw_issues_20260828/ofd/
+# Local scratch files and optional corpora
+/tmp/
 
 .zcode/
 

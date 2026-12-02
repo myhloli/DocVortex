@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "effective_date": "2026-12-02",
+  "historical_policy": "evaluation-policy.json",
+  "tiers": {
+    "tier_1_core_documents": [25, 30],
+    "tier_2_complex_stress_documents": [10, 15],
+    "tier_3_negative_documents": 10,
+    "fixed_gold_documents_with_forbidden_region_gt": [10, 15],
+    "other_documents_review": "visual_review_of_every_seam"
+  },
+  "geometry": {
+    "target_aspect_ratio": 1.4142135623730951,
+    "default_max_page_height_px": 3400,
+    "downstream_max_render_edge_px": 3500,
+    "comfort_factors_of_effective_target": [0.7, 1.4]
+  },
+  "hard_gates": {
+    "all": {
+      "max_crashes": 0,
+      "max_missing_rows": 0,
+      "max_duplicate_rows": 0,
+      "min_deterministic_fraction": 1.0,
+      "exact_reconstruction_encodings": ["auto", "lossless"],
+      "max_hard_miscut_fraction_of_all_seams": 0.005,
+      "min_comfortable_page_fraction": 0.75,
+      "target_comfortable_page_fraction": 0.80
+    },
+    "tier_1": {
+      "max_severe_glyph_or_formula_splits": 0,
+      "min_effectively_paginated_document_fraction": 0.95,
+      "no_safe_partition_counts_as_success": false,
+      "min_render_friendly_page_fraction": 0.95,
+      "render_friendly_any_of": [{"max_height_px": 3500}, {"min_render_scale_ratio": 0.85}]
+    },
+    "tier_2": {
+      "target_severe_glyph_or_formula_split_fraction_of_seams": 0.01,
+      "max_severe_glyph_or_formula_split_fraction_of_seams": 0.02,
+      "explicit_diagnostics_required": true
+    },
+    "tier_3": {"max_false_pagination_fraction_of_documents": 0.0},
+    "performance": {
+      "ordinary_reference": "PDFDocument.from_image",
+      "not_needed_latency_any_of": [{"max_relative_overhead": 0.10}, {"max_absolute_overhead_ms": 5}],
+      "input_40mp_max_end_to_end_seconds": 2.0,
+      "input_40mp_max_process_peak_rss_bytes": 600000000
+    },
+    "mineru_end_to_end": {
+      "representative_documents": [8, 12],
+      "required_tiers": ["Basic", "at_least_one_VLM_or_Standard"],
+      "significant_gain_required_against": ["unpaginated", "fixed_height"],
+      "reference": "human_pagination",
+      "exclude_intrinsic_downstream_errors": true,
+      "target_additional_severe_error_rate_gap": 0.01,
+      "max_additional_severe_error_rate_gap": 0.02
+    },
+    "distribution": {"clean_wheel_regression_required": true, "required_passing_ci_platforms": 5}
+  },
+  "soft_observations": {
+    "release_blocking": false,
+    "metrics": ["isolated_heading_rate", "detached_caption_rate", "short_tail_rate"],
+    "comparison_baselines": ["fixed_height", "whitespace_greedy"],
+    "desired_direction": "lower_than_both_baselines"
+  }
+}

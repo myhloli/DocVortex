@@ -162,9 +162,25 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
         "page_range",
     ),
     "docvortex.document.contracts": ("HtmlSourceContext",),
+    "docvortex.document.image_pagination": (
+        "ImagePaginationLimitError",
+        "ImagePaginationOptions",
+        "PaginationDiagnostic",
+        "ImagePaginationPlan",
+        "PreparedImagePdf",
+        "PreparedSingleImagePdf",
+        "prepare_image_pdf",
+        "prepare_single_image_pdf",
+        "replay_image_pdf",
+    ),
     "docvortex.document.detection": (
         "guess_suffix_by_bytes",
         "guess_suffix_by_path",
+    ),
+    "docvortex.document.pdf_pagination": (
+        "PagePaginationMapping",
+        "PreparedLongPagePdf",
+        "prepare_long_page_pdf",
     ),
     "docvortex.document.mhtml": (
         "ArchivePart",

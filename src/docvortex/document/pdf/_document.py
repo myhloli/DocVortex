@@ -18,6 +18,7 @@ from PIL import Image, ImageOps
 from ...foundation._image import crop_pil_image
 from ...foundation.image_encoding import ImageArtifact, ImageFormat, encode_image
 from ...schema import BBox, PageInfo
+from ..image_pagination import ImagePaginationOptions
 from .classify import classify
 from .snapshot import PDFPageSnapshot
 
@@ -321,7 +322,10 @@ class PDFDocument:
         pdf_bytes_or_path: bytes | str,
         render_scale: float = DEFAULT_RENDER_SCALE,
         render_max_edge: int = DEFAULT_RENDER_MAX_EDGE,
+        *,
+        pagination: ImagePaginationOptions | None = None,
     ) -> None:
+        """默认保留原 PDF；显式配置分页时先拆分文档中的长页，再由常规文档逻辑读取派生 PDF。"""
         self._render_session = None
         self._render_session_lock = threading.Lock()
         self._classification: Literal["ocr", "txt"] | None = None
@@ -352,6 +356,12 @@ class PDFDocument:
         self._unicode_font_repairs = {}
         self.render_scale = render_scale
         self.render_max_edge = render_max_edge
+        self.pagination_result = None
+        if pagination is not None:
+            from ..pdf_pagination import prepare_long_page_pdf
+
+            self.pagination_result = prepare_long_page_pdf(self._pdf_bytes, pagination=pagination)
+            self._pdf_bytes = self.pagination_result.pdf_bytes
 
     # ------------------------------------------------------------------ #
     #  Factory
@@ -362,7 +372,15 @@ class PDFDocument:
         image_bytes: bytes,
         render_scale: float = DEFAULT_RENDER_SCALE,
         render_max_edge: int = DEFAULT_RENDER_MAX_EDGE,
+        *,
+        pagination: ImagePaginationOptions | None = None,
     ) -> "PDFDocument":
+        """保持默认单页行为；显式分页时以配置 DPI 确定页尺寸，渲染参数只控制预览。"""
+        if pagination is not None:
+            from ..image_pagination import prepare_image_pdf
+
+            prepared = prepare_image_pdf(image_bytes, pagination=pagination)
+            return PDFDocument(prepared.pdf_bytes, render_scale=render_scale, render_max_edge=render_max_edge)
         open_started_at = time.perf_counter()
         logger.debug("Pillow image open started input_bytes=%d", len(image_bytes))
         image = Image.open(BytesIO(image_bytes))

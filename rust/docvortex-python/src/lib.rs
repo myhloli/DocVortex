@@ -18,6 +18,7 @@ mod geometry_runs;
 mod glyph_patch;
 mod graphic_numeric;
 mod image_numeric;
+mod image_partition;
 mod inline_styles;
 mod marker_geometry;
 mod math_words;
@@ -82,6 +83,10 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module
     )?)?;
     module.add_function(wrap_pyfunction!(image_numeric::image_components, module)?)?;
+    module.add_function(wrap_pyfunction!(
+        image_partition::image_partition_plan,
+        module
+    )?)?;
     module.add_function(wrap_pyfunction!(image_numeric::image_contours, module)?)?;
     module.add_function(wrap_pyfunction!(image_numeric::image_resize, module)?)?;
     module.add_function(wrap_pyfunction!(image_numeric::image_warp, module)?)?;
