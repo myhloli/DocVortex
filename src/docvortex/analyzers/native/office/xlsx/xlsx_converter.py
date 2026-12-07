@@ -22,7 +22,8 @@ from ..equation.omml import oMath2Latex
 from ..streams import read_stream_bytes_from_start, rewind_stream
 from ..spreadsheet.html import EQUATION_BOOKENDS, render_spreadsheet_table
 from ..spreadsheet.models import AnchoredBlock, FormulaMap, SheetImage
-from ..spreadsheet.projector import SpreadsheetProjector
+from ..spreadsheet.projector import _MAX_SHEET_COLS, _MAX_SHEET_ROWS, SpreadsheetProjector
+from ..spreadsheet.region_discovery import merge_intervals
 from .package_normalizer import normalize_xlsx_package, strip_xlsx_ole_objects_for_openpyxl
 from .resource_budget import validate_xlsx_merge_budget
 from .ooxml_ole import (
@@ -580,7 +581,8 @@ class XlsxConverter(SpreadsheetProjector):
             if tx_formula:
                 yield tx_formula
 
-    def _parse_chart_reference_formula(self, formula: str, sheet_title: str) -> tuple[list[int], list[int]] | None:
+    def _parse_chart_reference_formula(self, formula: str, sheet_title: str) -> tuple[int, int, int, int] | None:
+        """解析同表引用为从零开始的闭区间，预检前不展开行列。"""
         try:
             (
                 formula_sheet_name,
@@ -610,29 +612,34 @@ class XlsxConverter(SpreadsheetProjector):
             )
             return None
 
-        rows = list(range(min_row - 1, max_row))
-        cols = list(range(min_col - 1, max_col))
-        return rows, cols
+        if not (1 <= min_row <= max_row <= _MAX_SHEET_ROWS and 1 <= min_col <= max_col <= _MAX_SHEET_COLS):
+            logger.debug("Skip chart reference formula outside Excel grid bounds: {}", formula)
+            return None
+        return min_row - 1, max_row - 1, min_col - 1, max_col - 1
 
     def _collect_chart_source_axes(self, sheet: Worksheet, chart) -> tuple[list[int], list[int]] | None:
-        referenced_rows = set()
-        referenced_cols = set()
-        formulas_found = False
-
+        """按并集长度预检实际选区，预算足够后才展开有序且不重复的行列。"""
+        row_ranges = []
+        col_ranges = []
         for formula in self._iter_chart_reference_formulas(chart):
-            formulas_found = True
-            parsed_axes = self._parse_chart_reference_formula(formula, sheet.title)
-            if parsed_axes is None:
+            bounds = self._parse_chart_reference_formula(formula, sheet.title)
+            if bounds is None:
                 return None
-
-            rows, cols = parsed_axes
-            referenced_rows.update(rows)
-            referenced_cols.update(cols)
-
-        if not formulas_found or not referenced_rows or not referenced_cols:
+            top, bottom, left, right = bounds
+            if top <= bottom:
+                row_ranges.append((top, bottom))
+            if left <= right:
+                col_ranges.append((left, right))
+        if not row_ranges or not col_ranges:
             return None
-
-        return sorted(referenced_rows), sorted(referenced_cols)
+        rows = merge_intervals(row_ranges)
+        cols = merge_intervals(col_ranges)
+        row_count = sum(end - start + 1 for start, end in rows)
+        col_count = sum(end - start + 1 for start, end in cols)
+        self._check_materialized_grid_slots(row_count * col_count)
+        return [row for start, end in rows for row in range(start, end + 1)], [
+            col for start, end in cols for col in range(start, end + 1)
+        ]
 
     def _find_charts_in_sheet(self, sheet: Worksheet) -> list[AnchoredBlock]:
         chart_artifacts = []

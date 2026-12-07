@@ -17,7 +17,7 @@ from ..limits import MAX_GRID_SLOTS
 from ..equation.mtef import decode_equation_native
 from ..legacy.ole import BoundedOleReader
 from ..spreadsheet.html import render_spreadsheet_table
-from ..spreadsheet.models import AnchoredBlock, ExcelTable, FormulaMap, SheetImage
+from ..spreadsheet.models import AnchoredBlock, FormulaMap, SheetImage
 from ..spreadsheet.projector import SpreadsheetProjector
 from ..streams import read_stream_bytes_from_start
 from .....schema import BlockType
@@ -156,10 +156,7 @@ class _XlsPageBuilder(SpreadsheetProjector):
 
         if not rows or not cols:
             return None
-        grid_slots = len(rows) * len(cols)
-        self._grid_slots += grid_slots
-        if self._grid_slots > MAX_GRID_SLOTS:
-            raise LegacyOfficeResourceLimitError(f"workbook extent exceeds max_grid_slots={MAX_GRID_SLOTS}")
+        self._check_materialized_grid_slots(len(rows) * len(cols))
         workbook = self._ensure_workbook()
         if sheet_name not in workbook.sheetnames:
             return None
@@ -246,14 +243,15 @@ class _XlsPageBuilder(SpreadsheetProjector):
         self._used_cells = used_cells
         return used_cells, artifacts
 
-    def _find_data_tables(self, sheet: Worksheet) -> list[ExcelTable]:
-        """复用 XLSX 区域发现并累计限制实际物化网格。"""
-
-        tables = super()._find_data_tables(sheet)
-        self._grid_slots += sum(table.num_rows * table.num_cols for table in tables)
-        if self._grid_slots > MAX_GRID_SLOTS:
+    def _check_materialized_grid_slots(self, slots: int) -> None:
+        """在构建工作簿或展开坐标前预检 XLS 网格预算。"""
+        if slots < 0 or self._grid_slots > MAX_GRID_SLOTS - slots:
             raise LegacyOfficeResourceLimitError(f"workbook extent exceeds max_grid_slots={MAX_GRID_SLOTS}")
-        return tables
+
+    def _charge_materialized_grid_slots(self, slots: int) -> None:
+        """在普通表或图表创建首格前扣除共享的 XLS 工作簿预算。"""
+        self._check_materialized_grid_slots(slots)
+        self._grid_slots += slots
 
     def _chart_block(self, sheet: Worksheet, chart: XlsChart) -> dict[str, Any] | None:
         """把简单 chart 引用转换成数据表，并保留可用预览图片。"""

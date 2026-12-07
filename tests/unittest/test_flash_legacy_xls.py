@@ -279,3 +279,42 @@ def test_xls_charges_cumulative_merge_budget_before_each_materialization(monkeyp
     with pytest.raises(LegacyOfficeResourceLimitError, match="max_grid_slots"):
         XlsModel().predict(BytesIO(source))
     assert len(materialized) == 2
+
+
+def test_xls_grid_budget_charges_once_before_building_each_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    """两张工作表共享限额，超限表不能开始创建单元格。"""
+    builder = xls_converter_module._XlsPageBuilder
+    build = builder._build_excel_cell
+    built = []
+
+    def observe(self, sheet, *args, **kwargs):
+        """记录真正进入物化的工作表以区分事前和事后检查。"""
+        built.append(sheet.title)
+        return build(self, sheet, *args, **kwargs)
+
+    monkeypatch.setattr(builder, "_build_excel_cell", observe)
+    source = build_xls([SheetFixture("First", label_cell(0, 0, "a")), SheetFixture("Next", label_cell(0, 0, "b"))])
+    monkeypatch.setattr(xls_converter_module, "MAX_GRID_SLOTS", 1)
+    with pytest.raises(LegacyOfficeResourceLimitError, match="max_grid_slots=1"):
+        XlsModel().predict(BytesIO(source))
+    assert built == ["First"]
+    monkeypatch.setattr(xls_converter_module, "MAX_GRID_SLOTS", 2)
+    assert len(XlsModel().predict(BytesIO(source))) == 2
+
+
+def test_xls_chart_preflight_precedes_workbook_and_only_charges_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """超限时不构造临时工作簿；恰好可容纳的选区只计费一次。"""
+    from unittest.mock import Mock
+    from docvortex.analyzers.native.office.xls.models import XlsSheet, XlsWorkbook
+
+    builder = xls_converter_module._XlsPageBuilder(XlsWorkbook([XlsSheet("Data", True)]))
+    ensure = Mock(wraps=builder._ensure_workbook)
+    monkeypatch.setattr(builder, "_ensure_workbook", ensure)
+    monkeypatch.setattr(xls_converter_module, "MAX_GRID_SLOTS", 2)
+    with pytest.raises(LegacyOfficeResourceLimitError, match="max_grid_slots=2"):
+        builder.render_chart_selection("Data", [0, 1], [0, 1])
+    ensure.assert_not_called()
+    assert builder._grid_slots == 0
+    assert builder.render_chart_selection("Data", [0], [0, 1])
+    ensure.assert_called_once()
+    assert builder._grid_slots == 2

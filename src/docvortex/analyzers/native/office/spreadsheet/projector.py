@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import collections
 import html
-from collections.abc import Callable, Iterator
-from typing import Any
+from bisect import bisect_left, bisect_right
+from collections.abc import Callable, Iterable, Iterator
+from operator import itemgetter
+from typing import Any, Final
 
 from loguru import logger
 from openpyxl.cell.rich_text import CellRichText
 from openpyxl.workbook.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
+from .....errors import ResourceLimitError
 from .....schema import BlockType
 from ..._shared.hyperlink import OFFICE_EXTERNAL_HYPERLINK_SCHEMES, sanitize_hyperlink_target
 from .....content.spans import text_spans
@@ -19,6 +22,7 @@ from .html import EQUATION_BOOKENDS, render_spreadsheet_table
 from .models import AnchoredBlock, DataRegion, ExcelCell, ExcelTable, FormulaMap, SheetImage
 from .region_discovery import (
     ConnectedRegion,
+    IndexedSemanticContent,
     discover_connected_regions,
     discover_sparse_regions,
     keep_maximal_by_semantic_sets,
@@ -30,22 +34,152 @@ from .region_discovery import (
 _DEFAULT_DISCOVER_CONNECTED_REGIONS = discover_connected_regions
 _DEFAULT_SELECT_BEST_GAP_CANDIDATE = select_best_gap_candidate
 
+MAX_MATERIALIZED_GRID_SLOTS: Final = 1_000_000
+_MAX_SHEET_ROWS: Final = 1_048_576
+_MAX_SHEET_COLS: Final = 16_384
+# 仅当超出实际内容边界的纯空合并尾端达到该跨度时，即使整边覆盖也强制裁剪。
+_MAX_UNTRIMMED_MERGE_OVERHANG: Final = 64
+_MergeRange = tuple[int, int, int, int]
+
+
+def _is_valid_sheet_position(pos: tuple[int, int]) -> bool:
+    """检查从零开始的行列坐标是否位于 Excel 工作表内。"""
+    return 0 <= pos[0] < _MAX_SHEET_ROWS and 0 <= pos[1] < _MAX_SHEET_COLS
+
+
+def _raw_merge_ranges(sheet: Worksheet) -> Iterator[_MergeRange]:
+    """统一以从零开始的闭区间表示合并范围。"""
+    for merged in sheet.merged_cells.ranges:
+        yield merged.min_row - 1, merged.max_row - 1, merged.min_col - 1, merged.max_col - 1
+
+
+def _intervals_cover(occupied: list[int], intervals: Iterable[tuple[int, int]]) -> bool:
+    """沿已排序的区间跳过覆盖的坐标，发现首个空隙即结束。"""
+    index = 0
+    for start, end in intervals:
+        if start > occupied[index]:
+            return False
+        index = bisect_right(occupied, end, lo=index)
+        if index == len(occupied):
+            return True
+    return False
+
+
+class _SheetContent:
+    """索引当前工作表的稀疏值和素材，供边界、合并裁剪与各区域共用。"""
+
+    def __init__(self, sheet: Worksheet, images: dict[tuple[int, int], list[str]], equations: FormulaMap) -> None:
+        """按行索引实际内容，排除 openpyxl 的空单元格与合并占位。"""
+        self.sheet = sheet
+        positions = {
+            pos
+            for cell in sheet._cells.values()
+            if cell.value is not None and _is_valid_sheet_position(pos := (cell.row - 1, cell.column - 1))
+        }
+        positions.update(pos for pos, media in images.items() if media and _is_valid_sheet_position(pos))
+        positions.update(pos for pos, eqs in equations.items() if eqs and _is_valid_sheet_position(pos))
+        self.cols_by_row: dict[int, list[int]] = collections.defaultdict(list)
+        for row, col in sorted(positions):
+            self.cols_by_row[row].append(col)
+        self.rows = sorted(self.cols_by_row)
+        self.cols = sorted({col for _, col in positions})
+        self.merge_ends_by_row: dict[int, list[tuple[int, int, int]]] = collections.defaultdict(list)
+        self.materialization_bounds: tuple[int, int] | None = None
+        self._materialization_lookup: _MergedCellLookup | None = None
+        self.ranges = self._normalize_merges(list(_raw_merge_ranges(sheet)))
+        self.merge_rows = sorted(self.merge_ends_by_row)
+        for ends in self.merge_ends_by_row.values():
+            ends.sort()
+
+    def positions_in(self, top: int, bottom: int, left: int, right: int) -> Iterator[tuple[int, int]]:
+        """二分定位区域内有内容的行列，避免逐区域扫描全表或展开空网格。"""
+        for i in range(bisect_left(self.rows, top), bisect_right(self.rows, bottom)):
+            row = self.rows[i]
+            cols = self.cols_by_row[row]
+            for j in range(bisect_left(cols, left), bisect_right(cols, right)):
+                yield row, cols[j]
+
+    def _normalize_merges(self, ranges: list[_MergeRange]) -> list[_MergeRange]:
+        """按全表边界剔除外部空合并和超长尾部，短尾留给各区域独立裁剪。"""
+        if not ranges or not self.rows:
+            return ranges
+        min_row, max_row = self.rows[0], self.rows[-1]
+        min_col, max_col = self.cols[0], self.cols[-1]
+        reach_row, reach_col = max_row, max_col
+        for top, bottom, left, right in ranges:
+            if bottom < min_row or top > max_row or right < min_col or left > max_col:
+                continue
+            if bottom - max_row < _MAX_UNTRIMMED_MERGE_OVERHANG:
+                reach_row = max(reach_row, bottom)
+            if right - max_col < _MAX_UNTRIMMED_MERGE_OVERHANG:
+                reach_col = max(reach_col, right)
+        result = []
+        clipped_rows = clipped_cols = False
+        for top, bottom, left, right in ranges:
+            outside_content = bottom < min_row or top > max_row or right < min_col or left > max_col
+            if outside_content and not (min_row <= top <= bottom <= reach_row and min_col <= left <= right <= reach_col):
+                continue
+            if (top < min_row or left < min_col) and next(self.positions_in(top, bottom, left, right), None) is None:
+                top, left = max(top, min_row), max(left, min_col)
+            self.merge_ends_by_row[top].append((left, bottom, right))
+            if bottom - max_row >= _MAX_UNTRIMMED_MERGE_OVERHANG:
+                clipped_rows = True
+                bottom = max_row
+            if right - max_col >= _MAX_UNTRIMMED_MERGE_OVERHANG:
+                clipped_cols = True
+                right = max_col
+            result.append((top, bottom, left, right))
+        if clipped_rows or clipped_cols:
+            last_row = max(max_row, max(r[1] for r in result))
+            last_col = max(max_col, max(r[3] for r in result))
+            if (clipped_rows and last_row > max_row) or (clipped_cols and last_col > max_col):
+                self.materialization_bounds = last_row, last_col
+        return result
+
+    def extended_merge_lookup(self) -> _MergedCellLookup:
+        """短合并撑开工作表边界时，在该边界内恢复长合并的覆盖、隐藏格和锚点跨度。"""
+        if self._materialization_lookup is None:
+            assert self.materialization_bounds is not None
+            last_row, last_col = self.materialization_bounds
+            ranges = (
+                (row, min(bottom, last_row), col, min(right, last_col))
+                for row, ends in self.merge_ends_by_row.items()
+                for col, bottom, right in ends
+            )
+            self._materialization_lookup = _MergedCellLookup(self.sheet, ranges)
+        return self._materialization_lookup
+
+    def merge_tail_limit(self, region: ConnectedRegion, occupied: int, *, vertical: bool) -> int:
+        """按行列二分定位区域内的原始合并尾端；出现超长尾时，以短合并能支持的最远位置为限。"""
+        edge = region.row_end if vertical else region.col_end
+        cutoff = occupied + _MAX_UNTRIMMED_MERGE_OVERHANG
+        oversized = edge >= cutoff
+        short_end = occupied
+        for i in range(bisect_left(self.merge_rows, region.row_start), bisect_right(self.merge_rows, region.row_end)):
+            ends = self.merge_ends_by_row[self.merge_rows[i]]
+            start = bisect_left(ends, region.col_start, key=itemgetter(0))
+            stop = bisect_right(ends, region.col_end, key=itemgetter(0))
+            for j in range(start, stop):
+                _, bottom, right = ends[j]
+                end = bottom if vertical else right
+                if end >= cutoff:
+                    oversized = True
+                else:
+                    short_end = max(short_end, end)
+        return min(edge, short_end) if oversized else edge
+
 
 class _MergedCellLookup:
     """按行缓存合并单元格范围，避免解析时反复扫描 openpyxl 合并区域。"""
 
-    def __init__(self, sheet: Worksheet):
+    def __init__(self, sheet: Worksheet, normalized_ranges: Iterable[_MergeRange] | None = None) -> None:
         """从工作表合并区域构建 0-based 坐标索引。"""
         self._merged_row_intervals: dict[int, list[tuple[int, int]]] = collections.defaultdict(list)
         self._hidden_row_intervals: dict[int, list[tuple[int, int]]] = collections.defaultdict(list)
         self._anchor_spans: dict[tuple[int, int], tuple[int, int]] = {}
 
-        for merged in sheet.merged_cells.ranges:
-            min_row = merged.min_row - 1
-            max_row = merged.max_row - 1
-            min_col = merged.min_col - 1
-            max_col = merged.max_col - 1
-
+        ranges = _raw_merge_ranges(sheet) if normalized_ranges is None else normalized_ranges
+        for min_row, max_row, min_col, max_col in ranges:
             self._anchor_spans[(min_row, min_col)] = (
                 max_row - min_row + 1,
                 max_col - min_col + 1,
@@ -107,6 +241,8 @@ class SpreadsheetProjector:
 
     def _reset_projection_state(self) -> None:
         """重置工作簿、分页和逐 sheet 的共享投影状态。"""
+        self._materialized_grid_slots = 0
+        self._sheet_content: _SheetContent | None = None
         self.workbook: Workbook | None = None
         self.pages: list[list[dict[str, Any]]] = []
         self.cur_page: list[dict[str, Any]] = []
@@ -254,7 +390,19 @@ class SpreadsheetProjector:
         col_span: int = 1,
     ) -> ExcelCell:
         """把源工作表单元格完整物化为中立 ExcelCell。"""
-        cell = sheet.cell(row=source_row + 1, column=source_col + 1)
+        cell = sheet._cells.get((source_row + 1, source_col + 1))
+        if cell is None:
+            return ExcelCell(
+                row=display_row,
+                col=display_col,
+                text="",
+                row_span=row_span,
+                col_span=col_span,
+                media=list(self.table_image_map.get((source_row, source_col), [])),
+                equations=list(self.math_map.get((source_row, source_col), [])),
+                source_row=source_row,
+                source_col=source_col,
+            )
         raw_cell_text = str(cell.value) if cell.value is not None else ""
         cell_text = ""
         text_is_html = False
@@ -283,6 +431,7 @@ class SpreadsheetProjector:
 
     def _build_synthetic_table_from_sheet_selection(self, sheet: Worksheet, rows: list[int], cols: list[int]) -> ExcelTable:
         """把指定源行列选择物化为紧凑的表格 IR。"""
+        self._charge_materialized_grid_slots(len(rows) * len(cols))
         selected_coords = {(row, col) for row in rows for col in cols}
         hidden_merge_cells = set()
         merge_spans = {}
@@ -401,7 +550,9 @@ class SpreadsheetProjector:
                 return True
             return bool(self.math_map.get((row, col)))
 
-        return has_semantic_content, merged_lookup.get_anchor_span
+        return IndexedSemanticContent(
+            has_semantic_content, self._get_sheet_content(sheet).positions_in, row_major=True
+        ), merged_lookup.get_anchor_span
 
     def _select_best_gap_candidate(self, sheet: Worksheet) -> tuple[int, float, list[ExcelTable]]:
         """按固定候选与偏好顺序选择最稳定的 gap tolerance。"""
@@ -562,6 +713,9 @@ class SpreadsheetProjector:
         返回：
             表示所有数据表格的 ExcelTable 对象列表。
         """
+        if not self._get_sheet_content(sheet).rows and self._supports_sparse_region_selection():
+            # 没有任何起点时，避免为纯空合并工作表展开逐行查询索引。
+            return []
         if self.gap_tolerance is None:
             return self._select_best_tables(sheet)
         return self._find_data_tables_with_gap(sheet, self.gap_tolerance)
@@ -619,6 +773,70 @@ class SpreadsheetProjector:
             gap_tolerance,
         )
 
+    def _check_materialized_grid_slots(self, slots: int) -> None:
+        """预检剩余工作簿预算，允许在展开图表来源坐标前拒绝超限请求。"""
+        if slots < 0 or self._materialized_grid_slots > MAX_MATERIALIZED_GRID_SLOTS - slots:
+            raise ResourceLimitError(f"Spreadsheet table exceeds max_materialized_grid_slots={MAX_MATERIALIZED_GRID_SLOTS}")
+
+    def _charge_materialized_grid_slots(self, slots: int) -> None:
+        """在表格实际开始物化时一次扣除行列乘积。"""
+        self._check_materialized_grid_slots(slots)
+        self._materialized_grid_slots += slots
+
+    def _lookup_for_region_end(
+        self, content: _SheetContent, bottom: int, right: int, lookup: _MergedCellLookup
+    ) -> _MergedCellLookup:
+        """仅在成表尾端超出全表内容边界时切换默认查询，保留调用方自定义的合并行为。"""
+        if (
+            content.materialization_bounds is not None
+            and (bottom > content.rows[-1] or right > content.cols[-1])
+            and self._merged_cell_lookup_cache.get(id(content.sheet)) is lookup
+            and self._supports_sparse_merged_lookup(lookup)
+            and "is_hidden_merged_cell" not in vars(lookup)
+        ):
+            return content.extended_merge_lookup()
+        return lookup
+
+    def _region_content_end(
+        self, sheet: Worksheet, region: ConnectedRegion, merged_lookup: _MergedCellLookup
+    ) -> tuple[int, int]:
+        """按区域内有内容的行列裁剪尾端，保留有限且整边被合并覆盖的跨度。"""
+        bottom, right = region.row_end, region.col_end
+        if not sheet.merged_cells.ranges:
+            return bottom, right
+        rows: set[int] = set()
+        cols: set[int] = set()
+        content = self._get_sheet_content(sheet)
+        for row, col in content.positions_in(region.row_start, bottom, region.col_start, right):
+            rows.add(row)
+            cols.add(col)
+        if rows:
+            max_col, max_row = max(cols), max(rows)
+            merged_lookup = self._lookup_for_region_end(content, bottom, right, merged_lookup)
+            if right > max_col:
+                right = content.merge_tail_limit(region, max_col, vertical=False)
+                for col in range(right, max_col, -1):
+                    if all(merged_lookup.contains_merged_cell(row, col) for row in rows):
+                        right = col
+                        break
+                else:
+                    right = max_col
+            if bottom > max_row:
+                bottom = content.merge_tail_limit(region, max_row, vertical=True)
+                sorted_cols = sorted(cols)
+                sparse = self._supports_sparse_merged_lookup(merged_lookup)
+                for row in range(bottom, max_row, -1):
+                    if sparse:
+                        covered = _intervals_cover(sorted_cols, merged_lookup._merged_row_intervals.get(row, []))
+                    else:
+                        covered = all(merged_lookup.contains_merged_cell(row, col) for col in sorted_cols)
+                    if covered:
+                        bottom = row
+                        break
+                else:
+                    bottom = max_row
+        return bottom, right
+
     def _materialize_region(
         self,
         sheet: Worksheet,
@@ -630,9 +848,13 @@ class SpreadsheetProjector:
         遍历发现区域的边界框（bbox 内部的空格作为空单元格保留，维持矩形布局），
         跳过被合并单元格遮蔽的坐标并把跨度挂到合并锚点上。
         """
+        bottom, right = self._region_content_end(sheet, region, merged_lookup)
+        merged_lookup = self._lookup_for_region_end(self._get_sheet_content(sheet), bottom, right, merged_lookup)
+        num_rows, num_cols = bottom - region.row_start + 1, right - region.col_start + 1
+        self._charge_materialized_grid_slots(num_rows * num_cols)
         data: list[ExcelCell] = []
-        for source_row in range(region.row_start, region.row_end + 1):
-            for source_col in range(region.col_start, region.col_end + 1):
+        for source_row in range(region.row_start, bottom + 1):
+            for source_col in range(region.col_start, right + 1):
                 # 跳过被合并单元格遮蔽的单元格（非左上角）。
                 if merged_lookup.is_hidden_merged_cell(source_row, source_col):
                     continue
@@ -647,15 +869,15 @@ class SpreadsheetProjector:
                         source_col - region.col_start,
                         source_row,
                         source_col,
-                        row_span=row_span,
-                        col_span=col_span,
+                        row_span=min(row_span, bottom - source_row + 1),
+                        col_span=min(col_span, right - source_col + 1),
                     )
                 )
 
         return ExcelTable(
             anchor=(region.col_start, region.row_start),
-            num_rows=region.num_rows,
-            num_cols=region.num_cols,
+            num_rows=num_rows,
+            num_cols=num_cols,
             data=data,
         )
 
@@ -674,50 +896,38 @@ class SpreadsheetProjector:
             positions.append((cell.row - 1, cell.column - 1))
         return sorted(positions)
 
+    def _get_sheet_content(self, sheet: Worksheet) -> _SheetContent:
+        """同一张只读工作表的发现与物化共用稀疏内容索引。"""
+        if self._sheet_content is None or self._sheet_content.sheet is not sheet:
+            self._sheet_content = _SheetContent(sheet, self.table_image_map, self.math_map)
+        return self._sheet_content
+
     def _find_true_data_bounds(self, sheet: Worksheet) -> DataRegion:
-        """查找工作表中真实的数据边界（最小/最大行列）。
-
-        该函数扫描所有单元格，找到包含所有非空单元格或合并单元格区域的
-        最小矩形范围，返回边界的行列索引。
-
-        参数：
-            sheet: 待分析的工作表。
-
-        返回：
-            覆盖所有数据和合并单元格的最小矩形区域 DataRegion。
-            若工作表为空，则默认返回 (1, 1, 1, 1)。
-        """
-        min_row, min_col = None, None
-        max_row, max_col = 0, 0
-
-        # 遍历所有有值的单元格，动态更新边界
-        for cell in sheet._cells.values():
-            if cell.value is not None:
-                r, c = cell.row, cell.column
-                min_row = r if min_row is None else min(min_row, r)
-                min_col = c if min_col is None else min(min_col, c)
-                max_row = max(max_row, r)
-                max_col = max(max_col, c)
-
-        # 将合并单元格的范围也纳入边界计算
-        for merged in sheet.merged_cells.ranges:
-            min_row = merged.min_row if min_row is None else min(min_row, merged.min_row)
-            min_col = merged.min_col if min_col is None else min(min_col, merged.min_col)
-            max_row = max(max_row, merged.max_row)
-            max_col = max(max_col, merged.max_col)
-
-        # 若工作表中没有任何数据，默认返回 (1, 1, 1, 1)
-        if min_row is None or min_col is None:
-            min_row = min_col = max_row = max_col = 1
-
-        return DataRegion(min_row, max_row, min_col, max_col)
+        """返回内容与裁剪后合并区域的 1-based 边界；定制查询沿用原始合并范围。"""
+        content = self._get_sheet_content(sheet)
+        ranges = content.ranges
+        if (
+            getattr(self._get_merged_cell_lookup, "__func__", None)
+            is not _DEFAULT_SPARSE_SELECTION_METHODS["_get_merged_cell_lookup"]
+        ):
+            ranges = list(_raw_merge_ranges(sheet))
+        if content.rows:
+            top, bottom = content.rows[0], content.rows[-1]
+            left, right = content.cols[0], content.cols[-1]
+        elif ranges:
+            top, bottom, left, right = ranges[0]
+        else:
+            return DataRegion(1, 1, 1, 1)
+        for r1, r2, c1, c2 in ranges:
+            top, bottom, left, right = min(top, r1), max(bottom, r2), min(left, c1), max(right, c2)
+        return DataRegion(top + 1, bottom + 1, left + 1, right + 1)
 
     def _get_merged_cell_lookup(self, sheet: Worksheet) -> _MergedCellLookup:
         """获取工作表合并单元格缓存，同一轮转换内每个 sheet 只构建一次。"""
         cache_key = id(sheet)
         lookup = self._merged_cell_lookup_cache.get(cache_key)
         if lookup is None:
-            lookup = _MergedCellLookup(sheet)
+            lookup = _MergedCellLookup(sheet, self._get_sheet_content(sheet).ranges)
             self._merged_cell_lookup_cache[cache_key] = lookup
         return lookup
 

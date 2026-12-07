@@ -12,6 +12,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 from openpyxl import Workbook
 from openpyxl.cell.rich_text import CellRichText, TextBlock
 from openpyxl.cell.text import InlineFont
+from openpyxl.chart import BarChart, Reference
 import pytest
 
 from docvortex.analyzers.native.office.xlsx import resource_budget as budget
@@ -19,6 +20,7 @@ from docvortex.analyzers.native.office.xlsx import xlsx_converter as converter_m
 from docvortex.analyzers.native.office.xlsx.xlsx_converter import XlsxConverter
 from docvortex.errors import DocumentError, ResourceLimitError
 from docvortex.foundation.ooxml_zip import OoxmlZipFile
+from docvortex.schema import BlockType
 
 _SHEET_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
@@ -247,3 +249,98 @@ def test_normal_merge_and_rich_text_reach_real_loader() -> None:
     assert "next sheet" in str(converter.pages)
     assert converter.workbook.active.merged_cells.ranges
     assert isinstance(converter.workbook.active["A1"].value, CellRichText)
+
+
+def test_grid_budget_rejects_next_sheet_before_building_cells(monkeypatch: pytest.MonkeyPatch) -> None:
+    """满额工作表成功，下一张表在创建首格前失败且不重试规范化。"""
+    from docvortex.analyzers.native.office.spreadsheet import projector
+
+    workbook = Workbook()
+    workbook.active.append(["a", "b"])
+    workbook.create_sheet("Next")["A1"] = "c"
+    stream = BytesIO()
+    workbook.save(stream)
+    converter = XlsxConverter()
+    build = Mock(wraps=converter._build_excel_cell)
+    normalize = Mock(side_effect=AssertionError("资源错误不能触发兼容重试"))
+    monkeypatch.setattr(converter, "_build_excel_cell", build)
+    monkeypatch.setattr(converter_module, "normalize_xlsx_package", normalize)
+    monkeypatch.setattr(projector, "MAX_MATERIALIZED_GRID_SLOTS", 2)
+    with pytest.raises(ResourceLimitError, match="max_materialized_grid_slots=2"):
+        converter.convert(stream)
+    assert [call.args[0].title for call in build.call_args_list] == [workbook.active.title] * 2
+    normalize.assert_not_called()
+    monkeypatch.setattr(projector, "MAX_MATERIALIZED_GRID_SLOTS", 3)
+    converter.convert(stream)
+    assert converter._materialized_grid_slots == 3
+
+
+def test_chart_selection_reserves_slots_before_grid_allocation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """图表源数据与普通区域共用物化预算。"""
+    from docvortex.analyzers.native.office.spreadsheet import projector
+
+    sheet = Workbook().active
+    converter = XlsxConverter()
+    monkeypatch.setattr(projector, "MAX_MATERIALIZED_GRID_SLOTS", 3)
+    with pytest.raises(ResourceLimitError, match="max_materialized_grid_slots=3"):
+        converter._build_synthetic_table_from_sheet_selection(sheet, [0, 1], [0, 1])
+    assert not sheet._cells
+
+
+def test_xlsx_chart_extent_is_checked_before_axis_expansion(monkeypatch: pytest.MonkeyPatch) -> None:
+    """整页引用必须在任何行列展开或网格扣费之前被拒绝。"""
+
+    workbook = Workbook()
+    sheet = workbook.active
+    chart = BarChart()
+    chart.add_data(Reference(sheet, min_row=1, min_col=1, max_row=2))
+    chart.series[0].val.numRef.f = "Sheet!$A$1:$XFD$1048576"
+    sheet.add_chart(chart)
+    stream = BytesIO()
+    workbook.save(stream)
+    converter = XlsxConverter()
+    expand = Mock(side_effect=AssertionError("超限轴被展开"))
+    monkeypatch.setattr(converter_module, "range", expand, raising=False)
+    with pytest.raises(ResourceLimitError, match="max_materialized_grid_slots"):
+        converter.convert(stream)
+    expand.assert_not_called()
+    assert converter._materialized_grid_slots == 0
+
+
+@pytest.mark.parametrize("reference", ["$A$1048577", "$XFE$1", "$B$2:$A$1"])
+def test_invalid_chart_bounds_emit_no_chart_or_grid_slots(reference: str) -> None:
+    """越界或倒序引用经过完整工作簿转换后不产生图表，也不占用网格预算。"""
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Sheet1"
+    chart = BarChart()
+    chart.add_data(Reference(sheet, min_row=1, min_col=1))
+    chart.series[0].val.numRef.f = f"Sheet1!{reference}"
+    sheet.add_chart(chart)
+    stream = BytesIO()
+    workbook.save(stream)
+    converter = XlsxConverter()
+    converter.convert(stream)
+    assert all(block["type"] != BlockType.CHART for page in converter.pages for block in page)
+    assert converter._materialized_grid_slots == 0
+
+
+def test_xlsx_chart_budget_uses_exact_union_and_charges_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """重叠及不连续引用只计算唯一行列，预检共用已消费预算。"""
+    from docvortex.analyzers.native.office.spreadsheet import projector
+
+    sheet = Workbook().active
+    chart = BarChart()
+    for ref in ("Sheet!A1:B2", "Sheet!B2:C3", "Sheet!F7"):
+        chart.add_data(Reference(sheet, min_row=1, min_col=1, max_row=2))
+        chart.series[-1].val.numRef.f = ref
+    sheet.add_chart(chart)
+    converter = XlsxConverter()
+    converter._charge_materialized_grid_slots(2)
+    monkeypatch.setattr(projector, "MAX_MATERIALIZED_GRID_SLOTS", 18)
+    assert converter._collect_chart_source_axes(sheet, chart) == ([0, 1, 2, 6], [0, 1, 2, 5])
+    assert converter._materialized_grid_slots == 2
+    assert len(converter._find_charts_in_sheet(sheet)) == 1
+    assert converter._materialized_grid_slots == 18
+    with pytest.raises(ResourceLimitError):
+        converter._collect_chart_source_axes(sheet, chart)

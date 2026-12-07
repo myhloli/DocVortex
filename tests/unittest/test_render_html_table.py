@@ -1,10 +1,13 @@
 import html
 import re
+from unittest.mock import Mock
 
+import pytest
 import markdown
 from bs4 import BeautifulSoup
 
 from docvortex.options import LatexDelimitersConfig
+from docvortex.render._internal.markdown import table as table_module
 from docvortex.render._internal.markdown.table import format_embedded_html, render_html_table
 
 DELIMITERS = LatexDelimitersConfig()
@@ -226,3 +229,112 @@ def test_format_embedded_html_keeps_absolute_and_data_images() -> None:
 
     assert "https://cdn.example/doc/https://" not in formatted
     assert 'src="data:image/png;base64,AAAA"' in formatted
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<TABLE><TR><TH COLSPAN="1">head',
+        "<table><tr><td rowspan>data",
+        "<table/><table/>",
+        "<table><tr><td><table/></td></tr></table>",
+        "<table><thead><tr/><tr/></thead></table>",
+        "<table><td><p>a</p><p>b</p></td></table>",
+        "<table><td><img/></td></table>",
+        '<table><td><span style="color:red"/></td></table>',
+        '<TaBlE><Td><SPAN STYLE="x">a</SPAN></tD></TaBlE>',
+        "<table><td><p>a</P><P>b</p></td></table>",
+        '<table><td COLSPAN="2">a</td></table>',
+        "<table><td><custom/></td></table>",
+    ],
+)
+def test_complex_table_skips_dom(monkeypatch: pytest.MonkeyPatch, markup: str) -> None:
+    """可确定的复杂结构直接输出原文，含大小写、无值属性、自闭合与缺失结束标签。"""
+    monkeypatch.setattr(table_module, "BeautifulSoup", Mock(side_effect=AssertionError("不应构建 DOM")))
+    assert render_html_table(markup, asset_base_url="", delimiters=DELIMITERS) == markup
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<!-- <table><td colspan="2"> -->',
+        "<code>&lt;table&gt;</code>",
+        '<script>const s="<table>";</script>',
+        '<table><tr><td><code>colspan="2"</code><!-- <img/> --></td></tr></table>',
+        "<table><thead><tr><th>h</th></tr></thead><thead><tr/><tr/></thead></table>",
+        "<table><thead><tr/><section><tr/></section></thead></table>",
+        "<table><thead><tr><tr><td>nested rows</table>",
+        "<table><tr><td><b>closed by parent</tr><img/></table>",
+        "<div><table><tr><td>closed by wrapper</div><span style='x'/>",
+    ],
+)
+def test_fast_classifier_agrees_with_dom_for_ambiguous_markup(markup: str) -> None:
+    """用原判型核对注释、字面文本、嵌套表头与错位闭合的上下文。"""
+    tables = BeautifulSoup(markup, "html.parser").find_all("table")
+    expected = "no_table" if not tables else "complex" if table_module._is_complex_table(tables[0]) else "maybe_simple"
+    assert table_module._classify_html_table_fast(markup) == expected
+
+
+def test_omitted_cell_end_tags_defer_to_dom() -> None:
+    """省略结束标签时保留 DOM 对嵌套单元格的原始裁决。"""
+    markup = "<table><tr><td><p>first<td>next"
+    assert table_module._classify_html_table_fast(markup) == "maybe_simple"
+    assert render_html_table(markup, asset_base_url="", delimiters=DELIMITERS) == markup
+
+
+def test_plain_table_only_parses_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """无表输入无需解析；常规逐格段落只走一次 DOM 解析。"""
+    classifier = Mock(side_effect=AssertionError("普通表格不应流式预解析"))
+    soup = Mock(wraps=BeautifulSoup)
+    monkeypatch.setattr(table_module, "_classify_html_table_fast", classifier)
+    monkeypatch.setattr(table_module, "BeautifulSoup", soup)
+    assert render_html_table("<table-like>text</table-like>", asset_base_url="", delimiters=DELIMITERS) is None
+    soup.assert_not_called()
+    row = "<tr>" + "<td><p>value</p></td>" * 8 + "</tr>"
+    markup = "<table>" + row * 1200 + "</table>"
+    expected = table_module._convert_simple_table(BeautifulSoup(markup, "html.parser").table, DELIMITERS)
+    output = render_html_table(markup, asset_base_url="", delimiters=DELIMITERS)
+    assert output == expected
+    assert output.count("value") == 9600
+    soup.assert_called_once()
+    classifier.assert_not_called()
+
+
+@pytest.mark.parametrize("header_rows", [1, 2])
+def test_chart_table_parses_once_for_header_row_count(header_rows: int, monkeypatch: pytest.MonkeyPatch) -> None:
+    """两千行图表按表头行数选择一次解析，正文行不会误触发表头判型。"""
+    header = "<TR><TH>name</TH><TH>value</TH></TR>"
+    body = "<tr><td>x</td><td>1</td></tr>" * (2000 - header_rows)
+    markup = f"<table><THEAD>{header * header_rows}</THEAD><tbody>{body}</tbody></table>"
+    classifier = Mock(wraps=table_module._classify_html_table_fast)
+    soup = Mock(wraps=BeautifulSoup)
+    monkeypatch.setattr(table_module, "_classify_html_table_fast", classifier)
+    monkeypatch.setattr(table_module, "BeautifulSoup", soup)
+    output = render_html_table(markup, asset_base_url="", delimiters=DELIMITERS)
+    if header_rows == 1:
+        classifier.assert_not_called()
+        soup.assert_called_once()
+        assert output == "\n".join(["| name | value |", "| --- | --- |", *(["| x | 1 |"] * 1999)])
+    else:
+        classifier.assert_called_once_with(markup)
+        soup.assert_not_called()
+        assert output == markup
+
+
+def test_unmatched_end_tags_skip_stack_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    """深层嵌套中的无匹配结束标签不扫描栈；用 DOM 核对最终判型。"""
+
+    class Stack(list):
+        """任何线性成员查询都使回归测试立即失败。"""
+
+        def __contains__(self, tag):
+            """捕获整栈成员扫描，避免依赖机器计时阈值。"""
+            pytest.fail("结束标签应查询计数索引")
+
+    parser = table_module._TableClassifier()
+    parser.open_tags = Stack()
+    monkeypatch.setattr(table_module, "_TableClassifier", lambda: parser)
+    markup = "<table><tr><td>" + "<b>" * 500 + "</bogus>" * 20_000 + "</td></tr></table>"
+    assert not table_module._is_complex_table(BeautifulSoup(markup, "html.parser").table)
+    assert table_module._classify_html_table_fast(markup) == "maybe_simple"
+    assert not parser.open_tags and not parser.open_tag_counts
