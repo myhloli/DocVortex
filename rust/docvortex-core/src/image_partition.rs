@@ -6,7 +6,9 @@ mod headings;
 mod pictures;
 mod planning;
 mod tables;
-pub use planning::{analysis_image, plan_rgb, plan_rgb_protected, PartitionPlan};
+pub use planning::{
+    analysis_image, plan_rgb, plan_rgb_protected, plan_rgb_with_guards, PartitionPlan,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Component {

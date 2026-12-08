@@ -7,7 +7,7 @@ import json
 import math
 import zlib
 from contextlib import closing, ExitStack, contextmanager
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from io import BytesIO
 from typing import Iterator, Literal, TYPE_CHECKING
 
@@ -37,6 +37,7 @@ class ImagePaginationOptions:
     max_pages: int = 1_000
     max_page_height_px: int | None = 3400
     encoding: Literal["auto", "lossless", "jpeg"] = "auto"
+    _min_page_height_px = 64
 
     def __post_init__(self) -> None:
         """在解码和跨语言调用前拒绝非有限数值、布尔预算与零上限。"""
@@ -51,12 +52,35 @@ class ImagePaginationOptions:
         for name in ("max_source_pixels", "max_analysis_pixels", "max_candidates", "max_search_edges", "max_pages"):
             if type(getattr(self, name)) is not int or getattr(self, name) <= 0:
                 raise ValueError(f"{name} must be a positive integer")
-        if self.max_page_height_px is not None and (type(self.max_page_height_px) is not int or self.max_page_height_px < 64):
-            raise ValueError("max_page_height_px must be None or an integer >= 64")
+        if self.max_page_height_px is not None and (
+            type(self.max_page_height_px) is not int or self.max_page_height_px < self._min_page_height_px
+        ):
+            raise ValueError(f"max_page_height_px must be None or an integer >= {self._min_page_height_px}")
         if self.encoding not in {"auto", "lossless", "jpeg"}:
             raise ValueError("encoding must be auto, lossless or jpeg")
         if self.max_candidates < 2:
             raise ValueError("max_candidates must allow both source endpoints")
+
+
+@dataclass(frozen=True)
+class _PdfGridOptions(ImagePaginationOptions):
+    """记录 PDF 分析网格中的实际页高上限，缩小后允许不足 64 个像素。"""
+
+    _min_page_height_px = 1
+
+    @classmethod
+    def from_values(cls, **values):
+        """仅在缩小后的上限低于公开参数下限时，才使用内部网格参数类型。"""
+        cap = values.get("max_page_height_px")
+        options_type = cls if type(cap) is int and cap < ImagePaginationOptions._min_page_height_px else ImagePaginationOptions
+        return options_type(**values)
+
+    @classmethod
+    def at_scale(cls, options, plan_scale, output_scale):
+        """把输出像素上限向下取整到规划网格，冻结切点时保留实际使用的数值。"""
+        cap = options.max_page_height_px
+        plan_cap = None if cap is None else max(1, math.floor(cap * (plan_scale / output_scale)))
+        return cls.from_values(**(asdict(options) | {"dpi": plan_scale * 72, "max_page_height_px": plan_cap}))
 
 
 @dataclass(frozen=True)
@@ -180,7 +204,12 @@ class ImagePaginationPlan:
         payload["cuts"] = tuple(payload["cuts"])
         options = payload["options"]
         omitted = tuple(key for key in ("max_page_height_px", "encoding") if key not in options)
-        payload["options"] = ImagePaginationOptions(**options)
+        restore_options = (
+            _PdfGridOptions.from_values
+            if payload.get("algorithm_version") in ("pdf-vector-pagination-v1", "pdf-raster-pagination-v1")
+            else ImagePaginationOptions
+        )
+        payload["options"] = restore_options(**options)
         payload["diagnostics"] = tuple(
             PaginationDiagnostic(
                 **{**item, "source_y_range": tuple(item["source_y_range"]) if item.get("source_y_range") is not None else None}
@@ -317,17 +346,11 @@ def _can_pass_jpeg(image: Image.Image, orientation: int, data: bytes) -> bool:
     )
 
 
-def _encode_pdf(
-    rgb: bytes | memoryview | np.ndarray,
-    plan: ImagePaginationPlan,
-    *,
-    profile: bytes | None = None,
-    jpeg_source: bytes | None = None,
-    verify_pixel_hash: bool = False,
-) -> bytes:
-    """按半开行区间封装连续像素；仅在外部计划重放时再次校验像素身份。"""
+def _add_rgb_page(
+    writer, fragment, pixel_size, point_size, encoding, *, color_space=None, jpeg_source=None, intent="/Perceptual"
+):
+    """按指定物理尺寸写入一页 RGB 切片，图片重放与 PDF 分片共用编码参数。"""
     from PIL import Image
-    from pypdf import PdfWriter
     from pypdf.generic import (
         ArrayObject,
         DecodedStreamObject,
@@ -337,6 +360,59 @@ def _encode_pdf(
         NumberObject,
         StreamObject,
     )
+
+    pixel_width, pixel_height = pixel_size
+    width, height = point_size
+    page = writer.add_blank_page(width=width, height=height)
+    encoded = StreamObject()
+    if encoding == "flate_rgb":
+        payload = zlib.compress(fragment, level=1)
+        pdf_filter = "/FlateDecode"
+    else:
+        if encoding == "slice_jpeg":
+            with (
+                Image.frombuffer("RGB", (pixel_width, pixel_height), fragment, "raw", "RGB", 0, 1) as image,
+                BytesIO() as buffer,
+            ):
+                image.save(buffer, format="JPEG", quality=95, subsampling=0)
+                payload = buffer.getvalue()
+        else:
+            payload = jpeg_source
+        pdf_filter = "/DCTDecode"
+    encoded.set_data(payload)
+    encoded.update(
+        {
+            NameObject("/Type"): NameObject("/XObject"),
+            NameObject("/Subtype"): NameObject("/Image"),
+            NameObject("/Filter"): NameObject(pdf_filter),
+            NameObject("/Width"): NumberObject(pixel_width),
+            NameObject("/Height"): NumberObject(pixel_height),
+            NameObject("/ColorSpace"): color_space if color_space is not None else NameObject("/DeviceRGB"),
+            NameObject("/BitsPerComponent"): NumberObject(8),
+        }
+    )
+    if color_space is not None:
+        encoded[NameObject("/Intent")] = NameObject(intent)
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/XObject"): DictionaryObject({NameObject("/Image0"): writer._add_object(encoded)})}
+    )
+    content = DecodedStreamObject()
+    content.set_data(f"q\n{width:.10f} 0 0 {height:.10f} 0 0 cm\n/Image0 Do\nQ\n".encode("ascii"))
+    page[NameObject("/Contents")] = writer._add_object(content)
+    page[NameObject("/MediaBox")] = ArrayObject([FloatObject(0), FloatObject(0), FloatObject(width), FloatObject(height)])
+
+
+def _encode_pdf(
+    rgb: bytes | memoryview | np.ndarray,
+    plan: ImagePaginationPlan,
+    *,
+    profile: bytes | None = None,
+    jpeg_source: bytes | None = None,
+    verify_pixel_hash: bool = False,
+) -> bytes:
+    """按半开行区间封装连续像素；仅在外部计划重放时再次校验像素身份。"""
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject, NumberObject
 
     view = memoryview(rgb)
     row_bytes = plan.width_px * 3
@@ -356,7 +432,7 @@ def _encode_pdf(
     with PdfWriter() as writer:
         # 固定仅必要的生产者字段；不加入时间戳，便于同环境下核对容器字节。
         writer.add_metadata({"/Producer": "DocVortex image pagination"})
-        color_space = NameObject("/DeviceRGB")
+        color_space = None
         if plan.normalized_icc_sha256 is not None:
             if profile is None or hashlib.sha256(profile).hexdigest() != plan.normalized_icc_sha256:
                 raise ValueError("Image color profile does not match the frozen plan")
@@ -365,48 +441,22 @@ def _encode_pdf(
             icc[NameObject("/N")] = NumberObject(3)
             icc[NameObject("/Alternate")] = NameObject("/DeviceRGB")
             color_space = ArrayObject([NameObject("/ICCBased"), writer._add_object(icc.flate_encode())])
+        # 留边 PDF 的 ICC 颜色解释也随计划冻结，使原图重放生成相同的切片。
+        intent = next((d.message for d in plan.diagnostics if d.code == "pdf_image_rendering_intent"), "/Perceptual")
+        if intent not in {"/Perceptual", "/RelativeColorimetric", "/AbsoluteColorimetric", "/Saturation"}:
+            raise ValueError("Invalid PDF image rendering intent")
         for rect in plan.source_rects:
             width = plan.width_px * 72.0 / plan.options.dpi
             height = (rect[3] - rect[1]) * 72.0 / plan.options.dpi
-            page = writer.add_blank_page(width=width, height=height)
-            encoded = StreamObject()
-            fragment = pixels[rect[1] * row_bytes : rect[3] * row_bytes]
-            if plan.pixel_encoding == "flate_rgb":
-                payload = zlib.compress(fragment, level=1)
-                pdf_filter = "/FlateDecode"
-            else:
-                if plan.pixel_encoding == "slice_jpeg":
-                    with (
-                        Image.frombuffer("RGB", (plan.width_px, rect[3] - rect[1]), fragment, "raw", "RGB", 0, 1) as image,
-                        BytesIO() as buffer,
-                    ):
-                        image.save(buffer, format="JPEG", quality=95, subsampling=0)
-                        payload = buffer.getvalue()
-                else:
-                    payload = jpeg_source
-                pdf_filter = "/DCTDecode"
-            encoded.set_data(payload)
-            encoded.update(
-                {
-                    NameObject("/Type"): NameObject("/XObject"),
-                    NameObject("/Subtype"): NameObject("/Image"),
-                    NameObject("/Filter"): NameObject(pdf_filter),
-                    NameObject("/Width"): NumberObject(plan.width_px),
-                    NameObject("/Height"): NumberObject(rect[3] - rect[1]),
-                    NameObject("/ColorSpace"): color_space,
-                    NameObject("/BitsPerComponent"): NumberObject(8),
-                }
-            )
-            if plan.normalized_icc_sha256 is not None:
-                encoded[NameObject("/Intent")] = NameObject("/Perceptual")
-            page[NameObject("/Resources")] = DictionaryObject(
-                {NameObject("/XObject"): DictionaryObject({NameObject("/Image0"): writer._add_object(encoded)})}
-            )
-            content = DecodedStreamObject()
-            content.set_data(f"q\n{width:.10f} 0 0 {height:.10f} 0 0 cm\n/Image0 Do\nQ\n".encode("ascii"))
-            page[NameObject("/Contents")] = writer._add_object(content)
-            page[NameObject("/MediaBox")] = ArrayObject(
-                [FloatObject(0), FloatObject(0), FloatObject(width), FloatObject(height)]
+            _add_rgb_page(
+                writer,
+                pixels[rect[1] * row_bytes : rect[3] * row_bytes],
+                (plan.width_px, rect[3] - rect[1]),
+                (width, height),
+                plan.pixel_encoding,
+                color_space=color_space,
+                jpeg_source=jpeg_source,
+                intent=intent,
             )
         with BytesIO() as output:
             writer.write(output)
@@ -427,6 +477,7 @@ def _plan_rgb_array(
     source_sha256: str,
     algorithm_version: str,
     protected_ranges: tuple[tuple[int, int], ...] = (),
+    stage_guards=None,
     source_mode: str = "RGB",
     orientation: int = 1,
     profile: bytes | None = None,
@@ -455,6 +506,7 @@ def _plan_rgb_array(
                 options.max_pages,
                 protected_ranges=protected_ranges,
                 max_page_height=options.max_page_height_px,
+                stage_guards=stage_guards,
             )
         except MemoryError as exc:
             raise ImagePaginationLimitError(str(exc)) from exc
@@ -539,6 +591,8 @@ def _prepare_image_pdf(
     *,
     pagination: ImagePaginationOptions | None,
     protected_ranges: tuple[tuple[int, int], ...] = (),
+    stage_guards=None,
+    intent: str = "/Perceptual",
 ) -> PreparedImagePdf:
     """共享图片规范化及封装，原生 PDF 可附加原像素坐标中的禁止切分区间。"""
     from PIL import Image, UnidentifiedImageError
@@ -565,6 +619,7 @@ def _prepare_image_pdf(
             options=options,
             source_sha256=hashlib.sha256(image_bytes).hexdigest(),
             protected_ranges=protected_ranges,
+            stage_guards=stage_guards,
             source_mode=source_mode,
             orientation=orientation,
             profile=profile,
@@ -574,6 +629,8 @@ def _prepare_image_pdf(
             if pagination is not None
             else "legacy-single-page-v1",
         )
+        if profile and intent != "/Perceptual":
+            plan = replace(plan, diagnostics=(*plan.diagnostics, PaginationDiagnostic("pdf_image_rendering_intent", intent)))
         if pagination is None:
             from .pdf import PDFDocument
 

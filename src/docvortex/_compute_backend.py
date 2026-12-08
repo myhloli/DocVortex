@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
 
-_PROTOCOL_VERSION = 50
+_PROTOCOL_VERSION = 51
 
 
 @lru_cache(maxsize=1)

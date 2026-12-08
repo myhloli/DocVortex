@@ -11,7 +11,16 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject, NumberObject
+from pypdf.generic import (
+    ArrayObject,
+    BooleanObject,
+    DecodedStreamObject,
+    DictionaryObject,
+    FloatObject,
+    NameObject,
+    NullObject,
+    NumberObject,
+)
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.utils import ImageReader
 import pytest
@@ -21,6 +30,7 @@ from docvortex.document.image_pagination import (
     ImagePaginationLimitError,
     ImagePaginationOptions,
     prepare_image_pdf,
+    prepare_single_image_pdf,
     replay_image_pdf,
 )
 from docvortex.document.pdf import PDFDocument
@@ -84,6 +94,9 @@ def _rewrite(data: bytes, change: str) -> bytes:
             page.rotate(90)
         elif change == "crop":
             page.cropbox = ArrayObject([FloatObject(n) for n in (10, 5, 290, 1897)])
+        elif change == "reversed_boxes":
+            page.mediabox = ArrayObject([NumberObject(n) for n in (300, 1900, 0, 0)])
+            page.cropbox = ArrayObject([NumberObject(n) for n in (10, 1897, 290, 5)])
         elif change == "unit":
             page[NameObject("/UserUnit")] = NumberObject(2)
         elif change in {"form", "layers"}:
@@ -148,15 +161,66 @@ def test_native_pdf_explicit_raster_preserves_pixels_and_replay(change) -> None:
         (_rewrite(_native_pdf(), "encrypted"), "encrypted_pdf"),
         (_rewrite(_native_pdf(), "unit"), "unsupported_user_unit"),
         (_rewrite(_native_pdf(), "form"), "document_layers_or_forms"),
-        (_rewrite(_native_pdf(), "layers"), "document_layers_or_forms"),
     ],
-    ids=["multi-page", "short", "landscape", "encrypted", "user-unit", "form", "layers"],
+    ids=["multi-page", "short", "landscape", "encrypted", "user-unit", "form"],
 )
 def test_unrelated_pdfs_remain_byte_identical(source, reason) -> None:
     """普通页、多页、加密及不支持结构原样返回，不能改变原生文档处理行为。"""
     result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions())
     assert result.status == "not_applicable" and result.reason == reason
     assert result.pdf_bytes is source and result.plan is None
+
+
+@pytest.mark.parametrize("location", ["resources", "xobjects", "object"])
+def test_normal_page_with_null_image_resources_stays_unchanged(location):
+    """普通页的资源、图像字典或其唯一条目为空时，留白单图探测应直接跳过。"""
+    with PdfWriter() as writer, BytesIO() as out:
+        page = writer.add_blank_page(300, 450)
+        if location == "resources":
+            page[NameObject("/Resources")] = NullObject()
+        else:
+            obj = DictionaryObject({NameObject("/I"): NullObject()}) if location == "object" else NullObject()
+            page["/Resources"][NameObject("/XObject")] = obj
+        writer.write(out)
+        source = out.getvalue()
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions())
+    assert result.pdf_bytes is source and result.status == "not_applicable" and result.reason == "not_long"
+
+
+@pytest.mark.parametrize("key,entry", [("/Perms", "/UR3"), ("/AcroForm", "/XFA")])
+@pytest.mark.parametrize("strategy", ["auto", "vector", "raster"])
+def test_catalog_permissions_and_xfa_preserve_original(key, entry, strategy):
+    """目录中有使用权签名或 XFA 表单时，所有策略都应直接返回整个原件。"""
+    with PdfWriter() as writer, BytesIO() as out:
+        writer.append(PdfReader(BytesIO(_mixed_pdf(_native_pdf()))))
+        value = _stream(b"<xfa/>") if entry == "/XFA" else DictionaryObject({NameObject("/Type"): NameObject("/Sig")})
+        writer.root_object[NameObject(key)] = DictionaryObject({NameObject(entry): writer._add_object(value)})
+        writer.write(out)
+        source = out.getvalue()
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(), native_strategy=strategy)
+    assert result.reason == "document_layers_or_forms" and result.pdf_bytes is source
+
+
+@pytest.mark.parametrize("location", ["dictionaries", "catalog", "graphics_state"])
+def test_null_optional_dictionaries_allow_vector_split(location):
+    """目录、资源字典及未用图形状态的空值均不应阻止矢量分页。"""
+    with PdfWriter() as writer, BytesIO() as out:
+        page = writer.add_page(PdfReader(BytesIO(_native_pdf())).pages[0])
+        if location == "catalog":
+            writer.root_object[NameObject("/OCProperties")] = NullObject()
+            writer.add_blank_page(300, 450)
+        elif location == "graphics_state":
+            page["/Resources"][NameObject("/ExtGState")] = DictionaryObject({NameObject("/G0"): NullObject()})
+        else:
+            for key in ("/Pattern", "/ExtGState"):
+                page["/Resources"][NameObject(key)] = NullObject()
+            for key in ("/AcroForm", "/Perms"):
+                writer.root_object[NameObject(key)] = NullObject()
+        writer.write(out)
+        source = out.getvalue()
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72), native_strategy="vector")
+    assert result.strategy == "vector_split" and result.output_page_count > 1
+    assert "/OCProperties" not in PdfReader(BytesIO(result.pdf_bytes)).root_object
 
 
 def test_disabled_no_safe_partition_and_repeated_preprocessing() -> None:
@@ -305,7 +369,7 @@ def _visible_text(document):
     return chars
 
 
-@pytest.mark.parametrize("change", [None, "crop", "rotate180", "rotate90", "rotate270"])
+@pytest.mark.parametrize("change", [None, "crop", "reversed_boxes", "rotate180", "rotate90", "rotate270"])
 def test_native_pdf_preserves_vector_text_and_rendering(change):
     """按原页独立渲染核对每片像素、字符、页框与保护区，覆盖各正交旋转。"""
     source = _native_pdf()
@@ -325,7 +389,7 @@ def test_native_pdf_preserves_vector_text_and_rendering(change):
             for m in result.page_mappings:
                 top, bottom = m.source_y_range_pt
                 with split._open_page(m.output_page_index) as part, closing(part.render(scale=1)) as b, b.to_pil() as actual:
-                    expected = np.asarray(image)[int(top):int(bottom)]
+                    expected = np.asarray(image)[int(top) : int(bottom)]
                     assert np.abs(np.asarray(actual).astype(int) - expected).max() <= 2
 
 
@@ -423,7 +487,10 @@ def test_multipage_reports_mixed_strategies():
     result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions())
     assert result.strategy == "mixed"
     assert {m.source_page_index: m.strategy for m in result.page_mappings} == {
-        0: "passthrough", 1: "extract_image", 2: "vector_split", 3: "passthrough",
+        0: "passthrough",
+        1: "extract_image",
+        2: "vector_split",
+        3: "passthrough",
     }
 
 
@@ -482,8 +549,14 @@ def _formula12_images(source, result):
             a = max(top, round(start * sy))
             b = min(bottom, round(end * sy))
             if b > a:
-                actual[a - top:b - top] = _render_window(
-                    split, m.output_page_index, width, b - a, scale, sy, start * sy - a,
+                actual[a - top : b - top] = _render_window(
+                    split,
+                    m.output_page_index,
+                    width,
+                    b - a,
+                    scale,
+                    sy,
+                    start * sy - a,
                 )
     return expected, actual
 
@@ -500,7 +573,9 @@ def test_real_browser_pdf_vector_split_preserves_text_and_far_end_formulas():
     with PDFDocument(source) as original, PDFDocument(result.pdf_bytes) as split:
         assert split.classify() == "txt" and _visible_text(original) == _visible_text(split)
         # PDFium 自动插入的 CR/LF 在每个新页末尾省略，原文字符与这些分隔符分别核对。
-        assert sum(split.page_char_count(i) for i in range(split.page_count)) == original.page_char_count(0) - 2 * (split.page_count - 1)
+        assert sum(split.page_char_count(i) for i in range(split.page_count)) == original.page_char_count(0) - 2 * (
+            split.page_count - 1
+        )
     expected, actual = _formula12_images(source, result)
     diff = np.abs(expected.astype(int) - actual)
     assert np.count_nonzero(expected < 100) > 5000
@@ -516,7 +591,7 @@ def test_vector_text_state_across_blocks_and_multiline_show_operations():
         lines = [b"BT /F1 12 Tf 28 TL ET", b"BT 1 0 0 1 15 1870 Tm (first line) Tj"]
         for i in range(60):
             text = f"(unique row {i:02d})".encode()
-            lines.append(text + b" '" if i % 2 else b'1 0.2 ' + text + b' "')
+            lines.append(text + b" '" if i % 2 else b"1 0.2 " + text + b' "')
         lines.append(b"ET BT 1 0 0 1 22 100 Tm [(final) -125 ( line)] TJ ET")
         stream = DecodedStreamObject()
         stream.set_data(b"\n".join(lines))
@@ -607,7 +682,11 @@ def test_nontext_form_matrix_and_clip_preserve_native_drawing():
         with orig._open_page(0) as p, closing(p.render(scale=1)) as bmp, bmp.to_pil() as whole:
             for m in result.page_mappings:
                 a, b = map(int, m.source_y_range_pt)
-                with split._open_page(m.output_page_index) as page, closing(page.render(scale=1)) as bmp, bmp.to_pil() as actual:
+                with (
+                    split._open_page(m.output_page_index) as page,
+                    closing(page.render(scale=1)) as bmp,
+                    bmp.to_pil() as actual,
+                ):
                     assert np.abs(np.asarray(whole)[a:b].astype(int) - np.asarray(actual)).max() <= 2
 
 
@@ -633,8 +712,9 @@ def test_fractional_crop_uses_pdfium_pixel_grid(strategy):
         page.cropbox = ArrayObject([FloatObject(v) for v in (0.3, 0, 290, 1800)])
         writer.write(out)
         source = out.getvalue()
-    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=144), render_max_width=280,
-                                   native_strategy=strategy)
+    result = prepare_long_page_pdf(
+        source, pagination=ImagePaginationOptions(dpi=144), render_max_width=280, native_strategy=strategy
+    )
     assert result.status == "prepared"
     assert result.page_mappings[0].source_y_range_pt[0] == 0
     assert result.page_mappings[-1].source_y_range_pt[1] == 1800
@@ -661,11 +741,13 @@ def test_pdf_byte_budget_only_applies_to_enabled_long_pages(monkeypatch):
     assert prepare_long_page_pdf(long, pagination=replace(options, mode="none")).reason == "disabled"
 
 
-@pytest.mark.parametrize(("limit", "value", "reason"), [
-    ("_MAX_STREAM", 16, "content_byte_budget"),
-    ("_MAX_OPS", 2, "content_operation_budget"),
-    ("_MAX_STREAM_COUNT", 0, "content_stream_count"),
-])
+@pytest.mark.parametrize(
+    ("limit", "value", "reason"),
+    [
+        ("_MAX_STREAM", 16, "content_byte_budget"),
+        ("_MAX_STREAM_COUNT", 0, "content_stream_count"),
+    ],
+)
 @pytest.mark.parametrize("strategy", ["auto", "vector", "raster"])
 def test_content_budget_checked_before_native_analysis(monkeypatch, limit, value, reason, strategy):
     """用小预算核对显式和自动路径，遇到不支持的页面组也必须先拒绝超额流。"""
@@ -681,6 +763,176 @@ def test_content_budget_checked_before_native_analysis(monkeypatch, limit, value
     monkeypatch.setattr(pypdfium2.PdfPage, "render", lambda *_a, **_kw: pytest.fail("unexpected render"))
     with pytest.raises(ImagePaginationLimitError, match=reason):
         prepare_long_page_pdf(data, pagination=ImagePaginationOptions(), native_strategy=strategy)
+
+
+@pytest.mark.parametrize("strategy", ["auto", "vector", "raster"])
+def test_operation_budget_only_limits_vector_splitting(monkeypatch, strategy):
+    """操作数只限制矢量解析；强制栅格即使遇到单图结构也不调用 Python 指令解析器。"""
+    from pypdf.generic import ContentStream
+    from docvortex.document import _vector_pdf
+
+    source = _native_pdf()
+    monkeypatch.setattr(_vector_pdf, "_MAX_OPS", 2)
+    if strategy == "raster":
+        source = prepare_image_pdf(_long_image(), pagination=ImagePaginationOptions(mode="none")).pdf_bytes
+        monkeypatch.setattr(ContentStream, "_parse_content_stream", lambda *args: pytest.fail("unexpected tokenization"))
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=144), native_strategy=strategy)
+    if strategy == "vector":
+        assert result.status == "not_applicable" and result.reason == "vector_split_unsupported"
+        assert result.pdf_bytes is source
+    else:
+        assert result.status == "prepared" and result.strategy == "render_page"
+    assert result.vector_fallback_reason == (None if strategy == "raster" else "content_operation_budget")
+
+
+def test_form_preflight_finishes_before_operation_fallback(monkeypatch):
+    """空闲 Form 只检查字节；首次遇到文字时应在操作预算内结束跨片扫描。"""
+    from docvortex.document import _vector_pdf
+    from pypdf.generic import DecodedStreamObject
+
+    with PdfWriter() as writer:
+        page = writer.add_blank_page(300, 1900)
+        content, form = DecodedStreamObject(), DecodedStreamObject()
+        content.set_data(b"q Q")
+        form.set_data(b"BT ET " + b"q Q " * 100)
+        form[NameObject("/Subtype")] = NameObject("/Form")
+        page[NameObject("/Contents")] = writer._add_object(content)
+        page["/Resources"][NameObject("/XObject")] = DictionaryObject({NameObject("/F"): writer._add_object(form)})
+        monkeypatch.setattr(_vector_pdf, "_MAX_OPS", 3)
+        assert len(_vector_pdf.check_resources(page, writer)) == 2
+        budget = _vector_pdf._Budget(0, 0, 0, 1)
+        assert _vector_pdf._form_has_text(form, writer, budget, {})
+        assert budget.remaining_ops == 0
+        monkeypatch.setattr(_vector_pdf, "_MAX_OPS", 1)
+        monkeypatch.setattr(_vector_pdf, "_MAX_STREAM", 128)
+        with pytest.raises(ImagePaginationLimitError, match="content_byte_budget"):
+            _vector_pdf.check_resources(page, writer)
+
+
+@pytest.mark.parametrize(
+    "border,bs,allowed",
+    [
+        ([0, 0, 0], None, True),
+        ([2, 3, 0, 1], None, True),
+        (None, 0, True),
+        ([0, 0, 0], 0, True),
+        (None, None, False),
+        ([0, 0, 1], None, False),
+        ([0, 0, 1], 0, False),
+        ([0, 0, 0], 1, False),
+    ],
+)
+def test_link_annotation_indirect_borders(border, bs, allowed):
+    """解引用链接的边框和样式字典，只放行能证明线宽为零的组合。"""
+    from docvortex.document import _vector_pdf
+
+    with PdfWriter() as writer:
+        page = writer.add_blank_page(300, 1900)
+        annot = DictionaryObject({NameObject("/Subtype"): NameObject("/Link")})
+        if border is not None:
+            annot[NameObject("/Border")] = writer._add_object(ArrayObject(map(NumberObject, border)))
+        if bs is not None:
+            annot[NameObject("/BS")] = writer._add_object(DictionaryObject({NameObject("/W"): NumberObject(bs)}))
+        page[NameObject("/Annots")] = ArrayObject([writer._add_object(annot)])
+        if allowed:
+            assert _vector_pdf.check_resources(page, writer) == []
+        else:
+            with pytest.raises(_vector_pdf.VectorUnsupported, match="annotation_appearance"):
+                _vector_pdf.check_resources(page, writer)
+
+
+@pytest.mark.parametrize("encoding", ["auto", "lossless", "jpeg"])
+def test_oversized_raster_plans_small_and_renders_output_slices(encoding):
+    """逐页核对高分辨率切片的像素、物理页框、编码及元数据，分析图宽度单独受限。"""
+    source = _native_pdf()
+    options = ImagePaginationOptions(dpi=400, max_source_pixels=4_000_000, max_page_height_px=1600, encoding=encoding)
+    result = prepare_long_page_pdf(source, pagination=options, render_max_width=1536, native_strategy="raster")
+    assert result.status == "prepared" and result.strategy == "render_page"
+    assert result.source_image_bytes is None and result.plan.source_sha256 == result.source_pdf_sha256
+    assert result.plan.algorithm_version == "pdf-raster-pagination-v1"
+    assert result.plan.width_px == 768 and result.plan.options.max_page_height_px == 800
+    assert result.render_scale == 768 / 300
+    reader = PdfReader(BytesIO(result.pdf_bytes))
+    assert reader.metadata.title == PdfReader(BytesIO(source)).metadata.title
+    scale = 1536 / 300
+    with PDFDocument(source) as doc, doc._open_page(0) as original:
+        for mapping, page in zip(result.page_mappings, reader.pages, strict=True):
+            top, bottom = mapping.source_y_range_pt
+            xobj = page["/Resources"]["/XObject"]["/Image0"]
+            assert (float(page.mediabox.width), float(page.mediabox.height)) == pytest.approx((300, bottom - top))
+            height = round((bottom - top) * scale)
+            assert (xobj["/Width"], xobj["/Height"]) == (1536, height)
+            assert xobj["/Filter"] == ("/DCTDecode" if encoding == "jpeg" else "/FlateDecode")
+            assert xobj["/Width"] * xobj["/Height"] <= options.max_source_pixels
+            if encoding == "lossless":
+                crop = (0, math.nextafter(1900 - bottom, 0), 0, math.nextafter(top, 0))
+                with closing(original.render(scale=scale, crop=crop)) as bitmap, bitmap.to_pil() as expected:
+                    assert np.abs(np.array(page.images[0].image).astype(int) - np.array(expected)).max() <= 2
+
+
+def test_chunked_raster_scales_small_height_cap():
+    """整页超出输出预算时，64 像素的上限在半分辨率网格上应为 32 像素。"""
+    out = BytesIO()
+    canvas = Canvas(out, pagesize=(768, 1800))
+    for y in range(5, 1800, 12):
+        canvas.rect(30, y, 30, 2, stroke=0, fill=1)
+    canvas.save()
+    options = ImagePaginationOptions(dpi=144, max_source_pixels=2_000_000, max_page_height_px=64)
+    result = prepare_long_page_pdf(out.getvalue(), pagination=options, render_max_width=1536, native_strategy="raster")
+    assert result.strategy == "render_page" and result.source_image_bytes is None
+    assert result.plan.width_px == 768 and result.plan.options.max_page_height_px == 32
+    assert type(result.plan).from_dict(result.plan.to_dict()) == result.plan
+    assert result.plan.page_count > 1
+    for page in PdfReader(BytesIO(result.pdf_bytes)).pages:
+        image = page["/Resources"]["/XObject"]["/Image0"]
+        assert image["/Width"] == 1536 and image["/Height"] <= 64
+
+
+@pytest.mark.parametrize("cap", [3400, None])
+def test_chunked_raster_caps_slices_by_output_pixels(cap):
+    """默认或无页高上限时，每张高分辨率输出切片仍应符合像素预算。"""
+    out = BytesIO()
+    canvas = Canvas(out, pagesize=(300, 1000))
+    for y in range(20, 1000, 24):
+        canvas.drawString(15, y, f"Text row {y}")
+    canvas.save()
+    options = ImagePaginationOptions(dpi=360, max_source_pixels=1_980_000, max_page_height_px=cap)
+    result = prepare_long_page_pdf(out.getvalue(), pagination=options, render_max_width=1500, native_strategy="raster")
+    assert result.strategy == "render_page" and result.output_page_count > 1
+    for page in PdfReader(BytesIO(result.pdf_bytes)).pages:
+        image = page["/Resources"]["/XObject"]["/Image0"]
+        assert image["/Width"] == 1500 and image["/Width"] * image["/Height"] <= options.max_source_pixels
+
+
+def test_tall_raster_slice_at_fractional_page_edge():
+    """在超长原页尾部跨过条带接缝，逐像素对照独立裁剪，覆盖小数页框和精确尾行。"""
+    from docvortex.document.pdf_pagination import _render_rgb_slice
+
+    buffer = BytesIO()
+    canvas = Canvas(buffer, pagesize=(96.25, 13000.25))
+    for y in range(0, 1500, 7):
+        canvas.rect(1.25, y, 90, 2.5, fill=1)
+    canvas.save()
+    with PDFDocument(buffer.getvalue()) as doc, doc._open_page(0) as page:
+        pixels = _render_rgb_slice(page, 4, 385, 11599.25, 13000.25, 13000.25, max_slice_pixels=3_000_000)
+        assert pixels.shape == (5604, 385, 3)
+        with closing(page.render(scale=4, crop=(0, 0, 0, 11599.25))) as bitmap, bitmap.to_pil() as reference:
+            assert np.array_equal(pixels, np.asarray(reference))
+
+
+def test_oversized_raster_skips_single_page_output_and_bounds_indivisible_slice(monkeypatch):
+    """无切点时保留原件，单个不可分切片超预算时必须在分配位图前拒绝。"""
+    from docvortex.document import pdf_pagination as adapter
+
+    source = _native_pdf(blank=True)
+    options = ImagePaginationOptions(dpi=400, max_source_pixels=4_000_000)
+    with monkeypatch.context() as patch:
+        patch.setattr(adapter, "_render_rgb_slice", lambda *a, **kw: pytest.fail("unexpected output slice"))
+        result = prepare_long_page_pdf(source, pagination=options, native_strategy="raster")
+    assert result.reason == "no_safe_partition" and result.pdf_bytes is source
+    assert result.source_image_bytes is None and result.plan.page_count == 1
+    with pytest.raises(ImagePaginationLimitError, match="max_source_pixels"):
+        adapter._render_rgb_slice(None, 2, 1000, 0, 501, 2000, max_slice_pixels=1_000_000)
 
 
 def test_slice_byte_budget_propagates_after_planning(monkeypatch):
@@ -756,5 +1008,599 @@ def test_stream_preflight_never_renders_unmeasured_content(monkeypatch, kind):
         result = prepare_long_page_pdf(data, pagination=ImagePaginationOptions())
         assert result.reason == "content_preflight_unsupported" and result.pdf_bytes is data
     else:
-        with pytest.raises(ImagePaginationLimitError, match="ascii85_byte_budget" if kind == "ascii85" else "content_byte_budget"):
+        with pytest.raises(
+            ImagePaginationLimitError, match="ascii85_byte_budget" if kind == "ascii85" else "content_byte_budget"
+        ):
             prepare_long_page_pdf(data, pagination=ImagePaginationOptions())
+
+
+def _stream(data, **entries):
+    """用短绘制流及显式资源字典构造可独立检查的 PDF 对象。"""
+    obj = DecodedStreamObject()
+    obj.set_data(data)
+    obj.update({NameObject("/" + key): value for key, value in entries.items()})
+    return obj
+
+
+def _rect(*values):
+    """将测试中的页框、矩阵和颜色分量转为 PDF 数值数组。"""
+    return ArrayObject(map(FloatObject, values))
+
+
+@pytest.mark.parametrize(
+    "mode,states,nested,unmeasured",
+    [
+        ("/N", False, False, False),
+        ("/R", True, False, False),
+        ("/D", True, True, False),
+        ("/N", False, True, True),
+    ],
+)
+def test_annotation_appearance_uses_page_stream_budget(monkeypatch, mode, states, nested, unmeasured):
+    """缩小页预算，验证批注外观、状态字典及嵌套资源均在首次渲染前完成计量。"""
+    import pypdfium2
+    from docvortex.document import _vector_pdf
+
+    with PdfWriter() as writer, BytesIO() as out:
+        if unmeasured:
+            writer.add_blank_page(300, 450)
+        page = writer.add_blank_page(300, 1900)
+        page[NameObject("/Contents")] = writer._add_object(_stream(b"q Q"))
+        form = _stream(b"q Q\n" * 4, Subtype=NameObject("/Form"), BBox=_rect(0, 0, 10, 10))
+        if unmeasured:
+            form[NameObject("/DecodeParms")] = DictionaryObject({NameObject("/Predictor"): NumberObject(1)})
+        ref = writer._add_object(form)
+        if nested:
+            resources = DictionaryObject({NameObject("/XObject"): DictionaryObject({NameObject("/F"): ref})})
+            ref = writer._add_object(_stream(b"/F Do", Subtype=NameObject("/Form"), BBox=form["/BBox"], Resources=resources))
+        appearance = DictionaryObject({NameObject(mode): DictionaryObject({NameObject("/On"): ref}) if states else ref})
+        stamp = DictionaryObject({NameObject("/Subtype"): NameObject("/Stamp"), NameObject("/AP"): appearance})
+        page[NameObject("/Annots")] = ArrayObject([writer._add_object(stamp)])
+        writer.write(out)
+        source = out.getvalue()
+    monkeypatch.setattr(_vector_pdf, "_MAX_STREAM", 64 if unmeasured else 19)
+    monkeypatch.setattr(pypdfium2.PdfPage, "render", lambda *a, **kw: pytest.fail("unexpected render"))
+    if unmeasured:
+        result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions())
+        assert result.pdf_bytes is source and result.reason == "content_preflight_unsupported"
+    else:
+        with pytest.raises(ImagePaginationLimitError, match="content_byte_budget"):
+            prepare_long_page_pdf(source, pagination=ImagePaginationOptions())
+
+
+@pytest.mark.parametrize("location", ["page", "appearance", "graphics_state"])
+def test_type3_font_charges_glyph_and_local_resources(monkeypatch, location):
+    """页资源、批注外观或图形状态中的 Type 3 字形和局部 Form 均须计量。"""
+    from docvortex.document import _vector_pdf
+
+    with PdfWriter() as writer:
+        page = writer.add_blank_page(300, 1900)
+        page[NameObject("/Contents")] = writer._add_object(_stream(b"q Q"))
+        streams = [page["/Contents"]]
+        resources = page["/Resources"]
+        if location == "appearance":
+            resources = DictionaryObject()
+            appearance = _stream(b"BT /F 12 Tf (x) Tj ET", Resources=resources)
+            streams.append(appearance)
+            ap = DictionaryObject({NameObject("/N"): writer._add_object(appearance)})
+            stamp = DictionaryObject({NameObject("/Subtype"): NameObject("/Stamp"), NameObject("/AP"): ap})
+            page[NameObject("/Annots")] = ArrayObject([writer._add_object(stamp)])
+        form = writer._add_object(_stream(b"q Q", Subtype=NameObject("/Form")))
+        glyph = writer._add_object(_stream(b"/Shape Do"))
+        font = DictionaryObject(
+            {
+                NameObject("/Subtype"): NameObject("/Type3"),
+                NameObject("/CharProcs"): DictionaryObject({NameObject("/x"): glyph}),
+                NameObject("/Resources"): DictionaryObject(
+                    {NameObject("/XObject"): DictionaryObject({NameObject("/Shape"): form})}
+                ),
+            }
+        )
+        font_ref = writer._add_object(font)
+        if location == "graphics_state":
+            state = DictionaryObject({NameObject("/Font"): ArrayObject([font_ref, NumberObject(12)])})
+            resources[NameObject("/ExtGState")] = DictionaryObject({NameObject("/G0"): state})
+        else:
+            resources[NameObject("/Font")] = DictionaryObject({NameObject("/F"): font_ref})
+        budget, _ = _vector_pdf.check_stream_budgets(page)
+        streams.extend((form.get_object(), glyph.get_object()))
+        byte_count = sum(len(stream._data) + 1 for stream in streams)
+        assert budget.remaining_streams == _vector_pdf._MAX_STREAM_COUNT - (len(streams) - 1)
+        assert budget.remaining_glyph_streams == _vector_pdf._MAX_GLYPH_STREAMS - 1
+        assert budget.remaining_bytes == _vector_pdf._MAX_STREAM - byte_count
+        with monkeypatch.context() as patch:
+            patch.setattr(_vector_pdf, "_MAX_STREAM_COUNT", len(streams) - 2)
+            with pytest.raises(ImagePaginationLimitError, match="content_stream_count"):
+                _vector_pdf.check_stream_budgets(page)
+        with monkeypatch.context() as patch:
+            patch.setattr(_vector_pdf, "_MAX_GLYPH_STREAMS", 0)
+            with pytest.raises(ImagePaginationLimitError, match="content_stream_count"):
+                _vector_pdf.check_stream_budgets(page)
+        monkeypatch.setattr(_vector_pdf, "_MAX_STREAM", byte_count - 1)
+        with pytest.raises(ImagePaginationLimitError, match="content_byte_budget"):
+            _vector_pdf.check_stream_budgets(page)
+
+
+def _stitched_pdf(kind):
+    """构造四个不同文字的页面，覆盖包装矩阵、资源同名及内联首尾页。"""
+    with PdfWriter() as writer, BytesIO() as out:
+        p = writer.add_blank_page(200, 1200)
+        resources = p["/Resources"]
+        font = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Helvetica"),
+            }
+        )
+        resources[NameObject("/Font")] = DictionaryObject({NameObject("/F"): writer._add_object(font)})
+        local = DictionaryObject({NameObject("/Font"): resources["/Font"]})
+        objects = DictionaryObject()
+        draws = bytearray()
+        for i in range(4):
+            y = 900 - 300 * i
+            content = f"BT /F 15 Tf 20 250 Td (Page {i + 1}) Tj ET\n0.1 0.4 0.2 rg 20 150 140 30 re f".encode()
+            if (kind == "leading" and i == 0) or (kind == "trailing" and i == 3):
+                draws.extend(f"q 1 0 0 1 0 {y} cm ".encode() + content + b" Q\n")
+            else:
+                name = NameObject(f"/P{i}")
+                objects[name] = writer._add_object(
+                    _stream(content, Subtype=NameObject("/Form"), BBox=_rect(0, 0, 200, 300), Resources=local)
+                )
+                x = -7 if kind == "wrapped" else 0
+                draws.extend(f"q 1 0 0 1 {x} {y} cm {name} Do Q\n".encode())
+        if kind == "wrapped":
+            parent = _stream(
+                b"q -7 0 200 1200 re h W* n\n" + draws + b"Q",
+                Subtype=NameObject("/Form"),
+                BBox=_rect(-7, 0, 193, 1200),
+                Matrix=_rect(1, 0, 0, 1, 7, 0),
+                Resources=DictionaryObject({NameObject("/XObject"): objects}),
+            )
+            resources[NameObject("/XObject")] = DictionaryObject(
+                {NameObject("/Stack"): writer._add_object(parent), NameObject("/_DVF0"): objects.raw_get("/P0")}
+            )
+            draws = b"/Stack Do"
+        else:
+            resources[NameObject("/XObject")] = objects
+        p[NameObject("/Contents")] = writer._add_object(_stream(bytes(draws)))
+        writer.write(out)
+        return out.getvalue()
+
+
+@pytest.mark.parametrize("kind", ["flat", "wrapped", "leading", "trailing", "mixed"])
+def test_stitched_forms_keep_page_ownership_and_pixels(kind, monkeypatch):
+    """原始接缝无需分析位图；核对各页文字、图形像素和混合装配后的子 Form 引用。"""
+    from docvortex.document import pdf_pagination as adapter
+
+    source = _stitched_pdf("wrapped" if kind == "mixed" else kind)
+    if kind == "mixed":
+        source = _mixed_pdf(source)
+    monkeypatch.setattr(adapter, "_plan_rendered_page", lambda *a: pytest.fail("unexpected pixel planning"))
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72), native_strategy="vector")
+    assert result.strategy == "vector_split" and result.output_page_count == (6 if kind == "mixed" else 4)
+    if result.plan:
+        assert result.plan.cuts == (0, 300, 600, 900, 1200)
+        assert result.plan.diagnostics[0].code == "stitched_form_pages"
+        assert type(result.plan).from_dict(result.plan.to_dict()) == result.plan
+    pages = PdfReader(BytesIO(result.pdf_bytes)).pages
+    offset = int(kind == "mixed")
+    with PDFDocument(source) as orig, PDFDocument(result.pdf_bytes) as derived:
+        assert _visible_text(orig) == _visible_text(derived)
+        for i in range(4):
+            index = offset + i
+            assert pages[index].extract_text().strip() == f"Page {i + 1}"
+            assert result.page_mappings[index].source_y_range_pt == (300 * i, 300 * (i + 1))
+            expected = _render_window(orig, offset, 200, 300, 1, 1, -300 * i)
+            np.testing.assert_array_equal(_render_window(derived, index, 200, 300, 1, 1, 0), expected)
+
+
+def test_stitched_forms_fit_per_slice_pixel_budget(monkeypatch):
+    """整页超过位图预算时，四张原始页应在缩小的记录网格上保留精确的点坐标。"""
+    from docvortex.document import pdf_pagination as adapter
+
+    source = _stitched_pdf("flat")
+    options = ImagePaginationOptions(dpi=72, max_source_pixels=100_000)
+    monkeypatch.setattr(adapter, "_render_geometry", lambda *a, **kw: pytest.fail("unexpected bitmap planning"))
+    result = prepare_long_page_pdf(source, pagination=options, native_strategy="vector")
+    assert result.strategy == "vector_split" and result.output_page_count == 4
+    assert result.plan.diagnostics[0].code == "stitched_form_pages"
+    assert result.plan.width_px >= 64 and result.plan.width_px * result.plan.height_px <= options.max_source_pixels
+    assert [m.source_y_range_pt for m in result.page_mappings] == [(0, 300), (300, 600), (600, 900), (900, 1200)]
+
+
+def test_stitched_slice_over_pixel_budget_requires_bitmap_planning():
+    """原始页在输出 DPI 超过像素预算时仍须走受限的位图规划。"""
+    with pytest.raises(ImagePaginationLimitError, match="max_source_pixels"):
+        prepare_long_page_pdf(_stitched_pdf("flat"), pagination=ImagePaginationOptions(dpi=72, max_source_pixels=59_999))
+
+
+@pytest.mark.parametrize("dpi,cap", [(72, 100), (288, 1199)])
+def test_stitched_forms_respect_output_height_cap(dpi, cap):
+    """原始接缝在规划或输出分辨率超高时改用像素规划，不可安全细分的切片须有诊断。"""
+    result = prepare_long_page_pdf(_stitched_pdf("flat"), pagination=ImagePaginationOptions(dpi=dpi, max_page_height_px=cap))
+    assert result.status == "prepared"
+    diagnostics = result.plan.diagnostics
+    assert any(d.code == "analysis_summary" for d in diagnostics)
+    assert all(d.code != "stitched_form_pages" for d in diagnostics)
+    tall = {d.source_y_range for d in diagnostics if d.code == "tall_region"}
+    for mapping, span in zip(result.page_mappings, zip(result.plan.cuts, result.plan.cuts[1:]), strict=True):
+        a, b = mapping.source_y_range_pt
+        assert (b - a) * dpi / 72 <= cap or span in tall
+
+
+def test_multipage_wrapped_layer_keeps_catalog_reference():
+    """同一图层同时用于直通页和包装 Form；装配后只能保留目录里的那一个图层对象。"""
+    with PdfWriter() as writer, BytesIO() as out:
+        writer.append(PdfReader(BytesIO(_mixed_pdf(_stitched_pdf("wrapped")))))
+        ocg = writer._add_object(DictionaryObject({NameObject("/Type"): NameObject("/OCG")}))
+        writer.root_object[NameObject("/OCProperties")] = DictionaryObject(
+            {NameObject("/D"): DictionaryObject(), NameObject("/OCGs"): ArrayObject([ocg])}
+        )
+        writer.pages[0]["/Resources"][NameObject("/Properties")] = DictionaryObject({NameObject("/Layer"): ocg})
+        wrapper = writer.pages[1]["/Resources"]["/XObject"]["/Stack"]
+        wrapper["/Resources"]["/XObject"]["/P0"][NameObject("/OC")] = ocg
+        writer.write(out)
+        source = out.getvalue()
+    options = ImagePaginationOptions(dpi=72)
+    strict = prepare_long_page_pdf(source, pagination=options, native_strategy="vector")
+    assert strict.pdf_bytes is source and strict.reason == "vector_split_unsupported"
+    result = prepare_long_page_pdf(source, pagination=options)
+    assert result.strategy == "render_page" and result.output_page_count > 3
+    assert result.vector_fallback_reason == strict.vector_fallback_reason == "page 1: oc_wrapped_form"
+    reader = PdfReader(BytesIO(result.pdf_bytes))
+    (catalog_group,) = reader.root_object["/OCProperties"]["/OCGs"]
+    assert reader.pages[0]["/Resources"]["/Properties"].raw_get("/Layer") == catalog_group
+    for page in reader.pages[1:-1]:
+        assert all(ref.get_object()["/Subtype"] == "/Image" for ref in page["/Resources"]["/XObject"].values())
+
+
+def test_small_text_badge_is_owned_by_one_slice():
+    """标题角标位于单片时原样调用一次，其中每个字符和正文一起保留。"""
+    out = BytesIO()
+    c = Canvas(out, pagesize=(200, 1200))
+    c.beginForm("badge", 0, 0, 50, 20)
+    c.drawString(2, 4, "BADGE")
+    c.endForm()
+    for y in range(35, 1180, 35):
+        c.drawString(15, y, f"row {y}")
+    c.doForm("badge")
+    c.save()
+    source = out.getvalue()
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72))
+    assert result.strategy == "vector_split"
+    assert sum("BADGE" in p.extract_text() for p in PdfReader(BytesIO(result.pdf_bytes)).pages) == 1
+    with PDFDocument(source) as orig, PDFDocument(result.pdf_bytes) as derived:
+        assert _visible_text(orig) == _visible_text(derived)
+
+
+def _pattern_pdf(kind, *, rotate=False):
+    """用偏移页框和非整周期着色构造真实平铺、嵌套平铺或轴向渐变。"""
+    pattern_name = NameObject("/P")
+    with PdfWriter() as writer, BytesIO() as out:
+        p = writer.add_page(PdfReader(BytesIO(_native_pdf())).pages[0])
+        p.cropbox = _rect(7, 9, 293, 1890)
+        if rotate:
+            p.rotate(180)
+        if kind == "shading":
+            function = DictionaryObject(
+                {
+                    NameObject("/FunctionType"): NumberObject(2),
+                    NameObject("/Domain"): _rect(0, 1),
+                    NameObject("/C0"): _rect(0.5, 0.1, 0),
+                    NameObject("/C1"): _rect(0, 0.7, 1),
+                    NameObject("/N"): NumberObject(1),
+                }
+            )
+            shading = DictionaryObject(
+                {
+                    NameObject("/ShadingType"): NumberObject(2),
+                    NameObject("/ColorSpace"): NameObject("/DeviceRGB"),
+                    NameObject("/Coords"): _rect(0, 0, 100, 1900),
+                    NameObject("/Function"): function,
+                    NameObject("/Extend"): ArrayObject([BooleanObject(True), BooleanObject(True)]),
+                }
+            )
+            pattern = DictionaryObject({NameObject("/PatternType"): NumberObject(2), NameObject("/Shading"): shading})
+        else:
+            pattern = _stream(
+                b"0.2 0.4 0.9 rg 0 0 7 7 re f",
+                PatternType=NumberObject(1),
+                PaintType=NumberObject(1),
+                TilingType=NumberObject(1),
+                BBox=_rect(0, 0, 13, 13),
+                XStep=NumberObject(13),
+                YStep=NumberObject(13),
+                Resources=DictionaryObject(),
+            )
+            if kind in ("nested", "text", "cycle"):
+                child = _stream(pattern.get_data())
+                child.update(pattern)
+                child[NameObject("/Resources")] = DictionaryObject()
+                if kind == "text":
+                    child.set_data(b"BT ET")
+                pat_resources = DictionaryObject({NameObject("/Inner"): writer._add_object(child)})
+                pattern["/Resources"][NameObject("/Pattern")] = pat_resources
+                pattern.set_data(b"/Pattern cs /Inner scn 0 0 13 13 re f")
+                if kind == "cycle":
+                    child[NameObject("/Resources")] = pattern["/Resources"]
+        p["/Resources"][NameObject("/Pattern")] = DictionaryObject({pattern_name: writer._add_object(pattern)})
+        patches = b"".join(f"8 {y} 110 40 re f\n".encode() for y in range(15, 1850, 103))
+        content = b"q /Pattern cs /P scn " + patches + b"Q\n" + p.get_contents().get_data()
+        p[NameObject("/Contents")] = writer._add_object(_stream(content))
+        writer.write(out)
+        return out.getvalue()
+
+
+@pytest.mark.parametrize("kind", ["shading", "tiling", "nested"])
+def test_pattern_slices_keep_user_space_and_pixels(kind):
+    """直接对照每个非零原点切片的原稿像素及文字，核对图案相位与可见页框。"""
+    source = _pattern_pdf(kind)
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72))
+    assert result.strategy == "vector_split", result.vector_fallback_reason
+    with PDFDocument(source) as orig, PDFDocument(result.pdf_bytes) as derived:
+        assert _visible_text(orig) == _visible_text(derived)
+        for p, m in zip(PdfReader(BytesIO(result.pdf_bytes)).pages, result.page_mappings, strict=True):
+            a, b = map(int, m.source_y_range_pt)
+            assert p.mediabox == p.cropbox == [7, 1890 - b, 293, 1890 - a]
+            ref = _render_window(orig, 0, 286, b - a, 1, 1, -a)
+            actual = _render_window(derived, m.output_page_index, 286, b - a, 1, 1, 0)
+            assert np.abs(actual.astype(int) - ref).max() <= 2
+
+
+@pytest.mark.parametrize(
+    "kind,rotate,reason",
+    [("tiling", True, "rotated_pattern"), ("text", False, "text_in_pattern"), ("cycle", False, "cyclic_pattern")],
+)
+def test_unsafe_patterns_retain_original_in_vector_mode(kind, rotate, reason):
+    """旋转、文字图案及环路分别触发保守退出，且严格模式保持原始字节。"""
+    source = _pattern_pdf(kind, rotate=rotate)
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72), native_strategy="vector")
+    assert result.pdf_bytes is source and result.vector_fallback_reason == reason
+
+
+@pytest.mark.parametrize(
+    "change,reason",
+    [
+        ("layers", "document_layers"),
+        ("all_on", None),
+        ("view_off", "document_layers"),
+        ("print_off", "document_layers"),
+    ],
+)
+def test_catalog_optional_content_follows_strategy(change, reason):
+    """仅默认全开的图层可做矢量切片，其余目录结构由 PDFium 渲染默认外观。"""
+    source = _native_pdf()
+    if change == "layers":
+        source = _rewrite(source, change)
+    else:
+        with PdfWriter() as writer, BytesIO() as out:
+            writer.append(PdfReader(BytesIO(source)))
+            usage = DictionaryObject()
+            if change != "all_on":
+                key = "View" if change == "view_off" else "Print"
+                usage[NameObject("/" + key)] = DictionaryObject({NameObject("/" + key + "State"): NameObject("/OFF")})
+            ocg = DictionaryObject({NameObject("/Type"): NameObject("/OCG"), NameObject("/Usage"): usage})
+            writer.root_object[NameObject("/OCProperties")] = DictionaryObject(
+                {NameObject("/D"): DictionaryObject(), NameObject("/OCGs"): ArrayObject([writer._add_object(ocg)])}
+            )
+            writer.write(out)
+            source = out.getvalue()
+    opts = ImagePaginationOptions(dpi=72)
+    auto = prepare_long_page_pdf(source, pagination=opts)
+    strict = prepare_long_page_pdf(source, pagination=opts, native_strategy="vector")
+    if reason:
+        assert auto.strategy == "render_page" and auto.output_page_count > 1
+        assert strict.pdf_bytes is source and strict.reason == "vector_split_unsupported"
+        assert auto.vector_fallback_reason == strict.vector_fallback_reason == reason
+    else:
+        assert auto.strategy == strict.strategy == "vector_split"
+
+
+def test_small_page_height_keeps_local_diagram_intact():
+    """即使目标页高比局部插图矮，切点也不能进入原图内部的留白。"""
+    result = prepare_long_page_pdf(_native_pdf(), pagination=ImagePaginationOptions(dpi=72, max_page_height_px=100))
+    assert result.strategy == "vector_split" and result.output_page_count > 1
+    assert all(not 1150 < mapping.source_y_range_pt[1] < 1300 for mapping in result.page_mappings)
+
+
+@pytest.mark.parametrize("tiled", [False, True])
+def test_image_protection_retains_only_normal_figures(tiled):
+    """整页拼贴扫描和超高插图交给像素规划，叠在扫描上的普通插图继续保护。"""
+    from docvortex.document.pdf_pagination import _native_protection
+
+    out = BytesIO()
+    canvas = Canvas(out, pagesize=(300, 1800))
+    with Image.new("RGB", (40, 40), "red") as im:
+        src = ImageReader(im)
+        if tiled:
+            for y in range(0, 1800, 450):
+                canvas.drawImage(src, 0, y, width=300, height=449)
+        else:
+            canvas.drawImage(src, 30, 100, width=240, height=1600)
+        canvas.drawImage(src, 40, 300, width=70, height=75)
+    canvas.save()
+    with PDFDocument(out.getvalue()) as doc:
+        assert _native_protection(doc, 0, 1, 300, 1800, 600) == ((1424, 1501),)
+
+
+def test_full_scan_keeps_overlaid_wide_image_protected():
+    """铺满原页的扫描底图与覆盖在正文上的宽插图不能当成相邻扫描条。"""
+    from docvortex.document.pdf_pagination import _native_protection
+
+    out = BytesIO()
+    canvas = Canvas(out, pagesize=(300, 1800))
+    with Image.new("RGB", (10, 10), "red") as image:
+        src = ImageReader(image)
+        canvas.drawImage(src, 0, 0, width=300, height=1800)
+        canvas.drawImage(src, 5, 1260, width=290, height=300)
+    canvas.save()
+    with PDFDocument(out.getvalue()) as doc:
+        assert _native_protection(doc, 0, 1, 300, 1800, 600) == ((239, 541),)
+
+
+def test_artboard_edge_hairlines_leave_local_paths_protected():
+    """两侧画板拼缝可贯穿整页，内侧细线和短边线仍保留一像素护边。"""
+    from docvortex.document.pdf_pagination import _native_protection
+
+    out = BytesIO()
+    canvas = Canvas(out, pagesize=(525, 4080))
+    for bottom in range(0, 4080, 680):
+        for x in (0, 524.7):
+            canvas.rect(x, bottom, 0.3, 680, stroke=0, fill=1)
+    canvas.rect(20, 500, 0.3, 680, stroke=0, fill=1)
+    canvas.rect(0, 100, 0.3, 100, stroke=0, fill=1)
+    canvas.save()
+    with PDFDocument(out.getvalue()) as doc:
+        assert _native_protection(doc, 0, 1, 525, 4080, 1000) == ((2899, 3581), (3879, 3981))
+
+
+def test_dense_bordered_text_preserves_every_line_in_vector_slices():
+    """桌面网页缩到分析宽度后行隙只剩几像素，两条连续竖框之间的每行文字仍可完整分片。"""
+    width, height = 1898, 6800
+    out = BytesIO()
+    canvas = Canvas(out, pagesize=(width, height))
+    canvas.setFillColorRGB(1, 0, 0)
+    for x in (535, 1230):
+        canvas.rect(x, 0, 1.5, height, stroke=0, fill=1)
+    canvas.setFillColorRGB(0, 0, 0)
+    canvas.setFont("Helvetica", 24)
+    lines = []
+    for row, top in enumerate(range(34, height, 34)):
+        line = f"Row {row:03d} Native text gjpqy"
+        canvas.drawString(570, height - top, line)
+        lines.append((top, line))
+    canvas.save()
+    source = out.getvalue()
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions())
+    assert result.strategy == "vector_split" and result.output_page_count > 1
+    assert all(not (a < cut < b) for cut in result.plan.cuts[1:-1] for a, b in result.protected_ranges)
+    with PDFDocument(source) as original:
+        first_line = [c["bbox"] for c in original.get_page_chars(0) if c["char"].strip() and c["origin"][1] < 50]
+        assert result.protected_ranges[0] == (
+            math.floor(min(box[1] for box in first_line) * result.render_scale),
+            math.ceil(max(box[3] for box in first_line) * result.render_scale),
+        )
+    with PDFDocument(result.pdf_bytes) as split:
+        for mapping in result.page_mappings:
+            a, b = mapping.source_y_range_pt
+            expected = "".join(line for top, line in lines if a < top < b)
+            actual = "".join(char["char"] for char in split.get_page_chars(mapping.output_page_index))
+            assert actual.replace("\r", "").replace("\n", "") == expected
+
+
+@pytest.mark.parametrize("article", [True, False], ids=["text-article", "gradient-poster"])
+def test_interline_fallback_in_tall_bordered_image(article):
+    """带框长图仅在正文行隙切分，切片保留原生页眉并共享图像，渐变海报保持整页。"""
+    width, height = 400, 1680
+    image_top = 40
+    buffer = BytesIO()
+    canvas = Canvas(buffer, pagesize=(width, height))
+    canvas.drawString(110, height - 24, "Native header")
+    with Image.new("RGB", (150, height - image_top)) as image:
+        draw = ImageDraw.Draw(image)
+        for y in range(image.height):
+            shade = 253 + y % 3 if article else 80 + y % 128
+            draw.line((0, y, image.width - 1, y), fill=(shade,) * 3)
+        if article:
+            for y in range(0, image.height, 20):
+                draw.text((5, y), "Article text gjpqy", fill="black", anchor="lt", font_size=17)
+        pixels = np.asarray(image)
+        canvas.drawImage(ImageReader(image), 110, 0)
+    canvas.setFillColorRGB(1, 0, 0)
+    for x in (108, 262):
+        canvas.rect(x, 0, 1, height, stroke=0, fill=1)
+    canvas.save()
+    source = buffer.getvalue()
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72))
+    if not article:
+        assert result.reason == "no_safe_partition" and result.output_page_count == 1
+        assert result.pdf_bytes == source
+        return
+    assert result.strategy == "vector_split" and result.output_page_count > 1
+    for cut in result.plan.cuts[1:-1]:
+        y = cut - image_top
+        assert 0 < y < len(pixels) and pixels[y - 1 : y + 1].min() >= 253
+    pages = PdfReader(BytesIO(result.pdf_bytes)).pages
+    assert [page.extract_text().strip() for page in pages] == ["Native header"] + [""] * (len(pages) - 1)
+    image_ids = set()
+    for page in pages:
+        (ref,) = page["/Resources"]["/XObject"].values()
+        assert ref.get_object()["/Subtype"] == "/Image"
+        image_ids.add(ref.idnum)
+    assert len(image_ids) == 1
+
+
+@pytest.mark.parametrize("icc", [False, True])
+def test_letterboxed_jpeg_uses_drawn_interval_and_strict_standalone(icc):
+    """A4 页内留边图像按原始 JPEG 分页，映射精确到绘制框，独立入口保持整页合同。"""
+    from PIL import ImageCms
+
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes() if icc else None
+    with Image.new("RGB", (450, 2700), "white") as img, BytesIO() as buf:
+        draw = ImageDraw.Draw(img)
+        for y in range(20, 2670, 35):
+            draw.text((20, y), f"row {y}", fill="black")
+        img.save(buf, format="JPEG", icc_profile=profile)
+        jpeg = buf.getvalue()
+    options = ImagePaginationOptions(dpi=72)
+    single = prepare_image_pdf(jpeg, pagination=replace(options, mode="none")).pdf_bytes
+    with PdfWriter() as writer, BytesIO() as out:
+        p = writer.add_page(PdfReader(BytesIO(single)).pages[0])
+        if icc:
+            del p["/Resources"]["/XObject"]["/Image0"]["/Intent"]
+        p.mediabox = _rect(10, 20, 605, 862)
+        p[NameObject("/Contents")] = writer._add_object(_stream(b"q 100 0 0 600 135 110 cm /Image0 Do Q"))
+        writer.write(out)
+        source = out.getvalue()
+    assert prepare_single_image_pdf(source, pagination=options).reason == "repeated_or_partial_image"
+    part = prepare_long_page_pdf(source, pagination=options)
+    assert part.strategy == "extract_image" and part.output_page_count > 1 and part.source_image_bytes == jpeg
+    assert part.pdf_bytes == replay_image_pdf(jpeg, plan=part.plan).pdf_bytes
+    if icc:
+        assert all(
+            p["/Resources"]["/XObject"]["/Image0"]["/Intent"] == "/RelativeColorimetric"
+            for p in PdfReader(BytesIO(part.pdf_bytes)).pages
+        )
+    else:
+        assert part.pdf_bytes == prepare_image_pdf(jpeg, pagination=options).pdf_bytes
+    for m, (a, b) in zip(part.page_mappings, zip(part.plan.cuts, part.plan.cuts[1:]), strict=True):
+        assert m.source_y_range_pt == pytest.approx((152 + a * 600 / 2700, 152 + b * 600 / 2700))
+
+
+def test_rejected_stitched_cuts_retry_pixel_planned_vector(monkeypatch):
+    """结构切点自检失败时再次执行像素规划，成功的矢量结果保留文字。"""
+    from docvortex.document import _vector_pdf
+
+    source = _native_pdf()
+    original_check = _vector_pdf.verify_slices
+    attempts = []
+
+    def verify(document, index, payload, cuts, width, **kwargs):
+        """仅否决首个结构候选，第二次执行真实逐字自检。"""
+        attempts.append(cuts)
+        if len(attempts) == 1:
+            raise _vector_pdf.VectorUnsupported("character_mismatch")
+        original_check(document, index, payload, cuts, width, **kwargs)
+
+    monkeypatch.setattr(_vector_pdf, "detect_stitched_form_cuts", lambda *a: (0, 950, 1900))
+    monkeypatch.setattr(_vector_pdf, "verify_slices", verify)
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72), native_strategy="vector")
+    assert result.strategy == "vector_split" and len(attempts) == 2
+    assert attempts[0] != attempts[1] and result.vector_fallback_reason is None
+
+
+def test_mixed_acroform_preserves_entire_document():
+    """直通页和长页均含控件时，文档级预检须完整保留原件。"""
+    out = BytesIO()
+    canvas = Canvas(out, pagesize=(300, 400))
+    canvas.acroForm.textfield(name="normal", value="Kept", x=40, y=100, width=140, height=45)
+    canvas.showPage()
+    canvas.setPageSize((300, 1900))
+    for y in range(30, 1900, 40):
+        canvas.drawString(20, y, f"row {y}")
+    canvas.acroForm.textfield(name="long", value="Rendered", x=100, y=125, width=140, height=45)
+    canvas.save()
+    data = out.getvalue()
+    result = prepare_long_page_pdf(data, pagination=ImagePaginationOptions(dpi=72))
+    assert result.reason == "document_layers_or_forms" and result.pdf_bytes is data

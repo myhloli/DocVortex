@@ -17,7 +17,7 @@ from .image_pagination import (
     ImagePaginationOptions,
     PreparedSingleImagePdf,
     _rgb_icc_profile,
-    prepare_image_pdf,
+    _prepare_image_pdf,
 )
 
 
@@ -132,8 +132,10 @@ def _state_intent(resources, operands, intent: str) -> str:
     return intent
 
 
-def _drawing(reader: PdfReader, page: object, box: tuple[float, ...]) -> tuple[object, tuple[float, ...], str]:
-    """白名单解释简单绘制流，只允许一次完整图像和与整页等价的矩形裁剪。"""
+def _drawing(
+    reader: PdfReader, page: object, box: tuple[float, ...], *, allow_letterboxed: bool = False
+) -> tuple[object, tuple[float, ...], str]:
+    """核验唯一图像及整页等价裁剪；长页入口可显式接受位于页框内的留边图像。"""
     if "/Resources" not in page:
         raise _NotApplicable("missing_image_resources")
     resources = page["/Resources"]
@@ -208,7 +210,11 @@ def _drawing(reader: PdfReader, page: object, box: tuple[float, ...]) -> tuple[o
                 raise _NotApplicable("partial_clip_or_path")
             pending_clip = 1
         elif operator == b"Do" and operands == [name]:
-            if drawn is not None or not _same_geometry(matrix, (width_pt, 0.0, 0.0, height_pt, x0, y0)):
+            a, _, _, d, e, f = matrix
+            covered = _same_geometry(matrix, (width_pt, 0.0, 0.0, height_pt, x0, y0))
+            if allow_letterboxed:
+                covered = x0 - 1e-3 <= e and e + a <= x1 + 1e-3 and y0 - 1e-3 <= f and f + d <= y1 + 1e-3
+            if drawn is not None or not covered:
                 raise _NotApplicable("repeated_or_partial_image")
             drawn, drawing_intent = matrix, intent
         else:
@@ -271,7 +277,9 @@ def _predicted_pixels(image, width: int, height: int, colors: int) -> bytes:
     return pixels.tobytes()
 
 
-def _extract_image(image: object, matrix: tuple[float, ...], intent: str, options: ImagePaginationOptions) -> bytes:
+def _extract_image(
+    image: object, matrix: tuple[float, ...], intent: str, options: ImagePaginationOptions, *, allow_letterboxed=False
+) -> bytes:
     """核验像素尺寸、色彩与遮罩后抽取 JPEG 或 Flate，不渲染整页。"""
     for key in ("/Mask", "/SMask", "/SMaskInData", "/Decode", "/Alternates", "/OPI", "/OC"):
         if key in image:
@@ -291,7 +299,7 @@ def _extract_image(image: object, matrix: tuple[float, ...], intent: str, option
         raise ValueError("Invalid PDF image dimensions")
     if width * height > options.max_source_pixels:
         raise ImagePaginationLimitError("PDF image exceeds max_source_pixels")
-    if not math.isclose(matrix[0] / matrix[3], width / height, rel_tol=1e-6):
+    if not math.isclose(matrix[0], matrix[3] * width / height, rel_tol=1e-6, abs_tol=1e-3 if allow_letterboxed else 0):
         raise _NotApplicable("nonuniform_image_scale")
     color = image["/ColorSpace"]
     profile = None
@@ -300,7 +308,7 @@ def _extract_image(image: object, matrix: tuple[float, ...], intent: str, option
         if _entry(icc, "/N") != 3 or _entry(icc, "/Alternate", "/DeviceRGB") != "/DeviceRGB" or "/Range" in icc:
             raise _NotApplicable("unsupported_icc_space")
         profile = _bounded_stream(icc, 4 * 1024 * 1024)
-        if _entry(image, "/Intent", intent) != "/Perceptual":
+        if _entry(image, "/Intent", intent) not in (_INTENTS if allow_letterboxed else {"/Perceptual"}):
             raise _NotApplicable("unsupported_icc_rendering_intent")
         color = "/DeviceRGB"
     if not isinstance(color, str) or color not in {"/DeviceRGB", "/DeviceGray"}:
@@ -358,25 +366,41 @@ def prepare(pdf_bytes: bytes, options: ImagePaginationOptions) -> PreparedSingle
         raise ValueError("Malformed single-image PDF input") from exc
 
 
-def _prepare_page(reader, page, pdf_bytes, identity, options, *, probe_drawing=False) -> PreparedSingleImagePdf:
+def _long_image_dimensions(image, rotation, options):
+    """只读图像字典，按页面转正后的像素宽高筛选足够宽的超长图。"""
+    width, height = _entry(image, "/Width"), _entry(image, "/Height")
+    if not isinstance(width, int) or not isinstance(height, int):
+        return False
+    if rotation in (90, 270):
+        width, height = height, width
+    return width >= 400 and height > width * options.target_aspect_ratio * 1.5
+
+
+def _prepare_page(
+    reader, page, pdf_bytes, identity, options, *, probe_drawing=False, allow_letterboxed: bool = False
+) -> PreparedSingleImagePdf:
     """在已核验文档中直接适配指定页，共用读取器而无需复制相邻页或资源。"""
     try:
         box = _page_geometry(page)
         try:
-            image, matrix, intent = _drawing(reader, page, box)
+            image, matrix, intent = _drawing(reader, page, box, allow_letterboxed=allow_letterboxed)
         except ImagePaginationLimitError as exc:
             if probe_drawing:
                 # 单图探测达到小流预算时，长页入口可用独立有界的原生路径继续。
                 raise _NotApplicable("drawing_probe_limit") from exc
             raise
-        payload = _extract_image(image, matrix, intent, options)
         rotation = _entry(page, "/Rotate", 0)
+        if allow_letterboxed and not _long_image_dimensions(image, rotation, options):
+            raise _NotApplicable("embedded_image_not_long")
+        payload = _extract_image(image, matrix, intent, options, allow_letterboxed=allow_letterboxed)
         if rotation:
             transpose = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}
             with Image.open(BytesIO(payload)) as decoded, decoded.transpose(transpose[rotation]) as upright, BytesIO() as png:
                 upright.save(png, format="PNG", icc_profile=decoded.info.get("icc_profile"))
                 payload = png.getvalue()
-        prepared = prepare_image_pdf(payload, pagination=options)
+        prepared = _prepare_image_pdf(
+            payload, pagination=options, intent=_entry(image, "/Intent", intent) if allow_letterboxed else "/Perceptual"
+        )
         return PreparedSingleImagePdf(
             status="prepared",
             pdf_bytes=prepared.pdf_bytes,

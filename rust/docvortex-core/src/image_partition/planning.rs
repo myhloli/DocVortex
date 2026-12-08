@@ -28,6 +28,7 @@ struct Candidate {
 
 #[derive(Clone, Debug)]
 struct State {
+    empty: usize,
     tall: usize,
     short: usize,
     cost: u128,
@@ -372,73 +373,159 @@ fn original_boundary_is_clear(
     true
 }
 
-/// 在剔除外框的原图水平窗口内，同时检查横向细节与上下行颜色稳定性。
-fn quiet_interior_row(row: &[[u8; 3]], above: &[[u8; 3]], side_edges: &[bool]) -> bool {
-    let limit = (row.len() / 200).max(1);
-    let (mut horizontal, mut vertical) = (0, 0);
-    let mut last = None;
-    for (x, pixel) in row.iter().enumerate() {
-        let dy = contrast(pixel, &above[x]);
-        if dy > 10 {
-            vertical += 1;
-            if dy > 24 || vertical > limit {
-                return false;
-            }
-        }
-        if x > 0 && !side_edges[x] {
-            let dx = contrast(pixel, &row[x - 1]);
-            if dx > 10 {
-                horizontal += 1;
-                if dx > 24 || horizontal > limit || last.is_some_and(|old| x - old <= 12) {
-                    return false;
-                }
-                last = Some(x);
-            }
-        }
-    }
-    true
+/// 窄线和亮卡边可跨越；贴边单像素痕迹另需逐行证明其余部分为白纸。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum VerticalEdge {
+    Content,
+    Rule,
+    PaperMargin,
 }
 
-/// 仅豁免两侧持续数十行、纵向颜色稳定的同位竖框边缘，不裁掉边栏里的字或图。
-fn stationary_side_edges(
+/// 核验静行并返回横向、纵向最大色差，供窄行隙进一步筛选。
+fn quiet_interior_row(
+    row: &[[u8; 3]],
+    above: &[[u8; 3]],
+    mask: &[VerticalEdge],
+) -> Option<(u8, u8)> {
+    let mut max_dx = 0;
+    let mut max_dy = 0;
+    for (x, pixel) in row.iter().enumerate() {
+        if x > 0 && mask[x] != VerticalEdge::Rule {
+            max_dx = max_dx.max(contrast(pixel, &row[x - 1]));
+        }
+        max_dy = max_dy.max(contrast(pixel, &above[x]));
+        if max_dy > 10 {
+            return None;
+        }
+        if max_dx > 10 {
+            // 画板边线可能只占最外一列。只接受整行重复且其余每个像素均为纯白的行。
+            if mask[x] != VerticalEdge::PaperMargin {
+                return None;
+            }
+            let paper = if x == 1 { &row[1..] } else { &row[..x] };
+            return (paper.iter().all(|&p| p == [255; 3]) && row == above).then_some((0, 0));
+        }
+    }
+    Some((max_dx, max_dy))
+}
+
+/// 扫描整行，只有少量、细窄且两侧都稳定的竖向边缘可以穿过安静带。
+fn stationary_vertical_rules(
     pixels: &[[u8; 3]],
     width: usize,
     rows: std::ops::Range<usize>,
-    mask: &mut [bool],
+    mask: &mut [VerticalEdge],
     budget: &mut usize,
 ) -> Result<(), String> {
-    let extent = width / 7;
-    let sides = (1..extent).chain(mask.len() - extent..mask.len());
-    for x in sides.clone() {
-        let mut offset = rows.start * width + x;
+    mask.fill(VerticalEdge::Content);
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    for x in 1..width {
         let mut fixed = true;
-        for _ in rows.clone() {
+        for y in rows.clone() {
             *budget = budget
                 .checked_sub(1)
                 .ok_or("resource_limit: soft boundary pixel budget exceeded")?;
-            if contrast(&pixels[offset], &pixels[offset - 1]) <= 10
-                || contrast(&pixels[offset], &pixels[offset - width]) > 10
-                || contrast(&pixels[offset - 1], &pixels[offset - width - 1]) > 10
+            let i = y * width + x;
+            if contrast(&pixels[i], &pixels[i - 1]) <= 10
+                || contrast(&pixels[i], &pixels[i - width]) > 10
+                || contrast(&pixels[i - 1], &pixels[i - width - 1]) > 10
             {
                 fixed = false;
                 break;
             }
-            offset += width;
         }
-        mask[x] = fixed;
+        if fixed {
+            if let Some((_, end)) = spans.last_mut().filter(|(_, end)| x - *end <= 3) {
+                *end = x; // 中间至多隔两个非边缘像素。
+            } else {
+                spans.push((x, x));
+            }
+        }
     }
-    // 两侧还需在镜像位置成对出现，孤立的长竖笔画不能获得边框豁免。
-    for x in sides {
-        let mirror = mask.len() - x;
-        if mask[x] && !mask[mirror.saturating_sub(3)..(mirror + 4).min(mask.len())].contains(&true)
+    let row = &pixels[rows.start * width..(rows.start + 1) * width];
+    let mut rules = Vec::new();
+    let mut steps = Vec::new();
+    let mut kept = 0;
+    for (left, right) in spans {
+        if left == right && (left == 1 || right + 1 == width) {
+            mask[left] = VerticalEdge::PaperMargin;
+            continue;
+        }
+        if right - left > 8 || right + 1 >= width {
+            continue;
+        }
+        let mut flat = true;
+        for y in rows.clone() {
+            *budget = budget
+                .checked_sub(1)
+                .ok_or("resource_limit: soft boundary pixel budget exceeded")?;
+            let i = y * width + right + 1;
+            if contrast(&pixels[i], &pixels[i - width]) > 10 {
+                flat = false;
+                break;
+            }
+        }
+        if !flat {
+            continue;
+        }
+        kept += 1;
+        if kept > 4 {
+            mask.fill(VerticalEdge::Content);
+            return Ok(());
+        }
+        if right > left && contrast(&row[left - 1], &row[right + 1]) <= 16 {
+            rules.push((left, right));
+        } else {
+            steps.push((left, right));
+        }
+    }
+    // 成对细线可视为边框，孤立竖线可能是图中连接线。
+    if rules.len() >= 2 {
+        for (left, right) in rules {
+            mask[left..=right].fill(VerticalEdge::Rule);
+        }
+    }
+    // 单侧色阶只在宽亮纸卡的两条边同时成立时豁免，白底上的实心图块仍需保持完整。
+    if let [(l0, l1), (r0, r1)] = steps[..] {
+        let (outer, inner) = (&row[l0 - 1], &row[l1 + 1]);
+        let (far_inner, far_outer) = (&row[r0 - 1], &row[r1 + 1]);
+        let sum = |rgb: &[u8; 3]| rgb.iter().map(|&c| u16::from(c)).sum::<u16>();
+        if r0 - l1 >= width / 3
+            && contrast(outer, far_outer) <= 16
+            && contrast(inner, far_inner) <= 16
+            && inner.iter().chain(far_inner).all(|&c| c >= 235)
+            && sum(inner) > sum(outer) + 30
+            && sum(far_inner) > sum(far_outer) + 30
         {
-            mask[x] = false;
+            mask[l0..=l1].fill(VerticalEdge::Rule);
+            mask[r0..=r1].fill(VerticalEdge::Rule);
         }
     }
     Ok(())
 }
 
-/// 只在超高块内部寻找连续安静带；原生禁区打断留白带，任何选点都远离带边。
+/// 在已核验的像素静带内部，取最长连续可切区间的中点；原生禁区的端点也可切。
+fn tight_band_cut(top: usize, end: usize, protected: &[[usize; 2]]) -> Option<usize> {
+    let mut p = protected.partition_point(|span| span[1] <= top + 1);
+    let (mut run, mut longest, mut center) = (0, 0, None);
+    for cut in top + 1..end {
+        while p < protected.len() && protected[p][1] <= cut {
+            p += 1;
+        }
+        if protected.get(p).is_some_and(|span| span[0] < cut) {
+            run = 0;
+        } else {
+            run += 1;
+            if run > longest {
+                longest = run;
+                center = Some(cut - run / 2);
+            }
+        }
+    }
+    center
+}
+
+/// 优先选完整的未保护宽静带；整页没有主切点或宽静带时，才使用窄静带内部的安全切点。
 #[allow(clippy::too_many_arguments)]
 fn soft_split_in_tall_block(
     rgb: &[u8],
@@ -446,7 +533,7 @@ fn soft_split_in_tall_block(
     a: usize,
     b: usize,
     target: usize,
-    protected: &[[usize; 2]],
+    (protected, tight_protected): (&[[usize; 2]], &[[usize; 2]]),
     remaining_pixels: &mut usize,
     capacity: usize,
     soft: &mut BTreeMap<usize, [usize; 2]>,
@@ -460,37 +547,84 @@ fn soft_split_in_tall_block(
     let min_height = (width / 100).clamp(8, 24);
     let pixels = rgb.as_chunks::<3>().0;
     let mut band = None;
-    let proof_height = (width / 12).clamp(32, 128);
-    let mut side_edges = vec![false; width];
+    // 高块两侧都不足正常页高下限时，已有主候选只能产生短页，规划器会保留整页。
+    let lower = (target * 3 / 5).max(1);
+    let first = tight_protected.partition_point(|span| span[1] <= start);
+    let fully_protected = tight_protected
+        .get(first)
+        .is_some_and(|span| span[0] <= start && end <= span[1]);
+    let mut allow_tight = a < lower && pixels.len() / width - b < lower && !fully_protected;
+    let mut pixel_band = None;
+    let mut tight = Vec::new();
+    let proof_height = (width / 12).clamp(48, 128);
+    let mut rule_mask = vec![VerticalEdge::Content; width];
     let mut proof_block = None;
+    let mut has_rules = false;
     let mut p = protected.partition_point(|span| span[1] <= start);
     for y in start..=end {
         while p < protected.len() && protected[p][1] <= y {
             p += 1;
         }
-        if y < end && protected.get(p).is_none_or(|span| span[0] > y) {
+        let unprotected_row = protected.get(p).is_none_or(|span| span[0] > y);
+        let mut quiet = None;
+        if y < end && (unprotected_row || allow_tight) {
             let block = start + (y - start) / proof_height * proof_height;
             if proof_block != Some(block) {
                 let rows = block.saturating_sub(proof_height / 2).max(1)
                     ..(block + proof_height + proof_height / 2).min(b);
-                stationary_side_edges(pixels, width, rows, &mut side_edges, remaining_pixels)?;
+                stationary_vertical_rules(pixels, width, rows, &mut rule_mask, remaining_pixels)?;
+                has_rules = rule_mask.contains(&VerticalEdge::Rule);
                 proof_block = Some(block);
             }
             *remaining_pixels = remaining_pixels
                 .checked_sub(width)
                 .ok_or("resource_limit: soft boundary pixel budget exceeded")?;
             let i = y * width;
-            if quiet_interior_row(
+            quiet = quiet_interior_row(
                 &pixels[i..i + width],
                 &pixels[i - width..i - width + width],
-                &side_edges,
-            ) {
-                band.get_or_insert(y);
-                continue;
+                &rule_mask,
+            );
+        }
+        if allow_tight {
+            if let Some((_, dy)) = quiet.filter(|&(dx, dy)| {
+                if has_rules {
+                    dx <= 4 && dy <= 4
+                } else {
+                    dx == 0
+                }
+            }) {
+                let (top, stable) = pixel_band.get_or_insert((y, true));
+                if !has_rules {
+                    *stable &= dy == 0;
+                } else if *stable && y != *top {
+                    // 带框纸面的重采样允许微小波动；对照首行，避免缓慢渐变累积成可切的窄带。
+                    *remaining_pixels = remaining_pixels
+                        .checked_sub(width)
+                        .ok_or("resource_limit: soft boundary pixel budget exceeded")?;
+                    let row = &pixels[y * width..(y + 1) * width];
+                    let top_row = &pixels[*top * width..(*top + 1) * width];
+                    *stable = row
+                        .iter()
+                        .zip(top_row)
+                        .zip(&rule_mask)
+                        .all(|((p, q), edge)| *edge == VerticalEdge::Rule || contrast(p, q) <= 4);
+                }
+            } else if let Some((top, true)) = pixel_band.take() {
+                if y - top >= 3 && tight.len() <= capacity {
+                    if let Some(cut) = tight_band_cut(top, y, tight_protected) {
+                        tight.push((cut, [top, y]));
+                    }
+                }
             }
+        }
+        if quiet.is_some() && unprotected_row {
+            band.get_or_insert(y);
+            continue;
         }
         if let Some(top) = band.take() {
             if y - top >= min_height {
+                allow_tight = false;
                 let center = top + (y - top) / 2;
                 soft.insert(center, [top, y]);
                 if soft.len() > capacity {
@@ -508,6 +642,12 @@ fn soft_split_in_tall_block(
                 }
             }
         }
+    }
+    if allow_tight {
+        if tight.len() > capacity {
+            return Err("resource_limit: candidate budget exceeded".into());
+        }
+        soft.extend(tight);
     }
     Ok(())
 }
@@ -542,9 +682,44 @@ fn page_cost(length: usize, target: usize, upper: usize, penalty: u64) -> Result
     Ok(numerator / (target * target) + surcharge + penalty as u128 + 200)
 }
 
-/// 先规划正常页，必要时允许独立超高间隙各自吸收两端不足一页的零头。
+/// 原生禁区可能覆盖完全被遮住的对象。仅在原像素逐点同色的首尾去掉其前景证据，禁切边界仍保留。
+fn visible_protected_ranges(
+    rgb: &[u8],
+    width: usize,
+    mut ranges: Vec<[usize; 2]>,
+) -> Vec<[usize; 2]> {
+    if ranges.is_empty() {
+        return ranges;
+    }
+    let pixels = rgb.as_chunks::<3>().0;
+    let rows = pixels.chunks_exact(width);
+    let height = rows.len();
+    let leading = rows
+        .clone()
+        .take_while(|row| row.iter().all(|p| p == &pixels[0]))
+        .count();
+    let trailing = rows
+        .rev()
+        .take_while(|row| row.iter().all(|p| p == pixels.last().unwrap()))
+        .count();
+    ranges.retain_mut(|span| {
+        span[0] = span[0].max(leading);
+        span[1] = span[1].min(height - trailing);
+        span[0] < span[1]
+    });
+    ranges
+}
+
+/// 判断半开切片内是否完全没有前景或原生保护行。
+fn slice_is_empty(content_spans: &[[usize; 2]], a: usize, b: usize) -> bool {
+    let first = content_spans.partition_point(|span| span[1] <= a);
+    content_spans.get(first).is_none_or(|span| span[0] >= b)
+}
+
+/// 先最小化空页数，再比较超高页、短页和普通页高偏差。
 fn solve(
     candidates: &[Candidate],
+    content_spans: &[[usize; 2]],
     target: usize,
     upper: usize,
     allow_exceptions: bool,
@@ -554,6 +729,7 @@ fn solve(
     let lower = (target * 3 / 5).max(1).min(upper);
     let mut states: Vec<Option<State>> = vec![None; candidates.len()];
     states[0] = Some(State {
+        empty: 0,
         tall: 0,
         short: 0,
         cost: 0,
@@ -593,6 +769,8 @@ fn solve(
                 continue;
             };
             let next = State {
+                empty: before.empty
+                    + usize::from(slice_is_empty(content_spans, candidates[previous].y, y)),
                 tall: before.tall + usize::from(length > upper),
                 short: before.short + usize::from(length < lower),
                 cost: before
@@ -605,8 +783,8 @@ fn solve(
             let better = match states[index].as_ref() {
                 None => true,
                 Some(old) => {
-                    let a = (next.tall, next.short, next.cost, next.pages);
-                    let b = (old.tall, old.short, old.cost, old.pages);
+                    let a = (next.empty, next.tall, next.short, next.cost, next.pages);
+                    let b = (old.empty, old.tall, old.short, old.cost, old.pages);
                     a < b
                         || (a == b
                             && path_to(&states, candidates, previous)
@@ -678,16 +856,49 @@ pub fn plan_rgb_protected(
     protected_ranges: &[[usize; 2]],
     max_page_height: Option<usize>,
 ) -> Result<PartitionPlan, String> {
-    if max_page_height.is_some_and(|cap| cap < 64) {
+    plan_rgb_with_guards(
+        rgb,
+        width,
+        height,
+        target_ratio,
+        max_analysis_pixels,
+        max_candidates,
+        max_search_edges,
+        max_pages,
+        protected_ranges,
+        max_page_height,
+        (&[], &[]),
+    )
+}
+
+/// 在共同硬禁区上分别叠加常规字符护边和窄行隙的整图保护，只分析一次像素。
+#[allow(clippy::too_many_arguments)]
+pub fn plan_rgb_with_guards(
+    rgb: &[u8],
+    width: usize,
+    height: usize,
+    target_ratio: f64,
+    max_analysis_pixels: usize,
+    max_candidates: usize,
+    max_search_edges: usize,
+    max_pages: usize,
+    protected_ranges: &[[usize; 2]],
+    max_page_height: Option<usize>,
+    (primary_guards, tight_guards): (&[[usize; 2]], &[[usize; 2]]),
+) -> Result<PartitionPlan, String> {
+    // PDF 的缩小规划网格可能将合法的输出页高换算为不足 64 像素。
+    if max_page_height == Some(0) {
         return Err("invalid max_page_height".into());
     }
-    if protected_ranges.len() > 100_000 {
-        return Err("resource_limit: native protection budget exceeded".into());
+    for ranges in [protected_ranges, primary_guards, tight_guards] {
+        if ranges.len() > 100_000 {
+            return Err("resource_limit: native protection budget exceeded".into());
+        }
+        if ranges.iter().any(|&[a, b]| a >= b || b > height) {
+            return Err("invalid native protection range".into());
+        }
     }
-    if protected_ranges.iter().any(|&[a, b]| a >= b || b > height) {
-        return Err("invalid native protection range".into());
-    }
-    let merged = merge_ranges(protected_ranges.to_vec());
+    let merged = merge_ranges([protected_ranges, primary_guards].concat());
     let expected = width
         .checked_mul(height)
         .and_then(|value| value.checked_mul(3))
@@ -764,6 +975,7 @@ pub fn plan_rgb_protected(
         })
         .collect();
     let canvas_color = backgrounds[0];
+    let mut rejected_panel_rows = Vec::new();
     let bands = free_bands(&components, &pictures, aw, ah, |y| {
         // 缩略图完全同色只是快速筛选；原图也必须逐像素完全等于主背景，保留浅色细线。
         let analysis_row = &analysis[y * aw * 3..(y + 1) * aw * 3];
@@ -780,11 +992,16 @@ pub fn plan_rgb_protected(
         }
         let first = y * divisor;
         let last = (first + divisor).min(height);
-        rgb[first * width * 3..last * width * 3]
+        let exact = rgb[first * width * 3..last * width * 3]
             .as_chunks::<3>()
             .0
             .iter()
-            .all(|pixel| *pixel == canvas_color)
+            .all(|pixel| *pixel == canvas_color);
+        if !exact {
+            // 原图已否决的面板间隙不能在后续安静带扫描中再次放行。
+            rejected_panel_rows.push([first, last]);
+        }
+        exact
     });
     let heading_relations: Vec<[usize; 2]> = super::headings::heading_relations(
         &analysis,
@@ -854,14 +1071,17 @@ pub fn plan_rgb_protected(
     let mut soft_candidates = BTreeMap::new();
     if count != 0 {
         // 各间隙不相交；累计原图访问量受分析预算约束，候选数仍共用同一上限。
-        let mut protected = merged.clone();
-        // 已经用矩形边缘和主体纹理双重确认的插图仍保持完整，纯色天空不是切页证据。
-        protected.extend(
+        let mut common = rejected_panel_rows;
+        // 已确认的插图整体保护，平坦天空等低纹理区域也属于插图。
+        common.extend(
             pictures
                 .iter()
                 .map(|item| [item.y0 * divisor, (item.y1 * divisor).min(height)]),
         );
-        let protected = merge_ranges(protected);
+        let tight_protected =
+            merge_ranges([common.as_slice(), protected_ranges, tight_guards].concat());
+        common.extend_from_slice(&merged);
+        let protected = merge_ranges(common);
         let mut remaining_pixels = max_analysis_pixels.saturating_mul(32);
         for pair in candidates.windows(2) {
             let (a, b) = (pair[0].y, pair[1].y);
@@ -872,7 +1092,7 @@ pub fn plan_rgb_protected(
                     a,
                     b,
                     target,
-                    &protected,
+                    (&protected, &tight_protected),
                     &mut remaining_pixels,
                     max_candidates - candidates.len(),
                     &mut soft_candidates,
@@ -896,25 +1116,62 @@ pub fn plan_rgb_protected(
             candidate.penalty += 800;
         }
     }
+    let content_spans = merge_ranges(
+        components
+            .iter()
+            .filter(|item| !decoration(item, aw, ah))
+            .map(|item| [item.y0 * divisor, (item.y1 * divisor).min(height)])
+            .chain(visible_protected_ranges(rgb, width, merged))
+            .collect(),
+    );
     let mut edges = 0;
-    let cuts = match solve(
-        &candidates,
-        target,
-        upper,
-        false,
-        &mut edges,
-        max_search_edges,
-    )? {
-        Some(cuts) => cuts,
-        None => solve(
+    let cuts = if count == 0 {
+        vec![0, height]
+    } else {
+        let normal = solve(
             &candidates,
+            &content_spans,
             target,
             upper,
-            true,
+            false,
             &mut edges,
             max_search_edges,
-        )?
-        .ok_or("safe candidate graph is disconnected")?,
+        )?;
+        let empty_pages = |cuts: &[usize]| {
+            cuts.windows(2)
+                .filter(|pair| slice_is_empty(&content_spans, pair[0], pair[1]))
+                .count()
+        };
+        match normal {
+            Some(cuts) if empty_pages(&cuts) == 0 => cuts,
+            normal => {
+                // 纯色首尾内的候选会遮住可跨越的超高间隙；放宽页高时把首尾留白并入正文。
+                let relaxed: Vec<_> = candidates
+                    .iter()
+                    .filter(|item| {
+                        item.y == 0
+                            || item.y == height
+                            || (!slice_is_empty(&content_spans, 0, item.y)
+                                && !slice_is_empty(&content_spans, item.y, height))
+                    })
+                    .cloned()
+                    .collect();
+                let cuts = solve(
+                    &relaxed,
+                    &content_spans,
+                    target,
+                    upper,
+                    true,
+                    &mut edges,
+                    max_search_edges,
+                )?
+                .ok_or("safe candidate graph is disconnected")?;
+                match normal {
+                    Some(original) if empty_pages(&cuts) >= empty_pages(&original) => original,
+                    _ => cuts,
+                }
+            }
+        }
     };
     if cuts.len() - 1 > max_pages {
         return Err("resource_limit: output page budget exceeded".into());
@@ -983,6 +1240,59 @@ mod tests {
     }
 
     #[test]
+    /// 纯色封面后才出现首行，首尾两种方向都不能把长留白单独切为一页。
+    fn tall_solid_margin_stays_with_content() {
+        let (width, height) = (600, 4500);
+        for reverse in [false, true] {
+            let mut rgb = [30, 120, 60].repeat(width * height);
+            for start in (1100..height - 12).step_by(80) {
+                for row in start..start + 12 {
+                    let y = if reverse { height - row - 1 } else { row };
+                    rgb[(y * width + 40) * 3..(y * width + 350) * 3].fill(240);
+                }
+            }
+            // 第一段禁区代表被色块遮住的对象，第二段把封面标题保护到正常页高上界之外。
+            let ranges = if reverse {
+                [[height - 900, height], [height - 1400, height - 1100]]
+            } else {
+                [[0, 900], [1100, 1400]]
+            };
+            let plan = plan_rgb_protected(
+                &rgb, width, height, 1.4, 4_000_000, 20_000, 2_000_000, 100, &ranges, None,
+            )
+            .unwrap();
+            assert!(plan.cuts.len() >= 3);
+            let margin_page = if reverse {
+                height - plan.cuts[plan.cuts.len() - 2]
+            } else {
+                plan.cuts[1]
+            };
+            assert!(margin_page >= 1400, "{:?}", plan.cuts);
+        }
+    }
+
+    #[test]
+    /// 纯色长图没有前景时保留为完整一页。
+    fn blank_solid_page_stays_whole() {
+        let rgb = [30, 120, 60].repeat(160 * 1800);
+        let plan = plan_rgb(&rgb, 160, 1800, 1.4, 300_000, 2000, 20_000, 100).unwrap();
+        assert_eq!(plan.component_count, 0);
+        assert_eq!(plan.cuts, [0, 1800]);
+    }
+
+    #[test]
+    /// 单个短标记上下的大段空白应随正文保留，不能单独生成空白页。
+    fn single_mark_keeps_both_margins_on_one_page() {
+        let (w, h) = (200, 2000);
+        let mut rgb = vec![255; w * h * 3];
+        for y in 994..1006 {
+            rgb[(y * w + 40) * 3..(y * w + 160) * 3].fill(0);
+        }
+        let plan = plan_rgb(&rgb, w, h, 1.4, w * h, 2000, 100_000, 100).unwrap();
+        assert_eq!(plan.cuts, [0, h]);
+    }
+
+    #[test]
     /// 检查零尺寸、乘积溢出及长度不符时，降采样入口在读取像素前返回错误。
     fn analysis_validates_source_geometry() {
         for (w, h, bytes) in [
@@ -1036,7 +1346,7 @@ mod tests {
                 0,
                 height,
                 220,
-                &[],
+                (&[], &[]),
                 &mut 1_000_000,
                 200,
                 &mut soft,
@@ -1176,7 +1486,7 @@ mod tests {
     }
 
     #[test]
-    /// 侧栏只忽略确实成对的稳定框线；紧邻框线且仅三行高的浅色字形不能豁免。
+    /// 侧栏只忽略稳定框线；紧邻框线且仅三行高的浅色字形不能豁免。
     fn paired_side_frames_do_not_hide_transient_margin_ink() {
         let width = 400;
         let mut pixels = vec![[255; 3]; width * 160];
@@ -1188,11 +1498,289 @@ mod tests {
         for y in 72..75 {
             pixels[y * width + 42..y * width + 44].fill([240; 3]);
         }
-        let mut mask = vec![false; width];
-        stationary_side_edges(&pixels, width, 20..130, &mut mask, &mut 100_000).unwrap();
+        let mut mask = vec![VerticalEdge::Content; width];
+        stationary_vertical_rules(&pixels, width, 20..130, &mut mask, &mut 100_000).unwrap();
         let interior = |y| &pixels[y * width..(y + 1) * width];
-        assert!(quiet_interior_row(interior(70), interior(69), &mask));
-        assert!(!quiet_interior_row(interior(73), interior(72), &mask));
+        assert_eq!(
+            quiet_interior_row(interior(70), interior(69), &mask),
+            Some((0, 0))
+        );
+        assert_eq!(quiet_interior_row(interior(73), interior(72), &mask), None);
+    }
+
+    #[test]
+    /// 白底图上的孤立连接线应与两端标记留在同一页。
+    fn single_vertical_connector_stays_intact() {
+        let (w, h) = (400, 1600);
+        let mut pixels = vec![[255; 3]; w * h];
+        for y in 100..1500 {
+            let span = if (120..1480).contains(&y) {
+                199..201
+            } else {
+                185..215
+            };
+            pixels[y * w + span.start..y * w + span.end].fill([0; 3]);
+        }
+        let plan = plan_rgb(pixels.as_flattened(), w, h, 1.4, w * h, 2000, 100_000, 100).unwrap();
+        assert_eq!(plan.cuts, [0, h]);
+    }
+
+    #[test]
+    /// 一列贴边画板线旁的留白可切；同一行出现微弱笔画或边线发生变化就须保留。
+    fn paper_margin_requires_an_otherwise_white_repeated_row() {
+        for x in [0, 39] {
+            let mut mask = [VerticalEdge::Content; 40];
+            let mut row = [[255; 3]; 40];
+            row[x] = [211, 212, 213];
+            stationary_vertical_rules(&row.repeat(96), 40, 1..96, &mut mask, &mut 5000).unwrap();
+            assert_eq!(quiet_interior_row(&row, &row, &mask), Some((0, 0)));
+            assert_eq!(quiet_interior_row(&row, &[[255; 3]; 40], &mask), None);
+            row[20] = [254; 3];
+            assert_eq!(quiet_interior_row(&row, &row, &mask), None);
+        }
+    }
+
+    #[test]
+    /// 白底上宽色块的两侧虽然稳定，切点仍不能落到色块内部。
+    fn solid_rectangle_stays_intact() {
+        let (w, h) = (400, 2000);
+        let mut pixels = vec![[255; 3]; w * h];
+        for y in 200..1800 {
+            pixels[y * w + 120..y * w + 280].fill([40, 120, 180]);
+        }
+        let plan = plan_rgb(pixels.as_flattened(), w, h, 1.4, w * h, 2000, 100_000, 100).unwrap();
+        assert!(
+            plan.cuts.iter().all(|&y| y <= 200 || y >= 1800),
+            "{:?}",
+            plan.cuts
+        );
+    }
+
+    #[test]
+    /// 灰底上的白色卡片应能在正文行间分页，切点两侧的行都须为空。
+    fn white_card_on_gray_splits_between_lines() {
+        let (w, h) = (450, 2000);
+        let mut pixels = vec![[221; 3]; w * h];
+        for y in 0..h {
+            pixels[y * w + 22..y * w + 412].fill([255; 3]);
+            if y % 40 < 12 {
+                pixels[y * w + 60..y * w + 350].fill([0; 3]);
+            }
+        }
+        let plan = plan_rgb(pixels.as_flattened(), w, h, 1.4, w * h, 2000, 100_000, 100).unwrap();
+        assert!(plan.cuts.len() > 2);
+        assert!(plan.cuts[1..plan.cuts.len() - 1]
+            .iter()
+            .all(|&y| y % 40 > 12));
+    }
+
+    #[test]
+    /// 内部两条不对称细框可跨越正文间隔，五条以上的条纹完全禁用该豁免。
+    fn interior_rules_split_only_between_text_blocks() {
+        let (w, h) = (400, 1000);
+        for xs in [vec![112, 260], vec![35, 112, 171, 260, 315]] {
+            let mut rgb = vec![255; w * h * 3];
+            for y in 0..h {
+                for &x in &xs {
+                    rgb[(y * w + x) * 3..(y * w + x + 3) * 3].fill(30);
+                }
+                if y % 80 < 18 {
+                    rgb[(y * w + 150) * 3..(y * w + 190) * 3].fill(0);
+                }
+            }
+            let mut soft = BTreeMap::new();
+            soft_split_in_tall_block(
+                &rgb,
+                w,
+                0,
+                h,
+                220,
+                (&[], &[]),
+                &mut 1_000_000,
+                500,
+                &mut soft,
+            )
+            .unwrap();
+            if xs.len() > 4 {
+                assert!(soft.is_empty());
+            } else {
+                assert!(!soft.is_empty());
+                assert!(soft.values().all(|&[a, b]| (a..b).all(|y| y % 80 >= 18)));
+            }
+        }
+    }
+
+    #[test]
+    /// 带双竖框的密排行间只有四行白像素，所有切点须在静带内部且避开两行字符的松框。
+    fn dense_bordered_lines_split_at_unprotected_interline_cuts() {
+        let (w, h) = (400, 1680);
+        let mut rgb = vec![255; w * h * 3];
+        let mut protected = Vec::new();
+        for y in 0..h {
+            for x in [112, 260] {
+                rgb[(y * w + x) * 3..(y * w + x + 1) * 3].copy_from_slice(&[220, 0, 0]);
+            }
+            if y % 20 < 16 {
+                rgb[(y * w + 150) * 3..(y * w + 190) * 3].fill(0);
+            }
+            if y % 20 == 0 {
+                protected.push([y.saturating_sub(1), y + 18]);
+            }
+        }
+        let plan = plan_rgb_protected(&rgb, w, h, 1.4, w * h, 1000, 100_000, 100, &protected, None)
+            .unwrap();
+        assert_eq!(plan.cuts.len(), 4, "{:?}", plan.cuts);
+        assert!(plan
+            .cuts
+            .windows(2)
+            .all(|p| (p[1] - p[0]).abs_diff(560) <= 20));
+        for (&cut, &[top, end]) in plan.cuts[1..3].iter().zip(&plan.soft_boundaries) {
+            assert_eq!((top % 20, end - top), (17, 3));
+            assert!(top < cut && cut < end);
+            assert!(protected.iter().all(|&[a, b]| cut <= a || cut >= b));
+        }
+        assert_eq!(plan.soft_boundaries.len(), 2);
+
+        // 一旦已有主切点，其两侧的高块不能再放宽静带高度。
+        let mut soft = BTreeMap::new();
+        soft_split_in_tall_block(
+            &rgb,
+            w,
+            0,
+            h / 2,
+            220,
+            (&protected, &protected),
+            &mut 1_000_000,
+            500,
+            &mut soft,
+        )
+        .unwrap();
+        assert!(soft.is_empty());
+
+        // 即使窄静带先出现，只要在整页发现一个宽静带，也应丢弃所有窄带候选。
+        for y in 800..840 {
+            rgb[(y * w + 150) * 3..(y * w + 190) * 3].fill(255);
+        }
+        soft_split_in_tall_block(
+            &rgb,
+            w,
+            0,
+            h,
+            220,
+            (&[], &[]),
+            &mut 1_000_000,
+            500,
+            &mut soft,
+        )
+        .unwrap();
+        assert_eq!(soft.len(), 1);
+        assert!(soft.keys().all(|y| (800..840).contains(y)));
+    }
+
+    #[test]
+    /// 竖框内逐行变化两档的渐变在整带累计超过四档，不能据此切开海报。
+    fn tight_bands_with_faint_texture_keep_poster_intact() {
+        let (w, h) = (400, 1680);
+        let mut pixels = vec![[255; 3]; w * h];
+        for (y, row) in pixels.chunks_exact_mut(w).enumerate() {
+            if y % 20 < 14 {
+                row[150..190].fill([30; 3]);
+            } else {
+                row[113..260].fill([255 - 2 * (y % 20 - 14) as u8; 3]);
+            }
+            for x in [112, 260] {
+                row[x] = [220, 0, 0];
+            }
+        }
+        let plan = plan_rgb(pixels.as_flattened(), w, h, 1.4, w * h, 1000, 100_000, 100).unwrap();
+        assert_eq!(plan.cuts, [0, h]);
+    }
+
+    #[test]
+    /// 带框正文四到五像素的行隙可容忍纸面重采样误差，切点两侧均须避开文字。
+    fn tight_bordered_interline_jitter_splits_between_text_rows() {
+        let (w, h) = (400, 1680);
+        let mut pixels = vec![[255; 3]; w * h];
+        let text_height = |y: usize| 15 + (y / 20) % 2;
+        for (y, row) in pixels.chunks_exact_mut(w).enumerate() {
+            for (x, p) in row[113..260].iter_mut().enumerate() {
+                *p = [253 + ((x + y) % 3) as u8; 3];
+            }
+            row[112] = [220, 0, 0];
+            row[260] = [220, 0, 0];
+            if y % 20 < text_height(y) {
+                row[150..190].fill([30; 3]);
+            }
+        }
+        let plan = plan_rgb(pixels.as_flattened(), w, h, 1.4, w * h, 1000, 100_000, 100).unwrap();
+        assert_eq!(plan.cuts.len(), 4);
+        assert!(plan
+            .cuts
+            .windows(2)
+            .all(|p| (p[1] - p[0]).abs_diff(560) <= 20));
+        assert!(plan.cuts[1..3].iter().all(|&y| y % 20 > text_height(y)));
+    }
+
+    #[test]
+    /// 禁区端点可以共用，静带首尾不可切；多个安全子段中应选最长一段的中点。
+    fn tight_cut_uses_only_strict_band_interior() {
+        assert_eq!(
+            tight_band_cut(110, 114, &[[100, 111], [112, 124]]),
+            Some(111)
+        );
+        assert_eq!(
+            tight_band_cut(110, 114, &[[100, 112], [112, 124]]),
+            Some(112)
+        );
+        assert_eq!(tight_band_cut(110, 114, &[[110, 114]]), None);
+        assert_eq!(tight_band_cut(10, 23, &[[12, 17]]), Some(19));
+    }
+
+    #[test]
+    /// 两侧细框内部的连续纹理没有整行静带，海报应完整保留。
+    fn continuous_bordered_poster_stays_whole() {
+        let (w, h) = (400, 1680);
+        let mut rgb = vec![255; w * h * 3];
+        for y in 0..h {
+            for x in 112..=260 {
+                let color = if x == 112 || x == 260 {
+                    [220, 0, 0]
+                } else {
+                    [40 + ((x + 2 * y) % 128) as u8, (y % 48) as u8, 90]
+                };
+                rgb[(y * w + x) * 3..(y * w + x + 1) * 3].copy_from_slice(&color);
+            }
+        }
+        let plan = plan_rgb(&rgb, w, h, 1.4, w * h, 1000, 100_000, 100).unwrap();
+        assert_eq!(plan.cuts, [0, h]);
+        assert!(plan.soft_boundaries.is_empty());
+    }
+
+    #[test]
+    /// 照片超过两倍目标高度时仍须完整保护，中间的平坦天空不能成为软切点。
+    fn confirmed_picture_keeps_flat_sky_intact() {
+        let (w, h) = (240, 900);
+        for picture_h in [450, 840] {
+            let top = (h - picture_h) / 2;
+            let mut rgb = vec![255; w * h * 3];
+            for y in top..top + picture_h {
+                for x in 50..190 {
+                    let color = if (260..400).contains(&y) || !(55..185).contains(&x) {
+                        [100, 140, 180]
+                    } else if (x / 9 + y / 9) % 2 == 0 {
+                        [40, 80, 110]
+                    } else {
+                        [170, 200, 40]
+                    };
+                    rgb[(y * w + x) * 3..(y * w + x + 1) * 3].copy_from_slice(&color);
+                }
+            }
+            let plan = plan_rgb(&rgb, w, h, 1.4, 300_000, 2000, 100_000, 100).unwrap();
+            assert!(plan
+                .picture_regions
+                .contains(&[50, top, 190, top + picture_h]));
+            assert!(plan.cuts.iter().all(|&y| y <= top || y >= top + picture_h));
+        }
     }
 
     #[test]
@@ -1208,7 +1796,7 @@ mod tests {
     fn two_tall_gaps_preserve_neighbor_at_lower_bound() {
         let points = candidates(&[0, 100, 450, 510, 860, 960]);
         assert_eq!(
-            solve(&points, 100, 150, true, &mut 0, 1000).unwrap(),
+            solve(&points, &[[0, usize::MAX]], 100, 150, true, &mut 0, 1000).unwrap(),
             Some(vec![0, 100, 450, 510, 860, 960])
         );
     }
@@ -1224,7 +1812,7 @@ mod tests {
             0,
             1000,
             220,
-            &[[230, 710]],
+            (&[[230, 710]], &[[230, 710]]),
             &mut 200_000,
             100,
             &mut soft,
@@ -1232,11 +1820,19 @@ mod tests {
         .unwrap();
         assert!(!soft.is_empty());
         assert!(soft.values().all(|p| p[1] <= 230 || p[0] >= 710));
-        assert!(
-            soft_split_in_tall_block(&rgb, 160, 0, 1000, 220, &[], &mut 5, 100, &mut soft)
-                .unwrap_err()
-                .contains("resource_limit")
-        );
+        assert!(soft_split_in_tall_block(
+            &rgb,
+            160,
+            0,
+            1000,
+            220,
+            (&[], &[]),
+            &mut 5,
+            100,
+            &mut soft
+        )
+        .unwrap_err()
+        .contains("resource_limit"));
     }
 
     #[test]
@@ -1245,7 +1841,16 @@ mod tests {
         let points = candidates(&[0, 80, 100, 160, 200, 240]);
         let mut edges = 0;
         assert_eq!(
-            solve(&points, 100, 150, false, &mut edges, 1000).unwrap(),
+            solve(
+                &points,
+                &[[0, usize::MAX]],
+                100,
+                150,
+                false,
+                &mut edges,
+                1000
+            )
+            .unwrap(),
             Some(vec![0, 80, 160, 240])
         );
     }
@@ -1285,11 +1890,28 @@ mod tests {
     fn keeps_tall_object_without_discarding_other_partitions() {
         let points = candidates(&[0, 100, 200, 550, 650, 750]);
         let mut edges = 0;
-        assert!(solve(&points, 100, 150, false, &mut edges, 1000)
-            .unwrap()
-            .is_none());
+        assert!(solve(
+            &points,
+            &[[0, usize::MAX]],
+            100,
+            150,
+            false,
+            &mut edges,
+            1000
+        )
+        .unwrap()
+        .is_none());
         assert_eq!(
-            solve(&points, 100, 150, true, &mut edges, 1000).unwrap(),
+            solve(
+                &points,
+                &[[0, usize::MAX]],
+                100,
+                150,
+                true,
+                &mut edges,
+                1000
+            )
+            .unwrap(),
             Some(vec![0, 100, 200, 550, 650, 750])
         );
     }
@@ -1297,18 +1919,24 @@ mod tests {
     #[test]
     /// 预算耗尽明确失败，不将尚未搜索的图误报成没有安全解。
     fn fails_at_search_budget() {
-        assert!(
-            solve(&candidates(&[0, 50, 100]), 100, 150, false, &mut 0, 1)
-                .unwrap_err()
-                .contains("resource_limit")
-        );
+        assert!(solve(
+            &candidates(&[0, 50, 100]),
+            &[[0, 100]],
+            100,
+            150,
+            false,
+            &mut 0,
+            1
+        )
+        .unwrap_err()
+        .contains("resource_limit"));
     }
 
     #[test]
     /// 超高对象旁的多个相近安全点只能择一，不应输出十来像素高的碎片页。
     fn coalesces_short_neighbors_of_tall_regions() {
         let points = candidates(&[0, 652, 663, 674, 6694, 7567]);
-        let path = solve(&points, 1414, 2121, true, &mut 0, 1000)
+        let path = solve(&points, &[[0, usize::MAX]], 1414, 2121, true, &mut 0, 1000)
             .unwrap()
             .unwrap();
         assert_eq!(path, vec![0, 6694, 7567]);
@@ -1319,7 +1947,7 @@ mod tests {
     fn distributes_gap_between_two_tall_objects() {
         let points = candidates(&[0, 100, 450, 455, 460, 810, 910]);
         assert_eq!(
-            solve(&points, 100, 150, true, &mut 0, 1000).unwrap(),
+            solve(&points, &[[0, usize::MAX]], 100, 150, true, &mut 0, 1000).unwrap(),
             Some(vec![0, 100, 455, 810, 910])
         );
     }
@@ -1367,7 +1995,7 @@ mod tests {
                     best = Some(candidate);
                 }
             }
-            let actual = solve(&points, 80, 120, false, &mut 0, 10000).unwrap();
+            let actual = solve(&points, &[[0, usize::MAX]], 80, 120, false, &mut 0, 10000).unwrap();
             assert_eq!(actual, best.map(|item| item.2), "mask={mask}");
         }
     }

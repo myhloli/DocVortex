@@ -25,7 +25,7 @@ fn immutable_owner<'py>(data: &Bound<'py, PyAny>) -> Option<Bound<'py, PyBytes>>
 
 /// 接受连续无符号字节缓冲区。借用不可变字节或复制其他缓冲区后，释放 GIL 进行规划。
 #[pyfunction]
-#[pyo3(signature = (data, width, height, target_ratio, max_analysis_pixels, max_candidates, max_search_edges, max_pages, protected_ranges=None, max_page_height=None))]
+#[pyo3(signature = (data, width, height, target_ratio, max_analysis_pixels, max_candidates, max_search_edges, max_pages, protected_ranges=None, max_page_height=None, stage_guards=None))]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn image_partition_plan(
     py: Python<'_>,
@@ -39,6 +39,7 @@ pub fn image_partition_plan(
     max_pages: usize,
     protected_ranges: Option<Vec<[usize; 2]>>,
     max_page_height: Option<usize>,
+    stage_guards: Option<(Vec<[usize; 2]>, Vec<[usize; 2]>)>,
 ) -> PyResult<(
     Vec<usize>,
     Vec<[usize; 2]>,
@@ -59,8 +60,9 @@ pub fn image_partition_plan(
             "expected C-contiguous uint8 RGB buffer matching image dimensions",
         ));
     }
+    let (primary, tight) = stage_guards.unwrap_or_default();
     let run = |input: &[u8]| {
-        docvortex_core::image_partition::plan_rgb_protected(
+        docvortex_core::image_partition::plan_rgb_with_guards(
             input,
             width,
             height,
@@ -71,6 +73,7 @@ pub fn image_partition_plan(
             max_pages,
             protected_ranges.as_deref().unwrap_or(&[]),
             max_page_height,
+            (&primary, &tight),
         )
     };
     let owner = buffer.readonly().then(|| immutable_owner(data)).flatten();

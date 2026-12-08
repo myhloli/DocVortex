@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
-from contextlib import closing
-from dataclasses import dataclass, replace
+from contextlib import closing, contextmanager
+from dataclasses import asdict, dataclass, replace
 import hashlib
 from io import BytesIO
 import math
@@ -21,6 +21,9 @@ from .image_pagination import (
     ImagePaginationLimitError,
     ImagePaginationOptions,
     ImagePaginationPlan,
+    PaginationDiagnostic,
+    _PdfGridOptions,
+    _add_rgb_page,
     _prepare_image_pdf,
     _plan_rgb_array,
 )
@@ -62,15 +65,20 @@ class PreparedLongPagePdf:
 
 def _preflight(reader):
     """检查不适合独立派生的文档级结构；页框与用户单位按长页单独判断。"""
+    from ._vector_pdf import _is_null
+
     if reader.is_encrypted:
         return "encrypted_pdf"
-    if any(key in reader.trailer["/Root"] for key in ("/AcroForm", "/OCProperties")):
-        return "document_layers_or_forms"
+    for key in ("/AcroForm", "/Perms"):
+        if not _is_null(_entry(reader.root_object, key)):
+            return "document_layers_or_forms"
     return None
 
 
-def _render_geometry(size: tuple[float, float], options: ImagePaginationOptions, max_width: int) -> tuple[float, int, int]:
-    """按 DPI 和宽度上限确定渲染尺寸，超出像素预算时显式失败，不按长边缩成细条。"""
+def _render_geometry(
+    size: tuple[float, float], options: ImagePaginationOptions, max_width: int, *, whole_page: bool = True
+) -> tuple[float, int, int]:
+    """按 DPI 和宽度上限确定设备尺寸；分配整页时同时核对像素预算。"""
     width, height = size
     if not all(math.isfinite(value) and value > 0 for value in size):
         raise ValueError("Invalid PDF page dimensions")
@@ -79,7 +87,7 @@ def _render_geometry(size: tuple[float, float], options: ImagePaginationOptions,
     if not all(math.isfinite(value) for value in scaled):
         raise ImagePaginationLimitError("PDF raster dimensions overflow")
     pixels = math.ceil(scaled[0]), math.ceil(scaled[1])
-    if pixels[0] * pixels[1] > options.max_source_pixels or max(pixels) > 2**31 - 1:
+    if max(pixels) > 2**31 - 1 or (whole_page and pixels[0] * pixels[1] > options.max_source_pixels):
         raise ImagePaginationLimitError("PDF raster exceeds max_source_pixels")
     return scale, *pixels
 
@@ -108,8 +116,17 @@ def _heading_boxes(chars: list) -> list[tuple[float, float, float, float]]:
     return result
 
 
-def _native_protection(document, page_index: int, scale: float, width: int, height: int) -> tuple[tuple[int, int], ...]:
-    """使用视觉页坐标保护字符、插图和局部矢量对象，合并为有界的纵向禁切区间。"""
+def _native_protection(
+    document,
+    page_index: int,
+    scale: float,
+    width: int,
+    height: int,
+    max_image_protect_height_pt: float,
+    *,
+    include_stage_guards=False,
+):
+    """返回共同禁切区间，规划时另取常规字符护边。"""
     from .pdf.native_coordinates import _normalize_pdf_page_bbox
     from .pdf.native_objects import _extract_page_image_bboxes
 
@@ -125,22 +142,38 @@ def _native_protection(document, page_index: int, scale: float, width: int, heig
         images = _extract_page_image_bboxes(page, _normalize_pdf_page_bbox(page.get_bbox()), page.get_rotation())
     geometry = document.get_page_chars_with_geometry(page_index)
     chars = [char for char in geometry.chars if char.get("text_render_mode") != 3]
-    boxes = [geometry.loose_bboxes.get(char["char_idx"], tuple(char["bbox"])) for char in chars if char["char"].strip()]
-    char_boxes = sorted(boxes, key=lambda box: box[1])
+    char_boxes = sorted(
+        (geometry.loose_bboxes.get(char["char_idx"], tuple(char["bbox"])) for char in chars if char["char"].strip()),
+        key=lambda box: box[1],
+    )
     char_tops = [box[1] for box in char_boxes]
-    boxes.extend(_heading_boxes(chars))
+    boxes = _heading_boxes(chars)
     page_width, page_height = document.page_size(page_index)
-    for box in images:
-        # 页面级扫描底图由像素算法分析内部内容，局部插图则完整保留其边界及内部留白。
-        if box[2] - box[0] >= page_width * 0.95 and box[3] - box[1] >= page_height * 0.95:
-            continue
-        boxes.append(box)
+    tiled = set()
+    if len(chars) < 10 and len(images) >= 2:
+        wide = sorted((box for box in images if box[2] - box[0] >= page_width * 0.90), key=lambda box: (box[1], box[3]))
+        spans = [(max(0.0, top), min(page_height, bottom)) for _, top, _, bottom in wide]
+        threshold = page_height * 0.85
+        gaps = [a - prev_b for (_, prev_b), (a, _) in zip(spans, spans[1:])]
+        # 只接受首尾相接的扫描条，覆盖长度扣除接缝重叠，也不计入空隙。
+        if (
+            len(spans) >= 2
+            and all(0 < b - a < threshold for a, b in spans)
+            and all(abs(gap) <= 2.0 for gap in gaps)
+            and spans[-1][1] - spans[0][0] - sum(max(0.0, gap) for gap in gaps) >= threshold
+        ):
+            tiled.update(wide)
+    # 超高位图可能是一整篇文章，交给像素规划区分行隙和插图。
+    boxes.extend(box for box in images if box not in tiled and box[3] - box[1] <= max_image_protect_height_pt)
     for path in document.get_page_path_infos(page_index):
         if not (path.fill_visible or path.stroke_visible):
             continue
         x0, y0, x1, y1 = path.bbox
         # 贯穿页面的背景和细竖装饰不应把整页锁死，字形、公式和局部图形仍受保护。
-        if (x1 - x0 >= page_width * 0.95 and y1 - y0 >= page_height * 0.95) or (x1 - x0 <= 2 and y1 - y0 > page_width * 3):
+        if x1 - x0 >= page_width * 0.95 and y1 - y0 >= page_height * 0.95:
+            continue
+        at_page_edge = x0 <= 4 or x1 >= page_width - 4
+        if x1 - x0 <= 2 and (y1 - y0 > page_width * 3 or (at_page_edge and y1 - y0 > 100)):
             continue
         if y1 - y0 > page_width * 0.5 or (x1 - x0 >= page_width * 0.35 and y1 - y0 > 40):
             enclosed = 0
@@ -153,15 +186,29 @@ def _native_protection(document, page_index: int, scale: float, width: int, heig
             if enclosed == 3:
                 continue
         boxes.append(path.bbox)
-    ranges = []
-    for x0, y0, x1, y1 in boxes:
-        if not all(math.isfinite(value) for value in (x0, y0, x1, y1)):
-            raise ValueError("Invalid native PDF object geometry")
-        if x1 <= 0 or x0 * scale >= width or y1 <= 0 or y0 * scale >= height:
-            continue
-        a, b = max(0, math.floor(y0 * scale) - 1), min(height, math.ceil(y1 * scale) + 1)
-        if a < b:
-            ranges.append((a, b))
+
+    def pixel_ranges(group, guard):
+        """对可见对象向外取整；原生字符松框已包含上下伸部。"""
+        ranges = []
+        for x0, y0, x1, y1 in group:
+            if not all(math.isfinite(value) for value in (x0, y0, x1, y1)):
+                raise ValueError("Invalid native PDF object geometry")
+            if x1 <= 0 or x0 * scale >= width or y1 <= 0 or y0 * scale >= height:
+                continue
+            a, b = max(0, math.floor(y0 * scale) - guard), min(height, math.ceil(y1 * scale) + guard)
+            if a < b:
+                ranges.append((a, b))
+        return ranges
+
+    hard = _merge_protection(pixel_ranges(char_boxes, 0) + pixel_ranges(boxes, 1))
+    if not include_stage_guards:
+        return hard
+    padded = _merge_protection(pixel_ranges(char_boxes, 1))
+    return hard, (padded, ())
+
+
+def _merge_protection(ranges):
+    """只合并相交区间，相接的两个字符框仍可在共用端点切开。"""
     merged: list[tuple[int, int]] = []
     for a, b in sorted(ranges):
         if merged and a < merged[-1][1]:
@@ -173,22 +220,69 @@ def _native_protection(document, page_index: int, scale: float, width: int, heig
     return tuple(merged)
 
 
-def _render_rgb_array(page, scale: float, width: int, height: int):
-    """以带两像素护边的短条带渲染，规避超长设备坐标导致字形漏画，再无缝拼回整页。"""
+def _render_rgb_strips(width, height, render_strip):
+    """每次最多渲染 4096 行正文和两侧各两行护边，只把正文复制到输出。"""
     import numpy as np
 
     canvas = np.empty((height, width, 3), dtype=np.uint8)
     for start in range(0, height, 4096):
         stop = min(height, start + 4096)
         top, bottom = max(0, start - 2), min(height, stop + 2)
-        # PDFium 对裁剪值向上取整；向零偏移一浮点步，避免精确像素边界多裁一行。
-        crop = (0, math.nextafter((height - bottom) / scale, 0), 0, math.nextafter(top / scale, 0))
-        with closing(page.render(scale=scale, crop=crop, draw_annots=True)) as bitmap:
+        with render_strip(top, bottom) as bitmap:
             with bitmap.to_pil() as rendered, rendered.convert("RGB") as image:
                 if image.size != (width, bottom - top):
                     raise ValueError("PDF raster geometry differs from preflight")
                 canvas[start:stop] = np.asarray(image)[start - top : stop - top]
     return canvas
+
+
+def _render_rgb_array(page, scale: float, width: int, height: int):
+    """按 PDFium 的整页像素网格渲染分析图或可回放的完整源图。"""
+
+    def render_strip(top, bottom):
+        """裁剪量向零偏移一浮点步，避免 PDFium 向上取整时多裁一行。"""
+        crop = (0, math.nextafter((height - bottom) / scale, 0), 0, math.nextafter(top / scale, 0))
+        return closing(page.render(scale=scale, crop=crop, draw_annots=True))
+
+    return _render_rgb_strips(width, height, render_strip)
+
+
+def _render_rgb_slice(page, scale, width, top_pt, bottom_pt, page_height, *, max_slice_pixels):
+    """把切片的精确点区间映射到独立像素网格，避免相邻切点各自取整导致漏行。"""
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as raw
+
+    height = max(1, round((bottom_pt - top_pt) * scale))
+    if width * height > max_slice_pixels or max(width, height) > 2**31 - 1:
+        raise ImagePaginationLimitError("PDF raster exceeds max_source_pixels")
+    # 矩阵接口使用转正后的可见页；物理页框与 PDFium 渲染尺寸可能有浮点差异。
+    sx = width / page.get_width()
+    sy = height / (bottom_pt - top_pt)
+    device_sy = sy * page_height / page.get_height()
+
+    @contextmanager
+    def render_strip(top, bottom):
+        """按同一切片矩阵渲染各条带，纵向平移只改变当前条带的原点。"""
+        with closing(pdfium.PdfBitmap.new_native(width, bottom - top, raw.FPDFBitmap_BGR)) as bitmap:
+            bitmap.fill_rect((255, 255, 255, 255), 0, 0, width, bottom - top)
+            matrix = raw.FS_MATRIX(sx, 0, 0, device_sy, 0, -top_pt * sy - top)
+            raw.FPDF_RenderPageBitmapWithMatrix(bitmap, page, matrix, raw.FS_RECTF(0, 0, width, bottom - top), raw.FPDF_ANNOT)
+            if page.formenv:
+                # 矩阵接口只绘制页面；表单控件按相同的设备原点和尺寸叠加。
+                raw.FPDF_FFLDraw(
+                    page.formenv,
+                    bitmap,
+                    page,
+                    0,
+                    round(-top_pt * sy) - top,
+                    width,
+                    round(page.get_height() * device_sy),
+                    0,
+                    raw.FPDF_ANNOT,
+                )
+            yield bitmap
+
+    return _render_rgb_strips(width, height, render_strip)
 
 
 def _render_page_image(page, scale: float, width: int, height: int) -> bytes:
@@ -205,10 +299,92 @@ def _point_cuts(plan, height, scale):
     return (0.0, *(cut / scale for cut in plan.cuts[1:-1]), height)
 
 
-def _prepare_long_page(reader, document, index, render_size, pdf_bytes, identity, pagination, max_width, native_strategy):
+def _image_protection_height(width_pt, options):
+    """按原页宽度和目标高宽比区分普通插图与超长图像。"""
+    return width_pt * options.target_aspect_ratio * 1.5
+
+
+def _plan_rendered_page(document, index, geometry, options, identity, version):
+    """在分析分辨率核验原生禁区并规划切点，返回前释放整页像素。"""
+    scale, width, height = geometry
+    upper = _image_protection_height(document.page_size(index)[0], options)
+    protected, stage_guards = _native_protection(document, index, scale, width, height, upper, include_stage_guards=True)
+    with document._open_page(index) as page:
+        rgb = _render_rgb_array(page, scale, width, height)
+    plan = _plan_rgb_array(
+        rgb,
+        width,
+        height,
+        options=options,
+        protected_ranges=protected,
+        stage_guards=stage_guards,
+        source_sha256=identity,
+        algorithm_version=version,
+    )
+    del rgb
+    return plan, protected
+
+
+def _stitched_plan(cuts, render_size, max_width, options, identity):
+    """按输出分辨率核验每个接缝切片，在预算内的虚拟网格上记录原页边界。"""
+    if not cuts:
+        return None
+    w, h = render_size
+    output_scale = options.dpi / 72
+    output_width = math.ceil(w * output_scale)
+    cap = options.max_page_height_px
+    for a, b in zip(cuts, cuts[1:]):
+        slice_height = math.ceil((b - a) * output_scale)
+        if output_width * slice_height > options.max_source_pixels or (cap is not None and slice_height > cap):
+            return None
+    scale = min(output_scale, min(768, max_width) / w)
+    width, height = math.ceil(w * scale), math.ceil(h * scale)
+    if width * height > options.max_source_pixels:
+        # 先确定整数网格宽度，再按剩余像素限制高度，避免向上取整后超限。
+        grid_width = max(64, math.floor(math.sqrt(options.max_source_pixels * (w / h))))
+        scale = min(scale, grid_width / w, (options.max_source_pixels // grid_width) / h)
+        width, height = math.ceil(w * scale), math.ceil(h * scale)
+        if width * height > options.max_source_pixels:
+            scale = math.nextafter(scale, 0.0)
+            width, height = math.ceil(w * scale), math.ceil(h * scale)
+        if width < 64 or height < len(cuts):
+            return None
+    pixel_cuts = (0, *(round(y * scale) for y in cuts[1:-1]), height)
+    if any(a >= b for a, b in zip(pixel_cuts, pixel_cuts[1:])):
+        return None
+    grid_options = _PdfGridOptions.at_scale(replace(options, encoding="lossless"), scale, output_scale)
+    if cap is not None and any(b - a > grid_options.max_page_height_px for a, b in zip(pixel_cuts, pixel_cuts[1:])):
+        return None
+    return ImagePaginationPlan(
+        source_sha256=identity,
+        normalized_sha256=identity,
+        source_mode="PDF",
+        width_px=width,
+        height_px=height,
+        cuts=pixel_cuts,
+        options=grid_options,
+        status="partitioned",
+        algorithm_version="pdf-vector-pagination-v1",
+        diagnostics=(PaginationDiagnostic("stitched_form_pages", "按拼接的原始页面边界分页"),),
+    )
+
+
+def _prepare_long_page(
+    reader, document, index, render_size, pdf_bytes, identity, pagination, max_width, native_strategy, *, letterboxed=False
+):
     """逐页尝试提图和经自检的矢量切片，按调用方策略处理不适用的矢量内容。"""
     from ._single_image_pdf import _NotApplicable, _prepare_page
-    from ._vector_pdf import VectorUnsupported, build_slices, check_resources, verify_slices
+    from ._vector_pdf import (
+        VectorUnsupported,
+        _dict,
+        build_slices,
+        check_resources,
+        check_stream_budgets,
+        copy_metadata,
+        detect_stitched_form_cuts,
+        document_vector_issue,
+        verify_slices,
+    )
 
     source = reader.pages[index]
 
@@ -235,17 +411,35 @@ def _prepare_long_page(reader, document, index, render_size, pdf_bytes, identity
             vector_fallback_reason=fallback,
         )
 
-    direct = _prepare_page(reader, source, pdf_bytes, identity, pagination, probe_drawing=True)
-    if direct.plan is not None:
-        size = document.page_size(index)
-        cuts = _point_cuts(direct.plan, size[1], direct.plan.height_px / size[1])
-        return finish("extract_image", direct.plan, direct.pdf_bytes, cuts, image=direct.source_image_bytes)
+    if native_strategy != "raster" and document_vector_issue(reader) is None and _dict(_dict(source, "/Resources"), "/XObject"):
+        direct = _prepare_page(
+            reader, source, pdf_bytes, identity, pagination, probe_drawing=True, allow_letterboxed=letterboxed
+        )
+        if direct.plan is not None and (not letterboxed or direct.plan.page_count > 1):
+            size = document.page_size(index)
+            if letterboxed:
+                from .pdf.native_coordinates import _transform_drawing_point
+
+                a, _, _, d, e, f = direct.source_matrix
+                rotation = _entry(source, "/Rotate", 0)
+                ys = [_transform_drawing_point(point, source.mediabox, rotation)[1] for point in ((e, f), (e + a, f + d))]
+                top, bottom = max(0.0, min(ys)), min(size[1], max(ys))
+                cuts = tuple(top + (bottom - top) * y / direct.plan.height_px for y in direct.plan.cuts)
+            else:
+                cuts = _point_cuts(direct.plan, size[1], direct.plan.height_px / size[1])
+            return finish("extract_image", direct.plan, direct.pdf_bytes, cuts, image=direct.source_image_bytes)
+
+    if letterboxed:
+        return PreparedLongPagePdf("not_applicable", pdf_bytes, identity, reason="not_long", source_page_size_pt=render_size)
 
     fallback = None
     try:
-        operations = check_resources(source, reader)
+        if native_strategy == "raster":
+            check_stream_budgets(source)
+        else:
+            operations = check_resources(source, reader)
     except _NotApplicable as exc:
-        # 无法计量的内容编码保留原页。只有完成字节及操作预算核验后才可渲染。
+        # 无法计量的内容编码保留原页，只有完成流数和字节核验后才可渲染。
         return PreparedLongPagePdf(
             "not_applicable",
             pdf_bytes,
@@ -260,20 +454,28 @@ def _prepare_long_page(reader, document, index, render_size, pdf_bytes, identity
     size = document.page_size(index)
     if native_strategy != "raster" and fallback is None:
         try:
-            scale, width, height = _render_geometry(render_size, pagination, min(768, max_width))
-            protected = _native_protection(document, index, scale, width, height)
-            with document._open_page(index) as page:
-                rgb = _render_rgb_array(page, scale, width, height)
-            plan = _plan_rgb_array(
-                rgb,
-                width,
-                height,
-                options=replace(pagination, dpi=scale * 72, encoding="lossless"),
-                protected_ranges=protected,
-                source_sha256=identity,
-                algorithm_version="pdf-vector-pagination-v1",
+            cuts = None
+            try:
+                cuts = detect_stitched_form_cuts(source, reader, operations, pagination)
+                plan = _stitched_plan(cuts, render_size, max_width, pagination, identity)
+                if plan is not None:
+                    payload = build_slices(source, reader, cuts, operations)
+                    verify_slices(document, index, payload, cuts, size[0], stitched=True)
+                    return finish("vector_split", plan, payload, cuts, scale=plan.options.dpi / 72)
+            except VectorUnsupported:
+                # 原页边界候选验证失败时，用独立的像素证据重新选择切点。
+                pass
+            geometry = _render_geometry(render_size, pagination, min(768, max_width))
+            scale = geometry[0]
+            cap_scale = pagination.dpi / 72 if cuts else scale
+            plan, protected = _plan_rendered_page(
+                document,
+                index,
+                geometry,
+                _PdfGridOptions.at_scale(replace(pagination, encoding="lossless"), scale, cap_scale),
+                identity,
+                "pdf-vector-pagination-v1",
             )
-            del rgb
             cuts = _point_cuts(plan, size[1], scale)
             payload = pdf_bytes
             if plan.page_count > 1:
@@ -296,14 +498,49 @@ def _prepare_long_page(reader, document, index, render_size, pdf_bytes, identity
             source_page_size_pt=size,
             vector_fallback_reason=fallback,
         )
-    if native_strategy == "raster":
-        fallback = None
+    scale, width, height = _render_geometry(render_size, pagination, max_width, whole_page=False)
+    if width * height > pagination.max_source_pixels:
+        geometry = _render_geometry(render_size, pagination, min(768, max_width))
+        plan_scale = geometry[0]
+        pixel_cap = max(1, pagination.max_source_pixels // width)
+        out_cap = pixel_cap if pagination.max_page_height_px is None else min(pagination.max_page_height_px, pixel_cap)
+        output_options = _PdfGridOptions(**(asdict(pagination) | {"max_page_height_px": out_cap}))
+        plan, protected = _plan_rendered_page(
+            document,
+            index,
+            geometry,
+            _PdfGridOptions.at_scale(output_options, plan_scale, scale),
+            identity,
+            "pdf-raster-pagination-v1",
+        )
+        cuts = _point_cuts(plan, size[1], plan_scale)
+        payload = pdf_bytes
+        if plan.page_count > 1:
+            with document._open_page(index) as page, PdfWriter() as writer, BytesIO() as output:
+                copy_metadata(reader, writer)
+                for top, bottom in zip(cuts, cuts[1:]):
+                    rgb = _render_rgb_slice(
+                        page,
+                        scale,
+                        width,
+                        top,
+                        bottom,
+                        size[1],
+                        max_slice_pixels=pagination.max_source_pixels,
+                    )
+                    _add_rgb_page(writer, rgb, (width, rgb.shape[0]), (size[0], bottom - top), plan.pixel_encoding)
+                    del rgb
+                writer.write(output)
+                payload = output.getvalue()
+        return finish("render_page", plan, payload, cuts, scale=plan_scale, protected=protected, fallback=fallback)
 
-    scale, width, height = _render_geometry(render_size, pagination, max_width)
-    protected = _native_protection(document, index, scale, width, height)
+    upper = _image_protection_height(size[0], pagination)
+    protected, stage_guards = _native_protection(document, index, scale, width, height, upper, include_stage_guards=True)
     with document._open_page(index) as page:
         image = _render_page_image(page, scale, width, height)
-    rendered = _prepare_image_pdf(image, pagination=replace(pagination, dpi=scale * 72), protected_ranges=protected)
+    rendered = _prepare_image_pdf(
+        image, pagination=replace(pagination, dpi=scale * 72), protected_ranges=protected, stage_guards=stage_guards
+    )
     cuts = _point_cuts(rendered.plan, size[1], scale)
     return finish(
         "render_page", rendered.plan, rendered.pdf_bytes, cuts, image=image, scale=scale, protected=protected, fallback=fallback
@@ -318,7 +555,8 @@ def prepare_long_page_pdf(
     native_strategy: Literal["auto", "vector", "raster"] = "auto",
 ) -> PreparedLongPagePdf:
     """原位拆分超长页，按输出顺序记录来源；普通文档和严格矢量模式失败时返回原件。"""
-    from ._vector_pdf import clone_resources, copy_metadata
+    from ._single_image_pdf import _long_image_dimensions
+    from ._vector_pdf import _dict, _is_null, clone_resources, copy_metadata
     from .pdf import PDFDocument
     from .pdf.pdfium import pdfium_guard
 
@@ -353,7 +591,21 @@ def prepare_long_page_pdf(
             base, source_page_count=count, output_page_count=count, source_page_size_pt=sizes[0] if count == 1 else None
         )
         long_pages = {i for i, (w, h) in enumerate(sizes) if h > w * pagination.target_aspect_ratio * 1.5}
-        if not long_pages:
+        letterboxed = set()
+        if not oversized and native_strategy != "raster":
+            for i, page in enumerate(reader.pages):
+                if i in long_pages or _entry(page, "/UserUnit", 1) != 1:
+                    continue
+                objects = _dict(_dict(page, "/Resources"), "/XObject")
+                if len(objects) == 1:
+                    obj = next(iter(objects.values())).get_object()
+                    if (
+                        isinstance(obj, dict)
+                        and _entry(obj, "/Subtype") == "/Image"
+                        and _long_image_dimensions(obj, _entry(page, "/Rotate", 0), pagination)
+                    ):
+                        letterboxed.add(i)
+        if not long_pages and not letterboxed:
             return replace(base, reason="not_long")
         if oversized:
             raise ImagePaginationLimitError("PDF input exceeds adaptation byte budget")
@@ -366,23 +618,38 @@ def prepare_long_page_pdf(
             writer.pdf_header = max(writer.pdf_header, reader.pdf_header)
             copy_metadata(reader, writer)
             for i, (_, height) in enumerate(sizes):
-                if i in long_pages:
+                if i in long_pages or i in letterboxed:
                     part = _prepare_long_page(
-                        reader, document, i, sizes[i], pdf_bytes, identity, pagination, render_max_width, native_strategy
+                        reader,
+                        document,
+                        i,
+                        sizes[i],
+                        pdf_bytes,
+                        identity,
+                        pagination,
+                        render_max_width,
+                        native_strategy,
+                        letterboxed=i in letterboxed,
                     )
                     if count == 1:
                         return replace(part, source_page_count=1, output_page_count=len(part.page_mappings) or 1)
                     if part.vector_fallback_reason:
                         reasons.append(f"page {i}: {part.vector_fallback_reason}")
-                    if part.reason == "vector_split_unsupported":
+                    if part.reason in ("vector_split_unsupported", "content_preflight_unsupported"):
                         return replace(base, reason=part.reason, vector_fallback_reason="; ".join(reasons))
                     if part.status == "prepared":
                         if len(mappings) + len(part.page_mappings) + count - i - 1 > pagination.max_pages:
                             raise ImagePaginationLimitError("Combined PDF exceeds max_pages")
                         strategies.add(part.strategy)
-                        # 临时文档用于逐页验证；最终资源直接从同一原件克隆，跨原页复用对象编号。
-                        resources = clone_resources(reader.pages[i], writer) if part.strategy == "vector_split" else None
-                        for m, page in zip(part.page_mappings, PdfReader(BytesIO(part.pdf_bytes)).pages, strict=True):
+                        # 有提升的子 Form 时保留核验过的资源；其余矢量页从原件共用字体和图像。
+                        pages = PdfReader(BytesIO(part.pdf_bytes)).pages
+                        resources = None
+                        if part.strategy == "vector_split":
+                            original = _dict(reader.pages[i], "/Resources")
+                            generated = _dict(pages[0], "/Resources")
+                            if _dict(original, "/XObject").keys() == _dict(generated, "/XObject").keys():
+                                resources = clone_resources(reader.pages[i], writer)
+                        for m, page in zip(part.page_mappings, pages, strict=True):
                             mappings.append(replace(m, output_page_index=len(mappings)))
                             if resources is None:
                                 writer.add_page(page)
@@ -394,7 +661,14 @@ def prepare_long_page_pdf(
                 physical_height = height * float(_entry(reader.pages[i], "/UserUnit", 1))
                 mappings.append(PagePaginationMapping(len(mappings), i, 0, (0.0, physical_height), "passthrough"))
             if not strategies:
-                return replace(base, reason="no_safe_partition", vector_fallback_reason="; ".join(reasons) or None)
+                return replace(
+                    base,
+                    reason="no_safe_partition" if long_pages else "not_long",
+                    vector_fallback_reason="; ".join(reasons) or None,
+                )
+            properties = _entry(reader.root_object, "/OCProperties")
+            if not _is_null(properties):
+                writer.root_object[NameObject("/OCProperties")] = properties.clone(writer)
             with BytesIO() as output:
                 writer.write(output)
                 return replace(

@@ -564,10 +564,15 @@ without invoking the current planner. For adapted PDFs, archive
 
 ## Paginate long pages within a PDF
 
-`prepare_long_page_pdf` checks the visible aspect ratio of each source page.
+After document preflight, `prepare_long_page_pdf` checks the visible aspect
+ratio of each source page.
 A page is eligible when its height exceeds `1.5 * target_aspect_ratio * width`.
-Ordinary pages pass through in their original order. A document with no long
-pages returns the original bytes and `reason="not_long"`.
+In `auto` and `vector` modes, an ordinary-aspect page can also qualify if it
+contains a single letterboxed image. The upright image must be at least 400
+pixels wide and exceed the same height-to-width threshold. When extraction
+succeeds and the image can be split, `extract_image` paginates that image.
+Other ordinary pages pass through in their original order. If no page qualifies,
+the adapter returns the original bytes with `reason="not_long"`.
 
 ```python
 from pathlib import Path
@@ -588,37 +593,47 @@ else:
 
 | Strategy | Output |
 | --- | --- |
-| `extract_image` | The full-page image adapter paginates upright pixels at the configured DPI. |
+| `extract_image` | The adapter paginates the upright pixels of a full-page or eligible letterboxed image at the configured DPI. |
 | `vector_split` | Each slice retains its own native text and intersecting paths and images. Slices share the source fonts and image resources. |
 | `render_page` | PDFium renders bounded strips including visible annotations, up to the configured DPI and `render_max_width` (default 1440). Text on these pages requires OCR. |
 | `passthrough` | The source page is copied into the combined document. |
 
 The default `native_strategy="auto"` tries image extraction first, then vector
-slicing. It plans vector cuts on an RGB analysis image up to 768 pixels wide.
+slicing. It first checks for original page boundaries in stitched Forms. When
+those boundaries are unavailable or fail verification, it plans vector cuts
+on an RGB analysis image up to 768 pixels wide.
 Native character and local graphic bounds protect cuts. Larger headings can bind
 to the next line in the same column. A text-enclosing background can span a cut.
 
 The vector path checks the size of each output page, compares character identity,
 multiplicity and position against the original, and renders the final slice.
-Text inside a Form XObject, unsupported drawing operations, annotation appearances
-or a failed check trigger striped rendering. `vector_fallback_reason` records the
-cause. Vector slices carry drawing content. Archive the source PDF to retain its
+Text inside a Form XObject that crosses a cut, unsupported drawing operations,
+annotation appearances or a failed vector check can trigger striped rendering.
+`vector_fallback_reason` records the cause. Vector slices carry drawing content.
+Archive the source PDF to retain its
 links, structure tree and document-level navigation.
 
-Use `native_strategy="raster"` to select rendering after the image check.
+Use `native_strategy="raster"` to render directly after checking content stream
+counts and byte limits.
 Use `native_strategy="vector"` to require extraction or verified vectors.
 If a long page requires raster fallback in strict mode, the whole input is
-returned with `reason="vector_split_unsupported"`. Encrypted PDFs, documents
-with forms or optional layers, and long pages with nondefault UserUnit also
-return the original bytes. Resource exhaustion raises `ImagePaginationLimitError`.
+returned with `reason="vector_split_unsupported"`. The adapter also returns the
+original bytes for encrypted PDFs, documents with a non-null `/AcroForm` or
+`/Perms` catalog entry, and documents with a long page whose `/UserUnit` differs
+from 1. For documents with `/OCProperties`, simple all-ON default layers allow
+vector splitting. Complex layer configurations require `render_page` in `auto`
+mode and return the original bytes in `vector` mode. Resource exhaustion raises
+`ImagePaginationLimitError`.
 
 `page_mappings` uses zero-based page and slice indices and half-open y intervals
 in points measured down from the visible top of the original page. The overall
 strategy is `mixed` when split pages use different strategies. For multipage
 inputs use the mapping and `output_page_count`. For single-page inputs, `plan`
-records the cuts in analysis pixels. Image and raster results expose
-`source_image_bytes` for `replay_image_pdf`. To archive vector output, save
-`pdf_bytes` and its mapping.
+records the cuts in analysis pixels. Image extraction and whole-page rendering
+expose `source_image_bytes` for `replay_image_pdf`. When the full-resolution
+bitmap exceeds `max_source_pixels`, DocVortex plans at up to 768 pixels wide
+and renders each slice at the output resolution. For these slices and for vector
+output, archive `pdf_bytes` and its mapping.
 
 `PDFDocument(pdf_bytes, pagination=ImagePaginationOptions())` prepares the PDF
 before exposing its page count, bytes and text. Read `document.pagination_result`

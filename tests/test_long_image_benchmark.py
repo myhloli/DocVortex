@@ -54,7 +54,7 @@ def test_worker_measures_real_entrypoint_and_process_memory(tmp_path, kind: str)
     assert record["exit_code"] == 0 and record["status"] == "completed"
     assert record["operation_seconds"] > 0
     assert record["process_peak_rss_bytes"] > 0
-    assert record["native"]["protocol"] == 50
+    assert record["native"]["protocol"] == 51
     assert record["page_count"] == 1 if kind == "legacy" else record["page_count"] > 1
     if kind == "auto":
         assert record["timings"]["decode_normalize_seconds"] > 0
@@ -161,14 +161,20 @@ def test_windows_peak_rss_without_resource(monkeypatch, fields, expected):
     assert _peak_rss() == expected
 
 
-@pytest.mark.parametrize(("relative", "ms", "passed"), [(0.10, 6, True), (0.20, 5, True), (0.11, 5.1, False),
-                                                         (None, None, False)])
+@pytest.mark.parametrize(
+    ("relative", "ms", "passed"), [(0.10, 6, True), (0.20, 5, True), (0.11, 5.1, False), (None, None, False)]
+)
 def test_policy_v2_latency_alternatives_and_40mp_limits(relative, ms, passed):
     """用实际发布的策略核对两个普通图门槛的等号，并独立覆盖四千万像素耗时及内存。"""
     policy = json.loads((Path(__file__).parents[1] / ".baseline/long-image-pagination/evaluation-policy-v2.json").read_text())
     candidate = {"measurement_ok": True, "operation_seconds": {"max": 2}, "process_peak_rss_bytes": {"max": 600_000_000}}
-    summary = {"sample_id": "sample", "pixel_count": 40_000_000, "median_relative_overhead": relative,
-               "median_absolute_difference_ms": ms, "variants": {"candidate": candidate}}
+    summary = {
+        "sample_id": "sample",
+        "pixel_count": 40_000_000,
+        "median_relative_overhead": relative,
+        "median_absolute_difference_ms": ms,
+        "variants": {"candidate": candidate},
+    }
     args = ([summary], [{"sample_id": "sample", "category": "normal"}], {"mode": "pagination"}, policy)
     assert (assess_budgets(*args)["status"] == "passed_for_measured_inputs") == passed
     candidate["operation_seconds"]["max"] += 0.1
