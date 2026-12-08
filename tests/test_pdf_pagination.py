@@ -1457,6 +1457,10 @@ def test_artboard_edge_hairlines_leave_local_paths_protected():
 
 def test_dense_bordered_text_preserves_every_line_in_vector_slices():
     """桌面网页缩到分析宽度后行隙只剩几像素，两条连续竖框之间的每行文字仍可完整分片。"""
+    import reportlab
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
     width, height = 1898, 6800
     out = BytesIO()
     canvas = Canvas(out, pagesize=(width, height))
@@ -1464,7 +1468,9 @@ def test_dense_bordered_text_preserves_every_line_in_vector_slices():
     for x in (535, 1230):
         canvas.rect(x, 0, 1.5, height, stroke=0, fill=1)
     canvas.setFillColorRGB(0, 0, 0)
-    canvas.setFont("Helvetica", 24)
+    # 内嵌字体固定字形和行隙，避免系统替代 Helvetica 改变这份样本的可切区间。
+    pdfmetrics.registerFont(TTFont("PaginationVera", str(Path(reportlab.__file__).parent / "fonts/Vera.ttf")))
+    canvas.setFont("PaginationVera", 24)
     lines = []
     for row, top in enumerate(range(34, height, 34)):
         line = f"Row {row:03d} Native text gjpqy"
