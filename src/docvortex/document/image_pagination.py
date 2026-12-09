@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
+import struct
 import zlib
-from contextlib import closing, ExitStack, contextmanager
+from contextlib import closing, ExitStack, contextmanager, suppress
 from dataclasses import asdict, dataclass, field, replace
 from io import BytesIO
 from typing import Iterator, Literal, TYPE_CHECKING
@@ -15,6 +17,10 @@ if TYPE_CHECKING:
     import numpy as np
     from PIL import Image
 
+
+_MAX_MONOLITHIC_PIXELS = 80_000_000
+_STREAMING_THRESHOLD_PIXELS = 50_000_000
+_STREAMING_MAX_WIDTH = 8_192
 
 PaginationStatus = Literal["not_needed", "partitioned", "partitioned_with_tall_regions", "no_safe_partition"]
 
@@ -30,7 +36,7 @@ class ImagePaginationOptions:
     mode: Literal["auto", "none"] = "auto"
     target_aspect_ratio: float = math.sqrt(2.0)
     dpi: float = 200.0
-    max_source_pixels: int = 80_000_000
+    max_source_pixels: int = 320_000_000
     max_analysis_pixels: int = 8_000_000
     max_candidates: int = 20_000
     max_search_edges: int = 2_000_000
@@ -249,6 +255,14 @@ class PreparedSingleImagePdf:
     reason: str | None = None
 
 
+def _check_monolithic_pixels(pixels, max_pixels):
+    """区分显式源预算和整图解码上限，二者同时超限时优先报告源预算。"""
+    if pixels > max_pixels:
+        raise ImagePaginationLimitError("Decoded source exceeds max_source_pixels")
+    if pixels > _MAX_MONOLITHIC_PIXELS:
+        raise ImagePaginationLimitError("Non-streaming source exceeds in-memory pixel budget")
+
+
 @contextmanager
 def _normalized_image(
     image_bytes: bytes, max_pixels: int, *, composite_alpha: bool = True
@@ -258,13 +272,23 @@ def _normalized_image(
 
     if not isinstance(image_bytes, bytes) or not image_bytes:
         raise ValueError("Expected non-empty image bytes")
+    if image_bytes.startswith(b"BM"):
+        from PIL.BmpImagePlugin import BmpImageFile
+
+        # BMP 只有整图路径。在 Image.open 发出尺寸告警前用 Pillow 的读头器检查预算。
+        # 若格式不符，仍由 Image.open 统一识别和报告。
+        with suppress(SyntaxError), closing(BmpImageFile(BytesIO(image_bytes))) as bmp:
+            _check_monolithic_pixels(bmp.width * bmp.height, max_pixels)
     try:
         opened = Image.open(BytesIO(image_bytes))
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        # 部分格式在 Image.open 返回尺寸前就被 Pillow 拒绝，仍优先报告调用方的预算。
+        match = re.search(r"Image size \((\d+) pixels\)", str(exc))
+        if match:
+            _check_monolithic_pixels(int(match[1]), max_pixels)
         raise ImagePaginationLimitError("Pillow rejected the decoded source size") from exc
     with closing(opened) as source, ExitStack() as owned:
-        if source.width * source.height > max_pixels:
-            raise ImagePaginationLimitError("Decoded source exceeds max_source_pixels")
+        _check_monolithic_pixels(source.width * source.height, max_pixels)
         if getattr(source, "n_frames", 1) != 1:
             raise ValueError("Image pagination supports single-frame sources only")
         mode, orientation = source.mode, source.getexif().get(274, 1)
@@ -292,9 +316,8 @@ def _normalized_image(
                 yield rgb, mode, orientation
 
 
-def _rgb_icc_profile(image: Image.Image) -> bytes | None:
+def _rgb_icc_profile(profile: bytes | None) -> bytes | None:
     """只保留结构完整的三通道 RGB ICC，不将其他色彩空间的配置错绑到 RGB。"""
-    profile = image.info.get("icc_profile")
     if not profile:
         return None
     if (
@@ -347,10 +370,18 @@ def _can_pass_jpeg(image: Image.Image, orientation: int, data: bytes) -> bool:
 
 
 def _add_rgb_page(
-    writer, fragment, pixel_size, point_size, encoding, *, color_space=None, jpeg_source=None, intent="/Perceptual"
+    writer,
+    fragment,
+    pixel_size,
+    point_size,
+    encoding,
+    *,
+    color_space=None,
+    jpeg_source=None,
+    intent="/Perceptual",
+    image_stream=None,
 ):
     """按指定物理尺寸写入一页 RGB 切片，图片重放与 PDF 分片共用编码参数。"""
-    from PIL import Image
     from pypdf.generic import (
         ArrayObject,
         DecodedStreamObject,
@@ -364,12 +395,14 @@ def _add_rgb_page(
     pixel_width, pixel_height = pixel_size
     width, height = point_size
     page = writer.add_blank_page(width=width, height=height)
-    encoded = StreamObject()
+    encoded = StreamObject() if image_stream is None else image_stream
     if encoding == "flate_rgb":
         payload = zlib.compress(fragment, level=1)
         pdf_filter = "/FlateDecode"
     else:
         if encoding == "slice_jpeg":
+            from PIL import Image
+
             with (
                 Image.frombuffer("RGB", (pixel_width, pixel_height), fragment, "raw", "RGB", 0, 1) as image,
                 BytesIO() as buffer,
@@ -402,6 +435,27 @@ def _add_rgb_page(
     page[NameObject("/MediaBox")] = ArrayObject([FloatObject(0), FloatObject(0), FloatObject(width), FloatObject(height)])
 
 
+def _pdf_color_space(writer, profile):
+    """为所有切片注册共享 RGB 色彩配置。"""
+    from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject, NumberObject
+
+    if profile is None:
+        return None
+    icc = DecodedStreamObject()
+    icc.set_data(profile)
+    icc[NameObject("/N")] = NumberObject(3)
+    icc[NameObject("/Alternate")] = NameObject("/DeviceRGB")
+    return ArrayObject([NameObject("/ICCBased"), writer._add_object(icc.flate_encode())])
+
+
+def _plan_intent(plan):
+    """从冻结计划恢复 PDF 图像的渲染意图。"""
+    intent = next((d.message for d in plan.diagnostics if d.code == "pdf_image_rendering_intent"), "/Perceptual")
+    if intent not in {"/Perceptual", "/RelativeColorimetric", "/AbsoluteColorimetric", "/Saturation"}:
+        raise ValueError("Invalid PDF image rendering intent")
+    return intent
+
+
 def _encode_pdf(
     rgb: bytes | memoryview | np.ndarray,
     plan: ImagePaginationPlan,
@@ -412,7 +466,6 @@ def _encode_pdf(
 ) -> bytes:
     """按半开行区间封装连续像素；仅在外部计划重放时再次校验像素身份。"""
     from pypdf import PdfWriter
-    from pypdf.generic import ArrayObject, DecodedStreamObject, NameObject, NumberObject
 
     view = memoryview(rgb)
     row_bytes = plan.width_px * 3
@@ -430,21 +483,13 @@ def _encode_pdf(
     if verify_pixel_hash and _pixel_sha256(rgb) != plan.normalized_sha256:
         raise ValueError("Image pixels do not match the frozen plan")
     with PdfWriter() as writer:
-        # 固定仅必要的生产者字段；不加入时间戳，便于同环境下核对容器字节。
         writer.add_metadata({"/Producer": "DocVortex image pagination"})
-        color_space = None
-        if plan.normalized_icc_sha256 is not None:
-            if profile is None or hashlib.sha256(profile).hexdigest() != plan.normalized_icc_sha256:
-                raise ValueError("Image color profile does not match the frozen plan")
-            icc = DecodedStreamObject()
-            icc.set_data(profile)
-            icc[NameObject("/N")] = NumberObject(3)
-            icc[NameObject("/Alternate")] = NameObject("/DeviceRGB")
-            color_space = ArrayObject([NameObject("/ICCBased"), writer._add_object(icc.flate_encode())])
-        # 留边 PDF 的 ICC 颜色解释也随计划冻结，使原图重放生成相同的切片。
-        intent = next((d.message for d in plan.diagnostics if d.code == "pdf_image_rendering_intent"), "/Perceptual")
-        if intent not in {"/Perceptual", "/RelativeColorimetric", "/AbsoluteColorimetric", "/Saturation"}:
-            raise ValueError("Invalid PDF image rendering intent")
+        if plan.normalized_icc_sha256 is not None and (
+            profile is None or hashlib.sha256(profile).hexdigest() != plan.normalized_icc_sha256
+        ):
+            raise ValueError("Image color profile does not match the frozen plan")
+        color_space = _pdf_color_space(writer, profile if plan.normalized_icc_sha256 is not None else None)
+        intent = _plan_intent(plan)
         for rect in plan.source_rects:
             width = plan.width_px * 72.0 / plan.options.dpi
             height = (rect[3] - rect[1]) * 72.0 / plan.options.dpi
@@ -466,6 +511,53 @@ def _encode_pdf(
 def prepare_image_pdf(image_bytes: bytes, *, pagination: ImagePaginationOptions | None = None) -> PreparedImagePdf:
     """显式配置时按选定编码安全分页；默认沿用既有图片工厂的单页编码。"""
     return _prepare_image_pdf(image_bytes, pagination=pagination)
+
+
+def _partition_diagnostics(cuts, tall, short, summary, table_boundaries, soft_boundaries):
+    """将整图或流式合并后的统计量与原图坐标转换为统一的分页诊断。"""
+    diagnostics = []
+    status = "no_safe_partition" if len(cuts) == 2 else "partitioned_with_tall_regions" if tall else "partitioned"
+    diagnostics.append(
+        PaginationDiagnostic(
+            "analysis_summary",
+            json.dumps(
+                dict(
+                    zip(
+                        (
+                            "analysis_width",
+                            "analysis_height",
+                            "components",
+                            "safe_candidates",
+                            "rejected_candidates",
+                            "search_edges",
+                        ),
+                        summary,
+                        strict=True,
+                    )
+                ),
+                sort_keys=True,
+            ),
+        )
+    )
+    for start, end in tall:
+        diagnostics.append(PaginationDiagnostic("tall_region", "保留无法在普通页高内安全分开的区域", (start, end)))
+    for start, end in short:
+        diagnostics.append(PaginationDiagnostic("short_region", "安全边界限制形成较短页面，需检查内容关系", (start, end)))
+    for start, end in table_boundaries:
+        diagnostics.append(
+            PaginationDiagnostic(
+                "table_row_boundary",
+                "在原图核验的完整表格横边界顶端分页；边界像素完整归下一页",
+                (start, end),
+            )
+        )
+    for start, end in soft_boundaries:
+        diagnostics.append(
+            PaginationDiagnostic("soft_split_in_tall_block", "超高区域内部按低纹理横向留白带执行二级安全切分", (start, end))
+        )
+    if len(cuts) == 2:
+        diagnostics.append(PaginationDiagnostic("no_safe_partition", "未找到能够完整覆盖源图的多页安全方案"))
+    return status, diagnostics
 
 
 def _plan_rgb_array(
@@ -511,47 +603,7 @@ def _plan_rgb_array(
         except MemoryError as exc:
             raise ImagePaginationLimitError(str(exc)) from exc
         cuts = tuple(native_cuts)
-        status = "no_safe_partition" if len(cuts) == 2 else "partitioned_with_tall_regions" if tall else "partitioned"
-        diagnostics.append(
-            PaginationDiagnostic(
-                "analysis_summary",
-                json.dumps(
-                    dict(
-                        zip(
-                            (
-                                "analysis_width",
-                                "analysis_height",
-                                "components",
-                                "safe_candidates",
-                                "rejected_candidates",
-                                "search_edges",
-                            ),
-                            summary,
-                            strict=True,
-                        )
-                    ),
-                    sort_keys=True,
-                ),
-            )
-        )
-        for start, end in tall:
-            diagnostics.append(PaginationDiagnostic("tall_region", "保留无法在普通页高内安全分开的区域", (start, end)))
-        for start, end in short:
-            diagnostics.append(PaginationDiagnostic("short_region", "安全边界限制形成较短页面，需检查内容关系", (start, end)))
-        for start, end in table_boundaries:
-            diagnostics.append(
-                PaginationDiagnostic(
-                    "table_row_boundary",
-                    "在原图核验的完整表格横边界顶端分页；边界像素完整归下一页",
-                    (start, end),
-                )
-            )
-        for start, end in soft_boundaries:
-            diagnostics.append(
-                PaginationDiagnostic("soft_split_in_tall_block", "超高区域内部按低纹理横向留白带执行二级安全切分", (start, end))
-            )
-        if len(cuts) == 2:
-            diagnostics.append(PaginationDiagnostic("no_safe_partition", "未找到能够完整覆盖源图的多页安全方案"))
+        status, diagnostics = _partition_diagnostics(cuts, tall, short, summary, table_boundaries, soft_boundaries)
     elif (
         options.mode == "auto"
         and width > height
@@ -586,6 +638,14 @@ def _plan_rgb_array(
     )
 
 
+def _png_ihdr_pixels(image_bytes: bytes) -> int:
+    """只读首个完整 IHDR 的尺寸，非 PNG 或不完整的头部交给 Pillow 识别。"""
+    if len(image_bytes) < 33 or not image_bytes.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"):
+        return 0
+    width, height = struct.unpack_from(">II", image_bytes, 16)
+    return width * height
+
+
 def _prepare_image_pdf(
     image_bytes: bytes,
     *,
@@ -595,18 +655,32 @@ def _prepare_image_pdf(
     intent: str = "/Perceptual",
 ) -> PreparedImagePdf:
     """共享图片规范化及封装，原生 PDF 可附加原像素坐标中的禁止切分区间。"""
-    from PIL import Image, UnidentifiedImageError
-
     options = pagination if pagination is not None else ImagePaginationOptions(mode="none")
     if not isinstance(options, ImagePaginationOptions):
         raise TypeError("pagination must be ImagePaginationOptions or None")
+    if pagination is not None and isinstance(image_bytes, bytes):
+        pixels = _png_ihdr_pixels(image_bytes)
+        if pixels > options.max_source_pixels:
+            raise ImagePaginationLimitError("Decoded source exceeds max_source_pixels")
+        if pixels > _STREAMING_THRESHOLD_PIXELS:
+            if not protected_ranges and stage_guards is None:
+                from ._streaming_png import prepare_streaming_png, probe_png
+
+                png = probe_png(image_bytes, options.max_source_pixels)
+                if png.eligible(options):
+                    return prepare_streaming_png(image_bytes, png, options, intent)
+            _check_monolithic_pixels(pixels, options.max_source_pixels)
+
+    from PIL import Image, UnidentifiedImageError
+
+    max_pixels = options.max_source_pixels if pagination is not None else min(options.max_source_pixels, _MAX_MONOLITHIC_PIXELS)
     try:
-        with _normalized_image(image_bytes, options.max_source_pixels, composite_alpha=pagination is not None) as (
+        with _normalized_image(image_bytes, max_pixels, composite_alpha=pagination is not None) as (
             image,
             source_mode,
             orientation,
         ):
-            profile = _rgb_icc_profile(image) if pagination is not None else None
+            profile = _rgb_icc_profile(image.info.get("icc_profile")) if pagination is not None else None
             jpeg_source = (
                 image_bytes if options.encoding == "auto" and _can_pass_jpeg(image, orientation, image_bytes) else None
             )
@@ -660,8 +734,20 @@ def replay_image_pdf(image_bytes: bytes, *, plan: ImagePaginationPlan) -> Prepar
         raise ValueError("Legacy JPEG replay requires the cached original PDF")
     if not isinstance(image_bytes, bytes) or hashlib.sha256(image_bytes).hexdigest() != plan.source_sha256:
         raise ValueError("Source bytes do not match the frozen plan")
+    pixels = plan.width_px * plan.height_px
+    if pixels > _STREAMING_THRESHOLD_PIXELS and image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        from ._streaming_png import probe_png, replay_streaming_png
+
+        try:
+            png = probe_png(image_bytes, plan.options.max_source_pixels)
+        except ValueError:
+            if pixels > _MAX_MONOLITHIC_PIXELS:
+                raise
+            png = None
+        if png is not None and png.eligible(plan.options):
+            return replay_streaming_png(image_bytes, png, plan)
     with _normalized_image(image_bytes, plan.options.max_source_pixels) as (image, _, orientation):
-        profile = _rgb_icc_profile(image) if plan.normalized_icc_sha256 is not None else None
+        profile = _rgb_icc_profile(image.info.get("icc_profile")) if plan.normalized_icc_sha256 is not None else None
         jpeg_source = (
             image_bytes
             if plan.pixel_encoding == "passthrough_jpeg" and _can_pass_jpeg(image, orientation, image_bytes)

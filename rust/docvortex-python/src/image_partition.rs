@@ -112,3 +112,25 @@ pub fn image_partition_plan(
         plan.soft_boundaries,
     ))
 }
+
+/// 在释放 GIL 后恢复整批 PNG 扫描行，交还像素和下一批解码所需的行状态。
+#[pyfunction]
+#[pyo3(signature = (scanlines, prev_row, width, color_type, palette=None, trns=None))]
+pub fn png_unfilter_to_rgb<'py>(
+    py: Python<'py>,
+    scanlines: &[u8],
+    prev_row: &[u8],
+    width: usize,
+    color_type: u8,
+    palette: Option<&[u8]>,
+    trns: Option<&[u8]>,
+) -> PyResult<(Bound<'py, PyBytes>, Bound<'py, PyBytes>)> {
+    let (rgb, last) = py
+        .detach(|| {
+            docvortex_core::png_stream::unfilter_to_rgb(
+                scanlines, prev_row, width, color_type, palette, trns,
+            )
+        })
+        .map_err(PyValueError::new_err)?;
+    Ok((PyBytes::new(py, &rgb), PyBytes::new(py, &last)))
+}

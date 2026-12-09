@@ -10,13 +10,33 @@ from PIL import Image
 import pytest
 
 from docvortex.document.image_pagination import ImagePaginationOptions, ImagePaginationPlan, _encode_pdf, prepare_image_pdf
-from tools.long_image_pagination import _baseline_target, _capture_paint_audit, _cut_previews, _json, _sha, _verify_pdf_pixels, baseline, freeze, verify
+from tools.long_image_pagination import (
+    _baseline_target,
+    _capture_paint_audit,
+    _cut_previews,
+    _json,
+    _sha,
+    _verify_pdf_pixels,
+    baseline,
+    freeze,
+    verify,
+)
 
 
 def test_capture_audit_detects_loaded_but_unpainted_large_image() -> None:
     """模拟真实截图漏画：naturalWidth 有值不能覆盖截图中整片白色的证据。"""
-    evidence = {"images": [{"index": 3, "src": "https://example.com/photo.jpg", "visible": True,
-                            "width": 1200, "height": 600, "rect": [20, 20, 400, 200]}]}
+    evidence = {
+        "images": [
+            {
+                "index": 3,
+                "src": "https://example.com/photo.jpg",
+                "visible": True,
+                "width": 1200,
+                "height": 600,
+                "rect": [20, 20, 400, 200],
+            }
+        ]
+    }
     with Image.new("RGB", (440, 260), "white") as image:
         missing = _capture_paint_audit(image, evidence)
         assert missing["status"] == "requires_review"
@@ -29,11 +49,22 @@ def test_capture_audit_detects_loaded_but_unpainted_large_image() -> None:
 
 def test_capture_audit_ignores_hidden_icons_and_clips_outside_rectangles() -> None:
     """隐藏图片、图标和画布外元素不应制造漏图告警，边界相交的大图仍需检查。"""
-    template = {"index": 1, "src": "https://example.com/photo.jpg", "visible": True,
-                "width": 1200, "height": 600, "rect": [0, 0, 400, 200]}
-    evidence = {"images": [dict(template, visible=False), dict(template, width=32, height=32),
-                            dict(template, rect=[600, 0, 400, 200]),
-                            dict(template, index=4, rect=[-50, -30, 400, 200])]}
+    template = {
+        "index": 1,
+        "src": "https://example.com/photo.jpg",
+        "visible": True,
+        "width": 1200,
+        "height": 600,
+        "rect": [0, 0, 400, 200],
+    }
+    evidence = {
+        "images": [
+            dict(template, visible=False),
+            dict(template, width=32, height=32),
+            dict(template, rect=[600, 0, 400, 200]),
+            dict(template, index=4, rect=[-50, -30, 400, 200]),
+        ]
+    }
     with Image.new("RGB", (440, 260), "white") as image:
         result = _capture_paint_audit(image, evidence)
     assert result["checked_large_images"] == 1
@@ -254,6 +285,34 @@ def test_baseline_partial_directory_is_retried_instead_of_silently_skipped(tmp_p
     assert (directory / "attempt-001/result.json").is_file()
 
 
+@pytest.mark.parametrize("with_icc", [False, True])
+def test_fixed_height_baseline_preserves_rgb_profile(tmp_path, with_icc) -> None:
+    """固定页高基线应能封装普通 PNG，并原样保存带 RGB 配置的样本。"""
+    from PIL import ImageCms
+    from pypdf import PdfReader
+
+    sample, _, _ = _review_fixture(tmp_path)
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes() if with_icc else None
+    source = tmp_path / sample["input_path"]
+    with Image.new("RGB", (40, 100), "white") as image:
+        image.save(source, icc_profile=profile)
+    sample["input_sha256"] = _sha(source)
+    _write_fixture_manifest(tmp_path, sample)
+    args = argparse.Namespace(root=tmp_path, kind="fixed-height", split="dev", sample_id=["fixture"])
+    assert baseline(args) == 0
+    directory = tmp_path / "baselines/fixed-height/fixture"
+    plan = json.loads((directory / "plan.json").read_text())
+    assert plan.get("normalized_icc_sha256") == (hashlib.sha256(profile).hexdigest() if with_icc else None)
+    pages = PdfReader(directory / "pages.pdf").pages
+    assert len(pages) == 2
+    for page in pages:
+        color = page["/Resources"]["/XObject"]["/Image0"]["/ColorSpace"]
+        if with_icc:
+            assert color[0] == "/ICCBased" and color[1].get_object().get_data() == profile
+        else:
+            assert color == "/DeviceRGB"
+
+
 def test_baseline_identity_checks_successful_retry_and_missing_artifacts(tmp_path) -> None:
     """已成功的重试可续跑跳过；文件消失或身份变化不能冒充已冻结基线。"""
     directory = tmp_path / "baseline"
@@ -312,8 +371,13 @@ def test_download_validates_before_replacing_and_rechecks_cache(tmp_path, remote
     source = tmp_path / "origin.png"
     with Image.new("RGB", (3, 3)) as image:
         image.save(source)
-    record = {"sample_id": "s", "category": "normal", "filename": "source.png",
-              "source_url": source.as_uri(), "expected_sha256": "0" * 64}
+    record = {
+        "sample_id": "s",
+        "category": "normal",
+        "filename": "source.png",
+        "source_url": source.as_uri(),
+        "expected_sha256": "0" * 64,
+    }
     if not remote:
         record["local_path"] = str(source)
     cached = tmp_path / "corpus/raw/s/source.png"

@@ -4,6 +4,8 @@ use super::{visit_foreground_rows, Component};
 use std::collections::BTreeMap;
 
 mod gray;
+mod rules;
+pub(super) use rules::tall_table_row_boundaries;
 
 struct Grid {
     columns: Vec<[usize; 2]>,
@@ -704,5 +706,182 @@ mod tests {
             &vec![false; width]
         )
         .is_none());
+    }
+    const W: usize = 320;
+    const H: usize = 1500;
+
+    /// 画带真实字形的两列表，跨列表头断开中线；跨行变体让局部横线覆盖中央一半的探测区。
+    fn two_columns(ink: u8, rowspan: bool, text: bool) -> Vec<[u8; 3]> {
+        let mut pixels = vec![[255; 3]; W * H];
+        for (y, row) in pixels.as_chunks_mut::<W>().0.iter_mut().enumerate() {
+            row[312..].fill([248, 249, 250]);
+            if !(100..1402).contains(&y) {
+                continue;
+            }
+            let (band, dy) = ((y - 100) / 100, (y - 100) % 100);
+            let colspan = !rowspan && [0, 6].contains(&band);
+            let bg = if colspan { 250u8 } else { 255 };
+            row[20..302].fill([bg; 3]);
+            for x in [20, 74, 300] {
+                if x == 74 && colspan {
+                    continue;
+                }
+                row[x..x + 2].fill([ink; 3]);
+                if dy == 2 || dy == 99 {
+                    row[x + 2] = [bg - 2; 3];
+                    row[x + 3] = [bg - 3; 3];
+                }
+            }
+            if dy < 2 {
+                let left = if rowspan && band % 3 != 0 && band != 13 {
+                    74
+                } else {
+                    20
+                };
+                row[left..302].fill([ink; 3]);
+            }
+            if text && (35..51).contains(&dy) {
+                for x in [42, 116] {
+                    let width = if !(38..48).contains(&dy) { 12 } else { 3 };
+                    row[x..x + width].fill([20; 3]);
+                }
+            }
+        }
+        pixels
+    }
+
+    /// 以生产连通组件调用原图检测器，可逐条断言未被动态规划选用的边界及保护情况。
+    fn original_rules(
+        pixels: &[[u8; 3]],
+        protected: &[[usize; 2]],
+        mut budget: usize,
+        capacity: usize,
+    ) -> Result<Vec<[usize; 2]>, String> {
+        use super::super::RunComponents;
+        let mut scanner = RunComponents::new(W, W * H, 250_000)?;
+        visit_foreground_rows(pixels.as_flattened(), W, H, W / 32, 8, |_, row| {
+            scanner.push(row)
+        })?;
+        let components = scanner.finish();
+        let mut rules = Vec::new();
+        tall_table_row_boundaries(
+            pixels.as_flattened(),
+            W,
+            0..H,
+            W,
+            1,
+            &components.iter().collect::<Vec<_>>(),
+            protected,
+            &mut budget,
+            capacity,
+            &mut rules,
+        )?;
+        Ok(rules)
+    }
+
+    #[test]
+    /// 浅灰线和黑线都须保留跨列表头两侧的切点，原图顶边及其两行像素完整归入下一页。
+    fn recovers_faint_and_black_rules_beside_colspans() {
+        let expected: Vec<_> = (200..1400).step_by(100).map(|y| [y, y + 2]).collect();
+        for ink in [237, 0] {
+            let pixels = two_columns(ink, false, true);
+            assert_eq!(
+                original_rules(&pixels, &[], W * H * 32, 200).unwrap(),
+                expected
+            );
+            let result = plan(pixels.as_flattened(), W, H);
+            assert!(result.table_boundaries.len() >= 2);
+            assert!(result.table_boundaries.iter().all(|r| expected.contains(r)));
+            assert!(result.soft_boundaries.is_empty());
+            assert_eq!(
+                result.cuts[1..result.cuts.len() - 1],
+                result
+                    .table_boundaries
+                    .iter()
+                    .map(|r| r[0])
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+
+    #[test]
+    /// 部分横线虽占大半页宽，表外净空仍可发现左竖框，只准在跨行单元格的完整外边切开。
+    fn original_rules_reject_partial_rowspan_borders() {
+        let pixels = two_columns(237, true, true);
+        assert_eq!(
+            original_rules(&pixels, &[], W * H * 32, 200).unwrap(),
+            [[400, 402], [700, 702], [1000, 1002], [1300, 1302]]
+        );
+    }
+
+    #[test]
+    /// 空网格没有字形证据；斜线、短而触框的黑笔画及八档对比的浅色笔画均须否决整表。
+    fn original_rules_reject_empty_plots_and_touching_ink() {
+        let scan = |p: &[[u8; 3]]| original_rules(p, &[], W * H * 32, 200).unwrap();
+        assert!(scan(&two_columns(237, false, false)).is_empty());
+        for ink in [0, 247] {
+            let mut p = two_columns(237, false, true);
+            for y in 202..if ink == 0 { 234 } else { 203 } {
+                p[y * W + 97..y * W + 99].fill([ink; 3]);
+            }
+            assert!(scan(&p).is_empty(), "ink={ink}");
+        }
+        let mut p = two_columns(237, false, true);
+        for y in 102..1400 {
+            let x = 45 + (y - 102) * 210 / 1300;
+            p[y * W + x..y * W + x + 2].fill([0; 3]);
+        }
+        assert!(scan(&p).is_empty());
+    }
+
+    #[test]
+    /// 双侧已认证竖线间的整行抗锯齿过渡归下一页；保护范围覆盖过渡像素也须排除整条横线。
+    fn original_rules_include_the_antialiased_top_edge() {
+        let mut p = two_columns(0, false, true);
+        for x in (22..74).chain(76..300) {
+            p[599 * W + x] = [125; 3];
+        }
+        let rules = original_rules(&p, &[], W * H * 32, 200).unwrap();
+        assert!(rules.contains(&[599, 602]) && !rules.contains(&[600, 602]));
+        let protected = original_rules(&p, &[[599, 600]], W * H * 32, 200).unwrap();
+        assert!(protected.iter().all(|r| r[1] != 602));
+    }
+
+    #[test]
+    /// 整个灰色正文带都受保护时，在有限分析预算下直接保留整页。
+    fn fully_protected_rows_preserve_table_evidence_budget() {
+        let (width, height) = (768, 2304);
+        let mut rgb = vec![255; width * height * 3];
+        for row in rgb.chunks_exact_mut(width * 3) {
+            row[96 * 3..672 * 3].fill(128);
+        }
+        let plan = super::super::plan_rgb_protected(
+            &rgb,
+            width,
+            height,
+            2f64.sqrt(),
+            24_000,
+            20_000,
+            2_000_000,
+            1000,
+            &[[0, height]],
+            None,
+        )
+        .unwrap();
+        assert_eq!(plan.cuts, [0, height]);
+    }
+
+    #[test]
+    /// 原生禁区只与横线第二行重叠也不得切；像素或候选预算耗尽必须返回资源错误。
+    fn original_rules_respect_protection_and_shared_limits() {
+        let p = two_columns(237, false, true);
+        let rules = original_rules(&p, &[[701, 702]], W * H * 32, 200).unwrap();
+        assert!(rules.contains(&[300, 302]) && rules.contains(&[1100, 1102]));
+        assert!(!rules.contains(&[700, 702]));
+        for (budget, capacity) in [(5, 200), (W * H * 32, 1)] {
+            assert!(original_rules(&p, &[], budget, capacity)
+                .unwrap_err()
+                .starts_with("resource_limit:"));
+        }
     }
 }

@@ -496,6 +496,12 @@ lookups use the same page boundaries. Generated page numbers refer to the new PD
 aspect ratio alone. A `soft_split_in_tall_block` diagnostic identifies a selected
 low-texture interior band in an oversized region. Wide landscape images stay on one page.
 
+The default source budget is 320 million pixels. Automatic pagination reads eligible
+portrait PNGs above 50 million pixels in overlapping bands. The streaming decoder
+supports single-frame, non-interlaced 8-bit PNGs up to 8192 pixels wide in their
+upright orientation. Other image decodes and single-page mode have an 80-million-pixel
+in-memory limit. Replay uses the saved cuts and checks the normalized pixel digest.
+
 The default `encoding="auto"` embeds the original stream of a compatible, unrotated
 RGB baseline JPEG when pagination is unnecessary. Other inputs use lossless Flate RGB.
 Use `encoding="lossless"` to require Flate or `encoding="jpeg"` for lossy JPEG slices
@@ -549,6 +555,9 @@ parameter array. Graphics states must
 preserve the opaque image appearance. RGB ICC profiles require matching image
 and PDF color interpretation and Perceptual rendering intent. Partial crops,
 masks, additional drawings and unsupported states return `not_applicable`.
+The adapter also returns `not_applicable` for embedded images above 80 million
+pixels that fit the configured source budget. Images exceeding the configured
+source budget raise `ImagePaginationLimitError`.
 Malformed streams and exhausted budgets raise errors.
 
 Explicit lossless preparation retains valid RGB ICC profiles and records their
@@ -631,8 +640,8 @@ strategy is `mixed` when split pages use different strategies. For multipage
 inputs use the mapping and `output_page_count`. For single-page inputs, `plan`
 records the cuts in analysis pixels. Image extraction and whole-page rendering
 expose `source_image_bytes` for `replay_image_pdf`. When the full-resolution
-bitmap exceeds `max_source_pixels`, DocVortex plans at up to 768 pixels wide
-and renders each slice at the output resolution. For these slices and for vector
+bitmap exceeds the lower of `max_source_pixels` and 80 million pixels, DocVortex
+plans at up to 768 pixels wide and renders each slice at the output resolution. For these slices and for vector
 output, archive `pdf_bytes` and its mapping.
 
 `PDFDocument(pdf_bytes, pagination=ImagePaginationOptions())` prepares the PDF

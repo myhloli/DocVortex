@@ -1,11 +1,12 @@
 //! 不访问 Python 对象或 PDFium 的单线程批量计算内核。
 
-pub const PROTOCOL_VERSION: u32 = 51;
+pub const PROTOCOL_VERSION: u32 = 52;
 pub mod classification_visuals;
 pub mod columns;
 pub mod form_events;
 pub mod image_partition;
 pub mod note_index;
+pub mod png_stream;
 pub mod row_geometry;
 pub mod rule_graphics;
 pub mod rule_text;

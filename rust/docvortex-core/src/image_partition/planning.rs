@@ -292,9 +292,21 @@ fn candidates_from_bands(
         .collect())
 }
 
+/// 横线取其顶边为候选；与已有切点重合时保留较低费用。
+fn add_table_candidates(candidates: &mut Vec<Candidate>, rules: &[[usize; 2]]) {
+    if !rules.is_empty() {
+        candidates.extend(rules.iter().map(|span| Candidate {
+            y: span[0],
+            penalty: 500,
+        }));
+        candidates.sort_unstable_by_key(|c| (c.y, c.penalty));
+        candidates.dedup_by_key(|c| c.y);
+    }
+}
+
 /// 取相邻像素三通道中的最大色差，保留等亮度彩色笔画的边缘。
 #[inline]
-fn contrast(a: &[u8; 3], b: &[u8; 3]) -> u8 {
+pub(super) fn contrast(a: &[u8; 3], b: &[u8; 3]) -> u8 {
     a[0].abs_diff(b[0])
         .max(a[1].abs_diff(b[1]))
         .max(a[2].abs_diff(b[2]))
@@ -1032,14 +1044,15 @@ pub fn plan_rgb_with_guards(
             || original_boundary_is_clear(rgb, width, height, item.y, divisor, &decorations)
     });
     let mut rejected = before - candidates.len();
-    let table_boundaries = super::tables::table_boundaries(
+    let content: Vec<_> = components
+        .iter()
+        .filter(|item| !decoration(item, aw, ah))
+        .collect();
+    let mut table_boundaries = super::tables::table_boundaries(
         &analysis,
         aw,
         ah,
-        &components
-            .iter()
-            .filter(|item| !decoration(item, aw, ah))
-            .collect::<Vec<_>>(),
+        &content,
         &pictures,
         rgb,
         width,
@@ -1048,12 +1061,7 @@ pub fn plan_rgb_with_guards(
         target,
         max_analysis_pixels,
     )?;
-    candidates.extend(table_boundaries.iter().map(|span| Candidate {
-        y: span[0],
-        penalty: 500,
-    }));
-    candidates.sort_unstable_by_key(|candidate| (candidate.y, candidate.penalty));
-    candidates.dedup_by_key(|candidate| candidate.y);
+    add_table_candidates(&mut candidates, &table_boundaries);
     let before_protection = candidates.len();
     candidates.retain(|item| {
         if item.y == 0 || item.y == height {
@@ -1082,10 +1090,33 @@ pub fn plan_rgb_with_guards(
             merge_ranges([common.as_slice(), protected_ranges, tight_guards].concat());
         common.extend_from_slice(&merged);
         let protected = merge_ranges(common);
+        let threshold = upper.max((2 * target).min(upper_cap));
         let mut remaining_pixels = max_analysis_pixels.saturating_mul(32);
+        let mut extra = Vec::new();
         for pair in candidates.windows(2) {
             let (a, b) = (pair[0].y, pair[1].y);
-            if b - a > upper.max((2 * target).min(upper_cap)) {
+            if b - a > threshold {
+                super::tables::tall_table_row_boundaries(
+                    rgb,
+                    width,
+                    a..b,
+                    aw,
+                    divisor,
+                    &content,
+                    &protected,
+                    &mut remaining_pixels,
+                    max_candidates - candidates.len(),
+                    &mut extra,
+                )?;
+            }
+        }
+        add_table_candidates(&mut candidates, &extra);
+        table_boundaries.extend(extra);
+        table_boundaries.sort_unstable();
+        table_boundaries.dedup();
+        for pair in candidates.windows(2) {
+            let (a, b) = (pair[0].y, pair[1].y);
+            if b - a > threshold {
                 soft_split_in_tall_block(
                     rgb,
                     width,
@@ -1117,9 +1148,8 @@ pub fn plan_rgb_with_guards(
         }
     }
     let content_spans = merge_ranges(
-        components
+        content
             .iter()
-            .filter(|item| !decoration(item, aw, ah))
             .map(|item| [item.y0 * divisor, (item.y1 * divisor).min(height)])
             .chain(visible_protected_ranges(rgb, width, merged))
             .collect(),
@@ -1237,6 +1267,18 @@ mod tests {
             }
         }
         rgb
+    }
+
+    #[test]
+    /// 横线与原有候选共用顶边和预算，插入后软切扫描看到的是分开的两个间隙。
+    fn table_rules_subdivide_existing_gaps_at_minimum_penalty() {
+        let mut points = candidates(&[0, 20, 40, 100]);
+        points[2].penalty = 1500;
+        add_table_candidates(&mut points, &[[20, 22], [40, 42], [70, 72], [70, 72]]);
+        assert_eq!(
+            points.iter().map(|p| (p.y, p.penalty)).collect::<Vec<_>>(),
+            [(0, 0), (20, 0), (40, 500), (70, 500), (100, 0)]
+        );
     }
 
     #[test]

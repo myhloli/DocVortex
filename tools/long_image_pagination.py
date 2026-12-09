@@ -557,7 +557,7 @@ def _split_baseline(args: argparse.Namespace) -> int:
         directory.mkdir(parents=True)
         source_bytes = (args.root / source["input_path"]).read_bytes()
         with codec._normalized_image(source_bytes, 80_000_000) as (image, mode, orientation):
-            profile = codec._rgb_icc_profile(image)
+            profile = codec._rgb_icc_profile(image.info.get("icc_profile"))
             target = max(1, round(image.width * math.sqrt(2)))
             cuts = (
                 (*range(0, image.height, target), image.height) if args.kind == "fixed-height" else _greedy_cuts(image, target)

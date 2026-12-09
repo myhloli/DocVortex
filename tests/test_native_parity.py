@@ -35,6 +35,7 @@ def test_native_registration_contract(native):
         "spreadsheet_keep_maximal_semantic_sets": "(semantic_sets)",
         "spreadsheet_region_stats": "()",
         "image_components": "(data, width, height)",
+        "png_unfilter_to_rgb": "(scanlines, prev_row, width, color_type, palette=None, trns=None)",
         "image_partition_plan": "(data, width, height, target_ratio, max_analysis_pixels, max_candidates, max_search_edges, max_pages, protected_ranges=None, max_page_height=None, stage_guards=None)",
         "image_contours": "(data, width, height, external)",
         "image_resize": "(data, width, height, channels, depth, target_w, target_h, mode, xindices, xweights, yindices, yweights)",
@@ -182,7 +183,7 @@ def test_native_registration_contract(native):
         "TableNoteMetrics": ("builtins", "(items)"),
         "TableRowGeometry": ("builtins", "(boxes)"),
     }
-    constants = {"PROTOCOL_VERSION": 51, "PDFIUM_RECORD_BATCH_SIZE": 1024}
+    constants = {"PROTOCOL_VERSION": 52, "PDFIUM_RECORD_BATCH_SIZE": 1024}
     assert {name for name in dir(native) if not name.startswith("__")} == functions.keys() | classes.keys() | constants.keys()
     for name, signature in functions.items():
         function = getattr(native, name)

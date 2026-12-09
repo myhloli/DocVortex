@@ -22,6 +22,7 @@ from .image_pagination import (
     ImagePaginationOptions,
     ImagePaginationPlan,
     PaginationDiagnostic,
+    _MAX_MONOLITHIC_PIXELS,
     _PdfGridOptions,
     _add_rgb_page,
     _prepare_image_pdf,
@@ -87,7 +88,9 @@ def _render_geometry(
     if not all(math.isfinite(value) for value in scaled):
         raise ImagePaginationLimitError("PDF raster dimensions overflow")
     pixels = math.ceil(scaled[0]), math.ceil(scaled[1])
-    if max(pixels) > 2**31 - 1 or (whole_page and pixels[0] * pixels[1] > options.max_source_pixels):
+    if max(pixels) > 2**31 - 1 or (
+        whole_page and pixels[0] * pixels[1] > min(options.max_source_pixels, _MAX_MONOLITHIC_PIXELS)
+    ):
         raise ImagePaginationLimitError("PDF raster exceeds max_source_pixels")
     return scale, *pixels
 
@@ -332,19 +335,20 @@ def _stitched_plan(cuts, render_size, max_width, options, identity):
     w, h = render_size
     output_scale = options.dpi / 72
     output_width = math.ceil(w * output_scale)
+    pixel_budget = min(options.max_source_pixels, _MAX_MONOLITHIC_PIXELS)
     cap = options.max_page_height_px
     for a, b in zip(cuts, cuts[1:]):
         slice_height = math.ceil((b - a) * output_scale)
-        if output_width * slice_height > options.max_source_pixels or (cap is not None and slice_height > cap):
+        if output_width * slice_height > pixel_budget or (cap is not None and slice_height > cap):
             return None
     scale = min(output_scale, min(768, max_width) / w)
     width, height = math.ceil(w * scale), math.ceil(h * scale)
-    if width * height > options.max_source_pixels:
+    if width * height > pixel_budget:
         # 先确定整数网格宽度，再按剩余像素限制高度，避免向上取整后超限。
-        grid_width = max(64, math.floor(math.sqrt(options.max_source_pixels * (w / h))))
-        scale = min(scale, grid_width / w, (options.max_source_pixels // grid_width) / h)
+        grid_width = max(64, math.floor(math.sqrt(pixel_budget * (w / h))))
+        scale = min(scale, grid_width / w, (pixel_budget // grid_width) / h)
         width, height = math.ceil(w * scale), math.ceil(h * scale)
-        if width * height > options.max_source_pixels:
+        if width * height > pixel_budget:
             scale = math.nextafter(scale, 0.0)
             width, height = math.ceil(w * scale), math.ceil(h * scale)
         if width < 64 or height < len(cuts):
@@ -499,10 +503,11 @@ def _prepare_long_page(
             vector_fallback_reason=fallback,
         )
     scale, width, height = _render_geometry(render_size, pagination, max_width, whole_page=False)
-    if width * height > pagination.max_source_pixels:
+    pixel_budget = min(pagination.max_source_pixels, _MAX_MONOLITHIC_PIXELS)
+    if width * height > pixel_budget:
         geometry = _render_geometry(render_size, pagination, min(768, max_width))
         plan_scale = geometry[0]
-        pixel_cap = max(1, pagination.max_source_pixels // width)
+        pixel_cap = max(1, pixel_budget // width)
         out_cap = pixel_cap if pagination.max_page_height_px is None else min(pagination.max_page_height_px, pixel_cap)
         output_options = _PdfGridOptions(**(asdict(pagination) | {"max_page_height_px": out_cap}))
         plan, protected = _plan_rendered_page(
@@ -526,7 +531,7 @@ def _prepare_long_page(
                         top,
                         bottom,
                         size[1],
-                        max_slice_pixels=pagination.max_source_pixels,
+                        max_slice_pixels=pixel_budget,
                     )
                     _add_rgb_page(writer, rgb, (width, rgb.shape[0]), (size[0], bottom - top), plan.pixel_encoding)
                     del rgb

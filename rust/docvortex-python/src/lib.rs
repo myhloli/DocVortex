@@ -87,6 +87,10 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         image_partition::image_partition_plan,
         module
     )?)?;
+    module.add_function(wrap_pyfunction!(
+        image_partition::png_unfilter_to_rgb,
+        module
+    )?)?;
     module.add_function(wrap_pyfunction!(image_numeric::image_contours, module)?)?;
     module.add_function(wrap_pyfunction!(image_numeric::image_resize, module)?)?;
     module.add_function(wrap_pyfunction!(image_numeric::image_warp, module)?)?;

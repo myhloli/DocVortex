@@ -16,6 +16,7 @@ from .image_pagination import (
     ImagePaginationLimitError,
     ImagePaginationOptions,
     PreparedSingleImagePdf,
+    _MAX_MONOLITHIC_PIXELS,
     _rgb_icc_profile,
     _prepare_image_pdf,
 )
@@ -299,6 +300,8 @@ def _extract_image(
         raise ValueError("Invalid PDF image dimensions")
     if width * height > options.max_source_pixels:
         raise ImagePaginationLimitError("PDF image exceeds max_source_pixels")
+    if width * height > _MAX_MONOLITHIC_PIXELS:
+        raise _NotApplicable("image_exceeds_in_memory_pixel_budget")
     if not math.isclose(matrix[0], matrix[3] * width / height, rel_tol=1e-6, abs_tol=1e-3 if allow_letterboxed else 0):
         raise _NotApplicable("nonuniform_image_scale")
     color = image["/ColorSpace"]
@@ -326,7 +329,7 @@ def _extract_image(
             if decoded.info.get("icc_profile") != profile:
                 raise _NotApplicable("jpeg_pdf_color_profile_mismatch")
             if profile is not None:
-                _rgb_icc_profile(decoded)
+                _rgb_icc_profile(profile)
         return payload
     pixels = (
         _predicted_pixels(image, width, height, len(mode))
@@ -338,7 +341,7 @@ def _extract_image(
     with Image.frombytes(mode, (width, height), pixels) as decoded, BytesIO() as encoded:
         if profile is not None:
             decoded.info["icc_profile"] = profile
-            _rgb_icc_profile(decoded)
+            _rgb_icc_profile(profile)
         decoded.save(encoded, format="PNG", icc_profile=profile)
         return encoded.getvalue()
 
