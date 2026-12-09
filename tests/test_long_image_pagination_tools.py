@@ -301,7 +301,7 @@ def test_fixed_height_baseline_preserves_rgb_profile(tmp_path, with_icc) -> None
     args = argparse.Namespace(root=tmp_path, kind="fixed-height", split="dev", sample_id=["fixture"])
     assert baseline(args) == 0
     directory = tmp_path / "baselines/fixed-height/fixture"
-    plan = json.loads((directory / "plan.json").read_text())
+    plan = json.loads((directory / "plan.json").read_text(encoding="utf-8"))
     assert plan.get("normalized_icc_sha256") == (hashlib.sha256(profile).hexdigest() if with_icc else None)
     pages = PdfReader(directory / "pages.pdf").pages
     assert len(pages) == 2
