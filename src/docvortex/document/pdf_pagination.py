@@ -643,9 +643,7 @@ def _preflight_long_page_pdf(
         raise ValueError("Malformed long-page PDF input") from exc
     if not all(math.isfinite(v) and v > 0 for size in sizes for v in size):
         raise ValueError("Invalid PDF page dimensions")
-    base = replace(
-        base, source_page_count=count, output_page_count=count, source_page_size_pt=sizes[0] if count == 1 else None
-    )
+    base = replace(base, source_page_count=count, output_page_count=count, source_page_size_pt=sizes[0] if count == 1 else None)
     if encrypted:
         return replace(base, reason="encrypted_pdf")
     long_pages = {i for i, (w, h) in enumerate(sizes) if h > w * pagination.target_aspect_ratio * 1.5}
