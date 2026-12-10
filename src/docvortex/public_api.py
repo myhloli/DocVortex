@@ -180,6 +180,7 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
     "docvortex.document.pdf_pagination": (
         "PagePaginationMapping",
         "PreparedLongPagePdf",
+        "preflight_long_page_pdf",
         "prepare_long_page_pdf",
     ),
     "docvortex.document.mhtml": (
