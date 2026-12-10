@@ -134,16 +134,29 @@ character_functions! {
 /// # Safety
 /// 调用方须验证函数 ABI，保持同库函数、文本页及回调存活，并串行化全部 PDFium 调用。
 pub unsafe fn read_characters(
-    addresses: Vec<usize>,
+    mut addresses: Vec<usize>,
     handle: usize,
     count: usize,
     extended: bool,
+    raw_map_errors: Option<&mut HashMap<usize, u32>>,
 ) -> Result<(Vec<Record>, Fonts), ReadError> {
     if handle == 0 || count > c_int::MAX as usize {
         return Err(ReadError::InvalidInput("invalid PDFium bridge arguments"));
     }
     // 安全边界：仅接受适配器持有强引用的 ctypes 函数，使用当前平台 FPDF_CALLCONV 对应的 system ABI。
     unsafe {
+        // 只有自有快照追加此 ABI 地址，其他字符读取器不查询映射错误。
+        let mut map_errors = if let Some(errors) = raw_map_errors {
+            let address = addresses
+                .pop()
+                .filter(|&a| a != 0)
+                .ok_or(ReadError::InvalidInput("missing PDFium map error function"))?;
+            let check: unsafe extern "system" fn(*mut c_void, c_int) -> c_int =
+                std::mem::transmute(address);
+            Some((check, errors))
+        } else {
+            None
+        };
         let functions = CharacterFunctions::from_addresses(&addresses)?;
         let page = handle as *mut c_void;
         let mut font_weights = font_weight::FontWeights::new(
@@ -236,6 +249,12 @@ pub unsafe fn read_characters(
             } else {
                 None
             };
+            let generated = (functions.is_generated)(page, i);
+            if let Some((check, errors)) = &mut map_errors {
+                if generated == 0 && check(page, i) == 1 {
+                    errors.insert(index, code);
+                }
+            }
             records.push((
                 code,
                 rotation,
@@ -247,7 +266,7 @@ pub unsafe fn read_characters(
                 address,
                 mode,
                 origin,
-                match (functions.is_generated)(page, i) {
+                match generated {
                     0 => Some(false),
                     1 => Some(true),
                     _ => None,

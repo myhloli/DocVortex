@@ -5,7 +5,7 @@ import math
 import time
 import threading
 from collections.abc import Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from functools import partial
 from io import BytesIO
 from pathlib import Path
@@ -233,6 +233,7 @@ from .native_text_geometry import (
 from .native_text_geometry import (
     _restore_pdfium_surrogate_pairs as _restore_pdfium_surrogate_pairs,
 )
+from .native_text_geometry import _unicode_map_error_indices
 from .pdfium import _pdfium_lock, pdfium_guard
 from .text import extract as _text_extract
 from .text import get_lines_from_chars as get_lines_from_chars
@@ -277,6 +278,11 @@ class PDFPage:
         native = get_native()
         text = self.pdf_doc._get_owned_text_snapshot(self._idx, visible_only=False)
         return text if isinstance(text, native.NativeTextSnapshot) else None
+
+    def _get_unicode_map_error_indices(self, chars: list[Char]) -> frozenset[int]:
+        """在共享锁内按本页已提取字符核实映射错误，不重新物化字符或几何。"""
+        with self.pdf_doc._open_page(self._idx) as page, closing(page.get_textpage()) as textpage:
+            return _unicode_map_error_indices(textpage, chars)
 
     def get_snapshot(self, *, visible_only: bool = False) -> PDFPageSnapshot:
         """取得可脱离文档使用的页面证据，可选择仅保留页面实际绘制的文字。"""

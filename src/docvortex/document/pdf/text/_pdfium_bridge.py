@@ -1,6 +1,7 @@
 """核验当前 ctypes ABI 后借用函数地址；不重载运行库，不缓存文档或原生地址。"""
 
 import ctypes as ct
+from _ctypes import CFuncPtr
 from itertools import chain
 
 import pypdfium2 as pdfium
@@ -25,7 +26,7 @@ def bridge_info():
     }
 
 
-def _standard_character_symbols():
+def _standard_character_symbols(*, map_errors=False):
     """核验字符读取所需 ABI，并返回函数强引用和 Rust 可调用的地址。"""
     if ct.sizeof(raw.FS_RECTF) != 16 or any(
         getattr(raw.FS_RECTF, name).offset != offset for name, offset in (("left", 0), ("top", 4), ("right", 8), ("bottom", 12))
@@ -49,11 +50,13 @@ def _standard_character_symbols():
         ("FPDFFont_GetIsEmbedded", ct.c_int, (raw.FPDF_FONT,)),
         ("FPDFFont_GetFontData", ct.c_int, (raw.FPDF_FONT, ct.POINTER(ct.c_ubyte), ct.c_size_t, ct.POINTER(ct.c_size_t))),
     )
+    if map_errors:
+        specs += (("FPDFText_HasUnicodeMapError", ct.c_int, args),)
     functions, addresses = [], []
     for name, result, arguments in specs:
         function = getattr(raw, name, None)
         if (
-            not isinstance(function, ct._CFuncPtr)
+            not isinstance(function, CFuncPtr)
             or function.restype is not result
             or tuple(function.argtypes or ()) != arguments
             or getattr(function, "errcheck", None) is not None

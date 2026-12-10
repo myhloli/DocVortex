@@ -582,7 +582,7 @@ fn read_pdfium_data(
     extended: bool,
 ) -> PyResult<(Vec<Record>, Fonts)> {
     // 安全条件由现有 Python ABI 探测和 pdfium_guard 保证，调用期间不释放 GIL。
-    unsafe { docvortex_pdfium::read_characters(addresses, handle, count, extended) }.map_err(
+    unsafe { docvortex_pdfium::read_characters(addresses, handle, count, extended, None) }.map_err(
         |error| match error {
             ReadError::InvalidInput(message) => PyValueError::new_err(message),
             ReadError::Pdfium(message) => PdfiumReadError::new_err(message),

@@ -24,6 +24,40 @@ from .text.extract import get_chars
 logger = logging.getLogger("docvortex.document.pdf._document")
 
 
+def _unicode_map_error_indices(textpage: pdfium.PdfTextPage, chars: list[Char]) -> frozenset[int]:
+    """仅返回仍保留 PDFium 原值的单来源字符的原始 char_idx，可用于已去重或筛选的字符序列。"""
+    has_map_error = getattr(pdfium_c, "FPDFText_HasUnicodeMapError", None)
+    is_generated = getattr(pdfium_c, "FPDFText_IsGenerated", None)
+    get_unicode = getattr(pdfium_c, "FPDFText_GetUnicode", None)
+    if not callable(has_map_error) or not callable(is_generated) or not callable(get_unicode):
+        return frozenset()
+    errors = set()
+    handle = textpage.raw
+    char_count = textpage.count_chars()
+    for char in chars:
+        index = char["char_idx"]
+        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < char_count:
+            continue
+        if has_map_error(handle, index) != 1:
+            continue
+        text = char["char"]
+        if (
+            char.get("source_indices") == (index,)
+            and len(text) == 1
+            and text != "\u0002"  # 回填正文时此占位符会还原为连字符。
+            and is_generated(handle, index) == 0
+            and get_unicode(handle, index) == ord(text)
+        ):
+            errors.add(index)
+    if errors:
+        # 不等长字形去重时，组首可同时引用其余保留字符的来源，这些索引也无法唯一归属。
+        for char in chars:
+            sources = char.get("source_indices", ())
+            if len(sources) > 1:
+                errors.difference_update(sources)
+    return frozenset(errors)
+
+
 def _restore_pdfium_surrogate_pairs(
     chars: list[Char],
     textpage: pdfium.PdfTextPage,

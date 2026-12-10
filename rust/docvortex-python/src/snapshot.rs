@@ -165,6 +165,30 @@ fn supported(records: &[Record], frame: [f64; 4]) -> bool {
 pub struct NativeTextSnapshot {
     data: Arc<TextSnapshot>,
     raw_count: usize,
+    unicode_map_error_indices: Vec<usize>,
+}
+
+/// 仅保留最终几何中未修复的单来源字符；不等长去重组还可能引用其他保留字符的索引。
+fn retained_map_errors(chars: &[Character], mut raw_errors: HashMap<usize, u32>) -> Vec<usize> {
+    if raw_errors.is_empty() {
+        return Vec::new();
+    }
+    for ch in chars.iter().filter(|ch| ch.sources.len() > 1) {
+        for source in &ch.sources {
+            raw_errors.remove(source);
+        }
+    }
+    let mut indices = Vec::new();
+    for ch in chars {
+        if let Some(&code) = raw_errors.get(&ch.index) {
+            if ch.sources == [ch.index] && code != 2 && ch.text.chars().map(u32::from).eq([code]) {
+                indices.push(ch.index);
+            }
+        }
+    }
+    indices.sort_unstable();
+    indices.dedup();
+    indices
 }
 
 struct GeometryRecord {
@@ -224,9 +248,11 @@ pub fn read_pdfium_text_snapshot(
     if color_addresses.contains(&0) || ![0, 90, 180, 270].contains(&rotation) {
         return Err(PyValueError::new_err("invalid snapshot ABI or rotation"));
     }
-    let (mut records, raw_fonts) =
-        unsafe { docvortex_pdfium::read_characters(addresses, handle, count, extended) }
-            .map_err(read_error)?;
+    let mut raw_errors = HashMap::new();
+    let (mut records, raw_fonts) = unsafe {
+        docvortex_pdfium::read_characters(addresses, handle, count, extended, Some(&mut raw_errors))
+    }
+    .map_err(read_error)?;
     super::pdfium::apply_unicode_fallback(py, &mut records, &raw_fonts, unicode_fallback)?;
     if !supported(&records, frame)
         || visibility.as_ref().is_some_and(|items| {
@@ -404,6 +430,7 @@ pub fn read_pdfium_text_snapshot(
     let chars = py.detach(|| snapshot::suppress_hidden(glyphs, pairs, &normalized, &properties));
     Ok(Some(NativeTextSnapshot {
         raw_count: count,
+        unicode_map_error_indices: retained_map_errors(&chars, raw_errors),
         data: Arc::new(TextSnapshot {
             chars,
             fonts,
@@ -601,6 +628,12 @@ impl NativeTextSnapshot {
 
 #[pymethods]
 impl NativeTextSnapshot {
+    /// 返回脱离文本页的有序原始字符索引，读取属性无需再次打开 PDF。
+    #[getter]
+    fn unicode_map_error_indices<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        PyTuple::new(py, self.unicode_map_error_indices.iter().copied())
+    }
+
     /// 一次准备全文风险使用的页面级 geometry evidence。
     fn prepare_geometry_evidence(
         &self,
@@ -618,6 +651,7 @@ impl NativeTextSnapshot {
         Self {
             data: self.data.clone(),
             raw_count: self.raw_count,
+            unicode_map_error_indices: self.unicode_map_error_indices.clone(),
         }
     }
     /// 自有数据直接生成基础组行结果，供表格方向等早期消费者使用。

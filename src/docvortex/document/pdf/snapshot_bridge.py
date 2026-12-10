@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes as ct
 import math
+from _ctypes import CFuncPtr
 
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
@@ -46,7 +47,7 @@ def _color_symbols():
     for name, result, arguments in specs:
         function = getattr(raw, name, None)
         if (
-            not isinstance(function, ct._CFuncPtr)
+            not isinstance(function, CFuncPtr)
             or function.restype is not result
             or tuple(function.argtypes or ()) != arguments
             or getattr(function, "errcheck", None) is not None
@@ -94,7 +95,7 @@ def read_text_snapshot(textpage, frame, rotation, extended, visibility=None, uni
     ):
         _REASON = "nonstandard text page, numerical metadata, or visibility"
         return None
-    characters, character_reason = _standard_character_symbols()
+    characters, character_reason = _standard_character_symbols(map_errors=True)
     colors, color_reason = _color_symbols()
     if characters is None or colors is None:
         _REASON = character_reason or color_reason
