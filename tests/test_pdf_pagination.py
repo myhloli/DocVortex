@@ -79,6 +79,8 @@ def _rewrite(data: bytes, change: str) -> bytes:
         page = writer.pages[0]
         if change == "encrypted":
             writer.encrypt("secret")
+        elif change == "owner_encrypted":
+            writer.encrypt("", owner_password="owner")
         elif change == "rotate180":
             page.rotate(180)
         elif change in {"rotate90", "rotate270"}:
@@ -124,6 +126,20 @@ def test_image_pdf_matches_direct_image_and_skips_rasterizer(monkeypatch) -> Non
     assert actual.render_scale is None and actual.protected_ranges == ()
 
 
+def test_single_image_planner_error_propagates(monkeypatch):
+    """单图已经提取后，分页器的内部异常应保留原始类型。"""
+    from docvortex.document import _single_image_pdf
+
+    def broken_planner(*args, **kwargs):
+        """模拟分页器访问缺失的内部字段。"""
+        raise KeyError("planner_bug")
+
+    source = prepare_image_pdf(_long_image(), pagination=ImagePaginationOptions(mode="none"))
+    monkeypatch.setattr(_single_image_pdf, "_prepare_image_pdf", broken_planner)
+    with pytest.raises(KeyError, match="planner_bug"):
+        prepare_long_page_pdf(source.pdf_bytes, pagination=ImagePaginationOptions())
+
+
 @pytest.mark.parametrize("change", [None, "crop", "rotate180"])
 def test_native_pdf_explicit_raster_preserves_pixels_and_replay(change) -> None:
     """所有派生页拼回原始渲染，无隐藏文字复制；旋转、裁剪也使用同一视觉坐标系。"""
@@ -159,10 +175,11 @@ def test_native_pdf_explicit_raster_preserves_pixels_and_replay(change) -> None:
         (_native_pdf(height=400), "not_long"),
         (_rewrite(_native_pdf(), "landscape"), "not_long"),
         (_rewrite(_native_pdf(), "encrypted"), "encrypted_pdf"),
+        (_rewrite(_native_pdf(), "owner_encrypted"), "encrypted_pdf"),
         (_rewrite(_native_pdf(), "unit"), "unsupported_user_unit"),
         (_rewrite(_native_pdf(), "form"), "document_layers_or_forms"),
     ],
-    ids=["multi-page", "short", "landscape", "encrypted", "user-unit", "form"],
+    ids=["multi-page", "short", "landscape", "encrypted", "owner-encrypted", "user-unit", "form"],
 )
 def test_unrelated_pdfs_remain_byte_identical(source, reason) -> None:
     """普通页、多页、加密及不支持结构原样返回，不能改变原生文档处理行为。"""
@@ -265,7 +282,167 @@ def test_budgets_are_enforced_before_rendering(monkeypatch) -> None:
         prepare_long_page_pdf(_native_pdf(), pagination=ImagePaginationOptions(max_source_pixels=100))
 
 
-@pytest.mark.parametrize("payload", [b"not PDF", b"%PDF-1.4\ntruncated"])
+def _structure_pdf(defect, *heights, prefix=b""):
+    """直接写入对象及其实际偏移，按需在目录、末页或文件尾引入单项结构缺陷。"""
+    catalog = {
+        "page_mode": b"/PageMode /UseNone /PageMode /UseOutlines",
+        "page_layout": b"/PageLayout /SinglePage /PageLayout /SinglePage",
+        "viewer_preferences": b"/ViewerPreferences << /HideToolbar true >> /ViewerPreferences << /FitWindow true >>",
+        "broken_form": b"/AcroForm 9 0 R",
+        "empty_form": b"/AcroForm << /Fields [] >>",
+    }.get(defect, b"")
+    kids = b" ".join(b"%d 0 R" % (5 + 2 * i) for i in range(len(heights)))
+    descriptor = b""
+    if defect in ("font_descriptor", "font_stream_length"):
+        descriptor = b"/FontDescriptor %d 0 R" % (5 + 2 * len(heights))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R " + catalog + b" >>",
+        b"<< /Type /Pages /Kids [%s] /Count %d >>" % (kids, len(heights)),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica %s >>" % descriptor,
+        b"<< /Title (first) /Title (second) >>" if defect == "info" else b"<< >>",
+    ]
+    for i, height in enumerate(heights):
+        page_defect = defect if i == len(heights) - 1 else None
+        tabs = b"/Tabs /R /Tabs /S" if page_defect == "tabs" else b""
+        resources = {
+            "proc_set": b"/ProcSet [/PDF] /ProcSet [/PDF /Text]",
+            "broken_xobject": b"/XObject << /Unused 9 0 R >>",
+        }.get(page_defect, b"")
+        content = b"".join(
+            b"BT /F1 12 Tf 12 %d Td (Row %d) Tj ET\n" % (height - row, row) for row in range(30, height, 30)
+        )
+        if page_defect == "rectangle":
+            content += b"1 2 3 re f\n"
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 180 %d] %s /Contents %d 0 R "
+            b"/Resources << /Font << /F1 3 0 R >> %s >> >>" % (height, tabs, 6 + 2 * i, resources)
+        )
+        objects.append(b"<< /Length %d >>\nstream\n" % len(content) + content + b"endstream")
+    if defect == "font_descriptor":
+        objects.append(b"<< /Type /FontDescriptor /FontName /Helvetica /Ascent 700 /Ascent 710 >>")
+    elif defect == "font_stream_length":
+        objects.append(b"<< /Type /FontDescriptor /FontName /Helvetica /FontFile %d 0 R >>" % (len(objects) + 2))
+        objects.append(b"<< /Length (4) >>\nstream\nfont\nendstream")
+    out = bytearray(prefix + b"%PDF-1.4\n")
+    offsets = []
+    for number, obj in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, obj)
+    startxref = len(out) + (defect == "xref")
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R /Info 4 0 R >>\nstartxref\n" % (len(objects) + 1)
+    out += b"\n" if defect == "empty_startxref" else b"%d\n" % startxref
+    if defect != "missing_eof":
+        out += b"%%EOF\n"
+    return bytes(out)
+
+
+@pytest.mark.parametrize("height", [240, 960], ids=["regular", "long"])
+@pytest.mark.parametrize(
+    "defect",
+    ["page_mode", "page_layout", "viewer_preferences", "xref", "empty_startxref", "missing_eof", "tabs",
+     "proc_set", "broken_xobject", "info", "broken_form", "prefix"],
+)
+def test_pdfium_readable_structure(defect, height):
+    """可读原件遇到严格解析错误时整体保留；可选元数据损坏仍允许无损分页。"""
+    source = _structure_pdf(defect, height, prefix=b"\n" if defect == "prefix" else b"")
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72))
+    expected = "not_long" if height == 240 else None
+    assert result.reason == (expected if defect == "info" else "unreadable_pdf_structure")
+    assert result.source_page_count == 1 and result.source_page_size_pt == (180, height)
+    if result.reason is None:
+        assert result.status == "prepared" and result.strategy == "vector_split" and result.output_page_count > 1
+    else:
+        assert result.status == "not_applicable" and result.pdf_bytes is source and result.output_page_count == 1
+        assert result.page_mappings == ()
+    with PDFDocument(result.pdf_bytes) as document:
+        assert document.page_count == result.output_page_count
+        text = "".join(c["char"] for i in range(document.page_count) for c in document.get_page_chars(i))
+        assert "".join(text.split()) == "".join(f"Row{row}" for row in range(30, height, 30))
+
+
+@pytest.mark.parametrize("height", [240, 960], ids=["regular", "long"])
+@pytest.mark.parametrize("prefix", [b"\xff", b" " * 1020, b" " * 1024], ids=["binary", "1020", "1024"])
+def test_prefixed_pdf_preserves_readable_text(prefix, height):
+    """PDFium 可读的前缀文件保留原件，并核对边界偏移及原生文字。"""
+    source = _structure_pdf(None, height, prefix=prefix)
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72))
+    assert result.reason == "unreadable_pdf_structure" and result.status == "not_applicable"
+    assert result.pdf_bytes is source and result.source_page_count == result.output_page_count == 1
+    with PDFDocument(result.pdf_bytes) as document:
+        text = "".join(c["char"] for c in document.get_page_chars(0))
+        assert "".join(text.split()) == "".join(f"Row{row}" for row in range(30, height, 30))
+
+
+def test_header_outside_pdfium_window_is_rejected():
+    """文件头起点超过 1024 字节时直接报告输入类型错误。"""
+    with pytest.raises(ValueError, match="^Expected PDF bytes$"):
+        prepare_long_page_pdf(_structure_pdf(None, 960, prefix=b" " * 1025), pagination=ImagePaginationOptions())
+
+
+@pytest.mark.parametrize("prefix,change", [(b"\xff", "encrypted"), (b" ", "owner_encrypted")])
+def test_prefixed_password_protected_pdf_reports_encryption(prefix, change):
+    """有前缀的加密文件优先返回 PDFium 的密码检查结果。"""
+    source = prefix + _rewrite(_native_pdf(), change)
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions())
+    assert result.status == "not_applicable" and result.pdf_bytes is source and result.reason == "encrypted_pdf"
+
+
+def test_malformed_vector_rectangle_respects_strategy():
+    """矩形操作缺少参数时，自动策略回退渲染，严格矢量策略保留原件。"""
+    source = _structure_pdf("rectangle", 960)
+    options = ImagePaginationOptions(dpi=72)
+    auto = prepare_long_page_pdf(source, pagination=options, native_strategy="auto")
+    assert auto.status == "prepared" and auto.strategy == "render_page" and auto.output_page_count > 1
+    vector = prepare_long_page_pdf(source, pagination=options, native_strategy="vector")
+    assert vector.status == "not_applicable" and vector.reason == "vector_split_unsupported"
+    assert vector.pdf_bytes is source
+
+
+@pytest.mark.parametrize("defect", ["font_descriptor", "font_stream_length"])
+def test_unreadable_font_descriptor_preserves_selectable_text(defect):
+    """克隆字体时遇到重复键或非整数流长度，均应保留原件的可选文字。"""
+    source = _structure_pdf(defect, 960)
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72), native_strategy="auto")
+    assert result.status == "not_applicable" and result.reason == "unreadable_pdf_structure"
+    assert result.pdf_bytes is source
+    with PDFDocument(result.pdf_bytes) as document:
+        assert "Row 30" in "".join(c["char"] for c in document.get_page_chars(0))
+
+
+@pytest.mark.parametrize("strategy", ["raster", "vector"])
+def test_native_planning_error_propagates(monkeypatch, strategy):
+    """原生几何分析的程序错误须直接抛出，便于定位出错阶段。"""
+    from docvortex.document import pdf_pagination as adapter
+
+    def broken_geometry(*args, **kwargs):
+        """模拟字符几何数据缺少内部必需字段。"""
+        raise KeyError("char_idx")
+
+    monkeypatch.setattr(adapter, "_native_protection", broken_geometry)
+    with pytest.raises(KeyError, match="char_idx"):
+        prepare_long_page_pdf(_structure_pdf(None, 960), pagination=ImagePaginationOptions(dpi=72), native_strategy=strategy)
+
+
+@pytest.mark.parametrize("defect,strategy", [("tabs", "auto"), ("broken_xobject", "auto"), ("broken_xobject", "raster")])
+def test_mixed_pdf_with_unreadable_structure_keeps_all_pages(defect, strategy):
+    """后一普通页的缺陷可能直到栅格切片装配时才暴露，仍须舍弃所有候选页及映射。"""
+    source = _structure_pdf(defect, 960, 240)
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions(dpi=72), native_strategy=strategy)
+    assert result.status == "not_applicable" and result.reason == "unreadable_pdf_structure"
+    assert result.pdf_bytes is source and result.source_page_count == result.output_page_count == 2
+    assert result.page_mappings == ()
+
+
+def test_valid_empty_form_preserves_original():
+    """目录中的合法空表单也应阻止重写长页。"""
+    source = _structure_pdf("empty_form", 960)
+    result = prepare_long_page_pdf(source, pagination=ImagePaginationOptions())
+    assert result.reason == "document_layers_or_forms" and result.pdf_bytes is source
+
+
+@pytest.mark.parametrize("payload", [b"text", b"%PDF-1.4\ntruncated", b"junk %PDF-1.4 not a pdf"])
 def test_malformed_pdf_is_an_error(payload) -> None:
     """损坏文件抛出可识别的错误，不冒充普通不适用输入。"""
     with pytest.raises(ValueError, match="PDF"):
@@ -725,14 +902,15 @@ def test_fractional_crop_uses_pdfium_pixel_grid(strategy):
                     assert actual.size == rgb.size and actual.tobytes() == rgb.tobytes()
 
 
-def test_pdf_byte_budget_only_applies_to_enabled_long_pages(monkeypatch):
+@pytest.mark.parametrize("prefix", [b"", b"\xff"], ids=["standard", "prefixed"])
+def test_pdf_byte_budget_only_applies_to_enabled_long_pages(monkeypatch, prefix):
     """缩小输入预算，验证普通大文件直通、关闭分页不打开文件、长页才报预算错误。"""
     from docvortex.document import pdf_pagination as adapter
 
     monkeypatch.setattr(adapter, "_MAX_PDF_BYTES", 1)
     monkeypatch.setattr(adapter, "PdfReader", lambda *_a, **_kw: pytest.fail("unexpected pypdf parse"))
     options = ImagePaginationOptions()
-    normal, long = _native_pdf(height=400), _native_pdf()
+    normal, long = _structure_pdf(None, 240, prefix=prefix), _structure_pdf(None, 960, prefix=prefix)
     result = prepare_long_page_pdf(normal, pagination=options)
     assert result.pdf_bytes is normal and result.reason == "not_long" and result.source_page_count == 1
     with pytest.raises(ImagePaginationLimitError, match="byte budget"):

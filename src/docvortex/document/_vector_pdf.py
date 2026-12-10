@@ -13,6 +13,7 @@ import math
 import zlib
 
 from pypdf import PdfWriter
+from pypdf.errors import PdfReadError
 from pypdf.generic import ContentStream, DictionaryObject, NameObject, NullObject, NumberObject, RectangleObject, StreamObject
 
 from ._single_image_pdf import _NotApplicable, _bounded_stream, _entry, _inflate
@@ -33,6 +34,10 @@ _STATE = set(b"Tf TL Tc Tw Tz Tr Ts rg RG g G k K sc SC scn SCN cs CS gs w J j M
 
 class VectorUnsupported(ValueError):
     """标记当前页无法验证为无损矢量切片的具体原因。"""
+
+
+class SourceStructureError(Exception):
+    """原件资源结构无法由 pypdf 安全克隆。"""
 
 
 @dataclass
@@ -750,14 +755,29 @@ def _slice_bytes(segments, index):
 
 def copy_metadata(reader, writer):
     """复制原件的标准字符串描述，保留标题、作者等读者可见信息。"""
-    info = reader.metadata or {}
     keys = ("/Title", "/Author", "/Subject", "/Keywords", "/Creator")
-    writer.add_metadata({key: info[key] for key in keys if key in info and isinstance(info[key], str)})
+    try:
+        info = reader.metadata or {}
+        metadata = {key: value for key in keys if key in info and isinstance(value := info[key], str)}
+    except (PdfReadError, KeyError, IndexError, TypeError, AttributeError):
+        # 后续切片共用此读取器，移除内存中的可选引用，避免 pypdf 再次解析失败对象时报循环引用。
+        reader.trailer.pop("/Info", None)
+        return
+    if metadata:
+        writer.add_metadata(metadata)
+
+
+def _clone_source_object(obj, writer):
+    """仅把克隆源对象时的读取异常标记为原件结构错误。"""
+    try:
+        return obj.clone(writer)
+    except (PdfReadError, KeyError, IndexError, TypeError, AttributeError, UnicodeDecodeError) as exc:
+        raise SourceStructureError from exc
 
 
 def clone_resources(page, writer):
     """使用目标写入器的源对象映射，保证多个原页共用的字体和图片只克隆一次。"""
-    resources = (_dict(page, "/Resources") or DictionaryObject()).clone(writer)
+    resources = _clone_source_object(_dict(page, "/Resources") or DictionaryObject(), writer)
     return getattr(resources, "indirect_reference", None) or writer._add_object(resources)
 
 
@@ -776,7 +796,7 @@ def build_slices(page, reader, cuts, operations):
         writer.pdf_header = max(writer.pdf_header, reader.pdf_header)
         copy_metadata(reader, writer)
         if not _is_null(properties):
-            writer.root_object[NameObject("/OCProperties")] = properties.clone(writer)
+            writer.root_object[NameObject("/OCProperties")] = _clone_source_object(properties, writer)
         ref = clone_resources(page, writer)
         if extra_xobjects:
             objects = _dict(ref.get_object(), "/XObject")
@@ -788,7 +808,7 @@ def build_slices(page, reader, cuts, operations):
                     scoped._data = obj._data
                     scoped[NameObject("/Resources")] = scope
                     obj = scoped
-                objects[name] = writer._add_object(obj.clone(writer))
+                objects[name] = writer._add_object(_clone_source_object(obj, writer))
         pattern = bool(_dict(_dict(page, "/Resources"), "/Pattern"))
         total = 0
         for i, (top, bottom) in enumerate(zip(cuts, cuts[1:])):

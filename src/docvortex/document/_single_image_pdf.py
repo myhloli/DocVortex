@@ -26,6 +26,10 @@ class _NotApplicable(Exception):
     """表示结构超出窄适配范围，与损坏输入和资源耗尽区分。"""
 
 
+class _MalformedSingleImagePdf(ValueError):
+    """标记单图探测中的 PDF 结构错误，供长页入口保留可读原件。"""
+
+
 def _entry(dictionary, key, default=None):
     """通过 pypdf 的下标访问解引用条目，只有省略的键才使用 PDF 默认值。"""
     return dictionary[key] if key in dictionary else default
@@ -401,19 +405,19 @@ def _prepare_page(
             with Image.open(BytesIO(payload)) as decoded, decoded.transpose(transpose[rotation]) as upright, BytesIO() as png:
                 upright.save(png, format="PNG", icc_profile=decoded.info.get("icc_profile"))
                 payload = png.getvalue()
-        prepared = _prepare_image_pdf(
-            payload, pagination=options, intent=_entry(image, "/Intent", intent) if allow_letterboxed else "/Perceptual"
-        )
-        return PreparedSingleImagePdf(
-            status="prepared",
-            pdf_bytes=prepared.pdf_bytes,
-            source_pdf_sha256=identity,
-            plan=prepared.plan,
-            source_image_sha256=hashlib.sha256(payload).hexdigest(),
-            source_image_bytes=payload,
-            source_matrix=matrix,
-        )
+        image_intent = _entry(image, "/Intent", intent) if allow_letterboxed else "/Perceptual"
     except _NotApplicable as exc:
         return PreparedSingleImagePdf(status="not_applicable", pdf_bytes=pdf_bytes, source_pdf_sha256=identity, reason=str(exc))
     except (PdfReadError, KeyError, IndexError, TypeError, AttributeError) as exc:
-        raise ValueError("Malformed single-image PDF input") from exc
+        raise _MalformedSingleImagePdf("Malformed single-image PDF input") from exc
+
+    prepared = _prepare_image_pdf(payload, pagination=options, intent=image_intent)
+    return PreparedSingleImagePdf(
+        status="prepared",
+        pdf_bytes=prepared.pdf_bytes,
+        source_pdf_sha256=identity,
+        plan=prepared.plan,
+        source_image_sha256=hashlib.sha256(payload).hexdigest(),
+        source_image_bytes=payload,
+        source_matrix=matrix,
+    )

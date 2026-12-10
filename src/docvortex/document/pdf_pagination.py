@@ -11,6 +11,7 @@ import math
 from statistics import median
 from typing import Literal
 
+import pypdfium2
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 from pypdf.generic import NameObject
@@ -31,6 +32,20 @@ from .image_pagination import (
 
 _MAX_PDF_BYTES = 256 * 1024 * 1024
 _MAX_NATIVE_ITEMS = 100_000
+_PYPDF_STRUCTURE_ERRORS = (PdfReadError, UnicodeDecodeError, KeyError, IndexError, TypeError, AttributeError)
+
+
+class _UnreadablePdfStructure(Exception):
+    """标记已通过 PDFium 检查、但严格解析无法安全分页的原件。"""
+
+
+@contextmanager
+def _pypdf_structure():
+    """仅在读取或克隆 PDF 对象时，将严格解析失败标记为原件结构问题。"""
+    try:
+        yield
+    except _PYPDF_STRUCTURE_ERRORS as exc:
+        raise _UnreadablePdfStructure from exc
 
 
 @dataclass(frozen=True)
@@ -377,8 +392,9 @@ def _prepare_long_page(
     reader, document, index, render_size, pdf_bytes, identity, pagination, max_width, native_strategy, *, letterboxed=False
 ):
     """逐页尝试提图和经自检的矢量切片，按调用方策略处理不适用的矢量内容。"""
-    from ._single_image_pdf import _NotApplicable, _prepare_page
+    from ._single_image_pdf import _MalformedSingleImagePdf, _NotApplicable, _prepare_page
     from ._vector_pdf import (
+        SourceStructureError,
         VectorUnsupported,
         _dict,
         build_slices,
@@ -389,8 +405,6 @@ def _prepare_long_page(
         document_vector_issue,
         verify_slices,
     )
-
-    source = reader.pages[index]
 
     def finish(strategy, plan, payload, cuts, *, image=None, scale=None, protected=(), fallback=None):
         """把一次单页规划封装为结果，仅为实际拆出的页生成映射。"""
@@ -415,23 +429,47 @@ def _prepare_long_page(
             vector_fallback_reason=fallback,
         )
 
-    if native_strategy != "raster" and document_vector_issue(reader) is None and _dict(_dict(source, "/Resources"), "/XObject"):
-        direct = _prepare_page(
-            reader, source, pdf_bytes, identity, pagination, probe_drawing=True, allow_letterboxed=letterboxed
-        )
-        if direct.plan is not None and (not letterboxed or direct.plan.page_count > 1):
-            size = document.page_size(index)
-            if letterboxed:
-                from .pdf.native_coordinates import _transform_drawing_point
+    def vector_source_call(operation, *args):
+        """只对矢量内容解释或写入失败回退，严格读取错误和预算错误继续上抛。"""
+        try:
+            return operation(*args)
+        except (VectorUnsupported, _NotApplicable, _UnreadablePdfStructure, ImagePaginationLimitError, MemoryError):
+            raise
+        except (SourceStructureError, PdfReadError, UnicodeDecodeError) as exc:
+            raise _UnreadablePdfStructure from exc
+        except Exception as exc:
+            raise _NotApplicable(f"vector_processing_error: {exc}") from exc
 
-                a, _, _, d, e, f = direct.source_matrix
+    with _pypdf_structure():
+        source = reader.pages[index]
+        probe_image = (
+            native_strategy != "raster"
+            and document_vector_issue(reader) is None
+            and _dict(_dict(source, "/Resources"), "/XObject")
+        )
+    direct = None
+    if probe_image:
+        try:
+            direct = _prepare_page(
+                reader, source, pdf_bytes, identity, pagination, probe_drawing=True, allow_letterboxed=letterboxed
+            )
+        except (_MalformedSingleImagePdf, PdfReadError, UnicodeDecodeError) as exc:
+            raise _UnreadablePdfStructure from exc
+    if direct is not None and direct.plan is not None and (not letterboxed or direct.plan.page_count > 1):
+        size = document.page_size(index)
+        if letterboxed:
+            from .pdf.native_coordinates import _transform_drawing_point
+
+            a, _, _, d, e, f = direct.source_matrix
+            with _pypdf_structure():
                 rotation = _entry(source, "/Rotate", 0)
-                ys = [_transform_drawing_point(point, source.mediabox, rotation)[1] for point in ((e, f), (e + a, f + d))]
-                top, bottom = max(0.0, min(ys)), min(size[1], max(ys))
-                cuts = tuple(top + (bottom - top) * y / direct.plan.height_px for y in direct.plan.cuts)
-            else:
-                cuts = _point_cuts(direct.plan, size[1], direct.plan.height_px / size[1])
-            return finish("extract_image", direct.plan, direct.pdf_bytes, cuts, image=direct.source_image_bytes)
+                box = source.mediabox
+            ys = [_transform_drawing_point(point, box, rotation)[1] for point in ((e, f), (e + a, f + d))]
+            top, bottom = max(0.0, min(ys)), min(size[1], max(ys))
+            cuts = tuple(top + (bottom - top) * y / direct.plan.height_px for y in direct.plan.cuts)
+        else:
+            cuts = _point_cuts(direct.plan, size[1], direct.plan.height_px / size[1])
+        return finish("extract_image", direct.plan, direct.pdf_bytes, cuts, image=direct.source_image_bytes)
 
     if letterboxed:
         return PreparedLongPagePdf("not_applicable", pdf_bytes, identity, reason="not_long", source_page_size_pt=render_size)
@@ -442,6 +480,8 @@ def _prepare_long_page(
             check_stream_budgets(source)
         else:
             operations = check_resources(source, reader)
+    except _PYPDF_STRUCTURE_ERRORS as exc:
+        raise _UnreadablePdfStructure from exc
     except _NotApplicable as exc:
         # 无法计量的内容编码保留原页，只有完成流数和字节核验后才可渲染。
         return PreparedLongPagePdf(
@@ -460,10 +500,10 @@ def _prepare_long_page(
         try:
             cuts = None
             try:
-                cuts = detect_stitched_form_cuts(source, reader, operations, pagination)
+                cuts = vector_source_call(detect_stitched_form_cuts, source, reader, operations, pagination)
                 plan = _stitched_plan(cuts, render_size, max_width, pagination, identity)
                 if plan is not None:
-                    payload = build_slices(source, reader, cuts, operations)
+                    payload = vector_source_call(build_slices, source, reader, cuts, operations)
                     verify_slices(document, index, payload, cuts, size[0], stitched=True)
                     return finish("vector_split", plan, payload, cuts, scale=plan.options.dpi / 72)
             except VectorUnsupported:
@@ -483,15 +523,12 @@ def _prepare_long_page(
             cuts = _point_cuts(plan, size[1], scale)
             payload = pdf_bytes
             if plan.page_count > 1:
-                payload = build_slices(source, reader, cuts, operations)
+                payload = vector_source_call(build_slices, source, reader, cuts, operations)
                 verify_slices(document, index, payload, cuts, size[0])
             return finish("vector_split", plan, payload, cuts, scale=scale, protected=protected)
         except (VectorUnsupported, _NotApplicable) as exc:
             fallback = str(exc)
-        except (ImagePaginationLimitError, MemoryError):
-            raise
-        except Exception as exc:
-            # 第三方解析、写入或验证失败只否决矢量候选；栅格路径独立核对自身预算。
+        except pypdfium2.PdfiumError as exc:
             fallback = f"vector_processing_error: {exc}"
     if native_strategy == "vector":
         return PreparedLongPagePdf(
@@ -522,7 +559,8 @@ def _prepare_long_page(
         payload = pdf_bytes
         if plan.page_count > 1:
             with document._open_page(index) as page, PdfWriter() as writer, BytesIO() as output:
-                copy_metadata(reader, writer)
+                with _pypdf_structure():
+                    copy_metadata(reader, writer)
                 for top, bottom in zip(cuts, cuts[1:]):
                     rgb = _render_rgb_slice(
                         page,
@@ -561,7 +599,7 @@ def prepare_long_page_pdf(
 ) -> PreparedLongPagePdf:
     """原位拆分超长页，按输出顺序记录来源；普通文档和严格矢量模式失败时返回原件。"""
     from ._single_image_pdf import _long_image_dimensions
-    from ._vector_pdf import _dict, _is_null, clone_resources, copy_metadata
+    from ._vector_pdf import SourceStructureError, _dict, _is_null, clone_resources, copy_metadata
     from .pdf import PDFDocument
     from .pdf.pdfium import pdfium_guard
 
@@ -571,117 +609,142 @@ def prepare_long_page_pdf(
         raise ValueError("render_max_width must be an integer of at least 64")
     if native_strategy not in ("auto", "vector", "raster"):
         raise ValueError("native_strategy must be auto, vector or raster")
-    if not isinstance(pdf_bytes, bytes) or not pdf_bytes.startswith(b"%PDF-"):
+    header_offset = pdf_bytes.find(b"%PDF-", 0, 1024 + len(b"%PDF-")) if isinstance(pdf_bytes, bytes) else -1
+    if header_offset < 0:
         raise ValueError("Expected PDF bytes")
     identity = hashlib.sha256(pdf_bytes).hexdigest()
     base = PreparedLongPagePdf("not_applicable", pdf_bytes, identity)
     if pagination.mode == "none":
         return replace(base, reason="disabled")
-    oversized = len(pdf_bytes) > _MAX_PDF_BYTES
-    if not oversized:
-        try:
-            reader = PdfReader(BytesIO(pdf_bytes), strict=True)
-            reason = _preflight(reader)
-        except (PdfReadError, KeyError, IndexError, TypeError, AttributeError) as exc:
-            raise ValueError("Malformed long-page PDF input") from exc
-        if reason:
-            return replace(base, reason=reason)
     with PDFDocument(pdf_bytes) as document:
-        count = document.page_count
-        with pdfium_guard():
-            sizes = [document._pdf_doc.get_page_size(i) for i in range(count)]
+        try:
+            with pdfium_guard():
+                count = document.page_count
+                sizes = [document._pdf_doc.get_page_size(i) for i in range(count)]
+                encrypted = pypdfium2.raw.FPDF_GetSecurityHandlerRevision(document._pdf_doc) >= 0
+        except pypdfium2.PdfiumError as exc:
+            if exc.err_code == pypdfium2.raw.FPDF_ERR_PASSWORD:
+                return replace(base, reason="encrypted_pdf")
+            raise ValueError("Malformed long-page PDF input") from exc
         if not all(math.isfinite(v) and v > 0 for size in sizes for v in size):
             raise ValueError("Invalid PDF page dimensions")
         base = replace(
             base, source_page_count=count, output_page_count=count, source_page_size_pt=sizes[0] if count == 1 else None
         )
+        if encrypted:
+            return replace(base, reason="encrypted_pdf")
         long_pages = {i for i, (w, h) in enumerate(sizes) if h > w * pagination.target_aspect_ratio * 1.5}
-        letterboxed = set()
-        if not oversized and native_strategy != "raster":
-            for i, page in enumerate(reader.pages):
-                if i in long_pages or _entry(page, "/UserUnit", 1) != 1:
-                    continue
-                objects = _dict(_dict(page, "/Resources"), "/XObject")
-                if len(objects) == 1:
-                    obj = next(iter(objects.values())).get_object()
-                    if (
-                        isinstance(obj, dict)
-                        and _entry(obj, "/Subtype") == "/Image"
-                        and _long_image_dimensions(obj, _entry(page, "/Rotate", 0), pagination)
-                    ):
-                        letterboxed.add(i)
-        if not long_pages and not letterboxed:
-            return replace(base, reason="not_long")
-        if oversized:
+        if len(pdf_bytes) > _MAX_PDF_BYTES:
+            if not long_pages:
+                return replace(base, reason="not_long")
             raise ImagePaginationLimitError("PDF input exceeds adaptation byte budget")
-        if any(_entry(reader.pages[i], "/UserUnit", 1) != 1 for i in long_pages):
-            return replace(base, reason="unsupported_user_unit")
-        mappings = []
-        strategies = set()
-        reasons = []
-        with PdfWriter() as writer:
-            writer.pdf_header = max(writer.pdf_header, reader.pdf_header)
-            copy_metadata(reader, writer)
-            for i, (_, height) in enumerate(sizes):
-                if i in long_pages or i in letterboxed:
-                    part = _prepare_long_page(
-                        reader,
-                        document,
-                        i,
-                        sizes[i],
-                        pdf_bytes,
-                        identity,
-                        pagination,
-                        render_max_width,
-                        native_strategy,
-                        letterboxed=i in letterboxed,
+        if header_offset > 0:
+            if count < 1:
+                raise ValueError("Malformed long-page PDF input")
+            return replace(base, reason="unreadable_pdf_structure")
+        try:
+            with _pypdf_structure():
+                try:
+                    reader = PdfReader(BytesIO(pdf_bytes), strict=True)
+                except ValueError as exc:
+                    raise _UnreadablePdfStructure from exc
+                reason = _preflight(reader)
+                if reason:
+                    return replace(base, reason=reason)
+                if (native_strategy != "raster" or long_pages) and len(reader.pages) != count:
+                    raise _UnreadablePdfStructure("Page count differs from PDFium")
+                letterboxed = set()
+                if native_strategy != "raster":
+                    for i, page in enumerate(reader.pages):
+                        if i in long_pages or _entry(page, "/UserUnit", 1) != 1:
+                            continue
+                        objects = _dict(_dict(page, "/Resources"), "/XObject")
+                        if len(objects) == 1:
+                            obj = next(iter(objects.values())).get_object()
+                            if (
+                                isinstance(obj, dict)
+                                and _entry(obj, "/Subtype") == "/Image"
+                                and _long_image_dimensions(obj, _entry(page, "/Rotate", 0), pagination)
+                            ):
+                                letterboxed.add(i)
+                if not long_pages and not letterboxed:
+                    return replace(base, reason="not_long")
+                if any(_entry(reader.pages[i], "/UserUnit", 1) != 1 for i in long_pages):
+                    return replace(base, reason="unsupported_user_unit")
+            mappings = []
+            strategies = set()
+            reasons = []
+            with PdfWriter() as writer:
+                with _pypdf_structure():
+                    writer.pdf_header = max(writer.pdf_header, reader.pdf_header)
+                    copy_metadata(reader, writer)
+                for i, (_, height) in enumerate(sizes):
+                    if i in long_pages or i in letterboxed:
+                        part = _prepare_long_page(
+                            reader,
+                            document,
+                            i,
+                            sizes[i],
+                            pdf_bytes,
+                            identity,
+                            pagination,
+                            render_max_width,
+                            native_strategy,
+                            letterboxed=i in letterboxed,
+                        )
+                        if count == 1:
+                            return replace(part, source_page_count=1, output_page_count=len(part.page_mappings) or 1)
+                        if part.vector_fallback_reason:
+                            reasons.append(f"page {i}: {part.vector_fallback_reason}")
+                        if part.reason in ("vector_split_unsupported", "content_preflight_unsupported"):
+                            return replace(base, reason=part.reason, vector_fallback_reason="; ".join(reasons))
+                        if part.status == "prepared":
+                            if len(mappings) + len(part.page_mappings) + count - i - 1 > pagination.max_pages:
+                                raise ImagePaginationLimitError("Combined PDF exceeds max_pages")
+                            strategies.add(part.strategy)
+                            # 有提升的子 Form 时保留核验过的资源；其余矢量页从原件共用字体和图像。
+                            with _pypdf_structure():
+                                pages = PdfReader(BytesIO(part.pdf_bytes)).pages
+                                resources = None
+                                if part.strategy == "vector_split":
+                                    original = _dict(reader.pages[i], "/Resources")
+                                    generated = _dict(pages[0], "/Resources")
+                                    if _dict(original, "/XObject").keys() == _dict(generated, "/XObject").keys():
+                                        resources = clone_resources(reader.pages[i], writer)
+                                for m, page in zip(part.page_mappings, pages, strict=True):
+                                    mappings.append(replace(m, output_page_index=len(mappings)))
+                                    if resources is None:
+                                        writer.add_page(page)
+                                    else:
+                                        dest = writer.add_page(page, excluded_keys=("/Resources",))
+                                        dest[NameObject("/Resources")] = resources
+                            continue
+                    with _pypdf_structure():
+                        writer.add_page(reader.pages[i])
+                        physical_height = height * float(_entry(reader.pages[i], "/UserUnit", 1))
+                    mappings.append(PagePaginationMapping(len(mappings), i, 0, (0.0, physical_height), "passthrough"))
+                if not strategies:
+                    return replace(
+                        base,
+                        reason="no_safe_partition" if long_pages else "not_long",
+                        vector_fallback_reason="; ".join(reasons) or None,
                     )
-                    if count == 1:
-                        return replace(part, source_page_count=1, output_page_count=len(part.page_mappings) or 1)
-                    if part.vector_fallback_reason:
-                        reasons.append(f"page {i}: {part.vector_fallback_reason}")
-                    if part.reason in ("vector_split_unsupported", "content_preflight_unsupported"):
-                        return replace(base, reason=part.reason, vector_fallback_reason="; ".join(reasons))
-                    if part.status == "prepared":
-                        if len(mappings) + len(part.page_mappings) + count - i - 1 > pagination.max_pages:
-                            raise ImagePaginationLimitError("Combined PDF exceeds max_pages")
-                        strategies.add(part.strategy)
-                        # 有提升的子 Form 时保留核验过的资源；其余矢量页从原件共用字体和图像。
-                        pages = PdfReader(BytesIO(part.pdf_bytes)).pages
-                        resources = None
-                        if part.strategy == "vector_split":
-                            original = _dict(reader.pages[i], "/Resources")
-                            generated = _dict(pages[0], "/Resources")
-                            if _dict(original, "/XObject").keys() == _dict(generated, "/XObject").keys():
-                                resources = clone_resources(reader.pages[i], writer)
-                        for m, page in zip(part.page_mappings, pages, strict=True):
-                            mappings.append(replace(m, output_page_index=len(mappings)))
-                            if resources is None:
-                                writer.add_page(page)
-                            else:
-                                dest = writer.add_page(page, excluded_keys=("/Resources",))
-                                dest[NameObject("/Resources")] = resources
-                        continue
-                writer.add_page(reader.pages[i])
-                physical_height = height * float(_entry(reader.pages[i], "/UserUnit", 1))
-                mappings.append(PagePaginationMapping(len(mappings), i, 0, (0.0, physical_height), "passthrough"))
-            if not strategies:
-                return replace(
-                    base,
-                    reason="no_safe_partition" if long_pages else "not_long",
-                    vector_fallback_reason="; ".join(reasons) or None,
-                )
-            properties = _entry(reader.root_object, "/OCProperties")
-            if not _is_null(properties):
-                writer.root_object[NameObject("/OCProperties")] = properties.clone(writer)
-            with BytesIO() as output:
-                writer.write(output)
-                return replace(
-                    base,
-                    status="prepared",
-                    pdf_bytes=output.getvalue(),
-                    output_page_count=len(mappings),
-                    strategy=strategies.pop() if len(strategies) == 1 else "mixed",
-                    page_mappings=tuple(mappings),
-                    vector_fallback_reason="; ".join(reasons) or None,
-                )
+                with BytesIO() as output:
+                    with _pypdf_structure():
+                        properties = _entry(reader.root_object, "/OCProperties")
+                        if not _is_null(properties):
+                            writer.root_object[NameObject("/OCProperties")] = properties.clone(writer)
+                        writer.write(output)
+                    return replace(
+                        base,
+                        status="prepared",
+                        pdf_bytes=output.getvalue(),
+                        output_page_count=len(mappings),
+                        strategy=strategies.pop() if len(strategies) == 1 else "mixed",
+                        page_mappings=tuple(mappings),
+                        vector_fallback_reason="; ".join(reasons) or None,
+                    )
+        except (_UnreadablePdfStructure, SourceStructureError) as exc:
+            if count < 1:
+                raise ValueError("Malformed long-page PDF input") from exc
+            return replace(base, reason="unreadable_pdf_structure")
