@@ -14,7 +14,7 @@ DocVortex 担任无模型的**几何安全分页器**。切缝应保全字形、
 | P-Iter2 | 已实现按内容流指令拆分原生长页，逐片自检文字与位置。多页输入只拆长页，返回源页点坐标映射。单图支持直角旋转、平移页框、无害图形状态及 PNG 行预测。 |
 | P-Iter3 | 接入 MinerU 的三个入口，按同源样本比较不分页、固定高度切分、几何分页与人工参考，验收端到端净收益。 |
 
-第 1–14 节保留历史实验设计。后续准出使用 [.baseline 中的 v2 评估策略](../.baseline/long-image-pagination/evaluation-policy-v2.json)，已冻结轮次及原策略继续作为历史对照。
+第 1–14 节保留历史实验设计。后续准出使用 [.baseline 中的 v2 评估策略](../../.baseline/long-image-pagination/evaluation-policy-v2.json)，已冻结轮次及原策略继续作为历史对照。
 
 **分层与取证方式。** Tier-1 核心集 25–30 份，Tier-2 复杂及压力集 10–15 份，Tier-3 普通反例集 10 份。跨层固定 10–15 份黄金样本维护自动化禁区 GT，其余逐条目视审阅切缝。按文档计算有效分页率和误分页率，按实际切缝计算误切率，按输出页计算渲染及舒适率。无可行多页方案计入有效分页率分母。
 
@@ -78,14 +78,14 @@ DocVortex 担任无模型的**几何安全分页器**。切缝应保全字形、
 
 | 现有位置 | 已核对事实 | 对实现的要求 |
 | --- | --- | --- |
-| [`PDFDocument.from_image`](../src/docvortex/document/pdf/_document.py) | EXIF 转正、RGB 转换、Pillow 写单页 PDF，当前使用 JPEG quality 95 | 新分页路径必须明确无损编码；旧调用的默认行为保持兼容 |
-| [`image_numeric.rs`](../rust/docvortex-core/src/image_numeric.rs) | 已有自研八连通域、形态学、缩放等 | 审计复用，避免重写通用功能 |
-| [`image_numeric` 绑定](../rust/docvortex-python/src/image_numeric.rs) | 自有字节传输、计算阶段释放 GIL | 新规划采用少量批量调用，不逐像素跨 FFI |
-| [`_image_numeric.py`](../src/docvortex/foundation/_image_numeric.py) | 数组适配会产生 bytes 和结果副本 | 不把全幅灰度、mask、labels 在 Python/Rust 之间反复传输 |
-| [`pixels.rs`](../rust/docvortex-core/src/pixels.rs) | 已有裁剪及直角旋转 | 核对颜色顺序和 alpha；不能误把透明黑当文字 |
-| [`_compute_backend.py`](../src/docvortex/_compute_backend.py) | 当前私有协议为 46 | 实施时核对实时值；新增扩展契约时同步升级，不能照抄历史文档中的 36 |
-| [`test_native_parity.py`](../tests/test_native_parity.py) | 校验原生扩展注册与协议 | 新绑定必须同步契约测试，重建匹配扩展 |
-| [`test_architecture.py`](../tests/test_architecture.py) | 约束依赖和源码边界 | 保持无 OpenCV，DocVortex 测试不得导入 MinerU |
+| [`PDFDocument.from_image`](../../src/docvortex/document/pdf/_document.py) | EXIF 转正、RGB 转换、Pillow 写单页 PDF，当前使用 JPEG quality 95 | 新分页路径必须明确无损编码；旧调用的默认行为保持兼容 |
+| [`image_numeric.rs`](../../rust/docvortex-core/src/image_numeric.rs) | 已有自研八连通域、形态学、缩放等 | 审计复用，避免重写通用功能 |
+| [`image_numeric` 绑定](../../rust/docvortex-python/src/image_numeric.rs) | 自有字节传输、计算阶段释放 GIL | 新规划采用少量批量调用，不逐像素跨 FFI |
+| [`_image_numeric.py`](../../src/docvortex/foundation/_image_numeric.py) | 数组适配会产生 bytes 和结果副本 | 不把全幅灰度、mask、labels 在 Python/Rust 之间反复传输 |
+| [`pixels.rs`](../../rust/docvortex-core/src/pixels.rs) | 已有裁剪及直角旋转 | 核对颜色顺序和 alpha；不能误把透明黑当文字 |
+| [`_compute_backend.py`](../../src/docvortex/_compute_backend.py) | 当前私有协议为 46 | 实施时核对实时值；新增扩展契约时同步升级，不能照抄历史文档中的 36 |
+| [`test_native_parity.py`](../../tests/test_native_parity.py) | 校验原生扩展注册与协议 | 新绑定必须同步契约测试，重建匹配扩展 |
+| [`test_architecture.py`](../../tests/test_architecture.py) | 约束依赖和源码边界 | 保持无 OpenCV，DocVortex 测试不得导入 MinerU |
 
 现有全幅连通域会分配逐像素标签；对 `1195 × 35433` 的约 4234 万像素，单份 64 位标签约 339 MB，另有约 169 MB 的 32 位标签输出，尚未包含 RGB、mask、Python 副本。因此长图规划不能直接调用完整标签接口后把标签丢弃。
 
@@ -103,7 +103,7 @@ issue 原样本已在本轮讨论中下载并校验：
 小型脱敏回归图片和 manifest 可以纳入 Git；大型原图、整本论文、截图与每轮产物放在可配置的持久目录。默认建议工作区 `.baseline/long-image-pagination/`，P0 先核对忽略规则，禁止将大量文件误提交。
 
 ```text
-docs/long-image-pagination-plan.md
+docs/dev-notes/long-image-pagination-plan.md
 tests/fixtures/long_image_pagination/       # 可分发的小型反例和固定契约
 tools/long_image_pagination.py              # 待新增：统一实验命令入口
 tools/_long_image/                         # 必要时拆分工具内部模块
@@ -507,7 +507,7 @@ P3 的单图 PDF 适配及全部计划内库级实现完成后，冻结候选 SH
 
 #### 2026-12-02 的初版栅格适配记录
 
-P-Iter2 已将默认原生路径升级为矢量切片。下列记录描述早期栅格策略和对应验证。当前接口、严格矢量模式与回退条件见 [USAGE](USAGE.md#paginate-long-pages-within-a-pdf)。
+P-Iter2 已将默认原生路径升级为矢量切片。下列记录描述早期栅格策略和对应验证。当前接口、严格矢量模式与回退条件见 [USAGE](../USAGE.md#paginate-long-pages-within-a-pdf)。
 
 用户明确授权原生单长页也转成多页 PDF 后处理，因此增加
 `docvortex.document.pdf_pagination.prepare_long_page_pdf`，并接入

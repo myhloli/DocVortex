@@ -67,7 +67,7 @@ JSON Schema 与修复前一致；`PUBLIC_API`、块类型、ModelJson／MiddleJs
 
 兼容性检查覆盖 81 项公开接口测试、13 张表的 1018 个独立真值网格位置、完整解析与
 HTML／Markdown／Bundle 回读，以及 MinerU Flash 的 txt／auto 实际入口。
-修复范围及完整回归结果见 [Flash 布局修复验收](flash-layout-repair-2026-10-08.md)。
+修复范围及完整回归结果见 [Flash 布局修复验收](dev-notes/flash-layout-repair-2026-10-08.md)。
 
 ### 0.5.10 Rust 优化与 MinerU 兼容性
 
@@ -78,7 +78,7 @@ Python／Rust 私有扩展协议由 30 升至 31；安装包须使用同一版�
 现有兼容的 MinerU 无需修改调用代码或依赖范围。原生文字、表格和图片处理自动使用内部优化，
 `PDFRenderSession` 的签名和资源关闭约定保持原样；macOS 页图使用共享内存传递独立像素，其他平台保持原有文件路径。
 本地验证覆盖公开契约、当前 MinerU 的导入边界、文档协议、路由、表格、页面快照与渲染调度；
-性能对照见 [README 性能示例](../README_zh-CN.md#pdf-性能)。
+性能对照见 [历史版本的 README 性能示例](https://github.com/myhloli/DocVortex/blob/v0.8.4/README_zh-CN.md#pdf-性能)。
 
 ### 图像工具的无 OpenCV 实现（0.5.11）
 
@@ -93,7 +93,7 @@ quality 95、4:2:0 采样、非渐进且不优化编码。临时图像和内存�
 `rotate_image_to_upright` 的 90/180/270 度旋转返回独立连续数组，其余角度返回原对象。
 
 公开签名、JSON、素材命名和原生协议 31 保持原样。完整本地验收、性能及 MinerU 自身的
-依赖迁移分析见 [OpenCV 移除报告](opencv-removal.md)。
+依赖迁移分析见 [OpenCV 移除报告](dev-notes/opencv-removal.md)。
 
 ### 模型图像数值接口（0.5.12）
 
@@ -126,7 +126,7 @@ nearest、linear、cubic、area、lanczos4。比例入口使用
 文档类型、JSON、七种渲染接口保持原样。模型阈值、OCR 排序、UNet 规则及推理策略仍由 MinerU 维护。
 
 本接口自 0.5.12 提供；对应 MinerU 依赖迁移使用同版本轮子验收。验收见
-[OpenCV 迁移记录](opencv-removal.md)。
+[OpenCV 迁移记录](dev-notes/opencv-removal.md)。
 
 ## 结果包素材导出（0.4.3）
 

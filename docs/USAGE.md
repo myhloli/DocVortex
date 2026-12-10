@@ -658,17 +658,19 @@ print(inspection.metadata.document.title)
 print(inspection.metadata.document.authors)
 ```
 
-All 15 native document formats support metadata inspection. Available fields
+All supported input formats support metadata inspection. Available fields
 depend on the source. Normal parsing also retains source properties in
 `metadata.document`, including original PDF properties across page selections.
 See the [metadata guide](METADATA.md) for fields and per-format coverage.
 
 ## Output semantics and integration
 
-PDF export reflows document content rather than reproducing the original page
-drawing instructions. Short paragraphs and short tables with annotations stay
-together when possible. Longer content can paginate, tables repeat existing
-headers, and images scale to fit while keeping short captions on the same page.
+PDF export does not reproduce the original page drawing instructions. With the
+[default `auto` layout](#pdf-output-layout), PDF sources with complete page
+geometry use the original block layout. Other sources and older results without
+that geometry use semantic reflow. In reflow, short paragraphs and short tables
+with annotations stay together when possible. Longer content can paginate, tables
+repeat existing headers, and images scale to fit while keeping short captions on the same page.
 
 The output targets are Markdown, HTML, LaTeX, DOCX, EPUB, PDF and
 `structured_content`. Input support for PPTX or XLSX does not imply support for

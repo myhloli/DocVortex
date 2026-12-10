@@ -20,7 +20,7 @@ Use `PDFDocument.classify()` explicitly when a caller needs to route scanned PDF
 The samples are grouped in `pdfs/`, `ms_office_docs/`, `open_office_docs/`,
 `ebook/`, `web_docs/` and `ofd/`. The complete sample corpus, native regression
 manifests and benchmark are available in this repository. Historical sample
-provenance is recorded in the [compatibility and migration guide](../docs/COMPATIBILITY.md).
+provenance is recorded in the [archived sample history](https://github.com/myhloli/DocVortex/blob/2f5aa313dac0930162176540161f55839a592ba8/docs/COMPATIBILITY.md#source-and-sample-history).
 
 Run the native performance baseline with `python tests/benchmarks/flash_pdf.py --help`.
 The benchmark uses POSIX process resource accounting. Examples and regression

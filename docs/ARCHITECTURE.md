@@ -119,10 +119,10 @@ Use the native suites for transport, numeric and object-identity contracts,
 and the core crate's tests for Python-independent kernels. Distribution checks must
 cover exactly five `cp311-abi3` platform wheels, their installed extension and metadata,
 CLI version, real document output, and rejection of pure Python wheels and source distributions.
-The existing CI owns the cross-platform matrix. See [Rust acceleration](rust-acceleration.md)
+The existing CI owns the cross-platform matrix. See [Rust acceleration](dev-notes/rust-acceleration.md)
 for installed-wheel smoke checks, real-document comparisons and benchmark commands.
 
-See [Windows ARM64](windows-arm64.md) for native ABI checks, reportlab compatibility,
+See [Windows ARM64](dev-notes/windows-arm64.md) for native ABI checks, reportlab compatibility,
 and installation requirements when pyclipper needs a local build.
 
 ## Layout rationale

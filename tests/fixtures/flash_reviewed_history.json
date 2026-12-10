@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "baseline_revision": "cefa120874954f7c09734309c10ede377dc25cb9",
-  "review_record": "docs/flash-manual-annotations-2026-09-15.md",
+  "review_record": "docs/dev-notes/flash-manual-annotations-2026-09-15.md",
   "documents": [
     {
       "name": "2407.00079v4_origi-10",
@@ -1564,7 +1564,7 @@
       ]
     }
   ],
-  "round2_review_record": "docs/flash-round2-annotations-2026-09-15.md",
+  "round2_review_record": "docs/dev-notes/flash-round2-annotations-2026-09-15.md",
   "bbox_tolerance_policy": "未配置坐标容差为零；容差按 0.001 输出网格的整数刻度差冻结，取诊断矩阵最大实测值",
   "release_review_record": "tests/fixtures/flash_release_0_5_16_decisions.json"
 }

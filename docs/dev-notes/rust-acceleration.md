@@ -1,6 +1,6 @@
 # Required Rust native backend
 
-See [Repository architecture](ARCHITECTURE.md) for the Python/Rust ownership boundary
+See [Repository architecture](../ARCHITECTURE.md) for the Python/Rust ownership boundary
 and binding-module layout. The current private extension protocol is **36**, shared by
 the Python loader and Rust core. Protocol 4, 5, 6, 7 and 8 references below describe historical
 interfaces or rollout stages, not the current loader requirement. Rebuild editable

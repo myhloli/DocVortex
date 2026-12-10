@@ -39,18 +39,18 @@
 
 `PUBLIC_API`、块类型、ModelJson／MiddleJson、结果和素材格式、异常边界均兼容。
 本轮不改变版本号或原生协议 32；Python 与原生扩展须使用匹配源码。SDK 行为记录见
-[公共 SDK 文档](sdk-0.4.md#flash-原生布局修复2026-10-08)。
+[公共 SDK 文档](../sdk-0.4.md#flash-原生布局修复2026-10-08)。
 
 ## 可复现样本
 
 | 样本 | 页数 | 源文件 SHA256 |
 | --- | --- | --- |
-| [standard.pdf](../tests/unittest/pdfs/flash_review_20261008/standard.pdf) | 27 | `3e77032241e182398cabb4d59c7730bb3622d3444227a732cf71718930e3ad9e` |
-| [quarterly_report.pdf](../tests/unittest/pdfs/flash_review_20261008/quarterly_report.pdf) | 21 | `eac7aa5e95661e28e222eddd89e94965d4e8874e436e945cf3ac20919dbf6676` |
+| [standard.pdf](../../tests/unittest/pdfs/flash_review_20261008/standard.pdf) | 27 | `3e77032241e182398cabb4d59c7730bb3622d3444227a732cf71718930e3ad9e` |
+| [quarterly_report.pdf](../../tests/unittest/pdfs/flash_review_20261008/quarterly_report.pdf) | 21 | `eac7aa5e95661e28e222eddd89e94965d4e8874e436e945cf3ac20919dbf6676` |
 
-独立表格真值在 [flash_review_20261008_cells.json](../tests/fixtures/flash_review_20261008_cells.json)，
-回归断言在 [原件用例](../tests/unittest/test_flash_review_20261008.py) 和
-[泛化用例](../tests/unittest/test_flash_review_20261008_generalization.py)。
+独立表格真值在 [flash_review_20261008_cells.json](../../tests/fixtures/flash_review_20261008_cells.json)，
+回归断言在 [原件用例](../../tests/unittest/test_flash_review_20261008.py) 和
+[泛化用例](../../tests/unittest/test_flash_review_20261008_generalization.py)。
 
 本地完整证据保留在 `output/pdf/flash-repair-20261008/`：`validation.json`、
 `findings.accepted.json`、`public-surface-before.json`／`public-surface-after.json`、

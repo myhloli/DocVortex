@@ -8,7 +8,7 @@
 `/Users/myhloli/.codex-workspaces/worktrees/docvortex-opencv-free-20261008/docvortex` 中增加
 `docvortex.image` 公共接口及 Rust/NumPy 参考内核。实现和验收阶段原 main 工作树保持原样，
 本次整合将验收后的改动提交并合并到本地 main。新增通用函数已登记
-`PUBLIC_API`；模型阈值和后处理选择留在 MinerU。接口契约见 [SDK 文档](sdk-0.4.md)。
+`PUBLIC_API`；模型阈值和后处理选择留在 MinerU。接口契约见 [SDK 文档](../sdk-0.4.md)。
 
 图像基础数值规则固定保留整数与浮点灰度、线性/三次/区域/Lanczos 缩放、连续透视采样、
 轮廓点序、组件顺序、旋转卡尺、扫描线填充、抗锯齿线及小型主元消元的历史舍入。

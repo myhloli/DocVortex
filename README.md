@@ -9,59 +9,40 @@
 [![PyPI](https://img.shields.io/pypi/v/docvortex?color=008cff)](https://pypi.org/project/docvortex/)
 [![Python](https://img.shields.io/pypi/pyversions/docvortex)](https://pypi.org/project/docvortex/)
 [![Downloads](https://static.pepy.tech/badge/docvortex)](https://pepy.tech/project/docvortex)
-[![Monthly Downloads](https://static.pepy.tech/badge/docvortex/month)](https://pepy.tech/project/docvortex)
 [![CI](https://github.com/myhloli/DocVortex/actions/workflows/ci.yml/badge.svg)](https://github.com/myhloli/DocVortex/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/myhloli/DocVortex/blob/main/LICENSE.md)
 
 **English** · [简体中文](https://github.com/myhloli/DocVortex/blob/main/README_zh-CN.md)
 
-[Performance](#pdf-performance) · [Quick start](#quick-start) · [Formats](#supported-formats) · [Documentation](#documentation)
+[Quick start](#quick-start) · [Formats](#supported-formats) · [Capabilities](#capabilities) · [Documentation](#documentation)
 
 </div>
 
 ## Documents in. Possibilities out.
 
-DocVortex is a standalone Python engine for parsing and converting documents.
-It reads native text and document structure into a unified representation,
-then exports the result in the formats your workflow needs.
+DocVortex is a standalone Python engine for parsing and converting documents. It reads native text and document structure into a single representation that you can export through the CLI or Python SDK.
 
-- **Multi-format input** — read native-text PDFs, Office files, OpenDocument files, EPUB, HTML, OFD, CSV and TSV.
-- **Parse once, export many times** — reuse the same result for Markdown, HTML, LaTeX, DOCX, EPUB, PDF and structured JSON.
-- **Portable results** — save document structure and image assets in a Bundle, then export again without the source file.
-- **Composable APIs** — use the complete pipeline or integrate analysis, postprocessing and rendering separately.
+- **Multi-format input** — read PDFs, Word and RTF files, presentations, spreadsheets, OpenDocument files, EPUB, HTML/MHTML, OFD and delimited text.
+- **Parse once, export many times** — use one result for Markdown, HTML, LaTeX, DOCX, EPUB, PDF and structured JSON.
+- **Portable results** — package the document structure and image assets in a Bundle for reuse without the source file.
+- **Composable APIs** — run the full pipeline or use analysis, postprocessing and rendering separately.
 
-Native parsing works without an OCR or VLM inference service. Use DocVortex directly through its CLI or Python SDK.
-
-DocVortex does not download models or perform PDF OCR. When OCR is required, it reports `pdf_ocr_unsupported` and asks you to download and install [MinerU](https://github.com/opendatalab/MinerU) to process the document.
+> [!NOTE]
+> DocVortex runs without model downloads and does not perform OCR. When a PDF needs OCR, parsing reports `pdf_ocr_unsupported`. Use [MinerU](https://github.com/opendatalab/MinerU) to recognize the text.
 
 ![DocVortex pipeline: native documents become a unified representation, then Markdown, HTML, LaTeX, DOCX, EPUB, PDF or structured JSON.](https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview.jpg)
 
-## PDF performance
+## What's new
 
-**Release 0.5.10 uses Rust acceleration: public parsing is 2.93× as fast as 0.4.25 on the tested corpus.**
+- **0.8** — Prepare long screenshots and PDFs with very tall pages as multipage PDFs for downstream OCR.
+- **0.7** — Assess native PDF layout confidence page by page, recover ruled tables with staggered text across columns, and preserve styles within table cells.
+- **0.6** — The Rust native core became required on all platforms, and native parsing gained support for Tagged PDF and PDF/UA.
 
-| Pipeline | 0.4.25 python | 0.5.10 rust | Speedup | Time reduction | Peak RSS reduction |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| DocVortex public `parse()` | 42.36 s | 14.48 s | **2.93×** | **65.82%** | **31.17%** |
-| MinerU Flash | 44.50 s | 14.44 s | **3.08×** | **67.55%** | **29.84%** |
-| MinerU shared PDF processing | 76.28 s | 12.85 s | **5.94×** | **83.16%** | **35.65%** |
-
-Same-machine warm-run comparison on 32 PDFs / 299 pages (31 PDFs for Flash). The existing 0.4.25 measurements are reused. For 0.5.10, each document is warmed once and timed five times in each of three balanced rounds; times sum the medians of the three per-document medians. RSS reductions are medians of per-document process-tree peak RSS reductions. MinerU results include improvements in both projects. The shared pipeline excludes model computation; excluding the extreme dense-table sample, its speedup is **2.87×**.
-
-The [non-PDF optimization report](https://github.com/myhloli/DocVortex/blob/main/docs/optimization-final-report-2026-10-25.md) records the original-to-final comparison, per-format timings, memory checks and remaining hotspots.
+[Release notes](https://github.com/myhloli/DocVortex/releases)
 
 ## Quick start
 
-Requires **GIL-enabled CPython 3.11–3.14**, **pypdfium2 5.13.0 or newer**, and **ONNX Runtime 1.24.4 or newer** (DirectML on Windows x64).
-On macOS, installation requires **Apple Silicon and macOS 14 or newer**; Intel Macs are no longer supported as of 0.6.0.
-
-Version 0.6 keeps the Python SDK and CLI and requires its bundled Rust native extension.
-Releases contain ABI3 wheels for Linux x86_64/aarch64 (glibc 2.28+), Windows x86_64/ARM64,
-and macOS arm64. Pure Python wheels and source distributions are no longer published.
-PyPy and free-threaded Python are not supported. Starting with 0.6.1, DocVortex ignores the retired
-`DOCVORTEX_BUILD_NATIVE` and `DOCVORTEX_COMPUTE_BACKEND` variables, regardless of their values.
-The 0.6.0 package still rejects these variables.
-Existing 0.5 installations can stay on `docvortex<0.6` while migrating.
+Supports Linux, Windows and macOS (Apple Silicon) with CPython 3.11–3.14.
 
 ### Install
 
@@ -71,20 +52,13 @@ pip install docvortex
 
 ### Command line
 
-Convert a text PDF to Markdown:
-
 ```bash
 docvortex convert report.pdf --format markdown --output output/report.md
 ```
 
-Replace `report.pdf` with a local file in any supported input format.
-Use `--format` to choose the output; run `docvortex convert --help` for options.
-The root-level `--log-level` option controls loguru output and defaults to `info`.
-It must precede the command; `DOCVORTEX_LOG_LEVEL=warning` can also configure it.
+Choose the output with `--format` and add `--overwrite` to replace an existing file. Run `docvortex convert --help` for all options.
 
 ### Python
-
-Parse a document once and export it twice:
 
 ```python
 import docvortex
@@ -94,17 +68,15 @@ result.export("output/report.md", output_format="markdown")
 result.export("output/report.docx", output_format="docx")
 ```
 
-The result owns its document structure and assets, so further exports do not
-reopen or reparse the source. Existing output files are protected by default;
-use `overwrite=True` in Python or `--overwrite` in the CLI to replace them.
+Subsequent exports reuse the parsed result without reopening the source, and accept `overwrite=True` to replace an existing output file.
 
 ## Supported formats
 
-### Native inputs · 20 formats
+### Inputs · 17 formats, 20 extensions
 
 | Document family | File extensions |
 | --- | --- |
-| PDF with native text or scanned pages | `.pdf` |
+| PDF with native text | `.pdf` |
 | Word & rich text | `.doc`, `.docx`, `.rtf` |
 | Presentations | `.ppt`, `.pptx` |
 | Spreadsheets | `.xls`, `.xlsx`, `.csv`, `.tsv` |
@@ -113,6 +85,8 @@ use `overwrite=True` in Python or `--overwrite` in the CLI to replace them.
 | Web documents | `.html`, `.htm`, `.shtml` |
 | Web archives | `.mhtml`, `.mht` |
 | Open Fixed-layout Document | `.ofd` |
+
+PDFs that need OCR raise `pdf_ocr_unsupported` during parsing; send those files to [MinerU](https://github.com/opendatalab/MinerU). `docvortex classify` offers a quick offline preflight.
 
 ### Outputs · 7 formats
 
@@ -126,14 +100,13 @@ use `overwrite=True` in Python or `--overwrite` in the CLI to replace them.
 | PDF | `pdf` |
 | Structured JSON | `structured_content` |
 
-PPT/PPTX and XLS/XLSX are input formats only. Structured JSON is an export
-format; the [document JSON protocol](https://github.com/myhloli/DocVortex/blob/main/docs/JSON_PROTOCOL.md)
-separately defines the analysis and intermediate representations.
+PPT/PPTX and XLS/XLSX are input formats only. Structured JSON is an export format. Analysis results and intermediate representations follow the [document JSON protocol](https://github.com/myhloli/DocVortex/blob/main/docs/JSON_PROTOCOL.md).
 
-## Save now, export later
+## Capabilities
 
-A Bundle packages the parsed document and its image assets for reuse across
-processes or machines. Load it whenever you need another output format:
+### Save now, export later
+
+A Bundle stores the parsed document and its image assets. Load it in another process or on another machine to export again without the original file.
 
 ```python
 import docvortex
@@ -145,39 +118,56 @@ restored = docvortex.load_bundle("output/report.bundle")
 restored.export("output/report.epub", output_format="epub")
 ```
 
-The restored result works without the original file. See the
-[usage guide](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#portable-bundles)
-for Bundle contents, asset handling and overwrite rules.
+→ [Portable Bundles](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#portable-bundles)
 
-Need only the title, authors or other source properties?
-[`docvortex.extract_metadata()`](https://github.com/myhloli/DocVortex/blob/main/docs/METADATA.md)
-reads metadata without parsing the document body.
+### PDF routing and OCR handoff
 
-## Choose the right workflow
+| `parse_mode` / `--parse-mode` | Behavior for PDF input |
+| --- | --- |
+| `auto` (default) | Accepts sufficient Tagged PDF structure evidence. Otherwise it classifies the selected pages together. A `txt` result uses native parsing. An `ocr` result raises `DocumentError` with code `pdf_ocr_unsupported` and a [MinerU link](https://github.com/opendatalab/MinerU). |
+| `txt` | Forces native parsing. |
+| `ocr` | Retained for compatibility. Always reports `pdf_ocr_unsupported`. |
 
-- **PDF parsing** defaults to `pdf_structure="auto"`, which uses available Tagged PDF semantics and reading order, with Flash rules for uncovered content. `pdf_structure="off"` selects geometric parsing. The CLI accepts `--pdf-structure auto|off`. Original roles and block associations are recorded in `docvortex_pdf_structure` extensions. [Tagged PDF usage](docs/USAGE.md#tagged-pdf-and-pdfua-native-parsing)
-- **PDF classification** under `parse_mode="auto"` first accepts sufficient structure evidence, then classifies the selected pages as a whole when needed. A `txt` result uses native parsing. An `ocr` result raises `DocumentError` with code `pdf_ocr_unsupported` and a MinerU download link. `parse_mode="txt"` forces native parsing. The CLI accepts `--parse-mode auto|txt|ocr` for PDF input.
-- **PDF OCR:** `parse_mode="ocr"` and `--parse-mode ocr` are retained for compatibility and always report `pdf_ocr_unsupported` for PDF input. Download and install [MinerU](https://github.com/opendatalab/MinerU) for OCR. DocVortex does not install or invoke MinerU automatically.
-- **Mixed PDFs:** auto mode does not classify or switch backends per page. A selection classified as `txt` keeps native parsing even if it contains scanned pages. Use MinerU when those pages need OCR.
-- **PDF classification:** `docvortex classify report.pdf` returns `txt` or `ocr` without inference or networking. Metadata extraction and the low-level `PdfModel.predict()` native text API also remain offline.
-- **PDF export:** PDF sources with page geometry default to block layout restoration, with selectable text and HTML-based tables; charts retain region images. Other sources and older results use semantic reflow. Use `--pdf-layout original|reflow` to select explicitly; fonts, line breaks and drawing instructions are not reproduced losslessly. See [PDF output layout](docs/USAGE.md#pdf-output-layout).
+Mixed PDFs use one route for the whole selection. For a quick offline preflight, `docvortex classify report.pdf` returns `txt` or `ocr`; it is a heuristic and can differ from the structure-aware `auto` route. → [PDF classification](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#pdf-classification-and-ocr-requirements)
+
+### Tagged PDF and PDF/UA
+
+The default `pdf_structure="auto"` uses the structure tree for roles and reading order, with geometric analysis for uncovered content. The `docvortex_pdf_structure` extension records source roles and block associations. Use `pdf_structure="off"` for geometric parsing, or select either mode with `--pdf-structure auto|off`. → [Tagged PDF parsing](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#tagged-pdf-and-pdfua-native-parsing)
+
+### PDF export layout
+
+Choose a layout with `--pdf-layout auto|original|reflow` or pass a `PdfLayout` value in Python, for example `PdfRenderOptions(layout=PdfLayout.AUTO)`. The default restores block positions for PDF sources with complete page geometry and uses semantic reflow otherwise. Fonts, line breaks and drawings are approximate. → [PDF output layout](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#pdf-output-layout)
+
+### Layout quality assessment
+
+Native PDF prediction can report a heuristic confidence score and the reasons for layout risks on each page. Use `assess_layout_page()` to score an alternative layout in the same page coordinates. → [Layout diagnostics in native prediction](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#pdf-classification-and-ocr-requirements)
+
+### Long images and long pages
+
+Prepare long screenshots and very tall PDF pages as multipage PDFs before sending them to an OCR tool. The PDF path can preserve vector content where cuts are safe and fall back to raster rendering. Both workflows map output pages back to the source. → [Prepare a long image](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#prepare-a-long-image-as-a-multipage-pdf) · [Paginate long PDF pages](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#paginate-long-pages-within-a-pdf)
+
+### Metadata without parsing
+
+Use `docvortex.extract_metadata()` to read source properties such as the title and authors without parsing the document body. → [Metadata fields and format coverage](https://github.com/myhloli/DocVortex/blob/main/docs/METADATA.md)
 
 ## Documentation
 
 | Guide | What you will find |
 | --- | --- |
 | [Usage](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md) | Stage APIs, PDF pages, classification, images and Bundles |
-| [Agent skill](skills/docvortex/SKILL.md) | CLI and Python SDK workflows for agents; copy the entire `skills/docvortex` folder to reuse |
+| [Agent skill](https://github.com/myhloli/DocVortex/blob/main/skills/docvortex/SKILL.md) | CLI and Python SDK workflows for agents. Copy the entire `skills/docvortex` folder to reuse |
 | [Examples](https://github.com/myhloli/DocVortex/blob/main/demo/README.md) | Local samples for PDF, Office, EPUB, web documents and OFD with a runnable demo |
 | [Metadata](https://github.com/myhloli/DocVortex/blob/main/docs/METADATA.md) | Source properties and per-format coverage |
 | [JSON protocol](https://github.com/myhloli/DocVortex/blob/main/docs/JSON_PROTOCOL.md) | Document schemas, extensions and protocol migration |
 | [HTML protocol](https://github.com/myhloli/DocVortex/blob/main/docs/HTML_PROTOCOL.md) | Semantic markers and round trips |
 | [Public SDK & migration](https://github.com/myhloli/DocVortex/blob/main/docs/sdk-0.4.md) | Supported integration boundaries and the 0.4 upgrade |
 | [Rendering ownership](https://github.com/myhloli/DocVortex/blob/main/docs/RENDER_OWNERSHIP.md) | DocVortex exports and MinerU-specific renderers |
+| [Architecture](https://github.com/myhloli/DocVortex/blob/main/docs/ARCHITECTURE.md) | Repository layout and Python/Rust responsibilities |
+| [PDF fonts](https://github.com/myhloli/DocVortex/blob/main/docs/PDF_FONTS.md) | CJK font fallback in PDFium |
 
 ## Development
 
-See [Repository architecture](docs/ARCHITECTURE.md) for directory responsibilities,
+See [Repository architecture](https://github.com/myhloli/DocVortex/blob/main/docs/ARCHITECTURE.md) for directory responsibilities,
 the Python/Rust boundary, and native development commands. Source builds require the
 Rust toolchain pinned in `rust-toolchain.toml` and the platform's C/C++ linker.
 
@@ -200,3 +190,4 @@ include a reproducible command and a sample document you can share in
 
 DocVortex project code is released under the
 [MIT License](https://github.com/myhloli/DocVortex/blob/main/LICENSE.md).
+Bundled third-party components retain their own licenses.

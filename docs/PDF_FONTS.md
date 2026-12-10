@@ -47,7 +47,7 @@ loose 和 tight bbox；原始 loose bbox 也不被承诺与旧系统字体完全
 此策略只控制源 PDF 的 PDFium 字体替代，不修改 HTML 的 CSS 字体，也不改变
 语义重排版 PDF 的字体嵌入策略。运行时信息不进入 ModelJson/MiddleJson 协议，
 而是记录在平台产物及性能报告中。既有结果不会自动改写，需要新策略结果时
-重新解析源文档；宿主缓存更新方式见[兼容指南](COMPATIBILITY.md)。
+重新解析源文档；当时的宿主缓存更新方式见[历史兼容指南](https://github.com/myhloli/DocVortex/blob/2f5aa313dac0930162176540161f55839a592ba8/docs/COMPATIBILITY.md#mineru-integration)。
 
 ## 资源与验证
 

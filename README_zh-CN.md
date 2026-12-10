@@ -9,58 +9,40 @@
 [![PyPI](https://img.shields.io/pypi/v/docvortex?color=008cff)](https://pypi.org/project/docvortex/)
 [![Python](https://img.shields.io/pypi/pyversions/docvortex)](https://pypi.org/project/docvortex/)
 [![Downloads](https://static.pepy.tech/badge/docvortex)](https://pepy.tech/project/docvortex)
-[![Monthly Downloads](https://static.pepy.tech/badge/docvortex/month)](https://pepy.tech/project/docvortex)
 [![CI](https://github.com/myhloli/DocVortex/actions/workflows/ci.yml/badge.svg)](https://github.com/myhloli/DocVortex/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/myhloli/DocVortex/blob/main/LICENSE.md)
 
 [English](https://github.com/myhloli/DocVortex/blob/main/README.md) · **简体中文**
 
-[性能提升](#pdf-性能) · [快速开始](#快速开始) · [格式支持](#格式支持) · [文档导航](#文档导航)
+[快速开始](#快速开始) · [格式支持](#格式支持) · [主要功能](#主要功能) · [文档导航](#文档导航)
 
 </div>
 
 ## 让文档流向更多可能
 
-DocVortex 是一个独立的 Python 文档解析与转换引擎。
-它读取文档中的原生文字与结构，整理为统一的中间表示，
-再按工作流需要导出为不同格式。
+DocVortex 是一个独立的 Python 文档解析与转换引擎。它读取文档中的原生文字和结构，生成统一的解析结果，可通过命令行或 Python SDK 导出。
 
-- **多格式输入** — 支持原生文字 PDF、Office、OpenDocument、EPUB、HTML、OFD、CSV 和 TSV。
+- **多格式输入** — 支持 PDF、Word、RTF、演示文稿、电子表格、OpenDocument、EPUB、HTML/MHTML、OFD 及 CSV/TSV。
 - **一次解析，多种导出** — 同一份结果可生成 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 和结构化 JSON。
-- **结果可携带** — 将文档结构与图像素材保存为 Bundle，离开源文件也能继续导出。
-- **API 可组合** — 直接调用完整流程，或分别接入分析、后处理和渲染阶段。
+- **解析结果可携带** — 将文档结构和图像素材保存为 Bundle，离开源文件也能继续导出。
+- **按需调用 API** — 可以运行完整流程，也可以单独调用分析、后处理或渲染接口。
 
-原生解析无需 OCR 或 VLM 推理服务。您可通过 CLI 或 Python SDK 便捷的使用 DocVortex。
+> [!NOTE]
+> DocVortex 无需下载模型，也不执行 OCR。解析需要 OCR 的 PDF 时会返回 `pdf_ocr_unsupported`，可交给 [MinerU](https://github.com/opendatalab/MinerU) 识别文字。
 
-DocVortex 不下载模型，也不执行 PDF OCR。遇到需要 OCR 的文档时，会返回 `pdf_ocr_unsupported`，提示下载并安装 [MinerU](https://github.com/opendatalab/MinerU) 处理。
+![DocVortex 转换流程：读取原生文档，生成统一的解析结果，再导出为 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 或结构化 JSON。](https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview.jpg)
 
-![DocVortex 转换流程：原生文档经过统一中间表示，导出为 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 或结构化 JSON。](https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview.jpg)
+## 版本更新
 
-## PDF 性能
+- **0.8** — 支持将长截图和含超长页面的 PDF 拆为常规分页的 PDF，便于后续 OCR 处理。
+- **0.7** — 支持逐页评估原生 PDF 的布局置信度，改进了带横线且列间文字错行的表格解析，并保留单元格内的文字样式。
+- **0.6** — 各平台均依赖 Rust 原生内核，并新增 Tagged PDF 和 PDF/UA 原生解析支持。
 
-**正式 0.5.10 使用 Rust 加速，在所测语料上，公开解析速度达到 0.4.25 的 2.93 倍。**
-
-| 处理链路 | 0.4.25 python | 0.5.10 rust | 加速倍数 | 耗时降低 | 峰值 RSS 降低 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| DocVortex 公开 `parse()` | 42.36 s | 14.48 s | **2.93×** | **65.82%** | **31.17%** |
-| MinerU Flash | 44.50 s | 14.44 s | **3.08×** | **67.55%** | **29.84%** |
-| MinerU 共享 PDF 处理 | 76.28 s | 12.85 s | **5.94×** | **83.16%** | **35.65%** |
-
-同机热运行对比，覆盖 32 份 PDF／299 页（Flash 为 31 份）。0.4.25 沿用既有测量结果；0.5.10 逐文档预热一次、计时五次，进行三轮平衡配对，取三轮中位数的中位数后求和。RSS 降幅为逐文档进程树峰值 RSS 降幅的中位数。MinerU 数据包含双仓优化收益；共享路径不含模型计算，剔除极端密集表格样本后为 **2.87×**。
-
-[非 PDF 优化总报告](https://github.com/myhloli/DocVortex/blob/main/docs/optimization-final-report-2026-10-25.md)记录了共同原始基线对照、逐格式耗时、内存复核和剩余热点。
+[查看发布记录](https://github.com/myhloli/DocVortex/releases)
 
 ## 快速开始
 
-需要 **启用 GIL 的 CPython 3.11–3.14**、**pypdfium2 >=5.13.0,<6** 和 **ONNX Runtime 1.24.4 或更新版本**（Windows x64 使用 DirectML）。
-macOS 安装需要 **Apple Silicon 和 macOS 14 或更新版本**；从 0.6.0 起不再支持 Intel Mac。
-
-0.6 保留 Python SDK 和 CLI，运行时必须使用随包提供的 Rust native 扩展。
-发行物仅包含 Linux x86_64/aarch64（glibc 2.28+）、Windows x86_64/ARM64 和 macOS arm64 的 ABI3 wheel，
-不再发布纯 Python 兼容 wheel 或 sdist；不支持 PyPy 和 free-threaded Python。
-从 0.6.1 起忽略 `DOCVORTEX_BUILD_NATIVE`、`DOCVORTEX_COMPUTE_BACKEND` 环境变量，设置任何值均不影响构建或运行。
-0.6.0 包仍会拒绝这两个变量。
-需要旧平台或兼容包的用户可在迁移期间固定使用 `docvortex<0.6`。
+支持 Linux、Windows 和 macOS（Apple Silicon），适用 CPython 3.11–3.14。
 
 ### 安装
 
@@ -70,20 +52,13 @@ pip install docvortex
 
 ### 命令行
 
-将文本 PDF 转换为 Markdown：
-
 ```bash
 docvortex convert report.pdf --format markdown --output output/report.md
 ```
 
-将 `report.pdf` 替换为任意受支持格式的本地文件。
-通过 `--format` 选择输出格式，运行 `docvortex convert --help` 查看选项。
-根命令参数 `--log-level` 控制 loguru 日志等级，默认为 `info`，必须放在子命令之前；
-也可以使用 `DOCVORTEX_LOG_LEVEL=warning` 配置。
+用 `--format` 选择输出格式，覆盖已有文件时加上 `--overwrite`。运行 `docvortex convert --help` 可查看全部选项。
 
 ### Python
-
-解析一次，导出两种格式：
 
 ```python
 import docvortex
@@ -93,17 +68,15 @@ result.export("output/report.md", output_format="markdown")
 result.export("output/report.docx", output_format="docx")
 ```
 
-解析结果持有文档结构与素材，后续导出无需重新打开或解析源文件。
-默认保护已有输出文件；如需替换，在 Python 中设置 `overwrite=True`，
-或在 CLI 中添加 `--overwrite`。
+后续导出直接复用解析结果，无需重新打开源文件，覆盖已有输出时可传入 `overwrite=True`。
 
 ## 格式支持
 
-### 原生输入 · 20 种格式
+### 输入 · 17 种格式，20 个扩展名
 
 | 文档类别 | 文件后缀 |
 | --- | --- |
-| 含原生文字或扫描页面的 PDF | `.pdf` |
+| 含原生文字的 PDF | `.pdf` |
 | Word 与富文本 | `.doc`, `.docx`, `.rtf` |
 | 演示文稿 | `.ppt`, `.pptx` |
 | 电子表格 | `.xls`, `.xlsx`, `.csv`, `.tsv` |
@@ -112,6 +85,8 @@ result.export("output/report.docx", output_format="docx")
 | 网页文档 | `.html`, `.htm`, `.shtml` |
 | 网页归档 | `.mhtml`, `.mht` |
 | 开放版式文档 | `.ofd` |
+
+需要 OCR 的 PDF 在解析时会返回 `pdf_ocr_unsupported`，可将这类文件交给 [MinerU](https://github.com/opendatalab/MinerU) 处理。`docvortex classify` 可用于快速离线预检。
 
 ### 输出 · 7 种格式
 
@@ -125,14 +100,13 @@ result.export("output/report.docx", output_format="docx")
 | PDF | `pdf` |
 | 结构化 JSON | `structured_content` |
 
-PPT/PPTX、XLS/XLSX 仅支持输入。结构化 JSON 是一种导出格式；
-分析结果与中间表示的结构另见
-[文档 JSON 协议](https://github.com/myhloli/DocVortex/blob/main/docs/JSON_PROTOCOL.md)。
+PPT/PPTX 和 XLS/XLSX 仅支持输入。结构化 JSON 是一种导出格式，分析结果与中间表示遵循[文档 JSON 协议](https://github.com/myhloli/DocVortex/blob/main/docs/JSON_PROTOCOL.md)。
 
-## 保存结果，随时导出
+## 主要功能
 
-Bundle 将解析后的文档与图像素材打包，便于跨进程、跨机器复用。
-需要新格式时，加载已有结果即可：
+### 保存结果，随时导出
+
+Bundle 将解析结果与图像素材保存在一起。在其他进程或机器上加载 Bundle，就能直接导出新的格式，无需原文件。
 
 ```python
 import docvortex
@@ -144,39 +118,56 @@ restored = docvortex.load_bundle("output/report.bundle")
 restored.export("output/report.epub", output_format="epub")
 ```
 
-恢复后的结果无需依赖源文件。Bundle 内容、素材处理和覆盖规则见
-[进阶使用指南](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#portable-bundles)。
+→ [Bundle 的保存与加载](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#portable-bundles)
 
-只需要标题、作者等源文档属性？
-[`docvortex.extract_metadata()`](https://github.com/myhloli/DocVortex/blob/main/docs/METADATA.md)
-可以直接读取元数据，无需解析正文。
+### PDF 分类与 OCR 分流
 
-## 选择适合的处理方式
+| `parse_mode` / `--parse-mode` | PDF 处理方式 |
+| --- | --- |
+| `auto`（默认） | Tagged PDF 提供充分的结构信息时直接原生解析，否则对所选页面整体分类。判为 `txt` 时使用原生解析，判为 `ocr` 时抛出 `DocumentError`，附带错误码 `pdf_ocr_unsupported` 和 [MinerU 链接](https://github.com/opendatalab/MinerU)。 |
+| `txt` | 强制使用原生解析。 |
+| `ocr` | 为兼容已有调用而保留，始终返回 `pdf_ocr_unsupported`。 |
 
-- **PDF 结构解析**默认使用 `pdf_structure="auto"`，优先利用 Tagged PDF 的语义和阅读顺序，未覆盖内容交给 Flash 规则。`pdf_structure="off"` 选择几何解析，CLI 对应 `--pdf-structure auto|off`。原始角色和块关联保存在 `docvortex_pdf_structure` 扩展中。[结构解析用法](docs/USAGE.md#tagged-pdf-and-pdfua-native-parsing)
-- **PDF 解析模式**默认使用 `parse_mode="auto"`，先接受足够的结构证据，再对需要判断的选定页面整体分类。`txt` 使用原生解析，`ocr` 返回 `pdf_ocr_unsupported` 和 MinerU 下载地址。`parse_mode="txt"` 强制原生解析。CLI 使用 `--parse-mode auto|txt|ocr`，显式模式适用于 PDF。
-- **PDF OCR：** `parse_mode="ocr"` 和 `--parse-mode ocr` 仅保留为兼容性入口，对 PDF 始终返回 `pdf_ocr_unsupported`。需要 OCR 时请下载并安装 [MinerU](https://github.com/opendatalab/MinerU)。DocVortex 不会自动安装或调用 MinerU。
-- **混合 PDF：** auto 模式不逐页分类或切换后端。整体判为 `txt` 时继续原生解析；其中扫描页需要 OCR 时，请使用 MinerU。
-- **PDF 分类：** `docvortex classify report.pdf` 返回 `txt` 或 `ocr`，不推理、不联网。元数据提取及底层 `PdfModel.predict()` 原生文字入口也保持离线。
-- **PDF 导出：** 具有页面几何的 PDF 来源默认按原始块布局还原，正文可选择，表格优先使用可选择文字的 HTML 结构表，图表保留区域图；其他来源和旧结果继续语义重排。可通过 `--pdf-layout original|reflow` 显式选择，字体、换行与绘图指令不保证无损复现。详见 [PDF 布局选项](docs/USAGE.md#pdf-output-layout)。
+对同时含文字页和扫描页的 PDF，所选页面共用一种解析方式。如需快速离线预检，可运行 `docvortex classify report.pdf`，结果为 `txt` 或 `ocr`；它基于启发式判断，结论可能与结合结构信息的 `auto` 路由不同。→ [PDF 分类与 OCR](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#pdf-classification-and-ocr-requirements)
+
+### Tagged PDF 与 PDF/UA
+
+默认的 `pdf_structure="auto"` 从结构树读取元素角色和阅读顺序，未覆盖的内容按几何布局解析。原始角色及其对应的内容块记录在 `docvortex_pdf_structure` 扩展中。设置 `pdf_structure="off"` 可使用几何解析，命令行对应 `--pdf-structure auto|off`。→ [Tagged PDF 原生解析](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#tagged-pdf-and-pdfua-native-parsing)
+
+### PDF 导出版式
+
+通过 `--pdf-layout auto|original|reflow` 选择版式，Python 中可传入 `PdfLayout` 枚举，例如 `PdfRenderOptions(layout=PdfLayout.AUTO)`。默认模式下，带有完整页面几何信息的 PDF 按原有块位置排版，其余情况按内容语义重排。字体、换行和绘图细节仅作近似还原。→ [PDF 导出版式](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#pdf-output-layout)
+
+### 布局质量评估
+
+原生 PDF 解析可逐页给出基于规则的布局置信度，并说明风险原因。要评估同一页的另一种布局，可将相同坐标系下的内容块传给 `assess_layout_page()`。→ [原生解析的布局诊断](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#pdf-classification-and-ocr-requirements)
+
+### 长图与超长 PDF 页面
+
+长截图和超长 PDF 页面都可以拆成常规分页的 PDF，再交给下游 OCR 工具。切分 PDF 时可在安全范围内保留矢量内容，必要时回退到栅格渲染。两种流程都提供输出页到原图或原页面的映射。→ [长图转多页 PDF](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#prepare-a-long-image-as-a-multipage-pdf) · [PDF 长页分页](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md#paginate-long-pages-within-a-pdf)
+
+### 仅读取元数据
+
+用 `docvortex.extract_metadata()` 可以直接读取标题、作者等源文档属性，无需解析正文。→ [元数据字段与格式支持](https://github.com/myhloli/DocVortex/blob/main/docs/METADATA.md)
 
 ## 文档导航
 
 | 指南 | 内容 |
 | --- | --- |
 | [进阶使用](https://github.com/myhloli/DocVortex/blob/main/docs/USAGE.md) | 分阶段 API、PDF 选页、分类、图像与 Bundle |
-| [Agent skill](skills/docvortex/SKILL.md) | 面向 agent 的 CLI 与 Python SDK 工作流；复制整个 `skills/docvortex` 目录即可复用 |
-| [示例](https://github.com/myhloli/DocVortex/blob/main/demo/README.md) | 本地 PDF、Office 样本与可运行示例 |
+| [Agent skill](https://github.com/myhloli/DocVortex/blob/main/skills/docvortex/SKILL.md) | 面向智能体的 CLI 与 Python SDK 工作流，复制整个 `skills/docvortex` 目录即可复用 |
+| [示例](https://github.com/myhloli/DocVortex/blob/main/demo/README.md) | PDF、Office、EPUB、网页和 OFD 样本及可运行的示例 |
 | [元数据](https://github.com/myhloli/DocVortex/blob/main/docs/METADATA.md) | 源文档属性与各格式支持范围 |
 | [JSON 协议](https://github.com/myhloli/DocVortex/blob/main/docs/JSON_PROTOCOL.md) | 文档结构、扩展字段与协议迁移 |
 | [HTML 协议](https://github.com/myhloli/DocVortex/blob/main/docs/HTML_PROTOCOL.md) | 语义标记与往返转换 |
 | [公共 SDK 与迁移](https://github.com/myhloli/DocVortex/blob/main/docs/sdk-0.4.md) | 公开集成边界与 0.4 升级说明 |
-| [0.6 原生后端迁移](docs/native-only-0.6.md) | 安装边界、旧配置退役与本地验收记录 |
 | [渲染职责](https://github.com/myhloli/DocVortex/blob/main/docs/RENDER_OWNERSHIP.md) | DocVortex 导出与 MinerU 专属渲染器 |
+| [仓库架构](https://github.com/myhloli/DocVortex/blob/main/docs/ARCHITECTURE.md) | 目录结构与 Python、Rust 的职责分工 |
+| [PDF 字体](https://github.com/myhloli/DocVortex/blob/main/docs/PDF_FONTS.md) | PDFium 的中日韩字体替代策略 |
 
 ## 开发
 
-请先阅读[仓库架构](docs/ARCHITECTURE.md)，了解目录职责、Python/Rust 边界及原生扩展的开发与验证命令。
+请先阅读[仓库架构](https://github.com/myhloli/DocVortex/blob/main/docs/ARCHITECTURE.md)，了解目录职责、Python/Rust 边界及原生扩展的开发与验证命令。
 源码构建需要 `rust-toolchain.toml` 指定的 Rust 工具链和平台 C/C++ 链接器。
 
 在本地仓库目录中运行：
@@ -198,3 +189,4 @@ uv build --wheel
 
 DocVortex 项目代码采用
 [MIT 许可证](https://github.com/myhloli/DocVortex/blob/main/LICENSE.md)。
+随包分发的第三方组件各自保留原有许可证。
