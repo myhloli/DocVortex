@@ -1,5 +1,6 @@
 """Flash PDF、EPUB、HTML、OFD、CSV 与 Office 模型公开入口。"""
 
+from .contracts import UnicodeErrorLineCandidate
 from .models import (
     CsvModel,
     DocModel,
@@ -20,6 +21,7 @@ from .models import (
 
 __all__ = [
     "PdfModel",
+    "UnicodeErrorLineCandidate",
     "CsvModel",
     "EpubModel",
     "HtmlModel",

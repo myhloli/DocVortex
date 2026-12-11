@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, BinaryIO, Protocol, TypedDict
 
@@ -9,6 +10,23 @@ from ...schema import BBox
 
 if TYPE_CHECKING:
     from ...document.pdf._document import _PDFPageSnapshot
+
+
+@dataclass(frozen=True, slots=True)
+class UnicodeErrorLineCandidate:
+    """描述命中 PDFium Unicode 映射错误的原生行，供调用方按需做局部视觉识别修复。
+
+    candidate_id 在本次预测内唯一，page_index 从零开始，bbox 以视觉页左上角为原点、单位为 PDF 点。
+    """
+
+    candidate_id: int
+    page_index: int
+    bbox: BBox
+    angle: int
+    text: str
+
+
+UnicodeErrorLineRepairer = Callable[[Sequence[UnicodeErrorLineCandidate]], Mapping[int, str]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,4 +71,11 @@ class NativePdfSource(Protocol):
         """在单个页面生命周期内收集原生证据。"""
 
 
-__all__ = ["RawBlock", "NativeBinaryAnalyzer", "NativePdfSource", "PageLayoutAssessment"]
+__all__ = [
+    "RawBlock",
+    "NativeBinaryAnalyzer",
+    "NativePdfSource",
+    "PageLayoutAssessment",
+    "UnicodeErrorLineCandidate",
+    "UnicodeErrorLineRepairer",
+]

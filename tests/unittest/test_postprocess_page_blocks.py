@@ -2,9 +2,19 @@ from __future__ import annotations
 
 from _span_test_utils import inline as _inline
 
+from docvortex.postprocess.content import code_content_clean
 from docvortex.postprocess.lists import fix_pdf_list_blocks
 from docvortex.postprocess.page_blocks import process_page_blocks
 from docvortex.schema import BlockType
+
+
+def test_code_clean_preserves_first_line_indent() -> None:
+    """移除围栏内外的边缘空行，完整保留首行缩进、中间空行和行尾空白。"""
+    assert code_content_clean(" \n```cpp\n\t\n 1   int DeadCode (int x)  \n \t\n10     y=y+2;\t\n\n```\n ") == (
+        " 1   int DeadCode (int x)  \n \t\n10     y=y+2;\t"
+    )
+    assert code_content_clean("   code   ") == "   code   "
+    assert code_content_clean("```\n \t\n```") == ""
 
 
 def test_page_blocks_keep_canonical_equation_type_and_clean_content() -> None:

@@ -30,6 +30,7 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
         "PptModel",
         "PptxModel",
         "RtfModel",
+        "UnicodeErrorLineCandidate",
         "XlsModel",
         "XlsxModel",
     ),

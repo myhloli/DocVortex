@@ -35,6 +35,7 @@ from ....document.pdf.text.spacing import is_generated_cjk_space, is_ligature_ex
 from ....document.pdf.structure import ContentReference, PDFStructure, StructureNode
 from ....result import Diagnostic
 from ....schema import BBox
+from ..contracts import UnicodeErrorLineRepairer
 from .geometry import _bbox_overlap_in_first, _bbox_union_many
 from .layout_diagnostics import (
     block_glyphs,
@@ -1389,6 +1390,10 @@ class _ResidualSource:
             if block.get("type") in {"text", "paragraph_title", "doc_title"} and (box := block.get("bbox"))
         )
 
+    def __getitem__(self, page_idx: int):
+        """按残余页对应的原页查询映射错误，调用方只传入尚未认领的字符。"""
+        return self.document[self.pages[page_idx].page_index]
+
     def _extract_native_page(self, page_idx):
         """在完整可见快照上移除已认领成员，原始字符索引及其几何映射保持对应。"""
         page = self.pages[page_idx]
@@ -1644,7 +1649,7 @@ class TaggedAnalysis:
             )
         )
 
-    def predict(self) -> list[list[dict]]:
+    def predict(self, *, unicode_error_line_repairer: UnicodeErrorLineRepairer | None = None) -> list[list[dict]]:
         """合并结构输出与剩余原语的 Flash 结果，每次返回独立 raw block。"""
         from .pipeline import _analyze_native_document
 
@@ -1660,7 +1665,9 @@ class TaggedAnalysis:
         fallback = (
             [[] for _ in self.pages]
             if self.complete and not self.released_link_text and not self.released_flattened_text
-            else _analyze_native_document(residual, **({"layout_pages": layout_pages} if layout_pages is not None else {}))
+            else _analyze_native_document(
+                residual, layout_pages=layout_pages, unicode_error_line_repairer=unicode_error_line_repairer,
+            )
         )
         result = [
             _ordered_merge(deepcopy(tagged), rest, page.size)

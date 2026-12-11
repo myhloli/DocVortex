@@ -8,7 +8,7 @@ from docvortex.document.contracts import HtmlSourceContext
 
 if TYPE_CHECKING:
     from ...document.pdf._document import PDFDocument
-    from .contracts import PageLayoutAssessment
+    from .contracts import PageLayoutAssessment, UnicodeErrorLineRepairer
 
 
 class PdfModel:
@@ -44,8 +44,12 @@ class PdfModel:
         *,
         pdf_structure: Literal["auto", "off"] = "auto",
         collect_layout_diagnostics: bool = False,
+        unicode_error_line_repairer: UnicodeErrorLineRepairer | None = None,
     ) -> list[list[dict[str, Any]]]:
-        """返回逐页模型。开启诊断时，layout_page_confidences 按物理页顺序提供 0 至 1 的版面伪置信度。"""
+        """返回逐页模型。原生布局可按页回调修复映射错误行，标签布局沿用结构树文本。
+
+        开启诊断时，layout_page_confidences 按物理页顺序提供 0 至 1 的版面伪置信度。
+        """
         from ...content import normalize_pdf_model_text
         from .pdf import pipeline
         from ...errors import InvalidRequestError
@@ -62,11 +66,16 @@ class PdfModel:
             major_missing_visuals: dict[int, str] = {}
             vector_summaries: dict[int, tuple[int, int, int]] = {}
             if tagged is None:
+                analyze = pipeline._analyze_native_document
+                if unicode_error_line_repairer is not None:
+                    from functools import partial
+
+                    analyze = partial(analyze, unicode_error_line_repairer=unicode_error_line_repairer)
                 if collect_layout_diagnostics:
                     from .pdf.layout_diagnostics import suppress_repeated_marginal_visuals
 
                     layout_pages = []
-                    pages = pipeline._analyze_native_document(pdf_doc, layout_pages=layout_pages)
+                    pages = analyze(pdf_doc, layout_pages=layout_pages)
                     suppress_repeated_marginal_visuals(layout_pages)
                     program_controls = {i: ev.program_controls for i, ev in enumerate(layout_pages) if ev.program_controls}
                     vector_summaries = {
@@ -83,11 +92,11 @@ class PdfModel:
                         for diagnostic in evidence.diagnose(blocks, index)
                     )
                 else:
-                    pages = pipeline._analyze_native_document(pdf_doc)
+                    pages = analyze(pdf_doc)
             else:
                 from ...document.pdf.structure import STRUCTURE_EXTENSION
 
-                pages = tagged.predict()
+                pages = tagged.predict(unicode_error_line_repairer=unicode_error_line_repairer)
                 self.diagnostics = tuple(tagged.diagnostics)
                 if collect_layout_diagnostics:
                     self.diagnostics += tagged.layout_diagnostics

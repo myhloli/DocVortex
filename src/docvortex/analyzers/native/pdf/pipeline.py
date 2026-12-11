@@ -16,7 +16,7 @@ from ....document.pdf._document import PDFDocument as PDFDocument
 from ....document.pdf._document import PDFDrawingLine, PDFImageInfo, PDFPageTextGeometry
 from ....schema import BBox
 from .._shared.xycut import DEFAULT_BETA, sort_entries
-from ..contracts import NativePdfSource, RawBlock
+from ..contracts import NativePdfSource, RawBlock, UnicodeErrorLineRepairer
 from .auxiliary_text import (
     _classify_first_page_correspondence_footnotes,
     _classify_image_footnotes,
@@ -407,7 +407,10 @@ def _prepare_owned_geometry_evidence(owner, chars, identities=None):
     return evidence, identities
 
 
-def _collect_document_sources(pdf_doc: NativePdfSource, *, collect_layout_fingerprints: bool = False) -> _DocumentSources:
+def _collect_document_sources(
+    pdf_doc: NativePdfSource, *, collect_layout_fingerprints: bool = False,
+    unicode_error_line_repairer: UnicodeErrorLineRepairer | None = None,
+) -> _DocumentSources:
     """逐页收集原生证据，局部快照与字符引用在收集阶段退出时释放。"""
 
     from .inline.spacing import prepare_spacing_lines
@@ -423,6 +426,11 @@ def _collect_document_sources(pdf_doc: NativePdfSource, *, collect_layout_finger
     page_geometry_evidence = []
     page_spacing_lines = []
     trusted_text_bboxes = getattr(pdf_doc, "native_trusted_text_bboxes", None)
+    if unicode_error_line_repairer is not None:
+        from itertools import count
+        from .unicode_error_repair import repair_unicode_error_lines
+
+        candidate_ids = count()
     for page_idx in range(pdf_doc.page_count):
         snapshot = pdf_doc._extract_native_page(page_idx)
         page_size = snapshot.page_size
@@ -453,6 +461,20 @@ def _collect_document_sources(pdf_doc: NativePdfSource, *, collect_layout_finger
         from .local_text import group_hanging_letter_paragraphs, restore_drop_cap_paragraphs
 
         restore_drop_cap_paragraphs(lines)
+        if unicode_error_line_repairer is not None and lines:
+            errors = getattr(native_text, "unicode_map_error_indices", None)
+            if errors is None and hasattr(type(pdf_doc), "__getitem__"):
+                read_errors = getattr(pdf_doc[page_idx], "_get_unicode_map_error_indices", None)
+                errors = read_errors(raw_chars) if callable(read_errors) else None
+            if errors:
+                repaired = repair_unicode_error_lines(
+                    lines, chars, text_geometry, page_idx, page_size, errors, candidate_ids, unicode_error_line_repairer,
+                )
+                if repaired is not None:
+                    # 快照持有旧的字符和下标，本页后续证据必须以修复后的字符为准。
+                    native_text = None
+                    text_geometry = repaired
+                    chars = repaired.chars
         group_hanging_letter_paragraphs(lines)
         space_before = set(native_text.tight_space_indices()) if native_text is not None else None
         page_spacing_lines.append(prepare_spacing_lines(lines, space_before))
@@ -835,11 +857,13 @@ def _analyze_native_document(
     script_diagnostics: list[dict[str, Any]] | None = None,
     geometry_diagnostics: list[dict[str, Any]] | None = None,
     layout_pages: list[LayoutDiagnosticPage] | None = None,
+    unicode_error_line_repairer: UnicodeErrorLineRepairer | None = None,
 ) -> list[list[dict[str, Any]]]:
     """逐页读取数字 PDF，并在轻量页面上完成跨页文本类型判定。"""
 
     sources = _collect_document_sources(
         pdf_doc,
+        unicode_error_line_repairer=unicode_error_line_repairer,
         **({"collect_layout_fingerprints": True} if layout_pages is not None and pdf_doc.page_count >= 3 else {}),
     )
     prepared_pages = _prepare_document_sources(

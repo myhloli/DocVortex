@@ -685,7 +685,9 @@ class PDFDocument:
         with self._open_page(page_idx) as page:
             return verify_raster_repaint(page, base, overlay, vector)
 
-    def _extract_owned_text_snapshot(self, page_idx: int, page, *, visible_only: bool, materialize: bool = True):
+    def _extract_owned_text_snapshot(
+        self, page_idx: int, page, *, visible_only: bool, materialize: bool = True, unicode_map_errors: set[int] | None = None,
+    ):
         """只提取并弱缓存自有文本，完整页面快照复用它而不引入额外矢量或链接依赖。"""
         key = (page_idx, visible_only)
         cached = self._owned_text_snapshots.get(key)
@@ -693,11 +695,13 @@ class PDFDocument:
             return cached
         if _extract_page_text_geometry is not _STANDARD_TEXT_GEOMETRY_EXTRACTOR:
             # 非标准替换入口保留原签名与异常，不把新参数传给旧扩展或失败注入器。
-            return (
-                _extract_page_text_geometry(page, include_extended_geometry=True, visible_only=visible_only)
-                if materialize
-                else None
-            )
+            if not materialize:
+                return None
+            text = _extract_page_text_geometry(page, include_extended_geometry=True, visible_only=visible_only)
+            if unicode_map_errors is not None and isinstance(text, PDFPageTextGeometry):
+                with closing(page.get_textpage()) as textpage:
+                    unicode_map_errors.update(_unicode_map_error_indices(textpage, text.chars))
+            return text
         uncertain_coverage = set() if visible_only else None
         text = _extract_page_text_geometry(
             page,
@@ -705,6 +709,7 @@ class PDFDocument:
             visible_only=visible_only,
             compact=True,
             uncertain_coverage=uncertain_coverage,
+            unicode_map_errors=unicode_map_errors,
             compact_only=not materialize,
             paint_page_reader=(lambda: self._get_form_resource_page(page_idx)) if visible_only else None,
             unicode_resolver=partial(self._resolve_page_unicode, page_idx),
@@ -743,7 +748,8 @@ class PDFDocument:
                     rotation = 0
                 rotation = rotation if rotation in {0, 90, 180, 270} else 0
                 drawings, paths = _extract_page_paths_and_lines(page, bbox, rotation)
-                text = self._extract_owned_text_snapshot(page_idx, page, visible_only=visible_only)
+                errors: set[int] = set()
+                text = self._extract_owned_text_snapshot(page_idx, page, visible_only=visible_only, unicode_map_errors=errors)
                 native_text = None if isinstance(text, PDFPageTextGeometry) else text
                 snapshot = PDFPageSnapshot(
                     page_idx,
@@ -754,6 +760,7 @@ class PDFDocument:
                     tuple(_extract_page_link_annotations(page, self._pdf_doc.raw, bbox, rotation)),
                     self._snapshot_owner,
                     native_text,
+                    _unicode_map_error_indices=frozenset(errors),
                 )
             self._page_snapshots[key] = snapshot
             return snapshot

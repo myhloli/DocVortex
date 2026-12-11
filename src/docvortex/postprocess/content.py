@@ -13,13 +13,21 @@ def code_content_clean(content: str | None) -> str:
     if not content:
         return ""
     lines = content.splitlines()
-    start_idx = 1 if lines and lines[0].startswith("```") else 0
+    start_idx = 0
     end_idx = len(lines)
-    if lines and end_idx > start_idx and lines[end_idx - 1].strip() == "```":
+    while start_idx < end_idx and not lines[start_idx].strip():
+        start_idx += 1
+    while end_idx > start_idx and not lines[end_idx - 1].strip():
         end_idx -= 1
-    if start_idx < end_idx:
-        return "\n".join(lines[start_idx:end_idx]).strip()
-    return ""
+    if start_idx < end_idx and lines[start_idx].startswith("```"):
+        start_idx += 1
+    if end_idx > start_idx and lines[end_idx - 1].strip() == "```":
+        end_idx -= 1
+    while start_idx < end_idx and not lines[start_idx].strip():
+        start_idx += 1
+    while end_idx > start_idx and not lines[end_idx - 1].strip():
+        end_idx -= 1
+    return "\n".join(lines[start_idx:end_idx])
 
 
 def clean_content(content: str | None) -> str | None:

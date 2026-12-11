@@ -21,6 +21,15 @@ class PDFPageSnapshot:
     _links: tuple[PDFLinkAnnotation, ...] = field(repr=False, compare=False)
     _owner: object = field(repr=False, compare=False)
     _native_text: Any = field(default=None, repr=False, compare=False)
+    _unicode_map_error_indices: frozenset[int] = field(default=frozenset(), repr=False, compare=False)
+
+    @property
+    def unicode_map_error_indices(self) -> frozenset[int]:
+        """返回本页原生文字快照中已确认的 PDFium Unicode 映射错误原始索引。"""
+        indices = getattr(self._native_text, "unicode_map_error_indices", None)
+        if indices is not None:
+            return frozenset(indices)
+        return self._unicode_map_error_indices
 
     @property
     def text_geometry(self) -> PDFPageTextGeometry:
