@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from ctypes import byref, c_float
 
 import pypdfium2.raw as raw
@@ -66,7 +67,8 @@ def _render_rgb(page, scale: float):
     """取得独立 RGB 副本后释放 PDFium 位图，避免探测像素引用已关闭缓冲区。"""
     bitmap = page.render(scale=scale, may_draw_forms=False)
     try:
-        return bitmap.to_pil().convert("RGB")
+        with closing(bitmap.to_pil()) as rendered:
+            return rendered.convert("RGB")
     finally:
         bitmap.close()
 

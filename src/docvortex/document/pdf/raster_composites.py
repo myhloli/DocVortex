@@ -1,6 +1,7 @@
 """从独立 PDF 位图的像素和绘制次序识别局部合成图。"""
 
 from collections import Counter
+from contextlib import closing
 from dataclasses import replace
 import ctypes
 from functools import lru_cache
@@ -9,11 +10,11 @@ from math import ceil, floor
 
 import numpy as np
 from PIL import Image
-import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from ...schema import BBox
 from .native_coordinates import _drawing_page_size
+from .native_lifecycle import _closing_foreign_bitmap
 from .frame_apertures import find_frame_opening, screen_fits_opening
 
 _MAX_RENDER_EDGE = 1600
@@ -50,18 +51,15 @@ def _bitmap_sample(handle, mode, size=None):
     """只保留小型像素数组，立即释放由 PDFium 分配的原始缓冲。"""
     if not handle:
         return None
-    bitmap = pdfium.PdfBitmap.from_raw(handle)
-    try:
-        with (
-            bitmap.to_pil() as native,
-            native.getchannel("A") if mode == "A" else native.convert(mode) as converted,
-        ):
-            if size is None:
-                size = (_SAMPLE_EDGE, _SAMPLE_EDGE)
-            with converted.resize(size, Image.Resampling.BOX) as sample:
-                return np.array(sample)
-    finally:
-        bitmap.close()
+    with (
+        _closing_foreign_bitmap(handle) as bitmap,
+        closing(bitmap.to_pil()) as native,
+        native.getchannel("A") if mode == "A" else native.convert(mode) as converted,
+    ):
+        if size is None:
+            size = (_SAMPLE_EDGE, _SAMPLE_EDGE)
+        with converted.resize(size, Image.Resampling.BOX) as sample:
+            return np.array(sample)
 
 
 def _intrinsic_sample(member, page):
@@ -212,12 +210,8 @@ def _is_pale_diffuse_backdrop(member, page, page_bbox, outer, inner):
         handle = raw.FPDFImageObj_GetBitmap(member.raw)
         if not handle:
             return False
-        bitmap = pdfium.PdfBitmap.from_raw(handle)
-        try:
-            with bitmap.to_pil() as image, image.convert("RGB") as rgb:
-                pixels = np.asarray(rgb, dtype=np.int16)
-        finally:
-            bitmap.close()
+        with _closing_foreign_bitmap(handle) as bitmap, closing(bitmap.to_pil()) as image, image.convert("RGB") as rgb:
+            pixels = np.asarray(rgb, dtype=np.int16)
     except Exception:
         return False
     a, _, _, d, e, f = member.matrix

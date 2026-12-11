@@ -14,7 +14,7 @@ from .native_contracts import (
     PDFPageImage,
     PDFPageTextGeometry,
 )
-from .native_lifecycle import _try_close
+from .native_lifecycle import _bitmap_to_owned_pil, _try_close
 from .native_objects import _text_object_visibility
 from .raster import clamp_render_scale_to_max_edge
 from .text._contracts import Char
@@ -90,7 +90,7 @@ def _page_to_image(page: pdfium.PdfPage, scale: float, max_edge: int) -> PDFPage
     try:
         bitmap = page.render(scale=scale)  # type: ignore
         bitmap = cast(pdfium.PdfBitmap, bitmap)
-        pil_image = bitmap.to_pil()
+        pil_image = _bitmap_to_owned_pil(bitmap)
     finally:
         _try_close(bitmap)
 

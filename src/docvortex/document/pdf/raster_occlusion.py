@@ -9,10 +9,10 @@ from math import ceil, floor
 
 import numpy as np
 
-import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from .drawing_visibility import DrawingIsolationError, hide_drawings, render_source_patch
+from .native_lifecycle import _closing_foreign_bitmap
 from .raster import DEFAULT_PDF_IMAGE_DPI, compute_render_scale
 from .raster_composites import confirmed_card_pairs
 
@@ -64,7 +64,7 @@ def _isolated_alpha(member, page):
     handle = raw.FPDFImageObj_GetRenderedBitmap(page.pdf, page, obj)
     if not handle:
         return None
-    with closing(pdfium.PdfBitmap.from_raw(handle)) as bitmap, bitmap.to_pil() as image:
+    with _closing_foreign_bitmap(handle) as bitmap, closing(bitmap.to_pil()) as image:
         if image.mode != "RGBA":
             return None
         return image.getchannel("A")

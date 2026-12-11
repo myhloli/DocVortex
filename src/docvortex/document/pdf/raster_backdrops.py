@@ -1,13 +1,14 @@
 """只从源图自身颜色、裁剪和前景对象确认无独立内容的印刷色带。"""
 
+from contextlib import closing
 from dataclasses import replace
 import ctypes
 
 import numpy as np
-import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from .native_coordinates import _drawing_page_size
+from .native_lifecycle import _closing_foreign_bitmap
 from .raster_composites import _isolated_alpha
 
 
@@ -22,20 +23,16 @@ def _is_pale_gradient(member, page):
         handle = raw.FPDFImageObj_GetBitmap(member.raw)
         if not handle:
             return False
-        bitmap = pdfium.PdfBitmap.from_raw(handle)
-        try:
-            with bitmap.to_pil() as image, image.convert("RGB") as rgb:
-                pixels = np.asarray(rgb, dtype=np.int16)
-                if pixels.min() < 192:
-                    return False
-                spacing = max(1, min(pixels.shape[:2]) // 32)
-                return (
-                    all(np.max(np.abs(np.diff(pixels, axis=axis))) <= 12 for axis in (0, 1))
-                    and np.max(np.abs(pixels[spacing:] - pixels[:-spacing])) <= 14
-                    and np.max(np.abs(pixels[:, spacing:] - pixels[:, :-spacing])) <= 14
-                )
-        finally:
-            bitmap.close()
+        with _closing_foreign_bitmap(handle) as bitmap, closing(bitmap.to_pil()) as image, image.convert("RGB") as rgb:
+            pixels = np.asarray(rgb, dtype=np.int16)
+            if pixels.min() < 192:
+                return False
+            spacing = max(1, min(pixels.shape[:2]) // 32)
+            return (
+                all(np.max(np.abs(np.diff(pixels, axis=axis))) <= 12 for axis in (0, 1))
+                and np.max(np.abs(pixels[spacing:] - pixels[:-spacing])) <= 14
+                and np.max(np.abs(pixels[:, spacing:] - pixels[:, :-spacing])) <= 14
+            )
     except Exception:
         return False
 

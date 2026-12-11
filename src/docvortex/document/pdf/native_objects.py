@@ -6,6 +6,7 @@ import ctypes
 import hashlib
 import logging
 import math
+from contextlib import closing
 from dataclasses import dataclass
 from typing import Any, Iterator
 
@@ -32,6 +33,7 @@ from .native_coordinates import (
     _multiply_pdf_matrices,
     _transform_drawing_point,
 )
+from .native_lifecycle import _closing_foreign_bitmap
 
 logger = logging.getLogger("docvortex.document.pdf._document")
 
@@ -825,7 +827,7 @@ def _bitmap_blank_top_fraction(bitmap):
         value = native.blank_top_bitmap(bytes(bitmap.buffer), bitmap.width, bitmap.height, bitmap.stride, bitmap.mode)
         if value is not None:
             return value
-    with bitmap.to_pil() as original:
+    with closing(bitmap.to_pil()) as original:
         return _blank_image_top_fraction(original)
 
 
@@ -836,7 +838,6 @@ def _native_image_blank_top_bbox(raw_obj, page, matrix, image_bbox, page_bbox, p
     full = _image_bbox_from_matrix(matrix, page_bbox, page_rotation)
     if full is None or abs(full[1] - image_bbox[1]) > 0.5:
         return None
-    bitmap = None
     try:
         metadata = pdfium_c.FPDF_IMAGEOBJ_METADATA()
         if (
@@ -847,15 +848,12 @@ def _native_image_blank_top_bbox(raw_obj, page, matrix, image_bbox, page_bbox, p
         raw_bitmap = pdfium_c.FPDFImageObj_GetBitmap(raw_obj)
         if not raw_bitmap:
             return None
-        bitmap = pdfium.PdfBitmap.from_raw(raw_bitmap)
-        fraction = _bitmap_blank_top_fraction(bitmap)
+        with _closing_foreign_bitmap(raw_bitmap) as bitmap:
+            fraction = _bitmap_blank_top_fraction(bitmap)
         top = full[1] + fraction * (full[3] - full[1])
         return (image_bbox[0], top, image_bbox[2], image_bbox[3]) if fraction and top < image_bbox[3] else None
     except Exception:
         return None
-    finally:
-        if bitmap is not None:
-            bitmap.close()
 
 
 def _is_smooth_page_background(raw_obj: Any, page: pdfium.PdfPage, image_bbox: BBox, page_bbox: BBox) -> bool:
@@ -863,7 +861,6 @@ def _is_smooth_page_background(raw_obj: Any, page: pdfium.PdfPage, image_bbox: B
     page_area = max(0.0, page_bbox[2] - page_bbox[0]) * max(0.0, page_bbox[3] - page_bbox[1])
     if page_area <= 0 or (image_bbox[2] - image_bbox[0]) * (image_bbox[3] - image_bbox[1]) < 0.95 * page_area:
         return False
-    bitmap = None
     try:
         metadata = pdfium_c.FPDF_IMAGEOBJ_METADATA()
         if (
@@ -874,15 +871,11 @@ def _is_smooth_page_background(raw_obj: Any, page: pdfium.PdfPage, image_bbox: B
         raw_bitmap = pdfium_c.FPDFImageObj_GetBitmap(raw_obj)
         if not raw_bitmap:
             return False
-        bitmap = pdfium.PdfBitmap.from_raw(raw_bitmap)
-        with bitmap.to_pil() as original:
+        with _closing_foreign_bitmap(raw_bitmap) as bitmap, closing(bitmap.to_pil()) as original:
             return _smooth_image_background_pixels(original)
     except Exception:
         # 证据读取失败保留图像，不能因损坏对象或不支持的编码删除内容。
         return False
-    finally:
-        if bitmap is not None:
-            bitmap.close()
 
 
 def _smooth_image_background_pixels(original):
@@ -929,7 +922,6 @@ def _shared_image_visual_evidence(raw_obj, page, matrix, image_bbox, page_bbox, 
     full = _image_bbox_from_matrix(matrix, page_bbox, page_rotation)
     if full is None or abs(full[1] - image_bbox[1]) > 0.5:
         return None
-    bitmap = None
     try:
         metadata = pdfium_c.FPDF_IMAGEOBJ_METADATA()
         if (
@@ -940,8 +932,7 @@ def _shared_image_visual_evidence(raw_obj, page, matrix, image_bbox, page_bbox, 
         raw_bitmap = pdfium_c.FPDFImageObj_GetBitmap(raw_obj)
         if not raw_bitmap:
             return None
-        bitmap = pdfium.PdfBitmap.from_raw(raw_bitmap)
-        with bitmap.to_pil() as original:
+        with _closing_foreign_bitmap(raw_bitmap) as bitmap, closing(bitmap.to_pil()) as original:
             try:
                 smooth = _smooth_image_background_pixels(original)
             except Exception:
@@ -955,9 +946,6 @@ def _shared_image_visual_evidence(raw_obj, page, matrix, image_bbox, page_bbox, 
         return smooth, blank_top
     except Exception:
         return None
-    finally:
-        if bitmap is not None:
-            bitmap.close()
 
 
 def _extract_page_form_bboxes(

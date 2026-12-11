@@ -8,6 +8,7 @@ from PIL import Image
 from pypdfium2 import PdfBitmap, PdfPage
 
 from .native_coordinates import _get_raw_object_matrix, _multiply_pdf_matrices
+from .native_lifecycle import _bitmap_to_owned_pil
 from .pdfium import pdfium_guard
 
 DEFAULT_PDF_IMAGE_DPI = 200
@@ -278,7 +279,7 @@ def page_to_image(
             bitmap, scale = _render_page_bitmap(
                 page, dpi, max_width_or_height, auto_upscale=auto_upscale, max_upscale_dpi=max_upscale_dpi
             )
-            image = bitmap.to_pil().copy()
+            image = _bitmap_to_owned_pil(bitmap)
         finally:
             if bitmap is not None:
                 try:
