@@ -408,7 +408,9 @@ def _prepare_owned_geometry_evidence(owner, chars, identities=None):
 
 
 def _collect_document_sources(
-    pdf_doc: NativePdfSource, *, collect_layout_fingerprints: bool = False,
+    pdf_doc: NativePdfSource,
+    *,
+    collect_layout_fingerprints: bool = False,
     unicode_error_line_repairer: UnicodeErrorLineRepairer | None = None,
 ) -> _DocumentSources:
     """逐页收集原生证据，局部快照与字符引用在收集阶段退出时释放。"""
@@ -468,7 +470,14 @@ def _collect_document_sources(
                 errors = read_errors(raw_chars) if callable(read_errors) else None
             if errors:
                 repaired = repair_unicode_error_lines(
-                    lines, chars, text_geometry, page_idx, page_size, errors, candidate_ids, unicode_error_line_repairer,
+                    lines,
+                    chars,
+                    text_geometry,
+                    page_idx,
+                    page_size,
+                    errors,
+                    candidate_ids,
+                    unicode_error_line_repairer,
                 )
                 if repaired is not None:
                     # 快照持有旧的字符和下标，本页后续证据必须以修复后的字符为准。

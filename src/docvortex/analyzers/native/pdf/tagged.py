@@ -1666,7 +1666,9 @@ class TaggedAnalysis:
             [[] for _ in self.pages]
             if self.complete and not self.released_link_text and not self.released_flattened_text
             else _analyze_native_document(
-                residual, layout_pages=layout_pages, unicode_error_line_repairer=unicode_error_line_repairer,
+                residual,
+                layout_pages=layout_pages,
+                unicode_error_line_repairer=unicode_error_line_repairer,
             )
         )
         result = [

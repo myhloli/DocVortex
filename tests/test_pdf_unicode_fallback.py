@@ -370,7 +370,9 @@ def test_post2_symbol_glyphs_preserve_correct_mappings_and_marker(font, expected
             assert [c["source_indices"] for c in chars] == [(i,) for i in range(6)]
 
 
-@pytest.mark.parametrize("embedded", [None, b"bad sfnt", _symbol_truetype(True, keep_names=False)])
+@pytest.mark.parametrize(
+    "embedded", [None, b"bad sfnt", _symbol_truetype(True, keep_names=False)], ids=["missing", "invalid", "no-glyph-names"]
+)
 @pytest.mark.parametrize("first,expected", [(0x57, "W"), (0xF057, "Ω")])
 def test_symbol_without_glyph_proof_only_recovers_pua(embedded, first, expected):
     """没有 post 字形证据时保留普通字符，只恢复标准私用槽位。"""

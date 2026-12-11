@@ -686,7 +686,13 @@ class PDFDocument:
             return verify_raster_repaint(page, base, overlay, vector)
 
     def _extract_owned_text_snapshot(
-        self, page_idx: int, page, *, visible_only: bool, materialize: bool = True, unicode_map_errors: set[int] | None = None,
+        self,
+        page_idx: int,
+        page,
+        *,
+        visible_only: bool,
+        materialize: bool = True,
+        unicode_map_errors: set[int] | None = None,
     ):
         """只提取并弱缓存自有文本，完整页面快照复用它而不引入额外矢量或链接依赖。"""
         key = (page_idx, visible_only)

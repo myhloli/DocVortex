@@ -28,10 +28,29 @@ ADOBE_SYMBOL_TO_UNICODE: dict[int, int] = {
 
 # 与 MathType MTEF 解码器中已验证的 MT Extra 槽位一致。
 _MT_EXTRA = {
-    0x20: " ", 0x3C: "◃", 0x3E: "▹", 0x43: "∐", 0x44: "ƛ", 0x49: "∩",
-    0x4B: "…", 0x4C: "⋯", 0x4D: "⋮", 0x4E: "⋰", 0x4F: "⋱", 0x51: "∵",
-    0x55: "∪", 0x60: "‵", 0x61: "↦", 0x62: "↕", 0x63: "⇕", 0x66: "≻",
-    0x68: "ℏ", 0x6C: "ℓ", 0x6D: "∓", 0x6F: "∘", 0x70: "≺",
+    0x20: " ",
+    0x3C: "◃",
+    0x3E: "▹",
+    0x43: "∐",
+    0x44: "ƛ",
+    0x49: "∩",
+    0x4B: "…",
+    0x4C: "⋯",
+    0x4D: "⋮",
+    0x4E: "⋰",
+    0x4F: "⋱",
+    0x51: "∵",
+    0x55: "∪",
+    0x60: "‵",
+    0x61: "↦",
+    0x62: "↕",
+    0x63: "⇕",
+    0x66: "≻",
+    0x68: "ℏ",
+    0x6C: "ℓ",
+    0x6D: "∓",
+    0x6F: "∘",
+    0x70: "≺",
 }
 _SYMBOL_NAMES = {"symbol", "symbolmt", "symbolps", "standardsymbolsl", "standardsymbolsps"}
 _DINGBAT_NAMES = {"wingdings": "Wingdings", "wingdings2": "Wingdings 2", "wingdings3": "Wingdings 3", "webdings": "Webdings"}

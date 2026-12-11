@@ -70,9 +70,14 @@ def _patched_chars(old: list[Char], text: str, errors: set[int], tight_bboxes: M
 
 
 def repair_unicode_error_lines(
-    lines: list[_LineItem], chars: list[Char], geometry: PDFPageTextGeometry,
-    page_index: int, page_size: tuple[float, float], errors: Collection[int],
-    candidate_ids: Iterator[int], repairer: UnicodeErrorLineRepairer,
+    lines: list[_LineItem],
+    chars: list[Char],
+    geometry: PDFPageTextGeometry,
+    page_index: int,
+    page_size: tuple[float, float],
+    errors: Collection[int],
+    candidate_ids: Iterator[int],
+    repairer: UnicodeErrorLineRepairer,
 ) -> PDFPageTextGeometry | None:
     """按页提交有可见错字的行，保留原字流顺序和所有几何索引。"""
     errors = set(errors)
