@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+import struct
 
 import pytest
 from _legacy_doc_test_utils import build_doc, utf16_cp
@@ -9,12 +10,13 @@ from _span_test_utils import inline, inline_items, inline_text, inline_urls
 
 from docvortex.analyzers.native import DocModel
 from docvortex.analyzers.native._shared.hyperlink import OFFICE_EXTERNAL_HYPERLINK_SCHEMES, sanitize_hyperlink_target
+from docvortex.analyzers.native.office.doc.fonts import DocFont, parse_font_table
 from docvortex.analyzers.native.office.doc.images import ImageStore
 from docvortex.analyzers.native.office.equation.image import OfficeImageEquationDecoder
 from docvortex.analyzers.native.office.doc.models import DocCharStyle, DocTableCell
 from docvortex.analyzers.native.office.doc.parser import _materialize_table_rows, _RawTableRow
 from docvortex.analyzers.native.office.doc.records import DocBudget
-from docvortex.analyzers.native.office.doc.sprm import apply_character_sprms
+from docvortex.analyzers.native.office.doc.sprm import apply_character_sprms, chpx_symbol
 from docvortex.analyzers.native.office.errors import (
     LegacyOfficeEncryptedError,
     LegacyOfficeMalformedError,
@@ -235,3 +237,62 @@ def test_doc_budget_uses_stable_resource_limit(monkeypatch: pytest.MonkeyPatch) 
     budget.charge()
     with pytest.raises(LegacyOfficeResourceLimitError):
         budget.charge()
+
+
+def _ffn(name: str, charset: int = 0) -> bytes:
+    """生成含主字体名、可选别名和长度前缀的 FFN。"""
+    payload = bytes(3) + bytes([charset]) + bytes(35) + (name + "\0").encode("utf-16le")
+    return bytes([len(payload)]) + payload
+
+
+def test_optional_doc_font_table_bounds() -> None:
+    """截断或过短的条目保留之前的索引；非法大小与非零 cbExtra 拒绝整表。"""
+    entries = _ffn("Arial") + _ffn("Symbol\0Alias", charset=2)
+    for tail in (b"", b"\xff", b"\x05" + bytes(5)):
+        payload = struct.pack("<HH", 3, 0) + entries + tail
+        budget = DocBudget()
+        fonts = parse_font_table(b"abc" + payload, offset=3, size=len(payload), budget=budget)
+        assert fonts == (DocFont("Arial"), DocFont("Symbol", 2))
+        assert budget.visited == 3
+    for payload, size in [(b"abc", 3), (b"abc", 9), (struct.pack("<HH", 1, 2) + entries, 4 + len(entries))]:
+        assert parse_font_table(payload, offset=0, size=size, budget=DocBudget()) == ()
+
+
+def test_doc_symbol_sprm_precedence() -> None:
+    """符号属性隐式启用 fSpec，按原序应用 CHPX、Prm，截断属性不改变结果。"""
+    symbol = struct.pack("<HHH", 0x6A09, 1, 0xF057)
+    other = struct.pack("<HHH", 0x6A09, 0, 0x2265)
+    off = struct.pack("<HB", 0x0855, 0)
+    on = struct.pack("<HB", 0x0855, 1)
+    assert chpx_symbol(symbol) == (1, 0xF057)
+    assert chpx_symbol(symbol, off) is None
+    assert chpx_symbol(symbol + off, on) == (1, 0xF057)
+    assert chpx_symbol(symbol + off, other) == (0, 0x2265)
+    assert chpx_symbol(symbol, other[:-1]) == (1, 0xF057)
+    assert chpx_symbol(on + symbol[:-1]) is None
+
+
+@pytest.mark.parametrize(
+    ("font", "charset", "index", "code", "expected"),
+    [
+        ("Symbol", 2, 0, 0xF057, "Ω"),
+        ("Arial", 0, 0, 0x2265, "≥"),
+        ("Times New Roman", 0, 0, 0x03A9, "Ω"),
+        ("Marlett", 2, 0, 0x61, "("),
+        ("OpenSymbol", 0, 0, 0xF057, "("),
+        ("Symbol", 2, 1, 0xF057, "("),
+        ("Symbol", 2, 0, 0xF0F0, "("),
+    ],
+)
+def test_doc_symbol_piece_preserves_runs_and_field_instructions(font, charset, index, code, expected) -> None:
+    """经 FIB 和 CLX 恢复正文、域结果中的符号；超链接指令中的括号保留。"""
+    target = "https://example.test/a(b)"
+    doc = build_doc(
+        f'200M(\r\x13 HYPERLINK "{target}" \x14(\x15\r',
+        font_table=struct.pack("<HH", 1, 0) + _ffn(font, charset),
+        piece_prm=struct.pack("<HHH", 0x6A09, index, code),
+    )
+    body, link = DocModel().predict(BytesIO(doc))[0]
+    assert body["content"] == inline("200M" + expected)
+    assert inline_urls(link["content"]) == [target]
+    assert inline_text(link["content"]) == expected

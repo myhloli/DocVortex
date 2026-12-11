@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from loguru import logger
 
+from .....foundation._symbol_fonts import decode_office_symbol
 from ..errors import LegacyOfficeMalformedError
 from ..legacy.binary import bounded_slice
 
@@ -26,10 +27,12 @@ from .fib import (
     FCLCB_LISTS,
     FCLCB_SECTION,
     FCLCB_SHAPE_MAIN,
+    FCLCB_STTBFFFN,
     FCLCB_STSHF,
     FileInformationBlock,
 )
 from .fields import apply_field_result, field_keyword, is_chart_embed_field, is_toc_field
+from .fonts import SYMBOL_CHARSET, DocFont, parse_font_table
 from .formatting import FormattingRuns, parse_formatting_runs
 from .images import ImageStore, floating_pictures, inline_picture
 from .lists import ListTables, parse_list_tables
@@ -51,7 +54,7 @@ from .models import (
 )
 from .pieces import Piece, TextStream, codec_for_lid, extract_text, legacy_single_piece, parse_clx
 from .records import DocBudget, parse_plc
-from .sprm import PapDelta, apply_character_sprms, apply_paragraph_sprms, chpx_picture_location, chpx_style_id
+from .sprm import PapDelta, apply_character_sprms, apply_paragraph_sprms, chpx_picture_location, chpx_style_id, chpx_symbol
 from .styles import Stylesheet, parse_stylesheet
 
 
@@ -91,6 +94,7 @@ class _Assembler:
         data_stream: bytes,
         image_store: ImageStore,
         budget: DocBudget,
+        fonts: tuple[DocFont, ...] = (),
         native_equations: dict[int, str] | None = None,
         native_charts: dict[int, str] | None = None,
     ) -> None:
@@ -105,6 +109,7 @@ class _Assembler:
         self.data_stream = data_stream
         self.image_store = image_store
         self.budget = budget
+        self.fonts = fonts
         self.native_equations = native_equations or {}
         self.native_charts = native_charts or {}
         self._fields: list[_FieldFrame] = []
@@ -384,6 +389,15 @@ class _Assembler:
                 char = "-"
             elif ord(char) < 0x20:
                 continue
+            if char == "(" and self.fonts and (not self._fields or self._fields[-1].in_result):
+                character_run = self.formatting.character_at(fc)
+                grpprl = character_run.grpprl if character_run is not None else b""
+                symbol = chpx_symbol(grpprl, self._piece_prm(char_index), budget=self.budget)
+                if symbol is not None:
+                    ftc, code = symbol
+                    if ftc < len(self.fonts):
+                        font = self.fonts[ftc]
+                        char = decode_office_symbol(font.name, code, allow_unicode_font=font.charset != SYMBOL_CHARSET) or char
             style = self._character_style(fc, char_index)
             if self._fields and not self._fields[-1].in_result:
                 self._push_visible_run(visible, DocTextRun(char, style))
@@ -817,7 +831,9 @@ def parse_doc_document(
     )
     note_refs = {**foot_refs, **end_refs}
     store = ImageStore()
+    font_table = fib.pair(FCLCB_STTBFFFN)
     assembler = _Assembler(
+        fonts=parse_font_table(table_stream, offset=font_table.fc, size=font_table.lcb, budget=budget),
         text=text,
         pieces=pieces,
         formatting=formatting,

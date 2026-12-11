@@ -248,3 +248,150 @@ def test_xml_table_signature_excludes_omml_equation_text() -> None:
 
     assert "正文" in signature["text"]
     assert "E=mc2" not in signature["text"]
+
+
+def _add_symbol(run, font: str = "Symbol", code: str = "F057") -> None:
+    """向指定 run 追加带显式字体的符号。"""
+    etree.SubElement(run._r, qn("w:sym"), {qn("w:char"): code, qn("w:font"): font})
+
+
+def test_symbols_in_body_hyperlink_header_and_equations() -> None:
+    """通过真实转换检查正文、链接、页眉、公式混排和表格的字符顺序。"""
+    from _span_test_utils import inline_text, inline_urls
+    from docx.opc.constants import RELATIONSHIP_TYPE
+
+    doc = Document()
+    body = doc.add_paragraph()
+    run = body.add_run("200M")
+    _add_symbol(run, code=" f057 ")
+    run.add_text("!")
+    link = etree.SubElement(body._p, qn("w:hyperlink"))
+    url = "https://example.test/symbol"
+    link.set(qn("r:id"), body.part.relate_to(url, RELATIONSHIP_TYPE.HYPERLINK, is_external=True))
+    link_run = body.add_run("link")
+    _add_symbol(link_run, "MT Extra", "F068")
+    link.append(link_run._r)
+    _add_symbol(doc.sections[0].header.paragraphs[0].add_run("header"), "SymbolMT", "0057")
+    table = doc.add_table(rows=1, cols=2)
+    _add_symbol(table.cell(0, 0).paragraphs[0].add_run("plain"))
+    for paragraph in (doc.add_paragraph(), table.cell(0, 1).paragraphs[0]):
+        mixed = paragraph.add_run("left")
+        _add_symbol(mixed)
+        math = etree.SubElement(mixed._r, qn("m:oMath"))
+        etree.SubElement(etree.SubElement(math, qn("m:r")), qn("m:t")).text = "x"
+        _add_symbol(mixed, code="F077")
+
+    blocks = _convert_docx_bytes(_save_docx_bytes(doc))
+    text, mixed = [b["content"] for b in blocks if b["type"] == "text"]
+    assert inline_text(text) == "200MΩ!linkℏ"
+    assert inline_urls(text) == [url]
+    assert inline_text(mixed) == "leftΩxω"
+    assert [inline_text(b["content"]) for b in blocks if b["type"] == "header"] == ["headerΩ"]
+    html = _table_blocks(blocks)[0]["content"]
+    assert "plainΩ" in html and "leftΩ<eq>x</eq>ω" in html
+
+
+def test_symbol_run_preserves_python_docx_text_semantics() -> None:
+    """同一个 run 中旧元素的可见字符与 python-docx 一致，无效符号不输出。"""
+    from docvortex.analyzers.native.office.docx.run_text import _extract_run_text
+
+    run = Document().add_paragraph().add_run("X")
+    for tag in ("tab", "cr", "ptab", "noBreakHyphen", "br", "softHyphen"):
+        etree.SubElement(run._r, qn("w:" + tag))
+    etree.SubElement(run._r, qn("w:br"), {qn("w:type"): "page"})
+    original = run.text
+    _add_symbol(run, "OpenSymbol")
+    _add_symbol(run, code="invalid")
+    _add_symbol(run, code="")
+    _add_symbol(run)
+    run.add_text("Y")
+    assert _extract_run_text(run) == original + "ΩY"
+
+
+def test_table_preserves_mammoth_copyright_symbol() -> None:
+    """匹配的普通表格应保留 Mammoth 能识别的版权符号及其前后文本。"""
+    doc = Document()
+    run = doc.add_table(rows=1, cols=1).cell(0, 0).paragraphs[0].add_run("X")
+    _add_symbol(run, code="F0D3")
+    run.add_text("Y")
+    [table] = _table_blocks(_convert_docx_bytes(_save_docx_bytes(doc)))
+    assert "X©Y" in table["content"]
+
+
+def test_symbol_tables_keep_document_footnote_numbers() -> None:
+    """两张表均保留 Symbol 字符，各自脚注的编号和链接与全篇一致。"""
+    from bs4 import BeautifulSoup
+    from docx.opc.constants import CONTENT_TYPE, RELATIONSHIP_TYPE
+    from docx.opc.packuri import PackURI
+    from docx.opc.part import XmlPart
+
+    doc = Document()
+    notes = etree.Element(qn("w:footnotes"))
+    for i in ("1", "2"):
+        doc.add_paragraph("表 " + i)
+        paragraph = doc.add_table(rows=1, cols=1).cell(0, 0).paragraphs[0]
+        run = paragraph.add_run("数值 " + i)
+        _add_symbol(run, "Symbol")
+        etree.SubElement(paragraph.add_run()._r, qn("w:footnoteReference"), {qn("w:id"): i})
+        note = etree.SubElement(notes, qn("w:footnote"), {qn("w:id"): i})
+        note_run = etree.SubElement(etree.SubElement(note, qn("w:p")), qn("w:r"))
+        etree.SubElement(note_run, qn("w:t")).text = "注 " + i
+    part = XmlPart(PackURI("/word/footnotes.xml"), CONTENT_TYPE.WML_FOOTNOTES, notes, doc.part.package)
+    doc.part.relate_to(part, RELATIONSHIP_TYPE.FOOTNOTES)
+
+    tables = _table_blocks(_convert_docx_bytes(_save_docx_bytes(doc)))
+    assert len(tables) == 2
+    for i, table in enumerate(tables, 1):
+        cell = BeautifulSoup(table["content"], "html.parser")
+        assert f"数值 {i}Ω" in cell.get_text()
+        link = cell.find("a", href=f"#footnote-{i}")
+        assert link is not None and link.get_text() == f"[{i}]"
+
+
+@pytest.mark.parametrize("revision", ["w:del", "w:moveFrom"])
+def test_hidden_revision_symbol_preserves_visible_equation(revision: str) -> None:
+    """删除或移出修订中的符号不应影响同段可见 OMML 公式的识别。"""
+    from _span_test_utils import equation, inline
+
+    doc = Document()
+    paragraph = doc.add_paragraph("answer = ")
+    math = etree.SubElement(paragraph._p, qn("m:oMath"))
+    etree.SubElement(etree.SubElement(math, qn("m:r")), qn("m:t")).text = "x"
+    hidden = etree.SubElement(paragraph._p, qn(revision))
+    run = paragraph.add_run()
+    _add_symbol(run)
+    hidden.append(run._r)
+
+    [block] = _convert_docx_bytes(_save_docx_bytes(doc))
+    assert block["content"] == [*inline("answer = "), equation("x")]
+
+
+def test_symbol_only_section_end_stays_on_its_page() -> None:
+    """仅含符号和分节符的段落应在分节之前输出。"""
+    from _span_test_utils import inline_text
+
+    doc = Document()
+    doc.add_section()
+    _add_symbol(doc.paragraphs[-1].add_run())
+    doc.add_paragraph("next")
+    converter = DocxConverter()
+    converter.convert(BytesIO(_save_docx_bytes(doc)))
+    assert [[inline_text(b["content"]) for b in page if b["type"] == "text"] for page in converter.pages] == [["Ω"], ["next"]]
+
+
+def test_symbol_only_list_item_ends_its_section() -> None:
+    """编号项只有符号时，分节后正文应从下一页开始。"""
+    from _span_test_utils import inline_text
+
+    doc = Document()
+    doc.add_section()
+    item = doc.paragraphs[-1]
+    item.style = "List Number"
+    _add_symbol(item.add_run())
+    doc.add_paragraph("next")
+    converter = DocxConverter()
+    converter.convert(BytesIO(_save_docx_bytes(doc)))
+    [first], [second] = converter.pages
+    assert first["type"] == "list" and first["attribute"] == "ordered"
+    assert [inline_text(entry["content"]) for entry in first["content"]] == ["Ω"]
+    assert second["type"] == "text" and inline_text(second["content"]) == "next"

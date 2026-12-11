@@ -1,7 +1,8 @@
-"""按实际 PDF 字体资源与原字符码恢复未映射字形，保留所有有效 Unicode 映射。"""
+"""按实际 PDF 字体资源与原字符码恢复未映射字形，保留未证实需要修复的 Unicode 映射。"""
 
 from __future__ import annotations
 
+import ctypes
 import logging
 import re
 import unicodedata
@@ -15,6 +16,7 @@ from collections.abc import Iterator
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
+from ...foundation._symbol_fonts import decode_canonical_symbol_pua, is_canonical_symbol_font
 from .pdfium import pdfium_guard
 
 logger = logging.getLogger(__name__)
@@ -28,6 +30,7 @@ _MAX_CMAP_BYTES = 1024 * 1024
 _MAX_TYPE1_BYTES = 2 * 1024 * 1024
 # 这些 PostScript 字形名不在 AGL，单一字形的含义不依赖字体族。
 _UNAMBIGUOUS_GLYPH_ALIASES = {"prime": "′", "parenleftbig": "(", "parenrightbig": ")"}
+_GREEK_LETTER_NORMALIZATION = {"Ω": "Ω", "∆": "Δ", "µ": "μ"}
 _ResourcePath = tuple[tuple[str, str], ...]
 
 
@@ -214,10 +217,8 @@ def _embedded_glyph_names(font: Any, names: dict[int, str]) -> dict[int, tuple[i
     return {code: pair for code, pair in proposed.items() if names[code] in available}
 
 
-def _repaired_cmap(font: Any) -> _FontRepair | None:
+def _repaired_differences(font: Any, names: dict[int, str]) -> _FontRepair | None:
     """验证实际字体资源的恢复计划，任意有效 ToUnicode 映射均保持原值。"""
-    if font.get("/Subtype") not in {"/Type1", "/TrueType"} or not (names := _font_differences(font)):
-        return None
     if "/ToUnicode" not in font:
         slots = _embedded_glyph_names(font, names)
         return _FontRepair({}, [(0, 255)], slots) if slots else None
@@ -234,6 +235,94 @@ def _repaired_cmap(font: Any) -> _FontRepair | None:
             if len(text) == 1 and text != "\ufffd" and not unicodedata.category(text).startswith("C"):
                 slots[code] = (0, ord(text))
     return _FontRepair(mapping, codespaces, slots) if slots else None
+
+
+def _resolve_agl_glyph(glyph: str | None) -> int | None:
+    """解析可验证的单字符字形名，将 Symbol 的希腊字母统一为字母码位。"""
+    from fontTools.agl import toUnicode
+
+    if not glyph or glyph == ".notdef" or glyph.startswith("glyph") or "_" in glyph.split(".", 1)[0]:
+        return None
+    value = _UNAMBIGUOUS_GLYPH_ALIASES.get(glyph) or toUnicode(glyph)
+    if (
+        len(value) != 1
+        or value == "\ufffd"
+        or unicodedata.category(value).startswith("C")
+        or len(unicodedata.normalize("NFKC", value)) != 1
+    ):
+        return None
+    return ord(_GREEK_LETTER_NORMALIZATION.get(value, value))
+
+
+def _truetype_symbol_glyphs(font: Any, mapping: dict[int, bytes]) -> tuple[dict[int, int], set[int]]:
+    """用 post 2.0 名称核对各平台 cmap，分别返回已证实的码位和有冲突的源码。"""
+    from fontTools.ttLib import TTFont
+
+    try:
+        stream = font["/FontDescriptor"]["/FontFile2"]
+        if int(stream.get("/Length1", 0)) > _MAX_TYPE1_BYTES:
+            return {}, set()
+        data = stream.get_data()
+        if len(data) > _MAX_TYPE1_BYTES:
+            return {}, set()
+        with TTFont(BytesIO(data), lazy=True) as tt:
+            if "post" not in tt or tt["post"].formatType != 2.0 or "cmap" not in tt:
+                return {}, set()
+            glyphs = {}
+            conflicted = set()
+            for code in mapping:
+                names = set()
+                for table in tt["cmap"].tables:
+                    platform = (table.platformID, table.platEncID)
+                    if platform == (1, 0):
+                        slots = (code,)
+                    elif platform == (3, 0) or table.isUnicode():
+                        slots = (code, 0xF000 | code)
+                    else:
+                        continue
+                    names.update(table.cmap[slot] for slot in slots if slot in table.cmap)
+                targets = {_resolve_agl_glyph(name) for name in names}
+                if len(targets) == 1 and None not in targets:
+                    glyphs[code] = targets.pop()
+                elif len(names) > 1:
+                    conflicted.add(code)
+            return glyphs, conflicted
+    except Exception as exc:
+        logger.debug("Skip unsupported embedded Symbol font: %s", exc)
+        return {}, set()
+
+
+def _repaired_canonical_symbol_truetype(font: Any) -> _FontRepair | None:
+    """仅为嵌入字形已证实的 ToUnicode 差异创建探测槽位。"""
+    mapping, codespaces = _simple_cmap(font["/ToUnicode"].get_data())
+    glyphs, _ = _truetype_symbol_glyphs(font, mapping)
+    slots = {}
+    for code, target in glyphs.items():
+        destination = mapping[code]
+        if len(destination) != 2:
+            continue
+        original = int.from_bytes(destination, "big")
+        if target != original and (original <= 0xFF or 0xF020 <= original <= 0xF0FF):
+            slots[code] = (original, target)
+    return _FontRepair(mapping, codespaces, slots) if slots else None
+
+
+def _repaired_cmap(font: Any) -> _FontRepair | None:
+    """保留显式 Differences 的优先级，再检查已确认的 TrueType Symbol 资源。"""
+    subtype = font.get("/Subtype")
+    if subtype not in {"/Type1", "/TrueType"}:
+        return None
+    differences = _font_differences(font)
+    repair = _repaired_differences(font, differences) if differences else None
+    if (
+        repair is None
+        and subtype == "/TrueType"
+        and font.get("/Encoding") is None
+        and "/ToUnicode" in font
+        and is_canonical_symbol_font(str(font.get("/BaseFont", "")).lstrip("/"))
+    ):
+        return _repaired_canonical_symbol_truetype(font)
+    return repair
 
 
 def _page_fonts(page: Any) -> Iterator[tuple[_ResourcePath, Any]]:
@@ -260,6 +349,27 @@ def _page_fonts(page: Any) -> Iterator[tuple[_ResourcePath, Any]]:
                     yield from visit(obj.get("/Resources"), (*path, ("/XObject", name)))
 
     yield from visit(page.get("/Resources"), ())
+
+
+def _page_allows_direct_symbol_pua(reader_page: Any) -> bool:
+    """简单 Symbol 字体显式重编码或字形证据冲突时，禁用整页的私用码直解。"""
+    for _, ref in _page_fonts(reader_page):
+        font = ref.get_object()
+        if not isinstance(font, dict) or not is_canonical_symbol_font(str(font.get("/BaseFont", "")).lstrip("/")):
+            continue
+        subtype = font.get("/Subtype")
+        if subtype in {"/Type1", "/TrueType"} and font.get("/Encoding") is not None:
+            return False
+        if subtype == "/TrueType" and "/ToUnicode" in font:
+            try:
+                mapping, _ = _simple_cmap(font["/ToUnicode"].get_data())
+            except Exception as exc:
+                logger.debug("Skip direct Symbol recovery for unsupported ToUnicode: %s", exc)
+                return False
+            _, conflicted = _truetype_symbol_glyphs(font, mapping)
+            if conflicted:
+                return False
+    return True
 
 
 def _known_page_repairs(page: Any, cache: dict[tuple[int, int], _FontRepair | None]) -> dict[_ResourcePath, _FontRepair]:
@@ -293,6 +403,28 @@ def _matching_char(textpage: pdfium.PdfTextPage, other: pdfium.PdfTextPage, inde
     )
 
 
+def _direct_symbol_replacements(textpage: pdfium.PdfTextPage, indices: list[int], count: int) -> dict[int, int]:
+    """按 PDFium 的实际字体名还原私用区符号，不依赖简单字体或 CID 字体的资源结构。"""
+    direct = {}
+    for index in indices:
+        if not 0 <= index < count:
+            continue
+        code = raw.FPDFText_GetUnicode(textpage.raw, index)
+        if not 0xF020 <= code <= 0xF0FF or raw.FPDFText_IsGenerated(textpage.raw, index) != 0:
+            continue
+        flags = ctypes.c_int()
+        size = raw.FPDFText_GetFontInfo(textpage.raw, index, None, 0, ctypes.byref(flags))
+        if not size:
+            continue
+        buffer = ctypes.create_string_buffer(size)
+        if raw.FPDFText_GetFontInfo(textpage.raw, index, buffer, size, ctypes.byref(flags)) != size:
+            continue
+        target = decode_canonical_symbol_pua(buffer.value.decode("utf-8", errors="replace"), code)
+        if target is not None:
+            direct[index] = target
+    return direct
+
+
 def recover_page_unicode(
     textpage: pdfium.PdfTextPage,
     indices: list[int],
@@ -300,21 +432,32 @@ def recover_page_unicode(
     font_cache: dict[tuple[int, int], _FontRepair | None],
 ) -> dict[int, int]:
     """只返回同一字符索引和字形位置的资源修复，原 PDF 与原字形保持不变。"""
-    if reader_page is None or not indices:
+    if not indices:
         return {}
+    with pdfium_guard():
+        count = textpage.count_chars()
+        candidates = _direct_symbol_replacements(textpage, indices, count)
+    if reader_page is None:
+        return candidates
     from pypdf import PdfWriter
     from pypdf.generic import DecodedStreamObject, NameObject
 
+    direct = {}
     try:
+        if candidates and _page_allows_direct_symbol_pua(reader_page):
+            direct = candidates
         repairs = _known_page_repairs(reader_page, font_cache)
         if not repairs:
-            return {}
+            return direct
         with pdfium_guard(), PdfWriter() as writer:
             # 仅克隆目标页；避免批注复制其它页，保持 reader 和用于正确渲染的文档不变。
             source_page = copy(reader_page)
             source_page.pop("/Annots", None)
             source_page.pop("/B", None)
             page = writer.add_page(source_page)
+            original = [raw.FPDFText_GetUnicode(textpage.raw, i) for i in range(count)]
+            occupied = set(original)
+            free_markers = (code for code in range(0xE000, 0xF900) if code not in occupied)
             markers = {}
             assigned = set()
             for path, font_ref in _page_fonts(page):
@@ -327,9 +470,9 @@ def recover_page_unicode(
                 mapping = repair.mapping.copy()
                 for code, repair_slot in repair.slots.items():
                     # 临时编码只用来核实当前字形命中的资源和原码，标记永不进入正式输出。
-                    marker = 0xE000 + len(markers)
-                    if marker > 0xF8FF:
-                        return {}
+                    marker = next(free_markers, None)
+                    if marker is None:
+                        return direct
                     markers[marker] = repair_slot
                     mapping[code] = marker.to_bytes(2, "big")
                 stream = DecodedStreamObject()
@@ -337,20 +480,18 @@ def recover_page_unicode(
                 font[NameObject("/ToUnicode")] = writer._add_object(stream)
                 assigned.add(id(font))
             if not markers:
-                return {}
+                return direct
             output = BytesIO()
             writer.write(output)
             with pdfium.PdfDocument(output.getvalue()) as document, closing(document[0]) as page:
                 with closing(page.get_textpage()) as other:
-                    count = textpage.count_chars()
                     if other.count_chars() != count:
-                        return {}
-                    original = [raw.FPDFText_GetUnicode(textpage.raw, i) for i in range(count)]
+                        return direct
                     candidate = [raw.FPDFText_GetUnicode(other.raw, i) for i in range(count)]
                     changed = [i for i, (before, after) in enumerate(zip(original, candidate, strict=True)) if before != after]
                     # 若有与临时码无关的任何变化，无法确认原生索引仍正确，整页回退。
                     if any(candidate[i] not in markers for i in changed):
-                        return {}
+                        return direct
                     selected = set(indices).intersection(changed)
                     replacements = {}
                     for i in selected:
@@ -358,7 +499,7 @@ def recover_page_unicode(
                         # 缺失 CMap 也可能已被 PDFium 正确解码，合法的旧值优先。
                         if original[i] in (0, expected_byte) and original[i] != value and _matching_char(textpage, other, i):
                             replacements[i] = value
-                    return replacements
+                    return {**direct, **replacements}
     except Exception as exc:
         logger.debug("Skip PDF glyph recovery: %s", exc)
-        return {}
+        return direct

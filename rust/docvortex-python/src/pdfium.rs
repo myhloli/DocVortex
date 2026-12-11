@@ -536,7 +536,50 @@ pub fn read_pdfium_char_batches(
     ))
 }
 
-/// 仅为 NUL 或符号字体的单字节读数探测字体资源，保留所有几何、对象和源索引。
+/// 按与 Python 解码器相同的白名单识别 Symbol 字体及其子集和常见样式。
+fn is_canonical_symbol_font_name(raw_name: &[u8]) -> bool {
+    let Ok(name) = std::str::from_utf8(raw_name) else {
+        return false;
+    };
+    let mut name = name.trim();
+    if name.as_bytes().get(6) == Some(&b'+')
+        && name.as_bytes()[..6].iter().all(u8::is_ascii_uppercase)
+    {
+        name = name[7..].trim();
+    }
+    if let Some((base, suffix)) = name.rsplit_once([',', '-']) {
+        if [
+            "regular",
+            "bold",
+            "italic",
+            "oblique",
+            "bolditalic",
+            "boldoblique",
+            "medium",
+            "roman",
+        ]
+        .iter()
+        .any(|style| suffix.trim().eq_ignore_ascii_case(style))
+        {
+            name = base.trim();
+        }
+    }
+    let normalized = name
+        .bytes()
+        .filter(|b| !matches!(b, b' ' | b'-'))
+        .map(|b| b.to_ascii_lowercase());
+    [
+        "symbol",
+        "symbolmt",
+        "symbolps",
+        "standardsymbolsl",
+        "standardsymbolsps",
+    ]
+    .iter()
+    .any(|font| normalized.clone().eq(font.bytes()))
+}
+
+/// 仅为 NUL、符号私用码或符号字体的单字节读数探测，保留几何和源索引。
 pub(crate) fn apply_unicode_fallback(
     _py: Python<'_>,
     records: &mut [Record],
@@ -546,13 +589,24 @@ pub(crate) fn apply_unicode_fallback(
     let Some(fallback) = fallback else {
         return Ok(());
     };
+    // 每页每种字体只检查一次名称，避免在普通文本的字符循环中重复解析。
+    let canonical: Vec<bool> = fonts
+        .iter()
+        .map(|(name, _)| is_canonical_symbol_font_name(name))
+        .collect();
+    let symbolic: Vec<bool> = fonts
+        .iter()
+        .zip(&canonical)
+        .map(|((_, flags), canonical)| flags & 4 != 0 || *canonical)
+        .collect();
     let indices: Vec<usize> = records
         .iter()
         .enumerate()
         .filter_map(|(i, r)| {
             // PDF 字体描述符位 3 表示其编码使用符号，普通文字的 ASCII 数字无需读资源。
             let unresolved = r.0 == 0
-                || (r.0 <= u8::MAX as u32 && fonts.get(r.4).is_some_and(|font| font.1 & 4 != 0));
+                || ((0xF020..=0xF0FF).contains(&r.0) && canonical.get(r.4) == Some(&true))
+                || (r.0 <= u8::MAX as u32 && symbolic.get(r.4) == Some(&true));
             (unresolved && r.7 != 0 && r.10 == Some(false)).then_some(i)
         })
         .collect();

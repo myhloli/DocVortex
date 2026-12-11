@@ -7,13 +7,14 @@ import struct
 from _legacy_ppt_test_utils import _build_cfb
 
 
-def _piece_table(text_fc: int, cp_count: int, *, compressed: bool) -> bytes:
+def _piece_table(text_fc: int, cp_count: int, *, compressed: bool, prm: bytes = b"") -> bytes:
     """构造只含一个 piece 的 CLX。"""
 
     fc_raw = text_fc * 2 | 0x4000_0000 if compressed else text_fc
     plc = struct.pack("<II", 0, cp_count)
-    plc += b"\x00\x00" + struct.pack("<I", fc_raw) + b"\x00\x00"
-    return b"\x02" + struct.pack("<I", len(plc)) + plc
+    plc += b"\x00\x00" + struct.pack("<IH", fc_raw, int(bool(prm)))
+    prc = b"\x01" + struct.pack("<H", len(prm)) + prm if prm else b""
+    return prc + b"\x02" + struct.pack("<I", len(plc)) + plc
 
 
 def _section_plc(section_ends: list[int]) -> bytes:
@@ -33,6 +34,8 @@ def build_doc(
     footnote_text: str | None = None,
     codec: str = "cp1252",
     lid: int = 0x0409,
+    font_table: bytes = b"",
+    piece_prm: bytes = b"",
 ) -> bytes:
     """构造带 CLX 和 PlcfSed 的最小 DOC OLE 文件。"""
 
@@ -44,7 +47,7 @@ def build_doc(
     encoded = main_encoded + footnote_encoded
     cp_count = main_cp_count + footnote_cp_count
     text_fc = 1024
-    clx = _piece_table(text_fc, cp_count, compressed=compressed)
+    clx = _piece_table(text_fc, cp_count, compressed=compressed, prm=piece_prm)
     section_ends = section_ends or [main_cp_count]
     sections = _section_plc(section_ends)
     table = clx + sections
@@ -53,6 +56,9 @@ def build_doc(
     pairs = [(0, 0)] * pair_count
     pairs[6] = (len(clx), len(sections))
     pairs[33] = (0, len(clx))
+    if font_table:
+        pairs[15] = (len(table), len(font_table))
+        table += font_table
     if footnote_text is not None:
         reference_cp = text.index("\x02")
         footnote_ref = struct.pack("<IIH", reference_cp, main_cp_count, 1)
