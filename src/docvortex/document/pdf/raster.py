@@ -7,8 +7,10 @@ from loguru import logger
 from PIL import Image
 from pypdfium2 import PdfBitmap, PdfPage
 
-from .native_coordinates import _get_raw_object_matrix, _multiply_pdf_matrices
-from .native_lifecycle import _bitmap_to_owned_pil
+from ...schema import BBox
+from .native_coordinates import _apply_pdf_matrix, _get_raw_object_matrix, _multiply_pdf_matrices
+from .native_lifecycle import _bitmap_to_owned_pil, _closing_foreign_bitmap
+from .native_objects import _image_bbox_from_matrix, _intersect_object_bbox, _transform_object_bbox
 from .pdfium import pdfium_guard
 
 DEFAULT_PDF_IMAGE_DPI = 200
@@ -17,6 +19,7 @@ DEFAULT_MIN_REF_SHORT_PT = 595.276
 DEFAULT_MIN_REF_LONG_PT = 841.890
 DEFAULT_MIN_UPSCALE_RATIO = 1.01
 DEFAULT_MAX_UPSCALE_DPI = 320
+_SMALL_PAGE_LONG_EDGE = 1600
 _IDENTITY = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 
 
@@ -40,16 +43,16 @@ def get_pdf_auto_upscale() -> bool:
 
 
 def get_pdf_max_upscale_dpi() -> int:
-    """读取小页自动放大的 DPI 上限。"""
-    return _positive_int_env("DOCVORTEX_PDF_MAX_UPSCALE_DPI", DEFAULT_MAX_UPSCALE_DPI)
+    """返回常规小开本的放大上限，极小页的实际比例由页面内容决定。"""
+    return DEFAULT_MAX_UPSCALE_DPI
 
 
-def _resolve_render_options(dpi, auto_upscale, max_upscale_dpi) -> tuple[int, bool, int]:
-    """补全未指定的参数，供父进程在提交任务前固定本次配置。"""
+def _resolve_render_options(dpi, auto_upscale, max_upscale_dpi) -> tuple[int, bool, int | None]:
+    """父进程固定基础配置，保留 None 以区分自动策略和调用者显式指定的上限。"""
     return (
         get_default_pdf_render_dpi() if dpi is None else dpi,
         get_pdf_auto_upscale() if auto_upscale is None else auto_upscale,
-        get_pdf_max_upscale_dpi() if max_upscale_dpi is None else max_upscale_dpi,
+        max_upscale_dpi,
     )
 
 
@@ -66,14 +69,22 @@ def clamp_render_scale_to_max_edge(
     return scale
 
 
-def _geometric_dpi(page_size, dpi, auto_upscale, max_upscale_dpi) -> float:
-    """按长短边同时适配 A4 参考尺寸，跳过接近 A4 的微小浮点误差，限制小页增益并保留显式高 DPI。"""
+def _geometric_scales(
+    page_size: tuple[float, float], dpi: int, auto_upscale: bool, max_upscale_dpi: int | None
+) -> tuple[float, float]:
+    """返回常规比例和极小页候选比例。候选为零时无需判断是否有额外细节。"""
     short_pt, long_pt = sorted(page_size)
-    if auto_upscale and short_pt > 0 and max_upscale_dpi > dpi:
-        fit_ratio = min(DEFAULT_MIN_REF_LONG_PT / long_pt, DEFAULT_MIN_REF_SHORT_PT / short_pt)
-        if fit_ratio > DEFAULT_MIN_UPSCALE_RATIO:
-            return min(dpi * fit_ratio, float(max_upscale_dpi))
-    return float(dpi)
+    cap = DEFAULT_MAX_UPSCALE_DPI if max_upscale_dpi is None else max_upscale_dpi
+    if not auto_upscale or cap <= dpi or not 0 < short_pt <= long_pt:
+        return dpi / 72.0, 0.0
+    fit_ratio = min(DEFAULT_MIN_REF_LONG_PT / long_pt, DEFAULT_MIN_REF_SHORT_PT / short_pt)
+    if fit_ratio <= DEFAULT_MIN_UPSCALE_RATIO:
+        return dpi / 72.0, 0.0
+    regular = min(dpi * fit_ratio, cap) / 72.0
+    if max_upscale_dpi is not None or dpi != DEFAULT_PDF_IMAGE_DPI or math.ceil(long_pt * regular) >= _SMALL_PAGE_LONG_EDGE:
+        return regular, 0.0
+    target = clamp_render_scale_to_max_edge(_SMALL_PAGE_LONG_EDGE / long_pt, long_pt, _SMALL_PAGE_LONG_EDGE)
+    return regular, target
 
 
 def compute_render_scale(
@@ -85,83 +96,171 @@ def compute_render_scale(
     max_upscale_dpi: int | None = None,
     bitmap_only_max_dpi: float | None = None,
 ) -> float:
-    """计算物理页到像素的比例；纯位图页只在原图分辨率足够时增加 DPI。"""
+    """无页面对象时按可能达到的最大比例估算，可用位图精度进一步限制。"""
     dpi, auto_upscale, max_upscale_dpi = _resolve_render_options(dpi, auto_upscale, max_upscale_dpi)
-    effective = _geometric_dpi(page_size, dpi, auto_upscale, max_upscale_dpi)
-    return _clamp_effective_dpi(dpi, effective, bitmap_only_max_dpi, max(page_size), max_width_or_height)
+    regular, target = _geometric_scales(page_size, dpi, auto_upscale, max_upscale_dpi)
+    scale = _limit_bitmap_scale(dpi, max(regular, target), bitmap_only_max_dpi)
+    return clamp_render_scale_to_max_edge(scale, max(page_size), max_width_or_height)
 
 
-def _clamp_effective_dpi(base_dpi, effective_dpi, bitmap_only_max_dpi, long_side, max_edge) -> float:
-    """将几何 DPI 限制到源图的可用精度，再统一换算并限制输出长边。"""
+def _limit_bitmap_scale(base_dpi: int, scale: float, bitmap_only_max_dpi: float | None) -> float:
+    """源图精度只限制放大增益，不压低基础 DPI。"""
     if bitmap_only_max_dpi is not None and math.isfinite(bitmap_only_max_dpi) and bitmap_only_max_dpi >= 0:
-        effective_dpi = min(effective_dpi, max(base_dpi, bitmap_only_max_dpi))
-    return clamp_render_scale_to_max_edge(effective_dpi / 72.0, long_side, max_edge)
+        return min(scale, max(base_dpi, bitmap_only_max_dpi) / 72.0)
+    return scale
 
 
-def _image_native_dpi(obj, page_raw, parent_matrix) -> float | None:
-    """从图像元数据或 Form 叠加后的物理尺寸还原有效像素密度。"""
+def _image_resolution(
+    obj: raw.FPDF_PAGEOBJECT, page_raw: raw.FPDF_PAGE, parent_matrix: tuple, frame: BBox | None
+) -> tuple[float | None, float]:
+    """保留常规位图 DPI，只有正交铺满可见页的图像才另算双轴都支持的比例。"""
     meta = raw.FPDF_IMAGEOBJ_METADATA()
     if not raw.FPDFImageObj_GetImageMetadata(obj, page_raw, ctypes.byref(meta)) or not meta.width or not meta.height:
-        return None
+        return None, 0.0
+    native_dpi = None
     if parent_matrix == _IDENTITY and all(math.isfinite(v) and v > 0 for v in (meta.horizontal_dpi, meta.vertical_dpi)):
-        return max(meta.horizontal_dpi, meta.vertical_dpi)
+        native_dpi = max(meta.horizontal_dpi, meta.vertical_dpi)
+        if frame is None:
+            return native_dpi, 0.0
     local = _get_raw_object_matrix(obj)
     if local is None:
-        return None
-    a, b, c, d, _, _ = _multiply_pdf_matrices(local, parent_matrix)
+        return native_dpi, 0.0
+    matrix = _multiply_pdf_matrices(local, parent_matrix)
+    a, b, c, d, _, _ = matrix
     w_pt, h_pt = math.hypot(a, b), math.hypot(c, d)
     if not all(math.isfinite(v) and v > 1e-6 for v in (w_pt, h_pt)):
-        return None
-    return max(meta.width * 72.0 / w_pt, meta.height * 72.0 / h_pt)
+        return native_dpi, 0.0
+    if native_dpi is None:
+        native_dpi = max(meta.width * 72.0 / w_pt, meta.height * 72.0 / h_pt)
+    axis_aligned = max(abs(b), abs(c)) <= 1e-6 or max(abs(a), abs(d)) <= 1e-6
+    if frame is None or not axis_aligned:
+        return native_dpi, 0.0
+    # 页框和对象都在未旋转的 PDF 坐标中，页面 /Rotate 不影响铺满判断。
+    box = _image_bbox_from_matrix(matrix, frame, 0)
+    if box is None or max(box[0], box[1], frame[2] - frame[0] - box[2], frame[3] - frame[1] - box[3]) > 1e-3:
+        return native_dpi, 0.0
+    return native_dpi, min(meta.width / w_pt, meta.height / h_pt)
 
 
-def _resolve_bitmap_only_max_dpi(page: PdfPage, *, max_depth: int = 15, max_objects: int = 256) -> float | None:
-    """在调用方 PDFium 锁内检查纯位图页；遇到可见矢量或无法判定时保留几何放大。"""
+def _opaque_image(page: PdfPage, obj: raw.FPDF_PAGEOBJECT) -> bool:
+    """对象透明标记不包含图片软蒙版，仅对唯一整页候选按放置尺寸核对 alpha。"""
+    matrix = _get_raw_object_matrix(obj)
+    if matrix is None:
+        return False
+    a, b, c, d, _, _ = matrix
+    # PDFium 在对象局部坐标中取样，父 Form 缩小前的边界也必须受限。
+    if max(abs(a) + abs(c), abs(b) + abs(d)) > DEFAULT_MAX_RENDER_EDGE:
+        return False
+    handle = raw.FPDFImageObj_GetRenderedBitmap(page.pdf, page, obj)
+    if not handle:
+        return False
+    with _closing_foreign_bitmap(handle) as bitmap, bitmap.to_pil() as image:
+        return image.mode == "RGBA" and image.getextrema()[3] == (255, 255)
+
+
+def _can_use_for_upscale(obj: raw.FPDF_PAGEOBJECT, parent: tuple, frame: BBox) -> bool:
+    """仅用活动且落在可见页内的绘制对象证明细节，遇到额外裁剪或遮罩保守跳过。"""
+    active = ctypes.c_int()
+    if not raw.FPDFPageObj_GetIsActive(obj, ctypes.byref(active)) or not active.value:
+        return False
+    clip = raw.FPDFPageObj_GetClipPath(obj)
+    if (clip and raw.FPDFClipPath_CountPaths(clip) > 0) or raw.FPDFPageObj_HasTransparency(obj):
+        return False
+    bounds = [ctypes.c_float() for _ in range(4)]
+    if not raw.FPDFPageObj_GetBounds(obj, *(ctypes.byref(value) for value in bounds)):
+        return False
+    box = _transform_object_bbox(tuple(value.value for value in bounds), lambda p: _apply_pdf_matrix(p, parent))
+    left, bottom, right, top = _intersect_object_bbox(box, frame)
+    return left < right and bottom < top
+
+
+def _resolve_page_scale(
+    page: PdfPage, dpi: int, regular: float, target: float, *, max_depth: int = 15, max_objects: int = 256
+) -> float:
+    """在 PDFium 锁内一次有界遍历，分别判断常规位图限高和极小页的额外增益。"""
     page_raw = getattr(page, "raw", None)
     if not page_raw:
-        return None
-    stack = [(page_raw, False, _IDENTITY, 0)]
+        return regular
     visited = painted_paths = 0
+    bitmap_only = True
+    vector_detail = False
+    unknown_paint = False
     image_dpis = []
+    full_page_image = None
+    full_page_scale = 0.0
     try:
+        frame = page.get_bbox() if target else None
+        stack = [(page_raw, False, _IDENTITY, 0, frame)]
         while stack:
-            container, is_form, parent, depth = stack.pop()
+            container, is_form, parent, depth, frame = stack.pop()
             count = raw.FPDFFormObj_CountObjects(container) if is_form else raw.FPDFPage_CountObjects(container)
-            visited += count
-            if count < 0 or visited > max_objects or depth > max_depth:
-                return None
+            if count < 0 or depth > max_depth:
+                return regular
+            # 多字转曲页允许从预算内的前缀确认矢量内容，纯位图结论仍要求完整遍历。
+            remaining = max_objects - visited
+            if count > remaining and frame is None:
+                return regular
             get_object = raw.FPDFFormObj_GetObject if is_form else raw.FPDFPage_GetObject
-            for index in range(count):
+            for index in range(min(count, remaining)):
                 obj = get_object(container, index)
                 if not obj:
-                    return None
+                    return regular
                 kind = raw.FPDFPageObj_GetType(obj)
                 if kind == raw.FPDF_PAGEOBJ_TEXT:
-                    if raw.FPDFTextObj_GetTextRenderMode(obj) != raw.FPDF_TEXTRENDERMODE_INVISIBLE:
-                        return None
+                    mode = raw.FPDFTextObj_GetTextRenderMode(obj)
+                    if mode == raw.FPDF_TEXTRENDERMODE_INVISIBLE:
+                        continue
+                    detail = mode not in (raw.FPDF_TEXTRENDERMODE_CLIP, raw.FPDF_TEXTRENDERMODE_UNKNOWN)
                 elif kind == raw.FPDF_PAGEOBJ_PATH:
                     fill, stroke = ctypes.c_int(), ctypes.c_int()
                     if not raw.FPDFPath_GetDrawMode(obj, ctypes.byref(fill), ctypes.byref(stroke)):
-                        return None
-                    if fill.value or stroke.value:
-                        painted_paths += 1
-                        if painted_paths > 1 or not 0 <= raw.FPDFPath_CountSegments(obj) <= 5:
-                            return None
+                        return regular
+                    if not (fill.value or stroke.value):
+                        continue
+                    painted_paths += 1
+                    segments = raw.FPDFPath_CountSegments(obj)
+                    if segments < 0:
+                        return regular
+                    detail = segments > 5
+                    if painted_paths == 1 and not detail:
+                        continue  # 保留常规纯位图判定允许的单个简单底框。
                 elif kind == raw.FPDF_PAGEOBJ_FORM:
                     local = _get_raw_object_matrix(obj)
                     if local is None:
-                        return None
-                    stack.append((obj, True, _multiply_pdf_matrices(local, parent), depth + 1))
+                        return regular
+                    child_frame = frame if frame is not None and _can_use_for_upscale(obj, parent, frame) else None
+                    stack.append((obj, True, _multiply_pdf_matrices(local, parent), depth + 1, child_frame))
+                    continue
                 elif kind == raw.FPDF_PAGEOBJ_IMAGE:
-                    native_dpi = _image_native_dpi(obj, page_raw, parent)
+                    image_frame = frame if frame is not None and _can_use_for_upscale(obj, parent, frame) else None
+                    native_dpi, full_page_scale = _image_resolution(obj, page_raw, parent, image_frame)
                     if native_dpi is None:
-                        return None
+                        return regular
                     image_dpis.append(native_dpi)
+                    if full_page_scale:
+                        full_page_image = obj
+                    continue
                 else:
-                    return None
+                    unknown_paint = True
+                    detail = False
+                bitmap_only = False
+                if not target:
+                    return regular
+                # 记录矢量证据，等遍历结束再决定增益，不推测文字和整页图的遮挡顺序。
+                if detail and not vector_detail and frame is not None:
+                    vector_detail = _can_use_for_upscale(obj, parent, frame)
+            visited += count
+            if visited > max_objects:
+                return target if vector_detail and not image_dpis else regular
+        if full_page_image is None and vector_detail:
+            return target
+        # 整页图与文字并存时只按唯一整页图补足，常规比例不降低。
+        if len(image_dpis) == 1 and full_page_image is not None and not unknown_paint:
+            if full_page_scale > regular and _opaque_image(page, full_page_image):
+                return min(target, full_page_scale)
     except Exception:
-        return None
-    return max(image_dpis, default=None)
+        return regular
+    return _limit_bitmap_scale(dpi, regular, max(image_dpis, default=None)) if bitmap_only else regular
 
 
 def resolve_page_render_scale(
@@ -176,9 +275,9 @@ def resolve_page_render_scale(
     dpi, auto_upscale, max_upscale_dpi = _resolve_render_options(dpi, auto_upscale, max_upscale_dpi)
     with pdfium_guard():
         size = page.get_size()
-        effective = _geometric_dpi(size, dpi, auto_upscale, max_upscale_dpi)
-        native_dpi = _resolve_bitmap_only_max_dpi(page) if effective > dpi else None
-    return _clamp_effective_dpi(dpi, effective, native_dpi, max(size), max_width_or_height)
+        regular, target = _geometric_scales(size, dpi, auto_upscale, max_upscale_dpi)
+        scale = _resolve_page_scale(page, dpi, regular, target) if regular > dpi / 72.0 else regular
+    return clamp_render_scale_to_max_edge(scale, max(size), max_width_or_height)
 
 
 def _render_page_bitmap(page: PdfPage, dpi, max_width_or_height, *, auto_upscale=None, max_upscale_dpi=None):

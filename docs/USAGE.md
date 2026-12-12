@@ -400,6 +400,22 @@ print(image.width, image.height, image.mime_type, image.extension)
 document operations. It does not add a text layer or perform OCR. Use MinerU
 to recognize text in scanned pages or images.
 
+The adaptive page rasterizer used by `load_images_from_pdf_bytes_range()` and
+visual asset crops normally increases the resolution up to 320 DPI. At the
+default 200 DPI base, it can go higher to bring the long edge of a very small
+page to 1600 pixels when visible vector content or a sufficiently detailed
+full-page image supports it. If a single opaque image covers the page, its
+resolution limits the extra enlargement even when text objects are present.
+This applies regardless of drawing order. Larger output keeps its resolution.
+Explicit `PDFDocument.render_page(scale=...)` calls keep their requested scale
+subject to the existing size limit.
+
+The rasterizer no longer reads `DOCVORTEX_PDF_MAX_UPSCALE_DPI`. Pass
+`max_upscale_dpi=320` to the low-level page loader to retain the previous cap,
+or `auto_upscale=False` to turn off automatic enlargement. The base DPI and
+automatic enlargement settings still use `DOCVORTEX_PDF_RENDER_DPI` and
+`DOCVORTEX_PDF_AUTO_UPSCALE`.
+
 Use `docvortex.assets` to validate embedded images or transcode image bytes:
 
 ```python
