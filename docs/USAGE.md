@@ -404,9 +404,11 @@ The adaptive page rasterizer used by `load_images_from_pdf_bytes_range()` and
 visual asset crops normally increases the resolution up to 320 DPI. At the
 default 200 DPI base, it can go higher to bring the long edge of a very small
 page to 1600 pixels when visible vector content or a sufficiently detailed
-full-page image supports it. If a single opaque image covers the page, its
-resolution limits the extra enlargement even when text objects are present.
-This applies regardless of drawing order. Larger output keeps its resolution.
+full-page image supports it. The rasterizer inspects up to 256 objects. If it
+can inspect the entire page, a single opaque image covering the page limits
+the extra enlargement to its resolution, regardless of text drawing order.
+On more complex pages, the result can depend on which objects appear first.
+Larger output keeps its resolution.
 Explicit `PDFDocument.render_page(scale=...)` calls keep their requested scale
 subject to the existing size limit.
 

@@ -39,18 +39,24 @@ def worker_assignments(tmp_path_factory):
         "--collect-only", "-q", "-p", "no:xdist", "-W", "error::pytest.PytestUnknownMarkWarning", plugin_dir=tmp_path
     )
     baseline = [line for line in plain.splitlines() if line.startswith("tests/") and "::" in line]
-    # 在主进程收到第二份完整库存时结束，避免嵌套执行被测测试。
+    # xdist 3.9 起单独传输组名，等调度器合并后再读取两份库存，避免嵌套执行被测测试。
     (tmp_path / "capture_collection.py").write_text(
         '''import json
 from pathlib import Path
 import pytest
+from xdist.scheduler import LoadGroupScheduling
 
-def pytest_xdist_node_collection_finished(node, ids):
-    """保存实际发往控制器的有序用例标识。"""
-    directory = Path(__file__).parent
-    (directory / f"{node.gateway.id}.json").write_text(json.dumps(ids), encoding="utf-8")
-    if len(list(directory.glob("gw*.json"))) == 2:
+class CaptureLoadGroup(LoadGroupScheduling):
+    def schedule(self):
+        """在首次派发前保存调度器实际使用的有序用例标识。"""
+        for node, ids in self.registered_collections.items():
+            path = Path(__file__).with_name(f"{node.gateway.id}.json")
+            path.write_text(json.dumps(ids), encoding="utf-8")
         pytest.exit("worker collections recorded", returncode=0)
+
+def pytest_xdist_make_scheduler(config, log):
+    """复用真实的 loadgroup 收集和分组逻辑，只替换派发步骤。"""
+    return CaptureLoadGroup(config, log)
 ''',
         encoding="utf-8",
     )
