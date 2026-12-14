@@ -25825,7 +25825,7 @@
       "angle": 0,
       "expected_output": "html",
       "review_status": "target_verified",
-      "content_sha256": "e926d2c194bbc236af941cbf08bae5efa52bbf28cd0e4c7c1173432088a65d84",
+      "content_sha256": "bbf2b4f13a7b45e98f2e5a28654c88b88222293a8efc02e128d610c50ddddffe",
       "expected_source": "vector_grid",
       "rows": 19,
       "cols": 6,
@@ -26326,7 +26326,7 @@
           "col": 4,
           "rowspan": 1,
           "colspan": 1,
-          "text": "逻辑能力、数学伦能理力道、德代码理解能力、"
+          "text": "逻辑能力、数学能力、代码理解能力、伦理道德"
         },
         {
           "row": 11,

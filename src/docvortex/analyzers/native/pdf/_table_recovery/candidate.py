@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from .....schema import BBox
 from .contracts import NativeTableCandidate, NativeTableCandidateSource, NativeTableCell, NativeTableGlyph, NativeTableText
-from .text import build_cell_text, build_cell_text_parts, cell_writing_angle
+from .text import build_cell_text_parts, cell_writing_angle
 
 MIN_TEXT_CAPTURE = 0.98
 
@@ -169,6 +169,20 @@ def _count_split_tokens(
     return split_count
 
 
+def build_grid_cell(spec: GridCellSpec, glyphs: list[NativeTableGlyph], median_height: float) -> NativeTableCell:
+    """从同一份阅读片段生成单元格正文和来源顺序，排除人工补入的分隔空格。"""
+    parts = build_cell_text_parts(glyphs, median_height, cell_bbox=spec.bbox)
+    return NativeTableCell(
+        row=spec.row,
+        col=spec.col,
+        rowspan=spec.rowspan,
+        colspan=spec.colspan,
+        bbox=spec.bbox,
+        content="".join(text for text, _ in parts),
+        source_char_indices=tuple(index for _, index in parts if index is not None),
+    )
+
+
 def build_candidate(
     *,
     source: NativeTableCandidateSource,
@@ -239,32 +253,7 @@ def build_candidate(
             diagnostics["candidate_rejection_gate"] = "cell_writing_direction"
         return None
     cells = tuple(
-        NativeTableCell(
-            row=spec.row,
-            col=spec.col,
-            rowspan=spec.rowspan,
-            colspan=spec.colspan,
-            bbox=spec.bbox,
-            content=build_cell_text(
-                cell_glyphs[index],
-                text.median_glyph_height,
-                cell_bbox=spec.bbox,
-            ),
-            source_char_indices=tuple(
-                source_index
-                for _text, source_index in build_cell_text_parts(cell_glyphs[index], text.median_glyph_height)
-                if source_index is not None
-            )
-            if any(glyph.writing_angle for glyph in cell_glyphs[index])
-            else tuple(
-                glyph.source_index
-                for glyph in sorted(
-                    cell_glyphs[index],
-                    key=lambda item: (item.visual_row, item.bbox[0], item.glyph_id),
-                )
-            ),
-        )
-        for index, spec in enumerate(specs)
+        build_grid_cell(spec, glyphs, text.median_glyph_height) for spec, glyphs in zip(specs, cell_glyphs, strict=True)
     )
     order_consistency = _order_consistency(text, assignments, specs, align_rowspans=align_rowspans)
     normalized_structure = max(0.0, min(1.0, structure_support))
@@ -364,6 +353,7 @@ def serialize_native_table_html(
 __all__ = [
     "GridCellSpec",
     "build_candidate",
+    "build_grid_cell",
     "serialize_candidate_html",
     "serialize_native_table_html",
 ]

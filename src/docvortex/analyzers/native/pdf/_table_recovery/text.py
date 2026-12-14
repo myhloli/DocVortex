@@ -7,6 +7,7 @@ import math
 import re
 import unicodedata
 from dataclasses import dataclass, replace
+from typing import TypeVar
 
 from .....document.pdf.text._contracts import Bbox as _CharacterBbox
 from .. import table_geometry as _pending_geometry
@@ -208,7 +209,10 @@ def _select_pending_glyphs_adapter(table_input: NativeTableInput) -> list[_Pendi
     return output
 
 
-def _assign_visual_rows(pending: list[_PendingGlyph], median_height: float) -> list[list[_PendingGlyph]]:
+_Glyph = TypeVar("_Glyph", _PendingGlyph, NativeTableGlyph)
+
+
+def _assign_visual_rows(pending: list[_Glyph], median_height: float) -> list[list[_Glyph]]:
     """由原生组行返回成员索引，保留原字形对象以及特殊坐标的解释器语义。"""
     from ....._compute_backend import get_native
 
@@ -516,6 +520,40 @@ def _connector_reading_glyphs(glyphs: list[NativeTableGlyph]) -> list[NativeTabl
     return [replacements.get(g.source_index, g) for g in glyphs] if replacements else glyphs
 
 
+def _split_bridged_cell_row(row: list[NativeTableGlyph], median_height: float) -> list[list[NativeTableGlyph]]:
+    """邻列居中文字可能将本格多行连成一行，仅在独立基线和相近字高共同支持时拆开。"""
+    if len(row) < 2 or row[0].origin is None:
+        return [row]
+    origins = [g.origin[1] for g in row if g.origin is not None]
+    if len(origins) != len(row) or min(origins) == max(origins):
+        return [row]
+    local = _assign_visual_rows(row, median_height)
+    if len(local) == 1:
+        return [row]
+
+    # 用格内各行相互验证，避免以金额数字为主的整表字高排除中文或单字续行。
+    heights = []
+    baselines = []
+    for line in local:
+        centers = [(g.bbox[1] + g.bbox[3]) / 2 for g in line]
+        if max(centers) - min(centers) > 0.30 * median_height:
+            return [row]
+        heights.append(statistics.median(g.bbox[3] - g.bbox[1] for g in line))
+        baselines.append(statistics.median(g.origin[1] for g in line if g.origin is not None))
+    tallest = max(heights)
+    if min(heights) < 2 / 3 * tallest or any(b - a < 0.8 * tallest for a, b in zip(baselines, baselines[1:])):
+        return [row]
+    # 单字或偏小的行还须与相邻行共享字列，避免将右侧上下标当作独立行。
+    # 两行都是同等大小的正文时，首行缩进可能使续行完全位于它的左侧。
+    for i, (upper, lower) in enumerate(zip(local, local[1:])):
+        if min(len(upper), len(lower)) >= 2 and min(heights[i], heights[i + 1]) >= 0.85 * tallest:
+            continue
+        left, right = sorted((upper, lower), key=lambda line: line[0].bbox[0])
+        if (right[0].bbox[0] + right[0].bbox[2]) / 2 >= max(g.bbox[2] for g in left):
+            return [row]
+    return local
+
+
 def cell_text_rows(
     glyphs: list[NativeTableGlyph],
     median_height: float,
@@ -525,7 +563,8 @@ def cell_text_rows(
     if angle is None:
         raise ValueError("ambiguous cell writing direction")
     if not angle:
-        return _native_cell_visual_groups(_connector_reading_glyphs(glyphs), median_height), median_height
+        groups = _native_cell_visual_groups(_connector_reading_glyphs(glyphs), median_height)
+        return [line for group in groups for line in _split_bridged_cell_row(group, median_height)], median_height
     from ....._compute_backend import get_native
 
     upright = [
