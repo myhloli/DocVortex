@@ -123,7 +123,9 @@ def test_discarded_watermark_form_keeps_independent_outputs(tmp_path, variant):
     result.export(exported, output_format="html")
     text = exported.read_text()
     assert text.count("<img") == 2
-    assert len(list((tmp_path / "images").glob("*.jpg"))) == 2
+    crops = list((tmp_path / "images").glob("*.webp"))
+    assert len(crops) == 2
+    assert all(f"images/{crop.name}" in text and crop.read_bytes()[8:16] == b"WEBPVP8L" for crop in crops)
 
 
 @pytest.mark.parametrize("variant", ["scan", "poster"])
