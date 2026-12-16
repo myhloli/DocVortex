@@ -748,7 +748,11 @@ def replay_image_pdf(image_bytes: bytes, *, plan: ImagePaginationPlan) -> Prepar
                 raise
             png = None
         # 旧计划可能只因绝对高度进入规划，未找到切点时也要沿用流式解码。
-        if png is not None and png.can_stream(plan.options) and (plan.status != "not_needed" or plan.pixel_encoding == "flate_rgb"):
+        if (
+            png is not None
+            and png.can_stream(plan.options)
+            and (plan.status != "not_needed" or plan.pixel_encoding == "flate_rgb")
+        ):
             return replay_streaming_png(image_bytes, png, plan)
     with _normalized_image(image_bytes, plan.options.max_source_pixels) as (image, _, orientation):
         profile = _rgb_icc_profile(image.info.get("icc_profile")) if plan.normalized_icc_sha256 is not None else None
