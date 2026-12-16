@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import mimetypes
 from io import BytesIO
 
 import pytest
@@ -34,6 +35,19 @@ def test_embeds_body_and_table_images_without_changing_literals() -> None:
         assert base64.b64decode(uri.split(",", 1)[1]) == png
     assert assets == before
     assert "<!DOCTYPE html>" in result
+
+
+def test_webp_without_system_mime_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """模拟仅在非严格表中收录 WebP 的 Python，确保单文件导出保留真实字节。"""
+    database = mimetypes.MimeTypes()
+    database.types_map[True].pop(".webp", None)
+    database.add_type("image/webp", ".webp", strict=False)
+    monkeypatch.setattr(mimetypes, "guess_type", database.guess_type)
+    with Image.new("RGB", (4, 3), "blue") as image, BytesIO() as output:
+        image.save(output, format="WEBP", lossless=True, method=0)
+        data = output.getvalue()
+    result = embed_html_images('<img src="images/a.webp">', {"images/a.webp": data})
+    assert BeautifulSoup(result, "html.parser").img["src"] == "data:image/webp;base64," + base64.b64encode(data).decode()
 
 
 def test_preserves_existing_inline_images() -> None:

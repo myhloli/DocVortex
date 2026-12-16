@@ -5,11 +5,13 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Callable
+from io import BytesIO
 from pathlib import PurePosixPath
 from urllib.parse import unquote
 
 from ..assets import AssetStore, parse_image_data_uri_strict, validate_image_payload, validate_image_sidecar_path
-from ..content.tree import iter_child_blocks
+from ..content.tree import iter_child_blocks, iter_image_payloads
+from ..foundation._image_payload import validate_decoded_raster_size
 from ..schema import (
     AlgorithmBodyBlock,
     BlockBase,
@@ -53,14 +55,84 @@ def _register_image(
     if ordinal is not None and kind != "image":
         kind += "_image"
     suffix = f"_{ordinal}" if ordinal is not None else ""
-    stem = f"page_{page_idx}_{kind}_{owner.index}{suffix}"
+    return _add_image(assets, f"images/page_{page_idx}_{kind}_{owner.index}{suffix}", extension, payload)
+
+
+def _add_image(assets: AssetStore, stem: str, extension: str, payload: bytes, *, occupied: set[str] | None = None) -> str:
+    """为原图与转码副本统一分配无冲突的相对路径。"""
     for attempt in range(10000):
         duplicate = f"_duplicate_{attempt}" if attempt else ""
-        path = validate_image_sidecar_path(f"images/{stem}{duplicate}.{extension}")
+        path = validate_image_sidecar_path(f"{stem}{duplicate}.{extension}")
+        if occupied is not None and path.casefold() in occupied and path not in assets:
+            continue
         if path not in assets or assets[path] == payload:
             assets.add(path, payload)
+            if occupied is not None:
+                occupied.add(path.casefold())
             return path
     raise ValueError("Too many conflicting image assets")
+
+
+def _rewrite_markup_sources(content: str, resolve: Callable[[str, int], str | None]) -> str:
+    """按出现顺序解析 img 的 src，原样保留未命中的地址与标签其它部分。"""
+    ordinal = 0
+
+    def replace_source(match: re.Match[str]) -> str:
+        """外链也计入图片序号，只替换命中的属性值。"""
+        nonlocal ordinal
+        ordinal += 1
+        group = "quoted" if match.group("quote") else "unquoted"
+        path = resolve(html.unescape(match.group(group)).strip(), ordinal)
+        if path is None:
+            return match.group(0)
+        start, end = match.span(group)
+        original = match.group(0)
+        return original[: start - match.start()] + html.escape(path) + original[end - match.start() :]
+
+    return _HTML_IMAGE_SOURCE_RE.sub(replace_source, content)
+
+
+def _prepare_latex_images(document: MiddleJson, assets: AssetStore) -> AssetStore:
+    """仅改写本次 TeX 导出的独占副本，保留其它格式所用的 WebP 原件。"""
+    webp = {path for path in assets if path.lower().endswith(".webp")}
+    if not webp:
+        return assets
+    from PIL import Image
+
+    result = AssetStore({path: data for path, data in assets.items() if path not in webp})
+    # 导出文件或解压到大小写不敏感的卷时，新增 PNG 也不能覆盖已有素材。
+    occupied = {path.casefold() for path in result}
+    paths: dict[str, str] = {}
+
+    def png_path(path: str) -> str:
+        """按需转码本地 WebP，同一素材的多处引用共用一份 PNG。"""
+        if path not in paths:
+            data = assets[path]
+            validate_image_payload(data, "webp")
+            with BytesIO(data) as source, Image.open(source, formats=["WEBP"]) as image, BytesIO() as output:
+                validate_decoded_raster_size(*image.size)
+                image.save(output, format="PNG")
+                paths[path] = _add_image(result, path.rsplit(".", 1)[0], "png", output.getvalue(), occupied=occupied)
+        return paths[path]
+
+    def resolve_source(source: str, _ordinal: int) -> str | None:
+        """只处理素材集合内的 WebP，不解引用外部资源。"""
+        if not source.lower().endswith(".webp"):
+            return None
+        try:
+            path = validate_image_sidecar_path(unquote(source))
+        except ValueError:
+            return None
+        return png_path(path) if path in webp else None
+
+    for page in document.pages:
+        for block in page.blocks:
+            for image in iter_image_payloads(block):
+                if image.image_path and image.image_path in webp:
+                    image.image_path = png_path(image.image_path)
+                if isinstance(image, (ImageBodyBlock, TableBodyBlock, ChartBodyBlock)):
+                    image.content = _rewrite_markup_sources(image.content, resolve_source)
+    return result
 
 
 def _materialize_markup(
@@ -72,28 +144,20 @@ def _materialize_markup(
     asset_resolver: Callable[[str], bytes] | None,
 ) -> str:
     """按所有 img src 的出现顺序编号，仅替换图片引用的值。"""
-    ordinal = 0
 
-    def replace_source(match: re.Match[str]) -> str:
-        """保留外链及原 HTML 属性，外链同样占用正文图片序号。"""
-        nonlocal ordinal
-        ordinal += 1
-        group = "quoted" if match.group("quote") else "unquoted"
-        source = html.unescape(match.group(group)).strip()
+    def resolve_source(source: str, ordinal: int) -> str | None:
+        """内嵌图片及宿主提供的相对路径按原顺序物化。"""
         if source.startswith("data:"):
             payload, extension = parse_image_data_uri_strict(source)
         elif re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", source) or asset_resolver is None:
-            return match.group(0)
+            return None
         else:
             safe_path = validate_image_sidecar_path(unquote(source))
             payload = asset_resolver(safe_path)
             extension = PurePosixPath(safe_path).suffix.lstrip(".")
-        path = _register_image(assets, payload, extension, page_idx=page_idx, owner=owner, ordinal=ordinal)
-        start, end = match.span(group)
-        original = match.group(0)
-        return original[: start - match.start()] + path + original[end - match.start() :]
+        return _register_image(assets, payload, extension, page_idx=page_idx, owner=owner, ordinal=ordinal)
 
-    return _HTML_IMAGE_SOURCE_RE.sub(replace_source, content)
+    return _rewrite_markup_sources(content, resolve_source)
 
 
 def _materialize_images(

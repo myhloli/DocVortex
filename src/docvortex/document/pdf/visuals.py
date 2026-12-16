@@ -11,7 +11,7 @@ from ...foundation._coordinates import convert_bbox
 from ...foundation._coordinates import normalize_bbox as _normalize_model_bbox_for_containment
 from ...foundation._coordinates import normalize_quarter_turn_angle as _normalize_visual_block_angle
 from ...foundation._geometry import calculate_overlap_area_in_bbox1_area_ratio
-from ...foundation._image_operations import encode_crop_as_jpeg_data_uri as _encode_page_crop_as_jpeg_data_uri
+from ...foundation._image_operations import _encode_rgb_as_webp_data_uri, encode_crop_as_webp_data_uri
 from ...schema import BBox, BlockType
 from .constants import (
     IMAGE_BLOCK_CONTAINMENT_THRESHOLD,
@@ -171,13 +171,13 @@ def _attach_prepared_visual_block_images(
                     if pixel_bbox is None:
                         raise ValueError("invalid bbox")
                     angle = _normalize_visual_block_angle(block.get("angle", 0))
-                    image_base64 = _encode_page_crop_as_jpeg_data_uri(
+                    image_base64 = encode_crop_as_webp_data_uri(
                         np_image,
                         pixel_bbox,
                         angle,
                     )
                     if not image_base64:
-                        raise ValueError("empty crop or JPEG encoding failure")
+                        raise ValueError("empty crop or WebP encoding failure")
                     block["image_base64"] = image_base64
                 except Exception as exc:
                     raise ValueError(
@@ -243,11 +243,8 @@ def _collapse_image_blocks(
 
 
 def _attach_owned_bitmap_crops(visual_blocks, bitmap, native, page_index):
-    """直接裁剪独立位图，复用原框归一化与 JPEG 编码；原生计算错误明确传播。"""
-    import base64
-
+    """直接裁剪独立位图，复用原框归一化与 WebP 编码；原生计算错误明确传播。"""
     from ...foundation._geometry import normalize_to_int_bbox
-    from ...foundation._image_operations import _encode_rgb_as_jpeg_bytes
 
     data, width, height, stride, mode = bitmap
     for block_idx, block in visual_blocks:
@@ -267,7 +264,6 @@ def _attach_owned_bitmap_crops(visual_blocks, bitmap, native, page_index):
             raise ValueError(f"PDF visual asset crop failed: page={page_index}, block={block_idx}, error={exc}") from exc
         try:
             # 保留原生 BGR 裁剪协议，只在 Pillow 编码边界交换颜色通道。
-            encoded = _encode_rgb_as_jpeg_bytes(crop_bgr[..., ::-1])
-            block["image_base64"] = f"data:image/jpeg;base64,{base64.b64encode(encoded).decode('ascii')}"
+            block["image_base64"] = _encode_rgb_as_webp_data_uri(crop_bgr[..., ::-1])
         except Exception as exc:
             raise ValueError(f"PDF visual asset encoding failed: page={page_index}, block={block_idx}, error={exc}") from exc

@@ -16,7 +16,7 @@ def test_required_visual_reports_missing_page_image() -> None:
 
 def test_encoding_failure_reports_page_and_block(monkeypatch: pytest.MonkeyPatch) -> None:
     """编码异常不能只记日志后静默发布缺图结果。"""
-    monkeypatch.setattr(visuals, "_encode_page_crop_as_jpeg_data_uri", Mock(side_effect=OSError("encode failed")))
+    monkeypatch.setattr(visuals, "encode_crop_as_webp_data_uri", Mock(side_effect=OSError("encode failed")))
     with Image.new("RGB", (20, 30)) as image:
         with pytest.raises(ValueError, match="page=4, block=0, type=chart.*encode failed"):
             visuals.attach_visual_block_images(

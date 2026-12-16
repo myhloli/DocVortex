@@ -624,7 +624,7 @@ def test_owned_bitmap_survives_pdfium_close_without_pil(session_pdf, monkeypatch
                 page.close()
     blocks = [(0, {"bbox": [0.1, 0.1, 0.8, 0.9], "angle": 270})]
     _attach_owned_bitmap_crops(blocks, bitmap, native, 0)
-    assert blocks[0][1]["image_base64"].startswith("data:image/jpeg;base64,")
+    assert blocks[0][1]["image_base64"].startswith("data:image/webp;base64,")
 
 
 def test_default_auto_render_backend_and_explicit_modes(monkeypatch):

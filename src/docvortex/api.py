@@ -229,6 +229,10 @@ def render(
 
     target = RenderFormat(output_format)
     middle, resolved_assets = materialize_middle(middle_json, assets)
+    if target is RenderFormat.LATEX:
+        from .export._images import _prepare_latex_images
+
+        resolved_assets = _prepare_latex_images(middle, resolved_assets)
     resolver_options = {
         RenderFormat.DOCX: DocxRenderOptions,
         RenderFormat.EPUB: EpubRenderOptions,

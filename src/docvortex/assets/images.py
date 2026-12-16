@@ -52,4 +52,18 @@ def encode_crop_as_jpeg_data_uri(image: ImageArray, bbox: BBox, angle: int) -> s
     return encode(image, bbox, angle)
 
 
-__all__ = ["calculate_contrast", "crop_pil_image", "image_size", "rotate_image_to_upright", "encode_crop_as_jpeg_data_uri"]
+def encode_crop_as_webp_data_uri(image: ImageArray, bbox: BBox, angle: int) -> str:
+    """裁剪并回正像素区域，输出与 PDF 视觉块相同的无损 WebP。"""
+    from ..foundation._image_operations import encode_crop_as_webp_data_uri as encode
+
+    return encode(image, bbox, angle)
+
+
+__all__ = [
+    "calculate_contrast",
+    "crop_pil_image",
+    "image_size",
+    "rotate_image_to_upright",
+    "encode_crop_as_jpeg_data_uri",
+    "encode_crop_as_webp_data_uri",
+]

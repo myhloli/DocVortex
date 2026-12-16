@@ -7,6 +7,7 @@ from .images import (
     calculate_contrast,
     crop_pil_image,
     encode_crop_as_jpeg_data_uri,
+    encode_crop_as_webp_data_uri,
     image_size,
     rotate_image_to_upright,
 )
@@ -26,4 +27,5 @@ __all__ = [
     "image_size",
     "rotate_image_to_upright",
     "encode_crop_as_jpeg_data_uri",
+    "encode_crop_as_webp_data_uri",
 ]

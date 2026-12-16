@@ -35,7 +35,8 @@ def embed_html_images(html: str, assets: Mapping[str, bytes]) -> str:
             path = validate_image_sidecar_path(unquote(source))
             if path not in assets:
                 raise ValueError(f"Missing materialized HTML image: {path}")
-            mime = mimetypes.guess_type(path)[0]
+            # Python 3.11/3.12 的内置 MIME 表只在非严格模式下收录 WebP。
+            mime = mimetypes.guess_type(path, strict=False)[0]
             if mime is None or not mime.startswith("image/"):
                 raise ValueError(f"Unsupported image type: {path}")
             element[attribute] = f"data:{mime};base64,{base64.b64encode(assets[path]).decode('ascii')}"

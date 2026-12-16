@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import base64
+from io import BytesIO
+from pathlib import Path
 
 import pytest
+from PIL import Image
 
+from docvortex.api import render
 from docvortex.assets import AssetStore
 from docvortex.export import materialize_middle, validate_materialized_assets
+from docvortex.render import LatexRenderOptions
 from docvortex.schema import ImagePayloadBlock, MiddleJson, PageInfo, TableBlock, TableBodyBlock
 
 
@@ -34,6 +39,31 @@ def _document(content: str = "", image_base64: str | None = None) -> MiddleJson:
         metadata={"file_suffix": "docx", "producer": {"name": "test", "version": "1"}},
         is_full_document=False,
     )
+
+
+@pytest.mark.parametrize("existing", ["images/figure.png", "images/figure.PNG"])
+def test_latex_webp_sidecars_avoid_conflicts_and_preserve_source(tmp_path: Path, existing: str) -> None:
+    """表格回退图与单元格引用共享同一 PNG，不覆盖同名原图，也不改写输入协议。"""
+    with Image.new("RGBA", (5, 7), (10, 30, 255, 127)) as image, BytesIO() as buffer:
+        image.save(buffer, "WEBP", lossless=True, method=0)
+        webp = buffer.getvalue()
+    path = "images/figure.webp"
+    original = AssetStore({path: webp, existing: b"occupied"})
+    middle = _document(f'<table><tr><td><img src="{path}"><img src="./{path}"></td></tr></table>')
+    fallback = TableBodyBlock(type="table_body", index=4, content="", image_path=path)
+    middle.pages[0].blocks.append(TableBlock(type="table", index=4, content=[fallback]))
+    before = middle.to_json()
+    artifact = render(middle, "latex", assets=original, options=LatexRenderOptions(asset_base_path="assets"))
+    png = "images/figure_duplicate_1.png"
+    assert artifact.content.count(f"assets/{png}".encode()) == 3
+    assert b"image unavailable" not in artifact.content
+    assert set(artifact.assets) == {png, existing}
+    assert artifact.assets[existing] == b"occupied"
+    artifact.write(tmp_path / "assets" / "doc.tex")
+    with Image.open(tmp_path / "assets" / png) as converted:
+        assert converted.format == "PNG" and converted.size == (5, 7)
+        assert converted.getpixel((0, 0)) == (10, 30, 255, 127)
+    assert middle.to_json() == before and original[path] == webp and png not in original
 
 
 def test_markup_ordinals_preserve_attributes_and_count_external_sources() -> None:
