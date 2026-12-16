@@ -151,7 +151,15 @@ def test_large_portrait_streams_one_lossless_page_and_replays_old_cuts(
     prepared = ip.prepare_image_pdf(data, pagination=options)
     assert prepared.plan.status == "not_needed" and prepared.plan.cuts == (0, 370)
     assert prepared.plan.normalized_sha256 == hashlib.sha256(rgb).hexdigest()
-    assert prepared.pdf_bytes == reference.pdf_bytes
+    # 分批和整图压缩可能产生不同的 Flate 码流，跨路径核对页面布局和解压后的原始像素。
+    assert prepared.plan == reference.plan
+    (page,) = PdfReader(BytesIO(prepared.pdf_bytes)).pages
+    (expected,) = PdfReader(BytesIO(reference.pdf_bytes)).pages
+    assert page.mediabox == expected.mediabox
+    assert page.get_contents().get_data() == expected.get_contents().get_data()
+    image = page["/Resources"]["/XObject"]["/Image0"]
+    assert (image["/Width"], image["/Height"], image["/Filter"]) == (240, 370, "/FlateDecode")
+    assert image.get_data() == rgb
     assert ip.replay_image_pdf(data, plan=prepared.plan).pdf_bytes == prepared.pdf_bytes
     old = replace(prepared.plan, algorithm_version="image-pagination-v8", cuts=(0, 125, 250, 370), status="partitioned")
     assert ip.replay_image_pdf(data, plan=old).pdf_bytes == ip._encode_pdf(rgb, old)
