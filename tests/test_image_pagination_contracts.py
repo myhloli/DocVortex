@@ -169,12 +169,12 @@ def test_explicit_pagination_rejects_multiframe_sources() -> None:
             pytest.fail("Second frame must not be silently dropped")
 
 
-@pytest.mark.parametrize("algorithm_version", ["image-pagination-v1", "image-pagination-v2", "image-pagination-v3", "image-pagination-v4", "image-pagination-v5", "image-pagination-v6", "image-pagination-v7", "image-pagination-v8"])
+@pytest.mark.parametrize("algorithm_version", [f"image-pagination-v{version}" for version in range(1, 10)])
 def test_saved_plan_replay_never_calls_the_planner(monkeypatch, algorithm_version: str) -> None:
     """新旧版本冻结计划在规划器不可用时仍能重建同一 PDF，源身份不符则拒绝。"""
     source = _source(width=100, height=500)
     prepared = prepare_image_pdf(source, pagination=ImagePaginationOptions())
-    assert prepared.plan.algorithm_version == "image-pagination-v8"
+    assert prepared.plan.algorithm_version == "image-pagination-v9"
     plan = replace(ImagePaginationPlan.from_dict(prepared.plan.to_dict()), algorithm_version=algorithm_version)
 
     def unavailable():

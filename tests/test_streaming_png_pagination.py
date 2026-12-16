@@ -120,6 +120,45 @@ def _article(width=96, height=2551):
         return out.getvalue(), image.tobytes()
 
 
+@pytest.mark.parametrize("threshold", [0, 50_000_000])
+def test_ratio_gates_planning_before_slice_cap(monkeypatch: pytest.MonkeyPatch, threshold: int) -> None:
+    """高宽比恰好到阈值时保持单页，超出一行后两种解码路径都遵守切片上限。"""
+    monkeypatch.setattr(ip, "_STREAMING_THRESHOLD_PIXELS", threshold)
+    options = ip.ImagePaginationOptions(target_aspect_ratio=1.5, max_page_height_px=150)
+    ordinary, _ = _article(240, 540)
+    long_image, _ = _article(240, 541)
+    assert ip.prepare_image_pdf(ordinary, pagination=options).plan.status == "not_needed"
+    plan = ip.prepare_image_pdf(long_image, pagination=options).plan
+    assert plan.status == "partitioned"
+    assert max(b - a for a, b in zip(plan.cuts, plan.cuts[1:])) <= 150
+
+
+@pytest.mark.parametrize("budget_rows", [200, 400])
+def test_large_portrait_streams_one_lossless_page_and_replays_old_cuts(
+    monkeypatch: pytest.MonkeyPatch, budget_rows: int
+) -> None:
+    """缩小整图预算，普通竖图应逐行封成一页，旧版已拆开的计划仍按原切点重放。"""
+    data, rgb = _article(240, 370)
+    options = ip.ImagePaginationOptions(max_page_height_px=150)
+    reference = ip.prepare_image_pdf(data, pagination=options)
+    monkeypatch.setattr(ip, "_STREAMING_THRESHOLD_PIXELS", 0)
+    monkeypatch.setattr(ip, "_MAX_MONOLITHIC_PIXELS", 240 * budget_rows)
+    monkeypatch.setattr(sp, "_BATCH_BYTES", 4096)
+    if budget_rows < 370:
+        with pytest.raises(ip.ImagePaginationLimitError, match="in-memory"):
+            ip.prepare_image_pdf(data, pagination=replace(options, encoding="jpeg"))
+    monkeypatch.delattr(Image, "open")
+    prepared = ip.prepare_image_pdf(data, pagination=options)
+    assert prepared.plan.status == "not_needed" and prepared.plan.cuts == (0, 370)
+    assert prepared.plan.normalized_sha256 == hashlib.sha256(rgb).hexdigest()
+    assert prepared.pdf_bytes == reference.pdf_bytes
+    assert ip.replay_image_pdf(data, plan=prepared.plan).pdf_bytes == prepared.pdf_bytes
+    old = replace(prepared.plan, algorithm_version="image-pagination-v8", cuts=(0, 125, 250, 370), status="partitioned")
+    assert ip.replay_image_pdf(data, plan=old).pdf_bytes == ip._encode_pdf(rgb, old)
+    with pytest.raises(ip.ImagePaginationLimitError, match="source|budget"):
+        ip.prepare_image_pdf(data, pagination=replace(options, max_source_pixels=240 * 370 - 1))
+
+
 @pytest.mark.parametrize("encoding", ["lossless", "jpeg"])
 def test_windows_and_frozen_replay(monkeypatch, encoding):
     """强制多窗分页并禁止重放规划；核对交接像素、PDF 字节、诊断和身份错误。"""
@@ -315,7 +354,11 @@ def test_planning_limits_and_window_growth(monkeypatch):
     opts = ip.ImagePaginationOptions(max_analysis_pixels=192 * 900)
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
-        assert ip.prepare_image_pdf(blank, pagination=opts).plan.status == "no_safe_partition"
+        retained = ip.prepare_image_pdf(blank, pagination=opts)
+        assert retained.plan.status == "no_safe_partition"
+        with monkeypatch.context() as replay:
+            replay.delattr(Image, "open")
+            assert ip.replay_image_pdf(blank, plan=retained.plan).pdf_bytes == retained.pdf_bytes
         monkeypatch.setattr(ip, "_MAX_MONOLITHIC_PIXELS", 192 * 1000)
         with pytest.raises(ip.ImagePaginationLimitError, match="unpartitionable"):
             ip.prepare_image_pdf(blank, pagination=opts)

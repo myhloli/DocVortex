@@ -170,8 +170,8 @@ def test_soft_search_preserves_flat_sky_inside_confirmed_illustration():
     assert all(not 150 < y < 990 for y in result.plan.cuts)
 
 
-def test_absolute_cap_triggers_portrait_planning_and_reports_wide_landscape():
-    """同一像素上限能触发非长宽比超限的竖图规划，横图和显式禁用仍保留整页。"""
+def test_absolute_cap_preserves_ordinary_portraits_and_reports_wide_landscape():
+    """普通竖图即使超过切片上限也保留整页，横图诊断和显式禁用行为不变。"""
     with Image.new("RGB", (240, 370), "white") as image, BytesIO() as stream:
         draw = ImageDraw.Draw(image)
         for y in range(10, 360, 20):
@@ -179,8 +179,8 @@ def test_absolute_cap_triggers_portrait_planning_and_reports_wide_landscape():
         image.save(stream, format="PNG")
         source = stream.getvalue()
         capped = prepare_image_pdf(source, pagination=ImagePaginationOptions(max_page_height_px=150))
-        assert capped.plan.status == "partitioned"
-        assert max(b - a for a, b in zip(capped.plan.cuts, capped.plan.cuts[1:])) <= 150
+        assert capped.plan.status == "not_needed"
+        assert capped.plan.cuts == (0, 370)
         assert prepare_image_pdf(source, pagination=ImagePaginationOptions(max_page_height_px=None)).plan.status == "not_needed"
         with image.transpose(Image.Transpose.ROTATE_90) as landscape, BytesIO() as output:
             landscape.save(output, format="PNG")

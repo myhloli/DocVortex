@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 _MAX_MONOLITHIC_PIXELS = 80_000_000
 _STREAMING_THRESHOLD_PIXELS = 50_000_000
 _STREAMING_MAX_WIDTH = 8_192
+_IMAGE_PAGINATION_VERSION = "image-pagination-v9"
 
 PaginationStatus = Literal["not_needed", "partitioned", "partitioned_with_tall_regions", "no_safe_partition"]
 
@@ -44,6 +45,10 @@ class ImagePaginationOptions:
     max_page_height_px: int | None = 3400
     encoding: Literal["auto", "lossless", "jpeg"] = "auto"
     _min_page_height_px = 64
+
+    def _should_paginate(self, width: int, height: int) -> bool:
+        """仅按转正后的高宽比识别长图，页高上限只约束后续切片。"""
+        return self.mode == "auto" and height / width > self.target_aspect_ratio * 1.5
 
     def __post_init__(self) -> None:
         """在解码和跨语言调用前拒绝非有限数值、布尔预算与零上限。"""
@@ -126,7 +131,7 @@ class ImagePaginationPlan:
     source_mode: str = "RGB"
     source_orientation: int = 1
     schema_version: int = 1
-    algorithm_version: str = "image-pagination-v8"
+    algorithm_version: str = _IMAGE_PAGINATION_VERSION
     pixel_encoding: Literal["flate_rgb", "legacy_jpeg", "passthrough_jpeg", "slice_jpeg"] = "flate_rgb"
     normalized_icc_sha256: str | None = None
     _omitted_options: tuple[str, ...] = field(default=(), init=False, repr=False, compare=False)
@@ -378,6 +383,7 @@ def _add_rgb_page(
     *,
     color_space=None,
     jpeg_source=None,
+    flate_source=None,
     intent="/Perceptual",
     image_stream=None,
 ):
@@ -397,7 +403,7 @@ def _add_rgb_page(
     page = writer.add_blank_page(width=width, height=height)
     encoded = StreamObject() if image_stream is None else image_stream
     if encoding == "flate_rgb":
-        payload = zlib.compress(fragment, level=1)
+        payload = flate_source if flate_source is not None else zlib.compress(fragment, level=1)
         pdf_filter = "/FlateDecode"
     else:
         if encoding == "slice_jpeg":
@@ -580,10 +586,7 @@ def _plan_rgb_array(
     cuts = (0, height)
     status: PaginationStatus = "not_needed"
     diagnostics: list[PaginationDiagnostic] = []
-    if options.mode == "auto" and (
-        height / width > options.target_aspect_ratio * 1.5
-        or (options.max_page_height_px is not None and height > options.max_page_height_px and height > width)
-    ):
+    if options._should_paginate(width, height):
         from .._compute_backend import get_native
 
         try:
@@ -699,7 +702,7 @@ def _prepare_image_pdf(
             profile=profile,
             passthrough_jpeg=jpeg_source is not None,
             legacy=pagination is None,
-            algorithm_version=("pdf-pagination-v2" if protected_ranges else "image-pagination-v8")
+            algorithm_version=("pdf-pagination-v2" if protected_ranges else _IMAGE_PAGINATION_VERSION)
             if pagination is not None
             else "legacy-single-page-v1",
         )
@@ -744,7 +747,8 @@ def replay_image_pdf(image_bytes: bytes, *, plan: ImagePaginationPlan) -> Prepar
             if pixels > _MAX_MONOLITHIC_PIXELS:
                 raise
             png = None
-        if png is not None and png.eligible(plan.options):
+        # 旧计划可能只因绝对高度进入规划，未找到切点时也要沿用流式解码。
+        if png is not None and png.can_stream(plan.options) and (plan.status != "not_needed" or plan.pixel_encoding == "flate_rgb"):
             return replay_streaming_png(image_bytes, png, plan)
     with _normalized_image(image_bytes, plan.options.max_source_pixels) as (image, _, orientation):
         profile = _rgb_icc_profile(image.info.get("icc_profile")) if plan.normalized_icc_sha256 is not None else None

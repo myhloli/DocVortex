@@ -12,7 +12,7 @@ from io import BytesIO
 from tempfile import TemporaryFile
 
 from pypdf import PdfWriter
-from pypdf.generic import StreamObject
+from pypdf.generic import ArrayObject, StreamObject
 
 from .._compute_backend import get_native
 from . import image_pagination as ip
@@ -56,19 +56,19 @@ class PngInfo:
         """映射到 Pillow 的八位通道名称。"""
         return _MODES[self.color_type]
 
-    def eligible(self, options):
-        """仅对需要纵向分页且无需旋转或交错还原的八位源启用流式路径。"""
+    def eligible(self, options: ip.ImagePaginationOptions) -> bool:
+        """长图按窗口分页，普通竖图仅无损输出支持流式单页编码。"""
+        return self.can_stream(options) and (options.encoding != "jpeg" or options._should_paginate(self.width, self.height))
+
+    def can_stream(self, options: ip.ImagePaginationOptions) -> bool:
+        """只检查流式解码条件，允许重放已冻结的历史切片。"""
         return (
-            self.width * self.height > ip._STREAMING_THRESHOLD_PIXELS
+            options.mode == "auto"
+            and self.width * self.height > ip._STREAMING_THRESHOLD_PIXELS
             and self.width <= ip._STREAMING_MAX_WIDTH
             and self.height > self.width
             and self.bit_depth == 8
             and (self.interlace, self.compression, self.filter_method, self.orientation) == (0, 0, 0, 1)
-            and options.mode == "auto"
-            and (
-                self.height / self.width > options.target_aspect_ratio * 1.5
-                or (options.max_page_height_px is not None and self.height > options.max_page_height_px)
-            )
         )
 
 
@@ -306,9 +306,50 @@ def _reserve_rows(buf, byte_count):
         buf.seek(pos)
 
 
+def _write_single_page(writer: PdfWriter, reader: PngBandReader, dpi: float, color: ArrayObject | None, intent: str) -> None:
+    """逐批压缩规范 RGB，整页只保留 Flate 码流，不为满足整图内存上限而切页。"""
+    info = reader.info
+    compressor = zlib.compressobj(level=1)
+    with BytesIO() as encoded:
+        while rows := reader.read_rows(info.height):
+            encoded.write(compressor.compress(rows))
+        encoded.write(compressor.flush())
+        ip._add_rgb_page(
+            writer,
+            None,
+            (info.width, info.height),
+            (info.width * 72.0 / dpi, info.height * 72.0 / dpi),
+            "flate_rgb",
+            color_space=color,
+            intent=intent,
+            flate_source=encoded.getvalue(),
+        )
+
+
 def prepare_streaming_png(data, info, options, intent="/Perceptual"):
     """逐窗规划，立即编码已确认的切片；下一窗只保留未提交的原像素。"""
     reader = PngBandReader(data, info)
+    if not options._should_paginate(info.width, info.height):
+        with PdfWriter() as writer, BytesIO() as out:
+            writer.add_metadata({"/Producer": "DocVortex image pagination"})
+            _write_single_page(writer, reader, options.dpi, ip._pdf_color_space(writer, info.icc_profile), intent)
+            diagnostics = ()
+            if info.icc_profile and intent != "/Perceptual":
+                diagnostics = (ip.PaginationDiagnostic("pdf_image_rendering_intent", intent),)
+            plan = ip.ImagePaginationPlan(
+                hashlib.sha256(data).hexdigest(),
+                reader.digest.hexdigest(),
+                info.width,
+                info.height,
+                (0, info.height),
+                options,
+                "not_needed",
+                diagnostics,
+                source_mode=info.source_mode,
+                normalized_icc_sha256=hashlib.sha256(info.icc_profile).hexdigest() if info.icc_profile else None,
+            )
+            writer.write(out)
+            return ip.PreparedImagePdf(out.getvalue(), plan)
     band, reserve = _band_geometry(info, options)
     limit = band
     stride = info.width * 3
@@ -443,26 +484,29 @@ def replay_streaming_png(data, info, plan):
         color = ip._pdf_color_space(writer, profile)
         intent = ip._plan_intent(plan)
         tallest = max(b - a for a, b in zip(plan.cuts, plan.cuts[1:]))
-        if tallest * info.width > ip._MAX_MONOLITHIC_PIXELS:
+        if plan.status == "not_needed" and plan.pixel_encoding == "flate_rgb":
+            _write_single_page(writer, reader, plan.options.dpi, color, intent)
+        elif tallest * info.width > ip._MAX_MONOLITHIC_PIXELS:
             raise ip.ImagePaginationLimitError("Single unpartitionable region exceeds streaming band pixel budget")
-        with BytesIO() as fragment:
-            _reserve_rows(fragment, tallest * info.width * 3)
-            for a, b in zip(plan.cuts, plan.cuts[1:]):
-                fragment.seek(0)
-                while reader.rows_read < b:
-                    fragment.write(reader.read_rows(b - reader.rows_read))
-                with fragment.getbuffer() as rgb:
-                    _write_page(
-                        writer,
-                        spool,
-                        rgb[: fragment.tell()],
-                        info.width,
-                        b - a,
-                        plan.options.dpi,
-                        plan.pixel_encoding,
-                        color,
-                        intent,
-                    )
+        else:
+            with BytesIO() as fragment:
+                _reserve_rows(fragment, tallest * info.width * 3)
+                for a, b in zip(plan.cuts, plan.cuts[1:]):
+                    fragment.seek(0)
+                    while reader.rows_read < b:
+                        fragment.write(reader.read_rows(b - reader.rows_read))
+                    with fragment.getbuffer() as rgb:
+                        _write_page(
+                            writer,
+                            spool,
+                            rgb[: fragment.tell()],
+                            info.width,
+                            b - a,
+                            plan.options.dpi,
+                            plan.pixel_encoding,
+                            color,
+                            intent,
+                        )
         if reader.digest.hexdigest() != plan.normalized_sha256:
             raise ValueError("Image pixels do not match the frozen plan")
         with BytesIO() as out:

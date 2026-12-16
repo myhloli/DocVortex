@@ -510,15 +510,21 @@ This operation prepares images for an OCR-capable downstream application; it doe
 not run OCR. Keep the generated PDF with its plan so that later page and block
 lookups use the same page boundaries. Generated page numbers refer to the new PDF.
 
-`max_page_height_px` defaults to 3400 pixels. Set it to `None` to plan by
-aspect ratio alone. A `soft_split_in_tall_block` diagnostic identifies a selected
+Automatic pagination considers an upright image only when its height-to-width
+ratio exceeds `1.5 × target_aspect_ratio` (about 2.12 by default). Ordinary
+portrait pages stay intact at higher resolutions. For long images,
+`max_page_height_px` sets the preferred upper bound for slices (default 3400
+pixels). Set it to `None` to remove the pixel cap.
+A `soft_split_in_tall_block` diagnostic identifies a selected
 low-texture interior band in an oversized region. Wide landscape images stay on one page.
 
-The default source budget is 320 million pixels. Automatic pagination reads eligible
-portrait PNGs above 50 million pixels in overlapping bands. The streaming decoder
-supports single-frame, non-interlaced 8-bit PNGs up to 8192 pixels wide in their
-upright orientation. Other image decodes and single-page mode have an 80-million-pixel
-in-memory limit. Replay uses the saved cuts and checks the normalized pixel digest.
+The default source budget is 320 million pixels. In automatic mode, the streaming
+decoder processes upright, single-frame, non-interlaced 8-bit portrait PNGs above
+50 million pixels and up to 8192 pixels wide. Long images use overlapping bands.
+Ordinary portraits stream into one lossless PDF page. Explicit JPEG output for
+these single pages still requires full decoding within the 80-million-pixel
+in-memory limit. Replay uses the saved
+cuts and checks the normalized pixel digest.
 
 The default `encoding="auto"` embeds the original stream of a compatible, unrotated
 RGB baseline JPEG when pagination is unnecessary. Other inputs use lossless Flate RGB.
