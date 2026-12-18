@@ -181,7 +181,7 @@ def _cell_glyphs(
     )
     if len(glyphs) < 2 or cell_writing_angle(glyphs) != 0:
         return glyphs
-    rows, _ = cell_text_rows(glyphs, result.text.median_glyph_height)
+    rows, _ = cell_text_rows(glyphs, result.text.median_glyph_height, cell_bbox=cell.bbox)
     # 仅为格内细分的行创建阅读副本，避免样式判定把换行的末位数字重新并入上一行。
     if any(a[0].visual_row == b[0].visual_row for a, b in zip(rows, rows[1:])):
         return [replace(glyph, visual_row=i) for i, row in enumerate(rows) for glyph in row]

@@ -520,7 +520,9 @@ def _connector_reading_glyphs(glyphs: list[NativeTableGlyph]) -> list[NativeTabl
     return [replacements.get(g.source_index, g) for g in glyphs] if replacements else glyphs
 
 
-def _split_bridged_cell_row(row: list[NativeTableGlyph], median_height: float) -> list[list[NativeTableGlyph]]:
+def _split_bridged_cell_row(
+    row: list[NativeTableGlyph], median_height: float, cell_bbox: BBox | None = None
+) -> list[list[NativeTableGlyph]]:
     """邻列居中文字可能将本格多行连成一行，仅在独立基线和相近字高共同支持时拆开。"""
     if len(row) < 2 or row[0].origin is None:
         return [row]
@@ -543,11 +545,28 @@ def _split_bridged_cell_row(row: list[NativeTableGlyph], median_height: float) -
     tallest = max(heights)
     if min(heights) < 2 / 3 * tallest or any(b - a < 0.8 * tallest for a, b in zip(baselines, baselines[1:])):
         return [row]
-    # 单字或偏小的行还须与相邻行共享字列，避免将右侧上下标当作独立行。
-    # 两行都是同等大小的正文时，首行缩进可能使续行完全位于它的左侧。
     for i, (upper, lower) in enumerate(zip(local, local[1:])):
-        if min(len(upper), len(lower)) >= 2 and min(heights[i], heights[i + 1]) >= 0.85 * tallest:
+        similar_height = min(heights[i], heights[i + 1]) >= 0.85 * tallest
+        if min(len(upper), len(lower)) >= 2 and similar_height:
             continue
+        # 单字底数和多位上标也可能上下分离，只有上行写到右缘且单字回到左缘时才放宽字列重叠要求。
+        if (
+            cell_bbox is not None
+            and similar_height
+            and len(upper) >= 2
+            and len(lower) == 1
+            and lower[0].bbox[0] < upper[0].bbox[0]
+            and baselines[i + 1] - baselines[i] >= tallest
+            and lower[0].bbox[1] >= max(g.bbox[3] for g in upper)
+        ):
+            left_offset = lower[0].bbox[0] - cell_bbox[0]
+            lower_width = lower[0].bbox[2] - lower[0].bbox[0]
+            upper_right = max(g.bbox[2] for g in upper)
+            if (
+                -0.5 * lower_width <= left_offset <= 1.5 * tallest
+                and cell_bbox[2] - upper_right <= max(0.0, left_offset) + 1.1 * lower_width
+            ):
+                continue
         left, right = sorted((upper, lower), key=lambda line: line[0].bbox[0])
         if (right[0].bbox[0] + right[0].bbox[2]) / 2 >= max(g.bbox[2] for g in left):
             return [row]
@@ -557,6 +576,8 @@ def _split_bridged_cell_row(row: list[NativeTableGlyph], median_height: float) -
 def cell_text_rows(
     glyphs: list[NativeTableGlyph],
     median_height: float,
+    *,
+    cell_bbox: BBox | None = None,
 ) -> tuple[list[list[NativeTableGlyph]], float]:
     """仅为单元格阅读创建正向字形副本，保留落格坐标及源字符身份。"""
     angle = cell_writing_angle(glyphs)
@@ -564,7 +585,8 @@ def cell_text_rows(
         raise ValueError("ambiguous cell writing direction")
     if not angle:
         groups = _native_cell_visual_groups(_connector_reading_glyphs(glyphs), median_height)
-        return [line for group in groups for line in _split_bridged_cell_row(group, median_height)], median_height
+        rows = [line for group in groups for line in _split_bridged_cell_row(group, median_height, cell_bbox)]
+        return rows, median_height
     from ....._compute_backend import get_native
 
     upright = [
@@ -595,7 +617,7 @@ def build_cell_text_parts(
 
     if not glyphs:
         return []
-    refined, median_height = cell_text_rows(glyphs, median_height)
+    refined, median_height = cell_text_rows(glyphs, median_height, cell_bbox=cell_bbox)
     angle = cell_writing_angle(glyphs)
     if angle and cell_bbox is not None:
         cell_bbox = rotate_local_bbox(cell_bbox, 0, 0, angle)

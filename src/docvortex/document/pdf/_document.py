@@ -264,19 +264,20 @@ class PDFPage:
     def get_char_count(self) -> int:
         return self.pdf_doc.page_char_count(self._idx)
 
-    def get_chars(self) -> list[Char]:
-        return self.pdf_doc.get_page_chars(self._idx)
+    def get_chars(self, *, visible_only: bool = False) -> list[Char]:
+        """读取页面字符，可选择仅保留可见文字。"""
+        return self.pdf_doc.get_page_chars(self._idx, visible_only=visible_only)
 
-    def get_chars_with_geometry(self) -> PDFPageTextGeometry:
-        """一次读取字符及 Hybrid TXT 匹配所需的额外几何。"""
-        return self.pdf_doc.get_page_chars_with_geometry(self._idx)
+    def get_chars_with_geometry(self, *, visible_only: bool = False) -> PDFPageTextGeometry:
+        """一次读取字符及 Hybrid TXT 匹配所需的额外几何，可选择仅保留可见文字。"""
+        return self.pdf_doc.get_page_chars_with_geometry(self._idx, visible_only=visible_only)
 
-    def get_text_snapshot(self):
-        """仅获取独立原生文本证据；未准入紧凑表示时返回 None，不提前解析路径或链接。"""
+    def get_text_snapshot(self, *, visible_only: bool = False):
+        """按可见性模式复用原生文本快照，无法使用紧凑表示时返回 None。"""
         from ..._compute_backend import get_native
 
         native = get_native()
-        text = self.pdf_doc._get_owned_text_snapshot(self._idx, visible_only=False)
+        text = self.pdf_doc._get_owned_text_snapshot(self._idx, visible_only=visible_only)
         return text if isinstance(text, native.NativeTextSnapshot) else None
 
     def _get_unicode_map_error_indices(self, chars: list[Char]) -> frozenset[int]:
@@ -643,12 +644,20 @@ class PDFDocument:
                 self._page_char_counts[page_idx] = n_chars
         return cast(int, n_chars)
 
-    def get_page_chars(self, page_idx: int) -> list[Char]:
-        return self._get_page_text_geometry(page_idx, include_extended_geometry=False).chars
+    def get_page_chars(self, page_idx: int, *, visible_only: bool = False) -> list[Char]:
+        """读取指定页字符，默认保留隐藏、裁剪和遮挡的文字。"""
+        if not visible_only:
+            return self._get_page_text_geometry(page_idx, include_extended_geometry=False).chars
+        # 用紧墨迹框判断可见性，返回时仍保持普通字符的字段集合。
+        chars = self._get_page_text_geometry(page_idx, include_extended_geometry=True, visible_only=True).chars
+        for char in chars:
+            char.pop("loose_bbox", None)
+            char.pop("tight_bbox", None)
+        return chars
 
-    def get_page_chars_with_geometry(self, page_idx: int) -> PDFPageTextGeometry:
-        """一次读取字符、tight bbox 和字符原点，避免 Hybrid 重复打开 textpage。"""
-        return self._get_page_text_geometry(page_idx, include_extended_geometry=True)
+    def get_page_chars_with_geometry(self, page_idx: int, *, visible_only: bool = False) -> PDFPageTextGeometry:
+        """一次读取字符、tight bbox 和字符原点，可选择仅保留可见文字。"""
+        return self._get_page_text_geometry(page_idx, include_extended_geometry=True, visible_only=visible_only)
 
     def _get_page_text_paint(self, page_idx: int, char_indices: Sequence[int]) -> dict[int, tuple[int, int, int, int]]:
         """仅为可疑短文字读取原生绘制颜色；页面和文字句柄在共享锁内及时释放，不改变字符或公开输出。"""
@@ -877,14 +886,17 @@ class PDFDocument:
         page_idx: int,
         *,
         include_extended_geometry: bool,
+        visible_only: bool = False,
     ) -> PDFPageTextGeometry:
         """在同一 PDFium textpage 生命周期内物化字符及可选扩展几何。"""
         with self._open_page(page_idx) as page:
-            options = (
-                {"unicode_resolver": partial(self._resolve_page_unicode, page_idx)}
-                if _extract_page_text_geometry is _STANDARD_TEXT_GEOMETRY_EXTRACTOR
-                else {}
-            )
+            options = {}
+            if visible_only:
+                options["visible_only"] = True
+            if _extract_page_text_geometry is _STANDARD_TEXT_GEOMETRY_EXTRACTOR:
+                options["unicode_resolver"] = partial(self._resolve_page_unicode, page_idx)
+                if visible_only:
+                    options["paint_page_reader"] = lambda: self._get_form_resource_page(page_idx)
             return _extract_page_text_geometry(page, include_extended_geometry=include_extended_geometry, **options)
 
     def get_page_lines(self, page_idx: int, *, visible_only: bool = False) -> list[Line]:

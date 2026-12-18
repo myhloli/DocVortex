@@ -6,6 +6,7 @@ import pytest
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen.canvas import Canvas
 
+from docvortex.analyzers.pdf import prepare_table_page, recover_table_region
 from docvortex.document.pdf import PDFDocument
 
 
@@ -66,6 +67,10 @@ def test_flash_visibility_filters_only_unpainted_or_fully_clipped_characters(rot
     with PDFDocument(_visibility_pdf(rotation, form_rotation)) as pdf:
         raw = pdf.get_page_chars_with_geometry(0)
         visible = pdf._extract_native_page(0).text_geometry
+        page = pdf[0]
+        expected = [c["char_idx"] for c in visible.chars]
+        assert [c["char_idx"] for c in page.get_chars(visible_only=True)] == expected
+        assert [c["char_idx"] for c in page.get_chars_with_geometry(visible_only=True).chars] == expected
     raw_text = "".join(char["char"] for char in raw.chars)
     visible_text = "".join(char["char"] for char in visible.chars)
     for text in ["HIDDEN_LAYER", "CLIP_ONLY", "TRANSPARENT", "OUTSIDE"]:
@@ -84,6 +89,86 @@ def test_flash_visibility_filters_only_unpainted_or_fully_clipped_characters(rot
         < original["bbox"][axis + 2] - original["bbox"][axis]
     )
     assert partially_visible["source_indices"] == original["source_indices"]
+
+
+def _cell_clip_pdf(left_x: float = 74) -> bytes:
+    """构造隐藏层、被实心矩形覆盖的文字，以及被左格裁剪但坐标落在右格的溢出字符。"""
+    stream = BytesIO()
+    painter = Canvas(stream, pagesize=(200, 240))
+    run = painter.beginText(20, 220)
+    run.setTextRenderMode(3)
+    run.textOut("Hidden")
+    painter.saveState()
+    painter.drawText(run)
+    painter.restoreState()
+    painter.drawString(20, 180, "Covered")
+    painter.saveState()
+    painter.setFillColorRGB(1, 1, 1)
+    painter.rect(15, 175, 70, 20, fill=1, stroke=0)
+    painter.restoreState()
+
+    painter.grid([20, 100, 180], [20, 80, 140])
+    painter.setFont("Courier", 10)
+    painter.saveState()
+    clip = painter.beginPath()
+    clip.rect(20, 80, 80, 60)
+    painter.clipPath(clip, stroke=0, fillMode=0)
+    painter.drawString(left_x, 105, "Left SPILL")
+    painter.restoreState()
+    painter.drawString(145, 105, "Right")
+    painter.drawString(30, 45, "Value")
+    painter.drawString(145, 45, "Total")
+    painter.save()
+    return stream.getvalue()
+
+
+def test_visible_text_readers_share_snapshot_visibility() -> None:
+    """字符、几何与文本快照使用相同的可见性规则，仅同一模式复用文本快照。"""
+    with PDFDocument(_cell_clip_pdf()) as pdf:
+        page = pdf[0]
+        visible = page.get_text_snapshot(visible_only=True)
+        ordinary = page.get_text_snapshot()
+        snapshot = page.get_snapshot(visible_only=True)
+        assert visible is not None and visible is snapshot._native_text
+        assert ordinary is not None and ordinary is page.get_snapshot()._native_text
+        assert visible is not ordinary
+        for chars in (ordinary.materialize_geometry().chars, page.get_chars(), page.get_chars_with_geometry().chars):
+            text = "".join(c["char"] for c in chars if c["char"].strip())
+            assert text == "HiddenCoveredLeftSPILLRightValueTotal"
+        for chars in (
+            visible.materialize_geometry().chars,
+            page.get_chars(visible_only=True),
+            page.get_chars_with_geometry(visible_only=True).chars,
+        ):
+            assert "".join(c["char"] for c in chars if c["char"].strip()) == "LeftRightValueTotal"
+
+
+def test_visible_readers_exclude_clipped_ink_even_when_layout_overlaps() -> None:
+    """S 的排版框跨过裁剪边界，但墨迹完全在外，四个入口都应排除它。"""
+    with PDFDocument(_cell_clip_pdf(left_x=69.9)) as pdf:
+        page = pdf[0]
+        spill = next(c for c in page.get_chars_with_geometry().chars if c["char"] == "S")
+        assert spill["loose_bbox"][0] < 100 < spill["tight_bbox"][0]
+        chars = page.get_chars(visible_only=True)
+        assert all("loose_bbox" not in c and "tight_bbox" not in c for c in chars)
+        snapshot = page.get_text_snapshot(visible_only=True)
+        assert snapshot is not None
+        expected = [(c["char_idx"], c["char"]) for c in page.get_chars_with_geometry(visible_only=True).chars]
+        assert "".join(char for _, char in expected if char.strip()) == "LeftRightValueTotal"
+        for visible in (chars, snapshot.materialize_geometry().chars, page.get_snapshot(visible_only=True).text_geometry.chars):
+            assert [(c["char_idx"], c["char"]) for c in visible] == expected
+
+
+def test_visible_snapshot_excludes_cell_overflow_from_adjacent_column() -> None:
+    """验证可见快照在表格恢复前排除了越过单元格裁剪边界的文字。"""
+    with PDFDocument(_cell_clip_pdf()) as pdf:
+        page = pdf[0]
+        bbox = (20, 100, 180, 220)
+        ordinary = recover_table_region(prepare_table_page(page), bbox)
+        visible = recover_table_region(prepare_table_page(page, snapshot=page.get_snapshot(visible_only=True)), bbox)
+        assert ordinary is not None and "SPILL" in ordinary.html
+        assert visible is not None and "<td>Left</td><td>Right</td>" in visible.html
+        assert "SPILL" not in visible.html
 
 
 def test_fully_hidden_layer_does_not_create_flash_text_blocks() -> None:

@@ -16,14 +16,21 @@ from test_native_pdf_table import _char_items, _grid_rules
 
 @pytest.mark.parametrize(
     ("upper", "lower", "indent"),
-    [("可转让大", "额存单", 0), ("按组合计提坏账", "准备", 0), ("2.本期增加", "金额", 10), ("（2）在建工程转", "入", 0)],
+    [
+        ("可转让大", "额存单", 0),
+        ("按组合计提坏账", "准备", 0),
+        ("2.本期增加", "金额", 10),
+        ("（2）在建工程转", "入", 0),
+        ("销售商品、提供劳务收到的现", "金", 10),
+        ("本期增加发生项", "额", 6),
+    ],
 )
 def test_centered_amount_does_not_interleave_wrapped_labels(upper: str, lower: str, indent: int) -> None:
     """邻列数字桥接两行，按反向源顺序绘制，核对格内阅读顺序及每个字的来源。"""
     chars = _char_items(
         [
             (lower, (4, 16, 4 + 5 * len(lower), 25)),
-            (upper, (4 + indent, 4, 4 + indent + 5 * len(upper), 13)),
+            (upper, (4 + indent, 4, min(49, 4 + indent + 5 * len(upper)), 13)),
             ("41,467,123.29", (53, 8.5, 97, 20.5)),
             ("合计", (5, 40, 15, 49)),
             ("41,467,123.29", (53, 38, 97, 50)),
@@ -40,6 +47,30 @@ def test_centered_amount_does_not_interleave_wrapped_labels(upper: str, lower: s
     assert label.content == upper + lower
     assert label.source_char_indices == (*range(len(lower), len(lower + upper)), *range(len(lower)))
     assert f"<td>{upper}{lower}</td><td>41,467,123.29</td>" in html
+
+
+def test_indented_single_char_wrap_requires_both_cell_edges() -> None:
+    """固定字形位置，缺少格框或任一端远离格边时均保留原行。"""
+    glyphs = [
+        NativeTableGlyph(0, 0, "额", (20, 16, 25, 25), 0, origin=(20, 23)),
+        NativeTableGlyph(1, 1, "成", (25, 4, 30, 13), 0, origin=(25, 11)),
+        NativeTableGlyph(2, 2, "交", (30, 4, 35, 13), 0, origin=(30, 11)),
+    ]
+    assert cell_text_rows(glyphs, 9)[0] == [glyphs]
+    assert cell_text_rows(glyphs, 9, cell_bbox=(0, 0, 40, 30))[0] == [glyphs]
+    assert cell_text_rows(glyphs, 9, cell_bbox=(16, 0, 60, 30))[0] == [glyphs]
+    assert cell_text_rows(glyphs, 9, cell_bbox=(16, 0, 40, 30))[0] == [glyphs[1:], glyphs[:1]]
+
+
+@pytest.mark.parametrize("top", [30, 50], ids=["superscript", "subscript"])
+def test_same_size_right_script_stays_in_one_row(top: int) -> None:
+    """正文右侧的单字上下标即使与正文等高，也不能拆成独立行。"""
+    glyphs = [
+        NativeTableGlyph(0, 0, "项", (10, 40, 20, 50), 0, origin=(10, 49)),
+        NativeTableGlyph(1, 1, "目", (20, 40, 30, 50), 0, origin=(20, 49)),
+        NativeTableGlyph(2, 2, "1", (30, top, 36, top + 10), 0, origin=(30, top + 9)),
+    ]
+    assert cell_text_rows(glyphs, 10)[0] == [glyphs]
 
 
 def test_wrapped_decimal_is_not_a_subscript() -> None:
@@ -79,21 +110,36 @@ def test_unproven_line_break_keeps_the_original_group() -> None:
     assert cell_text_rows([base, unknown], 10)[0] == [[base, unknown]]
 
 
-@pytest.mark.parametrize("size", [7, 8])
-def test_side_by_side_exponent_stays_attached(size: int) -> None:
+@pytest.mark.parametrize(
+    ("base", "base_size", "size", "exponent_y", "amount_y"),
+    [
+        ("10", 10, 7, 134, 129),
+        ("10", 10, 8, 134, 129),
+        ("2", 10, 9, 134, 129),
+        ("2", 10, 10, 134, 129),
+        ("2", 10, 9, 137, 131),
+        ("2", 10, 10, 137, 131),
+        ("2", 7, 7, 134, 129),
+        ("2", 7.5, 7.5, 134, 129),
+        ("2", 8, 8, 134, 129),
+    ],
+)
+def test_side_by_side_exponent_stays_attached(base: str, base_size: float, size: float, exponent_y: int, amount_y: int) -> None:
     """相邻列居中文字会把底数与双位指数连成一组，格内仍应保留行内上标。"""
     stream = BytesIO()
     canvas = Canvas(stream, pagesize=(200, 200))
     canvas.grid([20, 100, 180], [40, 100, 160])
-    canvas.setFont("Helvetica", 10)
-    canvas.drawString(35, 125, "10")
+    canvas.setFont("Helvetica", base_size)
+    canvas.drawString(35, 125, base)
+    exponent_x = 35 + canvas.stringWidth(base)
     canvas.setFont("Helvetica", size)
-    canvas.drawString(46.12, 134, "12")
+    canvas.drawString(exponent_x, exponent_y, "12")
     canvas.setFont("Helvetica", 10)
-    canvas.drawString(120, 129, "Amount")
+    canvas.drawString(120, amount_y, "Amount")
     canvas.drawString(35, 65, "Value")
     canvas.drawString(120, 65, "Total")
     canvas.save()
     with PDFDocument(stream.getvalue()) as doc:
         result = recover_table_region(prepare_table_page(doc[0]), (20, 40, 180, 160))
-    assert result is not None and "<td>10<sup>12</sup></td>" in result.html
+    assert result is not None and f"<td>{base}<sup>12</sup></td>" in result.html
+    assert f"<td>12{base}</td>" not in result.html
