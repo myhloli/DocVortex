@@ -397,3 +397,80 @@ def test_plan_rejects_invalid_scalar_identity_fields(key, value):
     payload[key] = value
     with pytest.raises(ValueError, match=key):
         ImagePaginationPlan.from_dict(payload)
+
+
+@pytest.mark.parametrize(("limit", "expected"), [(600, (33, 17)), (550, (17, 9)), (150, (9, 5))])
+def test_large_jpeg_uses_bounded_decoder_and_replays_frozen_size(monkeypatch, limit, expected):
+    """奇数边向上取整；解码器首次加载即使用预算内容量，放宽预算后重放不改变比例。"""
+    from PIL import JpegImagePlugin
+    from docvortex.document import image_pagination as ip
+
+    with Image.new("RGB", (65, 33), "navy") as image, BytesIO() as buffer:
+        image.save(buffer, format="JPEG")
+        source = buffer.getvalue()
+    original_load = JpegImagePlugin.JpegImageFile.load
+    seen = []
+
+    def checked_load(image):
+        """监测真实 JPEG 像素分配，避免先解码整图再缩放。"""
+        seen.append(image.size)
+        assert image.size == expected
+        return original_load(image)
+
+    monkeypatch.setattr(JpegImagePlugin.JpegImageFile, "load", checked_load)
+    monkeypatch.setattr(ip, "_MAX_MONOLITHIC_PIXELS", limit)
+    result = prepare_image_pdf(source, pagination=ImagePaginationOptions())
+    plan = ImagePaginationPlan.from_dict(result.plan.to_dict())
+    assert seen and (plan.width_px, plan.height_px) == expected
+    assert plan.pixel_encoding == "flate_rgb" and plan.page_count == 1
+    assert any(item.code == "jpeg_draft" for item in plan.diagnostics)
+    assert plan.source_sha256 == hashlib.sha256(source).hexdigest()
+    assert PdfReader(BytesIO(result.pdf_bytes)).pages[0].images[0].image.size == expected
+    monkeypatch.setattr(ip, "_MAX_MONOLITHIC_PIXELS", 5000)
+    assert replay_image_pdf(source, plan=plan).pdf_bytes == result.pdf_bytes
+    # 损坏的计划不能把原尺寸 JPEG 写入已缩小的 PDF 图像对象。
+    with pytest.raises(ValueError, match="compatible baseline JPEG"):
+        replay_image_pdf(source, plan=replace(plan, pixel_encoding="passthrough_jpeg"))
+    monkeypatch.setattr(ip, "_MAX_MONOLITHIC_PIXELS", expected[0] * expected[1] - 1)
+    with pytest.raises(ImagePaginationLimitError, match="in-memory"):
+        replay_image_pdf(source, plan=plan)
+
+
+@pytest.mark.parametrize(("height", "expected_pages"), [(441, 1), (443, 2)])
+def test_large_jpeg_uses_original_aspect_ratio(monkeypatch, height, expected_pages):
+    """208×441 降采样为 104×221 后越过长图门槛，仍应单页；真正的长图可在留白处切开。"""
+    from docvortex.document import image_pagination as ip
+
+    monkeypatch.setattr(ip, "_MAX_MONOLITHIC_PIXELS", 30_000)
+    with Image.new("RGB", (208, height), "white") as image, BytesIO() as output:
+        image.paste("black", (20, 44, 188, 154))
+        image.paste("black", (20, 265, 188, 375))
+        image.save(output, format="JPEG")
+        plan = prepare_image_pdf(output.getvalue(), pagination=ImagePaginationOptions()).plan
+    assert (plan.width_px, plan.height_px) == (104, (height + 1) // 2)
+    assert plan.page_count == expected_pages
+    assert (plan.status == "not_needed") == (expected_pages == 1)
+
+
+def test_large_jpeg_rotation_and_source_limits(monkeypatch):
+    """先按原始宽高检查源预算，按缩放后像素转正，显式无损及渐进 JPEG 不自动降采样。"""
+    from docvortex.document import image_pagination as ip
+
+    monkeypatch.setattr(ip, "_MAX_MONOLITHIC_PIXELS", 600)
+    with Image.new("RGB", (65, 33), "red") as image, BytesIO() as plain, BytesIO() as progressive:
+        exif = Image.Exif()
+        exif[274] = 6
+        image.save(plain, format="JPEG", exif=exif)
+        image.save(progressive, format="JPEG", progressive=True)
+        source = plain.getvalue()
+        other = progressive.getvalue()
+    options = ImagePaginationOptions(max_source_pixels=65 * 33)
+    result = prepare_image_pdf(source, pagination=options)
+    assert (result.plan.width_px, result.plan.height_px) == (17, 33)
+    assert result.plan.source_orientation == 6
+    assert replay_image_pdf(source, plan=result.plan).pdf_bytes == result.pdf_bytes
+    with pytest.raises(ImagePaginationLimitError, match="max_source_pixels"):
+        prepare_image_pdf(source, pagination=replace(options, max_source_pixels=65 * 33 - 1))
+    for payload, settings in [(other, options), (source, replace(options, encoding="lossless")), (source, None)]:
+        with pytest.raises(ImagePaginationLimitError):
+            prepare_image_pdf(payload, pagination=settings)

@@ -270,7 +270,7 @@ def _check_monolithic_pixels(pixels, max_pixels):
 
 @contextmanager
 def _normalized_image(
-    image_bytes: bytes, max_pixels: int, *, composite_alpha: bool = True
+    image_bytes: bytes, max_pixels: int, *, composite_alpha: bool = True, jpeg_divisor: int = 1
 ) -> Iterator[tuple[Image.Image, str, int]]:
     """在解码前检查尺寸，转正并白底合成透明像素，退出时释放全部图像。"""
     from PIL import Image, ImageOps
@@ -285,7 +285,13 @@ def _normalized_image(
         with suppress(SyntaxError), closing(BmpImageFile(BytesIO(image_bytes))) as bmp:
             _check_monolithic_pixels(bmp.width * bmp.height, max_pixels)
     try:
-        opened = Image.open(BytesIO(image_bytes))
+        if jpeg_divisor == 1:
+            opened = Image.open(BytesIO(image_bytes))
+        else:
+            # 已核验原始尺寸的基线 JPEG 在首次 load 前配置 IDCT，实际尺寸仍须通过整图预算。
+            from PIL.JpegImagePlugin import jpeg_factory
+
+            opened = jpeg_factory(BytesIO(image_bytes))
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         # 部分格式在 Image.open 返回尺寸前就被 Pillow 拒绝，仍优先报告调用方的预算。
         match = re.search(r"Image size \((\d+) pixels\)", str(exc))
@@ -293,6 +299,8 @@ def _normalized_image(
             _check_monolithic_pixels(int(match[1]), max_pixels)
         raise ImagePaginationLimitError("Pillow rejected the decoded source size") from exc
     with closing(opened) as source, ExitStack() as owned:
+        if jpeg_divisor != 1:
+            source.draft(None, (source.width // jpeg_divisor, source.height // jpeg_divisor))
         _check_monolithic_pixels(source.width * source.height, max_pixels)
         if getattr(source, "n_frames", 1) != 1:
             raise ValueError("Image pagination supports single-frame sources only")
@@ -360,6 +368,36 @@ def _baseline_jpeg(data: bytes) -> bool:
             return False
         offset += 2 + length
     return False
+
+
+def _jpeg_draft(
+    data: bytes, max_pixels: int, *, frozen_size: tuple[int, int] | None = None
+) -> tuple[int, tuple[int, int] | None]:
+    """为超大基线 JPEG 选择预算内最高解码分辨率，保留原尺寸用于判断长图。"""
+    if not data.startswith(b"\xff\xd8\xff") or not _baseline_jpeg(data):
+        return 1, None
+    from PIL.JpegImagePlugin import jpeg_factory
+
+    # 与 BMP 一样仅读头部，不改 Pillow 的全局像素上限。多帧、渐进式和其他格式仍按原路径处理。
+    with suppress(SyntaxError), closing(jpeg_factory(BytesIO(data))) as source:
+        w, h = source.size
+        if w * h > max_pixels:
+            raise ImagePaginationLimitError("Decoded source exceeds max_source_pixels")
+        if source.format != "JPEG" or (frozen_size is None and w * h <= _MAX_MONOLITHIC_PIXELS):
+            return 1, None
+        for divisor in (2, 4, 8):
+            if min(w, h) < divisor:
+                break
+            size = math.ceil(w / divisor), math.ceil(h / divisor)
+            if frozen_size is not None:
+                # 阈值变化后重放仍使用原来的比例；解码前会另行检查当前内存预算。
+                if size == frozen_size:
+                    return divisor, source.size
+            elif math.prod(size) <= _MAX_MONOLITHIC_PIXELS:
+                return divisor, source.size
+        if frozen_size is not None:
+            raise ValueError("JPEG draft does not match the frozen geometry")
+    return 1, None
 
 
 def _can_pass_jpeg(image: Image.Image, orientation: int, data: bytes) -> bool:
@@ -581,12 +619,16 @@ def _plan_rgb_array(
     profile: bytes | None = None,
     passthrough_jpeg: bool = False,
     legacy: bool = False,
+    original_size: tuple[int, int] | None = None,
 ) -> ImagePaginationPlan:
     """直接在连续 RGB 缓冲区规划切点，原生矢量分页无需编码分析图或创建图片 PDF。"""
     cuts = (0, height)
     status: PaginationStatus = "not_needed"
     diagnostics: list[PaginationDiagnostic] = []
-    if options._should_paginate(width, height):
+    # 降采样会对奇数边向上取整，长图门槛按转正后的原始比例判断，切点仍使用解码像素。
+    if original_size is not None and orientation in {5, 6, 7, 8}:
+        original_size = original_size[::-1]
+    if options._should_paginate(*(original_size or (width, height))):
         from .._compute_backend import get_native
 
         try:
@@ -661,7 +703,11 @@ def _prepare_image_pdf(
     options = pagination if pagination is not None else ImagePaginationOptions(mode="none")
     if not isinstance(options, ImagePaginationOptions):
         raise TypeError("pagination must be ImagePaginationOptions or None")
+    jpeg_divisor = 1
+    original_size = None
     if pagination is not None and isinstance(image_bytes, bytes):
+        if options.mode == "auto" and options.encoding == "auto" and not protected_ranges and stage_guards is None:
+            jpeg_divisor, original_size = _jpeg_draft(image_bytes, options.max_source_pixels)
         pixels = _png_ihdr_pixels(image_bytes)
         if pixels > options.max_source_pixels:
             raise ImagePaginationLimitError("Decoded source exceeds max_source_pixels")
@@ -678,14 +724,16 @@ def _prepare_image_pdf(
 
     max_pixels = options.max_source_pixels if pagination is not None else min(options.max_source_pixels, _MAX_MONOLITHIC_PIXELS)
     try:
-        with _normalized_image(image_bytes, max_pixels, composite_alpha=pagination is not None) as (
+        with _normalized_image(image_bytes, max_pixels, composite_alpha=pagination is not None, jpeg_divisor=jpeg_divisor) as (
             image,
             source_mode,
             orientation,
         ):
             profile = _rgb_icc_profile(image.info.get("icc_profile")) if pagination is not None else None
             jpeg_source = (
-                image_bytes if options.encoding == "auto" and _can_pass_jpeg(image, orientation, image_bytes) else None
+                image_bytes
+                if jpeg_divisor == 1 and options.encoding == "auto" and _can_pass_jpeg(image, orientation, image_bytes)
+                else None
             )
             width, height = image.size
             raw_bytes = image.tobytes()
@@ -702,10 +750,14 @@ def _prepare_image_pdf(
             profile=profile,
             passthrough_jpeg=jpeg_source is not None,
             legacy=pagination is None,
+            original_size=original_size,
             algorithm_version=("pdf-pagination-v2" if protected_ranges else _IMAGE_PAGINATION_VERSION)
             if pagination is not None
             else "legacy-single-page-v1",
         )
+        if jpeg_divisor != 1:
+            note = PaginationDiagnostic("jpeg_draft", f"超大 JPEG 按 1/{jpeg_divisor} 解码，分页坐标使用解码后的像素")
+            plan = replace(plan, diagnostics=(*plan.diagnostics, note))
         if profile and intent != "/Perceptual":
             plan = replace(plan, diagnostics=(*plan.diagnostics, PaginationDiagnostic("pdf_image_rendering_intent", intent)))
         if pagination is None:
@@ -754,11 +806,19 @@ def replay_image_pdf(image_bytes: bytes, *, plan: ImagePaginationPlan) -> Prepar
             and (plan.status != "not_needed" or plan.pixel_encoding == "flate_rgb")
         ):
             return replay_streaming_png(image_bytes, png, plan)
-    with _normalized_image(image_bytes, plan.options.max_source_pixels) as (image, _, orientation):
+    jpeg_divisor = 1
+    if any(item.code == "jpeg_draft" for item in plan.diagnostics):
+        size = (plan.width_px, plan.height_px)
+        if plan.source_orientation in {5, 6, 7, 8}:
+            size = size[::-1]
+        jpeg_divisor, _ = _jpeg_draft(image_bytes, plan.options.max_source_pixels, frozen_size=size)
+    with _normalized_image(image_bytes, plan.options.max_source_pixels, jpeg_divisor=jpeg_divisor) as (image, _, orientation):
         profile = _rgb_icc_profile(image.info.get("icc_profile")) if plan.normalized_icc_sha256 is not None else None
         jpeg_source = (
             image_bytes
-            if plan.pixel_encoding == "passthrough_jpeg" and _can_pass_jpeg(image, orientation, image_bytes)
+            if jpeg_divisor == 1
+            and plan.pixel_encoding == "passthrough_jpeg"
+            and _can_pass_jpeg(image, orientation, image_bytes)
             else None
         )
         if image.size != (plan.width_px, plan.height_px):

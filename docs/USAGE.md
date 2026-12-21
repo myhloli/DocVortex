@@ -532,8 +532,17 @@ these single pages still requires full decoding within the 80-million-pixel
 in-memory limit. Replay uses the saved
 cuts and checks the normalized pixel digest.
 
-The default `encoding="auto"` embeds the original stream of a compatible, unrotated
-RGB baseline JPEG when pagination is unnecessary. Other inputs use lossless Flate RGB.
+With `mode="auto"` and `encoding="auto"`, a single-frame baseline JPEG above
+80 million pixels must still fit the source budget. The decoder uses the highest
+resolution that fits the in-memory limit, at 1/2, 1/4 or 1/8 of each dimension.
+This can reduce fine detail. The `jpeg_draft` diagnostic marks these plans.
+Only the upright original aspect ratio determines whether the image qualifies
+for pagination. Images at or below the threshold stay on one page after scaling.
+Page sizes and slice coordinates use the decoded dimensions. Replay preserves
+that resolution. Progressive JPEGs and explicit encodings keep the full-resolution limit.
+
+For a compatible, unrotated RGB baseline JPEG that needs neither downsampling
+nor pagination, `encoding="auto"` embeds the original stream. Other inputs use lossless Flate RGB.
 Use `encoding="lossless"` to require Flate or `encoding="jpeg"` for lossy JPEG slices
 at quality 95 with full chroma resolution. The plan records the encoding used for replay.
 
