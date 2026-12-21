@@ -45,7 +45,7 @@ def environment_identity() -> dict:
         "reportlab",
         "psutil",
         "onnxruntime",
-        "onnxruntime-directml",
+        "onnxruntime-windowsml",
         "mineru-magika",
         "ftfy",
         "fonttools",

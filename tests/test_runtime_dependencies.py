@@ -15,9 +15,9 @@ import pytest
 @pytest.mark.parametrize(
     ("sys_platform", "machine", "expected"),
     (
-        ("win32", "AMD64", "onnxruntime-directml"),
-        ("win32", "amd64", "onnxruntime-directml"),
-        ("win32", "x86_64", "onnxruntime-directml"),
+        ("win32", "AMD64", "onnxruntime-windowsml"),
+        ("win32", "amd64", "onnxruntime-windowsml"),
+        ("win32", "x86_64", "onnxruntime-windowsml"),
         ("win32", "ARM64", "onnxruntime"),
         ("win32", "arm64", "onnxruntime"),
         ("win32", "aarch64", "onnxruntime"),
@@ -48,9 +48,8 @@ def test_installed_metadata_selects_one_runtime(sys_platform: str, machine: str,
     ]
     assert len(selected) == 1, selected
     assert canonicalize_name(selected[0].name) == expected
-    assert "1.24.4" in selected[0].specifier
-    assert "1.24.3" not in selected[0].specifier
-    assert "2" not in selected[0].specifier
+    minimum = "1.30.1" if expected == "onnxruntime-windowsml" else "1.24.4"
+    assert selected[0].specifier == SpecifierSet(f">={minimum},<2")
 
 
 def test_installed_metadata_requires_python_311_through_314() -> None:

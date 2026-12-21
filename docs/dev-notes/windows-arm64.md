@@ -8,7 +8,7 @@ DocVortex 的 Windows ARM64 native wheel 面向普通 GIL 版 CPython 3.11–3.1
 
 静态 Native wheels 矩阵使用 `windows-11-arm`、`ARM64`，以 Python 3.11 构建 `cp311-abi3-win_arm64` wheel。产物通过原有收集和 Publish 流程发布，无额外发布开关。
 
-ONNX Runtime 最低版本为 1.24.4；Windows ARM64 使用普通 `onnxruntime`，Windows x64 使用同一下限的 `onnxruntime-directml`。
+Windows ARM64 使用 `onnxruntime>=1.24.4,<2`。Windows x64 自 DocVortex 0.9 起使用 `onnxruntime-windowsml>=1.30.1,<2`，Magika 仍在 CPU 上执行。
 
 Windows ARM64 依赖普通 `reportlab`，使用其 Python 实现；其他平台继续依赖 `reportlab[accel]`。
 

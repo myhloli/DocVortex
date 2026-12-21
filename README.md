@@ -50,6 +50,8 @@ Supports Linux, Windows and macOS (Apple Silicon) with CPython 3.11–3.14.
 pip install docvortex
 ```
 
+**Upgrading to 0.9 on Windows x64?** Use a fresh virtual environment or uninstall `onnxruntime-directml` before upgrading. DocVortex 0.9 uses `onnxruntime-windowsml`. If you use MinerU 4.4.x in the same environment, keep DocVortex below 0.9 until you can upgrade both packages together.
+
 ### Command line
 
 ```bash

@@ -50,6 +50,8 @@ DocVortex 是一个独立的 Python 文档解析与转换引擎。它读取文�
 pip install docvortex
 ```
 
+**Windows x64 升级到 0.9** 时建议新建虚拟环境。若沿用旧环境，先卸载 `onnxruntime-directml`，再升级 DocVortex。新版使用 `onnxruntime-windowsml`。若与 MinerU 4.4.x 共用环境，请先保持 DocVortex 低于 0.9，等两个包可以一起升级时再迁移。
+
 ### 命令行
 
 ```bash

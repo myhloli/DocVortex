@@ -31,7 +31,7 @@ dependencies = [
     "reportlab[accel]; sys_platform != 'win32' or (platform_machine != 'ARM64' and platform_machine != 'arm64' and platform_machine != 'aarch64')",
     "ziamath>=0.13,<0.14",
     "mineru-magika>=1.0.3,<1.1.0",
-    "onnxruntime-directml>=1.24.4,<2; sys_platform == 'win32' and (platform_machine == 'AMD64' or platform_machine == 'amd64' or platform_machine == 'x86_64')",
+    "onnxruntime-windowsml>=1.30.1,<2; sys_platform == 'win32' and (platform_machine == 'AMD64' or platform_machine == 'amd64' or platform_machine == 'x86_64')",
     "onnxruntime>=1.24.4,<2; sys_platform != 'win32' or (platform_machine != 'AMD64' and platform_machine != 'amd64' and platform_machine != 'x86_64')",
 ]
 

@@ -33,8 +33,9 @@ python --version
 python -c "import docvortex; print(docvortex.__version__); print(docvortex.__file__)"
 ```
 
-DocVortex supports GIL-enabled CPython 3.11–3.14 and requires pypdfium2 >=5.13.0 and ONNX Runtime >=1.24.4 (DirectML on
-Windows x64). Since 0.6.0, macOS requires Apple Silicon and macOS 14 or newer;
+DocVortex supports GIL-enabled CPython 3.11–3.14 and requires pypdfium2 >=5.13.0.
+Version 0.9 uses `onnxruntime-windowsml>=1.30.1,<2` on Windows x64 and
+`onnxruntime>=1.24.4,<2` elsewhere. Since 0.6.0, macOS requires Apple Silicon and macOS 14 or newer;
 Intel Macs are not supported. Releases provide platform wheels only, with a required
 Rust native extension; PyPy, free-threaded Python, pure Python wheels and sdist installs
 are not supported. The current checkout ignores `DOCVORTEX_BUILD_NATIVE` and

@@ -11,7 +11,7 @@ import sys
 def verify_runtime_dependencies() -> None:
     """检查实际安装身份和模块来源，防止同名模块掩盖新旧发行包共存。"""
     expected = (
-        "onnxruntime-directml"
+        "onnxruntime-windowsml"
         if sys.platform == "win32" and platform.machine().lower() in {"amd64", "x86_64"}
         else "onnxruntime"
     )
@@ -28,7 +28,10 @@ def verify_runtime_dependencies() -> None:
     assert magika.__version__ == magika_distribution.version
     assert Path(magika.__file__).resolve() == Path(magika_distribution.locate_file("magika/__init__.py")).resolve()
     assert Path(onnxruntime.__file__).resolve() == Path(runtime_distribution.locate_file("onnxruntime/__init__.py")).resolve()
-    assert "CPUExecutionProvider" in onnxruntime.get_available_providers()
+    providers = onnxruntime.get_available_providers()
+    assert "CPUExecutionProvider" in providers
+    if expected == "onnxruntime-windowsml":
+        assert "DmlExecutionProvider" in providers
     print(f"Installed mineru-magika {magika_distribution.version} and {expected} {runtime_distribution.version} verified")
 
 

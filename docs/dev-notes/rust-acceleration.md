@@ -95,9 +95,9 @@ Official releases publish exactly five `cp311-abi3` wheels and no sdist:
 
 The supported interpreter is GIL-enabled CPython 3.11–3.14. PyPy, free-threaded
 Python, 32-bit systems, musl Linux and Intel macOS are outside this wheel matrix.
-The required runtime stack includes pypdfium2 >=5.13.0,<6 and ONNX Runtime >=1.24.4;
-Windows x64 selects DirectML, while the other supported platforms use the standard
-ONNX Runtime package. macOS requires Apple Silicon and macOS 14 or newer.
+The required runtime stack includes pypdfium2 >=5.13.0,<6. Windows x64 uses
+`onnxruntime-windowsml>=1.30.1,<2`. Other supported platforms use
+`onnxruntime>=1.24.4,<2`. Magika runs on the CPU on all platforms. macOS requires Apple Silicon and macOS 14 or newer.
 
 The main CI tests native execution on Linux, Windows and macOS with Python 3.11/3.14.
 The five-platform wheel workflow checks the installed artifact on both Python
