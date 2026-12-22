@@ -181,19 +181,9 @@ def test_supported_formats_keep_bytes_and_path_results(suffix, tmp_path) -> None
     assert detection.guess_suffix_by_path(str(source)) == detection.guess_suffix_by_bytes(data, str(source)) == suffix
 
 
-@pytest.mark.parametrize(
-    "data",
-    [
-        detection.OLE2_SIG_BYTES + b"\0" * 512,
-        b"PK\x03\x04truncated zip",
-        b"%PD fake signature",
-        b"not an office container",
-        b"",
-    ],
-)
-@pytest.mark.parametrize("extension,expected", [("doc", "unknown"), ("docx", "unknown"), ("csv", "csv"), ("htm", "html")])
-def test_invalid_headers_and_packages_keep_verified_fallbacks(data, extension, expected, tmp_path, monkeypatch) -> None:
-    """伪造头部与损坏包不能绕过 Office 身份验证，文本扩展名回退保持不变。"""
+@pytest.fixture
+def unknown_classifier(monkeypatch) -> None:
+    """模拟 Magika 因置信度不足而返回 unknown。"""
     result = SimpleNamespace(prediction=SimpleNamespace(output=SimpleNamespace(label="unknown")))
 
     def classify(_source):
@@ -205,6 +195,45 @@ def test_invalid_headers_and_packages_keep_verified_fallbacks(data, extension, e
         return SimpleNamespace(identify_bytes=classify, identify_path=classify)
 
     monkeypatch.setattr(detection, "_magika", classifier)
+
+
+def test_unknown_jpeg_uses_bounded_header_without_extension(tmp_path, unknown_classifier, monkeypatch) -> None:
+    """真实 JPEG 即使有额外尾部数据，也能按有界文件头判型，不依赖文件名。"""
+    from PIL import Image
+
+    with io.BytesIO() as buffer, Image.new("RGB", (16, 32)) as image:
+        image.save(buffer, format="JPEG")
+        data = buffer.getvalue() + b"x" * (2 * 1024**2)
+    source = tmp_path / "camera.bin"
+    source.write_bytes(data)
+    reads, streams = _audit_reads(monkeypatch, source)
+    assert detection.guess_suffix_by_path(source) == detection.guess_suffix_by_bytes(data) == "jpeg"
+    # 四次容器尾部探测加已有的 MHTML 文件头，JPEG 复核不再开文件。
+    assert max(reads) <= 65558 and sum(reads) < 6 * 65536
+    assert all(stream.closed for stream in streams)
+
+
+@pytest.mark.parametrize("data", [b"not an image", b"\xff\xd8\xff", b"\xff\xd8\xff\xe1\x01\xeaExif\x00\x00"])
+def test_unknown_jpeg_rejects_fake_or_truncated_header(data, tmp_path, unknown_classifier) -> None:
+    """扩展名、魔数或不完整的 EXIF 段都不足以确认 JPEG。"""
+    source = tmp_path / "fake.jpg"
+    source.write_bytes(data)
+    assert detection.guess_suffix_by_path(source) == detection.guess_suffix_by_bytes(data, str(source)) == "unknown"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        detection.OLE2_SIG_BYTES + b"\0" * 512,
+        b"PK\x03\x04truncated zip",
+        b"%PD fake signature",
+        b"not an office container",
+        b"",
+    ],
+)
+@pytest.mark.parametrize("extension,expected", [("doc", "unknown"), ("docx", "unknown"), ("csv", "csv"), ("htm", "html")])
+def test_invalid_headers_and_packages_keep_verified_fallbacks(data, extension, expected, tmp_path, unknown_classifier) -> None:
+    """伪造头部与损坏包不能绕过 Office 身份验证，文本扩展名回退保持不变。"""
     source = tmp_path / f"invalid.{extension}"
     source.write_bytes(data)
     assert detection.guess_suffix_by_path(source) == detection.guess_suffix_by_bytes(data, str(source)) == expected

@@ -417,6 +417,19 @@ def _resolve_signatureless_package_suffix(
     return suffix
 
 
+def _has_jpeg_header(header: bytes) -> bool:
+    """Magika 低置信度时用 Pillow 确认 JPEG 头，像素解码和预算检查仍由图片入口负责。"""
+    if not header.startswith(b"\xff\xd8\xff"):
+        return False
+    from PIL.JpegImagePlugin import jpeg_factory
+
+    try:
+        with jpeg_factory(BytesIO(header)) as image:
+            return image.format == "JPEG"
+    except (OSError, SyntaxError, ValueError):
+        return False
+
+
 def guess_suffix_by_bytes(file_bytes: bytes, file_path: str | None = None) -> str:
     """优先依据强签名与容器头识别格式，再使用通用识别器。"""
     if file_bytes[: len(PDF_SIG_BYTES)] == PDF_SIG_BYTES:
@@ -448,6 +461,8 @@ def guess_suffix_by_bytes(file_bytes: bytes, file_path: str | None = None) -> st
         return ole2_suffix
 
     suffix = _magika().identify_bytes(file_bytes).prediction.output.label
+    if suffix == "unknown" and _has_jpeg_header(file_bytes[:65536]):
+        return "jpeg"
     if (
         file_path
         and suffix in ["ai", "html"]
@@ -496,10 +511,13 @@ def guess_suffix_by_path(file_path: str | Path) -> str:
         return "pdf"
 
     with file_path.open("rb") as source:
-        if has_mhtml_header(source.read(65536)):
-            return "mhtml"
+        header = source.read(65536)
+    if has_mhtml_header(header):
+        return "mhtml"
 
     suffix = _magika().identify_path(file_path).prediction.output.label
+    if suffix == "unknown" and _has_jpeg_header(header):
+        return "jpeg"
     if suffix in ["ai", "html"] and file_path.suffix.lower() in [".pdf"]:
         try:
             with open(file_path, "rb") as f:
