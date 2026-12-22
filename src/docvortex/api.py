@@ -128,10 +128,10 @@ def analyze(
             pages = converter.pages
             properties = converter.properties
             native_diagnostics = converter.diagnostics
+        elif prepared.file_suffix in {"csv", "tsv"}:
+            pages = models.CsvModel().predict(BytesIO(prepared.data), prefer_tab=prepared.file_suffix == "tsv")
         else:
             model_types: dict[FileSuffix, type[NativeBinaryAnalyzer]] = {
-                "csv": models.CsvModel,
-                "tsv": models.CsvModel,
                 "epub": models.EpubModel,
                 "doc": models.DocModel,
                 "docx": models.DocxModel,

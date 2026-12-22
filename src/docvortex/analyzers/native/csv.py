@@ -101,10 +101,10 @@ def _sample_record_widths(text: str, delimiter: str) -> list[int]:
     return widths
 
 
-def _sniff_delimiter(text: str) -> str:
-    """按逻辑记录列宽的一致性选择分隔符，并在完全平局时优先逗号。"""
+def _sniff_delimiter(text: str, *, prefer_tab: bool = False) -> str:
+    """按逻辑记录列宽的一致性选择分隔符；TSV 在一致程度相同时优先制表符。"""
     best_delimiter = ","
-    best_score = (0, 0, 0)
+    best_score = (0, False, 0, 0)
     for preference, delimiter in enumerate(_DELIMITER_CANDIDATES):
         widths = _sample_record_widths(text, delimiter)
         if not widths:
@@ -113,7 +113,7 @@ def _sniff_delimiter(text: str) -> str:
         modal_width, frequency = max(width_counts.items(), key=lambda item: (item[1], item[0]))
         if modal_width < 2:
             continue
-        score = (frequency, modal_width, -preference)
+        score = (frequency, prefer_tab and delimiter == "\t", modal_width, -preference)
         if score > best_score:
             best_delimiter = delimiter
             best_score = score
@@ -335,7 +335,7 @@ def _rows_to_html(rows: list[list[str]], *, has_header: bool) -> str:
     return output.getvalue()
 
 
-def convert_csv(file_binary: BinaryIO) -> list[list[dict[str, Any]]]:
+def convert_csv(file_binary: BinaryIO, *, prefer_tab: bool = False) -> list[list[dict[str, Any]]]:
     """读取 CSV 二进制流并返回单逻辑页的表格 model-list。"""
     file_bytes = file_binary.read(MAX_CSV_BYTES + 1)
     if len(file_bytes) > MAX_CSV_BYTES:
@@ -343,7 +343,7 @@ def convert_csv(file_binary: BinaryIO) -> list[list[dict[str, Any]]]:
 
     text = _decode_csv_bytes(file_bytes)
     text, declared_delimiter = _extract_sep_directive(text)
-    delimiter = declared_delimiter or _sniff_delimiter(text)
+    delimiter = declared_delimiter or _sniff_delimiter(text, prefer_tab=prefer_tab)
     rows = _read_csv_rows(text, delimiter)
     if not rows:
         return [[]]
