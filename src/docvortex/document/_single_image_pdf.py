@@ -282,10 +282,10 @@ def _predicted_pixels(image, width: int, height: int, colors: int) -> bytes:
     return pixels.tobytes()
 
 
-def _extract_image(
+def _image_samples(
     image: object, matrix: tuple[float, ...], intent: str, options: ImagePaginationOptions, *, allow_letterboxed=False
-) -> bytes:
-    """核验像素尺寸、色彩与遮罩后抽取 JPEG 或 Flate，不渲染整页。"""
+) -> tuple[bytes | Image.Image, bytes | None]:
+    """核验尺寸、色彩与遮罩，保留 JPEG 码流或交付调用方负责关闭的原始像素。"""
     for key in ("/Mask", "/SMask", "/SMaskInData", "/Decode", "/Alternates", "/OPI", "/OC"):
         if key in image:
             raise _NotApplicable("image_mask_or_interpretation")
@@ -334,7 +334,7 @@ def _extract_image(
                 raise _NotApplicable("jpeg_pdf_color_profile_mismatch")
             if profile is not None:
                 _rgb_icc_profile(profile)
-        return payload
+        return payload, profile
     pixels = (
         _predicted_pixels(image, width, height, len(mode))
         if "/DecodeParms" in image
@@ -342,12 +342,54 @@ def _extract_image(
     )
     if len(pixels) != width * height * len(mode):
         raise ValueError("PDF image length does not match declared dimensions")
-    with Image.frombytes(mode, (width, height), pixels) as decoded, BytesIO() as encoded:
+    return Image.frombytes(mode, (width, height), pixels), profile
+
+
+def _extract_image(
+    image: object, matrix: tuple[float, ...], intent: str, options: ImagePaginationOptions, *, allow_letterboxed=False
+) -> bytes:
+    """分页入口保留原始 JPEG，其余像素无损编码成 PNG。"""
+    samples, profile = _image_samples(image, matrix, intent, options, allow_letterboxed=allow_letterboxed)
+    if isinstance(samples, bytes):
+        return samples
+    with samples as decoded, BytesIO() as encoded:
         if profile is not None:
             decoded.info["icc_profile"] = profile
             _rgb_icc_profile(profile)
         decoded.save(encoded, format="PNG", icc_profile=profile)
         return encoded.getvalue()
+
+
+def read_single_image_rgb(pdf_bytes: bytes, *, min_width: int, max_pixels: int) -> Image.Image | None:
+    """仅对无覆盖、无旋转且完整铺页的单图返回自有 RGB 像素，不重新编码或渲染 PDF。"""
+    options = ImagePaginationOptions(max_source_pixels=max_pixels)
+    if len(pdf_bytes) > 256 * 1024 * 1024:
+        return None
+    try:
+        with BytesIO(pdf_bytes) as stream:
+            reader = PdfReader(stream, strict=True)
+            if reader.is_encrypted or len(reader.pages) != 1:
+                return None
+            if any(key in reader.root_object for key in ("/AcroForm", "/OCProperties")):
+                return None
+            page = reader.pages[0]
+            if _entry(page, "/Rotate", 0) != 0:
+                return None
+            image, matrix, intent = _drawing(reader, page, _page_geometry(page))
+            width = _entry(image, "/Width")
+            if not isinstance(width, int) or width < min_width:
+                return None
+            if _entry(image, "/ColorSpace") != "/DeviceRGB":
+                return None
+            samples, _ = _image_samples(image, matrix, intent, options)
+            if isinstance(samples, Image.Image):
+                return samples
+            with Image.open(BytesIO(samples)) as decoded:
+                return decoded.copy()
+    except (_NotApplicable, ImagePaginationLimitError):
+        return None
+    except (PdfReadError, KeyError, IndexError, TypeError, AttributeError) as exc:
+        raise ValueError("Malformed single-image PDF input") from exc
 
 
 def prepare(pdf_bytes: bytes, options: ImagePaginationOptions) -> PreparedSingleImagePdf:

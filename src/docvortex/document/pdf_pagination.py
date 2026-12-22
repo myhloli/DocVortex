@@ -23,6 +23,7 @@ from .image_pagination import (
     ImagePaginationOptions,
     ImagePaginationPlan,
     PaginationDiagnostic,
+    _FOLD_PAGE_KEY,
     _MAX_MONOLITHIC_PIXELS,
     _PdfGridOptions,
     _add_rgb_page,
@@ -667,10 +668,12 @@ def _preflight_long_page_pdf(
                 return replace(base, reason=reason)
             if (native_strategy != "raster" or long_pages) and len(reader.pages) != count:
                 raise _UnreadablePdfStructure("Page count differs from PDFium")
+            # WebUI 预览和选页会重新提交折面 PDF；已按横向切分的页不再进入任何纵向规划。
+            long_pages = {i for i in long_pages if _entry(reader.pages[i], _FOLD_PAGE_KEY) != 1}
             letterboxed = set()
             if native_strategy != "raster":
                 for i, page in enumerate(reader.pages):
-                    if i in long_pages or _entry(page, "/UserUnit", 1) != 1:
+                    if i in long_pages or _entry(page, _FOLD_PAGE_KEY) == 1 or _entry(page, "/UserUnit", 1) != 1:
                         continue
                     objects = _dict(_dict(page, "/Resources"), "/XObject")
                     if len(objects) == 1:

@@ -742,7 +742,7 @@ def _snapshot_checkout(run: Path, native: dict) -> None:
 def evaluate(args: argparse.Namespace) -> int:
     """为冻结样本生成候选产物并检查像素覆盖，标注未完成时明确保留未审阅状态。"""
     from docvortex._compute_backend import backend_info
-    from docvortex.document.image_pagination import ImagePaginationLimitError, ImagePaginationOptions, prepare_image_pdf
+    from docvortex.document.image_pagination import ImagePaginationLimitError, ImagePaginationOptions, _prepare_image_pdf
 
     run = args.root / "rounds" / args.run_id
     if (run / "run.json").exists():
@@ -783,7 +783,8 @@ def evaluate(args: argparse.Namespace) -> int:
             path = args.root / source["input_path"]
             if _sha(path) != source["input_sha256"]:
                 raise ValueError("Source hash changed after collection")
-            result = prepare_image_pdf(path.read_bytes(), pagination=options)
+            # 此工具的安全带、裁缝预览和逐行哈希均使用纵坐标，不能将横向计划当成长图。
+            result = _prepare_image_pdf(path.read_bytes(), pagination=options, allow_folds=False)
             if source.get("expected_preparation_status") == "resource_limit":
                 raise ValueError("Input expected a resource-limit rejection but preparation completed")
             conversion_seconds = time.perf_counter() - started

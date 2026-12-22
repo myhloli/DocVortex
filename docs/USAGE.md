@@ -495,7 +495,7 @@ and replace an existing file.
 ## Prepare a long image as a multipage PDF
 
 The image preparation API can split a vertical screenshot into equal-width PDF
-pages with different heights. The default encoding retains the normalized source pixels and uses
+pages or a wide foldout into equal-height panels. The default encoding retains the normalized source pixels and uses
 the target height-to-width ratio as a preference. Regions that cannot be split
 under the safety checks remain taller pages and are listed in the plan diagnostics.
 
@@ -516,13 +516,26 @@ This operation prepares images for an OCR-capable downstream application; it doe
 not run OCR. Keep the generated PDF with its plan so that later page and block
 lookups use the same page boundaries. Generated page numbers refer to the new PDF.
 
-Automatic pagination considers an upright image only when its height-to-width
+Vertical pagination considers an upright image only when its height-to-width
 ratio exceeds `1.5 × target_aspect_ratio` (about 2.12 by default). Ordinary
 portrait pages stay intact at higher resolutions. For long images,
 `max_page_height_px` sets the preferred upper bound for slices (default 3400
 pixels). Set it to `None` to remove the pixel cap.
 A `soft_split_in_tall_block` diagnostic identifies a selected
-low-texture interior band in an oversized region. Wide landscape images stay on one page.
+low-texture interior band in an oversized region.
+
+For a wide image at least 300 pixels high and at least 1.8 times as wide as it
+is high, automatic mode also checks for a row of three or more portrait panels.
+It looks for repeating solid or dashed separators or color boundaries with
+clear margins. Whitespace alone cannot trigger a split. A single separator,
+irregular spacing or artwork crossing the margins can leave the image on one page.
+Check the resulting PDF for shared illustrations and reading order.
+
+Foldouts use plan schema 2 with `axis="x"`. Cuts run left to right from zero
+to the normalized image width. The `source_rects` property provides each panel's
+half-open source rectangle. Vertical plans keep their schema 1 representation
+with implicit `axis="y"`. Replaying the plan preserves the original decision.
+The long-page PDF adapter leaves generated foldout panels intact.
 
 The default source budget is 320 million pixels. In automatic mode, the streaming
 decoder processes upright, single-frame, non-interlaced 8-bit portrait PNGs above
@@ -536,8 +549,7 @@ With `mode="auto"` and `encoding="auto"`, a single-frame baseline JPEG above
 80 million pixels must still fit the source budget. The decoder uses the highest
 resolution that fits the in-memory limit, at 1/2, 1/4 or 1/8 of each dimension.
 This can reduce fine detail. The `jpeg_draft` diagnostic marks these plans.
-Only the upright original aspect ratio determines whether the image qualifies
-for pagination. Images at or below the threshold stay on one page after scaling.
+The upright original aspect ratio determines which layout checks apply.
 Page sizes and slice coordinates use the decoded dimensions. Replay preserves
 that resolution. Progressive JPEGs and explicit encodings keep the full-resolution limit.
 
