@@ -699,6 +699,12 @@ output, archive `pdf_bytes` and its mapping.
 before exposing its page count, bytes and text. Read `document.pagination_result`
 for the source mapping. Omitting `pagination` reads the source PDF directly.
 
+## CSV and TSV delimiter selection
+
+DocVortex detects the delimiter from complete records. For a `.tsv` path or
+`file_suffix="tsv"`, tabs win when other delimiters are equally consistent.
+An explicit Excel-style `sep=` line takes precedence over detection.
+
 ## Read metadata without parsing the body
 
 ```python

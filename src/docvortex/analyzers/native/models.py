@@ -156,11 +156,11 @@ class PdfModel:
 class CsvModel:
     """将 CSV 分隔符文本包装为无状态 Flash 模型。"""
 
-    def predict(self, file_binary: BinaryIO) -> list[list[dict[str, Any]]]:
+    def predict(self, file_binary: BinaryIO, *, prefer_tab: bool = False) -> list[list[dict[str, Any]]]:
         """转换调用方持有的 CSV 二进制流，并返回单逻辑页 model_list。"""
         from .csv import convert_csv
 
-        return convert_csv(file_binary)
+        return convert_csv(file_binary, prefer_tab=prefer_tab)
 
 
 class EpubModel:

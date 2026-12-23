@@ -10,6 +10,7 @@ from bs4 import BeautifulSoup
 
 from docvortex.analyzers.native import CsvModel
 from docvortex.analyzers.native import csv as csv_module
+from docvortex.api import parse
 from docvortex.document.detection import guess_suffix_by_bytes, guess_suffix_by_path
 from docvortex.render.html import render_html
 from docvortex.render.markdown import render_markdown
@@ -27,7 +28,12 @@ def _raw_table_html(payload: bytes) -> str:
 
 def _html_rows(payload: bytes) -> list[list[str]]:
     """把 CSV 投影 HTML 还原为逐行单元格纯文本，方便断言语义。"""
-    soup = BeautifulSoup(_raw_table_html(payload), "html.parser")
+    return _table_rows(_raw_table_html(payload))
+
+
+def _table_rows(table_html: str) -> list[list[str]]:
+    """从模型或公开解析接口输出的 HTML 中提取各行单元格。"""
+    soup = BeautifulSoup(table_html, "html.parser")
     return [[cell.get_text("\n") for cell in row.find_all(["th", "td"])] for row in soup.find_all("tr")]
 
 
@@ -225,3 +231,69 @@ def test_csv_ascii_and_escaped_fields_share_exact_budget(monkeypatch: pytest.Mon
     monkeypatch.setattr(csv_module, "MAX_CSV_RENDERED_BYTES", size - 1)
     with pytest.raises(ValueError, match="max_rendered_bytes"):
         csv_module._rows_to_html(rows, has_header=True)
+
+
+def test_csv_model_prefers_tabs_only_when_requested() -> None:
+    """直接调用 CsvModel 时，只有显式指定制表符偏好才改变歧义输入的分列。"""
+    payload = b"a,b\tc\nd,e\tf\n"
+    default = CsvModel().predict(BytesIO(payload))
+    tsv = CsvModel().predict(BytesIO(payload), prefer_tab=True)
+
+    assert _table_rows(default[0][0]["content"]) == [["a", "b\tc"], ["d", "e\tf"]]
+    assert _table_rows(tsv[0][0]["content"]) == [["a,b", "c"], ["d,e", "f"]]
+
+
+@pytest.mark.parametrize("payload", [b"a,b\tc\nd,e\tf\n", b"a;b;c\t1\nd;e;f\t2\n", b"a|b|c\t1\nd|e|f\t2\n"])
+def test_tsv_prefers_tabs_when_delimiter_frequencies_tie(payload: bytes) -> None:
+    """其他分隔符与制表符频次相同时，无论列宽是否相等都按制表符分列。"""
+    result = parse(payload, file_suffix="tsv")
+    assert _table_rows(render_html(result.middle_json)) == [line.split("\t") for line in payload.decode().splitlines()]
+
+
+@pytest.mark.parametrize("use_path", [True, False])
+def test_tsv_prefers_tabs_over_equally_consistent_commas(tmp_path: Path, use_path: bool) -> None:
+    """保留 TSV 单元格内的逗号，不将其拆成额外的列。"""
+    payload = b"group, cohort, status\tcount\ntrial, A, open\t12\ncontrol, B, closed\t34\n"
+    if use_path:
+        source = tmp_path / "cohorts.tsv"
+        source.write_bytes(payload)
+        result = parse(source)
+    else:
+        result = parse(payload, file_suffix="tsv")
+
+    assert result.middle_json.metadata.file_suffix == "tsv"
+    soup = BeautifulSoup(render_html(result.middle_json), "html.parser")
+    assert [[cell.get_text() for cell in row.find_all(["th", "td"])] for row in soup.find_all("tr")] == [
+        ["group, cohort, status", "count"],
+        ["trial, A, open", "12"],
+        ["control, B, closed", "34"],
+    ]
+
+
+def test_csv_keeps_ordinary_delimiter_sniffing_when_tabs_are_present() -> None:
+    """同样的分隔符歧义不改变 CSV 的原有选择。"""
+    payload = b"name,id,city\tregion\nAlice,1,London\tUK\nBob,2,Paris\tFrance\n"
+    result = parse(payload, file_suffix="csv")
+    soup = BeautifulSoup(render_html(result.middle_json), "html.parser")
+    assert [[cell.get_text() for cell in row.find_all(["th", "td"])] for row in soup.find_all("tr")] == [
+        ["name", "id", "city\tregion"],
+        ["Alice", "1", "London\tUK"],
+        ["Bob", "2", "Paris\tFrance"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        (b"name,city\nAlice,London\nBob,Paris\n", [["name", "city"], ["Alice", "London"], ["Bob", "Paris"]]),
+        (
+            b"sep=;\nname;city\tregion\nAlice;London\tUK\nBob;Paris\tFrance\n",
+            [["name", "city\tregion"], ["Alice", "London\tUK"], ["Bob", "Paris\tFrance"]],
+        ),
+    ],
+)
+def test_tsv_preserves_delimiter_fallback_and_sep_directive(payload: bytes, expected: list[list[str]]) -> None:
+    """没有制表符证据时继续嗅探分隔符，并遵守显式的 sep 指令。"""
+    result = parse(payload, file_suffix="tsv")
+    soup = BeautifulSoup(render_html(result.middle_json), "html.parser")
+    assert [[cell.get_text() for cell in row.find_all(["th", "td"])] for row in soup.find_all("tr")] == expected
