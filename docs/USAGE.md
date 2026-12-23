@@ -94,12 +94,6 @@ result.export("output/last-page.md", output_format="markdown")
 The result owns the data needed for later exports, so it can outlive the open
 document and the original source file.
 
-## CSV and TSV delimiter selection
-
-DocVortex detects the delimiter from complete records. For a `.tsv` path or
-`file_suffix="tsv"`, tabs win when other delimiters are equally consistent.
-An explicit Excel-style `sep=` line takes precedence over detection.
-
 ## PDF output layout
 
 PDF output defaults to `PdfLayout.AUTO`. Newly parsed PDF sources preserve their
@@ -704,6 +698,12 @@ output, archive `pdf_bytes` and its mapping.
 `PDFDocument(pdf_bytes, pagination=ImagePaginationOptions())` prepares the PDF
 before exposing its page count, bytes and text. Read `document.pagination_result`
 for the source mapping. Omitting `pagination` reads the source PDF directly.
+
+## CSV and TSV delimiter selection
+
+DocVortex detects the delimiter from complete records. For a `.tsv` path or
+`file_suffix="tsv"`, tabs win when other delimiters are equally consistent.
+An explicit Excel-style `sep=` line takes precedence over detection.
 
 ## Read metadata without parsing the body
 

@@ -28,7 +28,12 @@ def _raw_table_html(payload: bytes) -> str:
 
 def _html_rows(payload: bytes) -> list[list[str]]:
     """把 CSV 投影 HTML 还原为逐行单元格纯文本，方便断言语义。"""
-    soup = BeautifulSoup(_raw_table_html(payload), "html.parser")
+    return _table_rows(_raw_table_html(payload))
+
+
+def _table_rows(table_html: str) -> list[list[str]]:
+    """从模型或公开解析接口输出的 HTML 中提取各行单元格。"""
+    soup = BeautifulSoup(table_html, "html.parser")
     return [[cell.get_text("\n") for cell in row.find_all(["th", "td"])] for row in soup.find_all("tr")]
 
 
@@ -226,6 +231,23 @@ def test_csv_ascii_and_escaped_fields_share_exact_budget(monkeypatch: pytest.Mon
     monkeypatch.setattr(csv_module, "MAX_CSV_RENDERED_BYTES", size - 1)
     with pytest.raises(ValueError, match="max_rendered_bytes"):
         csv_module._rows_to_html(rows, has_header=True)
+
+
+def test_csv_model_prefers_tabs_only_when_requested() -> None:
+    """直接调用 CsvModel 时，只有显式指定制表符偏好才改变歧义输入的分列。"""
+    payload = b"a,b\tc\nd,e\tf\n"
+    default = CsvModel().predict(BytesIO(payload))
+    tsv = CsvModel().predict(BytesIO(payload), prefer_tab=True)
+
+    assert _table_rows(default[0][0]["content"]) == [["a", "b\tc"], ["d", "e\tf"]]
+    assert _table_rows(tsv[0][0]["content"]) == [["a,b", "c"], ["d,e", "f"]]
+
+
+@pytest.mark.parametrize("payload", [b"a,b\tc\nd,e\tf\n", b"a;b;c\t1\nd;e;f\t2\n", b"a|b|c\t1\nd|e|f\t2\n"])
+def test_tsv_prefers_tabs_when_delimiter_frequencies_tie(payload: bytes) -> None:
+    """其他分隔符与制表符频次相同时，无论列宽是否相等都按制表符分列。"""
+    result = parse(payload, file_suffix="tsv")
+    assert _table_rows(render_html(result.middle_json)) == [line.split("\t") for line in payload.decode().splitlines()]
 
 
 @pytest.mark.parametrize("use_path", [True, False])
