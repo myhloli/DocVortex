@@ -173,6 +173,7 @@ PUBLIC_API: dict[str, tuple[str, ...]] = {
         "PreparedSingleImagePdf",
         "prepare_image_pdf",
         "prepare_single_image_pdf",
+        "read_single_image_rgb",
         "replay_image_pdf",
     ),
     "docvortex.document.detection": (
