@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from copy import deepcopy
 from typing import Any
 
@@ -39,6 +40,12 @@ VISUAL_CHILD_TYPE_MAPPING: dict[str, tuple[str | None, str]] = {
 
 BlockDict = dict[str, Any]
 
+_ENGLISH_TABLE_CAPTION_PREFIX = re.compile(
+    r"^(?i:table|tab\.?)(?:\s*(?P<colon>[:：])|\s+(?:\d+[A-Z]?(?:[.\-]\d+[A-Z]?)*|"
+    r"[IVXLCDM]+(?:[.\-]\d+[A-Z]?)*|"
+    r"[A-Z](?:[.\-]?\d+[A-Z]?(?:[.\-]\d+[A-Z]?)*)?)(?=$|[\s:：.\-—]))"
+)
+
 
 def _get_block_field(block: BlockDict, field_name: str, default: Any = None) -> Any:
     """读取 raw dict block 字段。"""
@@ -73,9 +80,63 @@ def _block_bbox(block: BlockDict) -> BBox:
     return _bbox_for_calculation(block["bbox"])
 
 
+def _native_parent_bbox(block: BlockDict) -> BBox | None:
+    """校验原生标注父框并转换到与视觉主体相同的计算坐标系。"""
+    bbox = block.get("_native_annotation_parent_bbox")
+    if isinstance(bbox, (list, tuple)) and len(bbox) == 4 and all(isinstance(v, (int, float)) for v in bbox):
+        return _bbox_for_calculation(bbox)
+    return None
+
+
+def _matches_parent_bbox(parent: BlockDict, target: BBox) -> bool:
+    """按原生标注的坐标容差判断候选主体是否匹配。"""
+    return all(abs(a - b) <= 1e-6 for a, b in zip(_block_bbox(parent), target))
+
+
+def _is_footnote_of_other_visual(block: BlockDict, parent: BlockDict) -> bool:
+    """防止题注兜底覆盖原生分析器已绑定到其他主体的脚注。"""
+    target = _native_parent_bbox(block) if _block_type(block) == RAW_FOOTNOTE else None
+    return target is not None and not _matches_parent_bbox(parent, target)
+
+
 def _block_line_items(block: BlockDict) -> list[Any]:
     """读取 raw block 的临时行级元数据。"""
     return list(block.get("lines") or [])
+
+
+def _is_table_caption_prefix(text: str) -> bool:
+    """识别带编号或分隔符的中英文表题，排除“表明”等正文开头。"""
+    text = text.strip()
+    return (
+        re.match(r"^表(?:\s*[\d一二三四五六七八九十百千IVXLCDM]+|\s+\S|[:：])", text) is not None
+        or _ENGLISH_TABLE_CAPTION_PREFIX.match(text) is not None
+    )
+
+
+def _is_likely_footnote_text(text: str) -> bool:
+    """识别注释、来源和常见脚注编号，避免将其当作表题。"""
+    return (
+        re.match(
+            r"^(?:(?:注|备注|附注|说明|资料来源|数据来源|信息来源|来源|notes?|(?:data\s+)?sources?)"
+            r"\s*[\d一二三四五六七八九十①-⑩]?\s*[:：.、)]"
+            r"|[*†‡※]|\(\d+\)|（\d+）|[①-⑩]|\d+[.、)])",
+            text.strip(),
+            re.IGNORECASE,
+        )
+        is not None
+    )
+
+
+def _is_table_unit_line(text: str) -> bool:
+    """仅将简短独立的单位说明作为表题附行。"""
+    text = text.strip()
+    return (
+        0 < len(text) <= 40
+        and "\n" not in text
+        and not text.endswith("。")
+        and not _is_likely_footnote_text(text)
+        and re.search(r"(?:(?:金额|货币|数量)?单位|units?)\s*[:：]", text, re.IGNORECASE) is not None
+    )
 
 
 def fallback_inline_caption_fragments(
@@ -83,7 +144,7 @@ def fallback_inline_caption_fragments(
     visual_main_types: dict[str, str] | set[str],
 ) -> None:
     """将紧贴视觉主体上方的同行 text/footnote 片段兜底为通用 caption。"""
-    if len(blocks) < 3:
+    if len(blocks) < 2:
         return
 
     main_types = set(visual_main_types)
@@ -102,25 +163,111 @@ def fallback_inline_caption_fragments(
         ):
             continue
 
-        if not is_inline_caption_fragment(previous_block, block, next_block):
+        if _is_footnote_of_other_visual(block, next_block) or not is_inline_caption_fragment(previous_block, block, next_block):
             continue
 
         _set_block_field(block, "type", RAW_CAPTION)
 
     fallback_stacked_table_caption_fragments(blocks, visual_main_types)
+    fallback_table_top_misclassified_footnotes(blocks, visual_main_types)
+
+
+def _is_no_bbox_table_title_text(text: str) -> bool:
+    """从无坐标的普通文本中排除表格引用、引导句和多句正文。"""
+    text = text.strip()
+    if not _is_table_caption_prefix(text) or "\n" in text or text.endswith((":", "：")) or "。" in text:
+        return False
+    prefix = _ENGLISH_TABLE_CAPTION_PREFIX.match(text)
+    if not prefix:
+        return True
+
+    rest = text[prefix.end() :].lstrip()
+    if rest.startswith((":", "：", ".", "-", "—")):
+        rest = rest[1:].lstrip()
+    elif not prefix.group("colon") and re.match(r"[a-z]", rest):
+        return False
+    return re.search(r"[.!?]\s+[A-Z]", rest) is None
+
+
+def _is_no_bbox_table_title(block: BlockDict) -> bool:
+    """识别原生表题和可提升为表题的普通文本。"""
+    return _block_type(block) in {RAW_CAPTION, BlockType.TABLE_CAPTION} or (
+        _block_type(block) == BlockType.TEXT and _is_no_bbox_table_title_text(_block_text_content(block))
+    )
+
+
+def _table_title_start_above(blocks: list[BlockDict], table_pos: int, visual_main_types: dict[str, str]) -> int | None:
+    """查找紧贴表格上方的标题起点，允许标题与表格之间有一行单位。"""
+    if table_pos == 0:
+        return None
+    above = blocks[table_pos - 1]
+    if _is_no_bbox_table_title(above):
+        title_pos = table_pos - 1
+    elif (
+        table_pos >= 2
+        and _block_type(above) == BlockType.TEXT
+        and _is_table_unit_line(_block_text_content(above))
+        and _is_no_bbox_table_title(blocks[table_pos - 2])
+    ):
+        title_pos = table_pos - 2
+    else:
+        return None
+    if (
+        _block_type(blocks[title_pos]) == RAW_CAPTION
+        and title_pos > 0
+        and visual_main_types.get(_block_type(blocks[title_pos - 1])) not in (None, BlockType.TABLE)
+    ):
+        return None
+    return title_pos
+
+
+def _has_table_title_below(blocks: list[BlockDict], table_pos: int) -> bool:
+    """只检查紧邻表格下方的一行，不跨过正文或其他主体。"""
+    return table_pos + 1 < len(blocks) and _is_no_bbox_table_title(blocks[table_pos + 1])
+
+
+def _fallback_no_bbox_table_captions(
+    blocks: list[BlockDict], table_positions: list[int], visual_main_types: dict[str, str]
+) -> None:
+    """按连续表格两端的标题和表前单位行确定整组表题方向。"""
+    starts = [_table_title_start_above(blocks, pos, visual_main_types) for pos in table_positions]
+    first = 0
+    for last, table_pos in enumerate(table_positions):
+        # 只有表间全部内容恰好组成下一张表的标题时，才延续当前组。
+        if last + 1 < len(table_positions) and starts[last + 1] == table_pos + 1:
+            continue
+
+        has_unit = any(starts[i] == table_positions[i] - 2 for i in range(first, last + 1))
+        caption_below = starts[first] is None and not has_unit and _has_table_title_below(blocks, table_pos)
+        for i in range(first, last + 1):
+            pos = table_positions[i]
+            if caption_below:
+                # 表间标题此时归前表，不再充当后一张表的上方标题。
+                fragments = blocks[pos + 1 : pos + 2]
+            elif starts[i] is not None:
+                fragments = blocks[starts[i] : pos]
+            else:
+                continue
+            for block in fragments:
+                if _block_type(block) == BlockType.TEXT:
+                    block["type"] = RAW_CAPTION
+        first = last + 1
 
 
 def fallback_no_bbox_caption_fragments(
     blocks: list[BlockDict],
     visual_main_types: dict[str, str],
 ) -> None:
-    """将无坐标视觉主体后紧邻且带标题前缀的 text 兜底为 caption。"""
+    """按连续表格的标题方向或图片、图表的后置前缀补全无坐标题注。"""
     caption_prefixes = {
-        BlockType.TABLE: ("表", "table"),
         BlockType.IMAGE: ("图", "fig"),
         BlockType.CHART: ("图", "fig", "chart"),
     }
     ordered_blocks = sorted(blocks, key=_block_index)
+    table_positions = [
+        pos for pos, block in enumerate(ordered_blocks) if visual_main_types.get(_block_type(block)) == BlockType.TABLE
+    ]
+    _fallback_no_bbox_table_captions(ordered_blocks, table_positions, visual_main_types)
     for pos, block in enumerate(ordered_blocks[:-1]):
         visual_type = visual_main_types.get(_block_type(block))
         prefixes = caption_prefixes.get(visual_type)
@@ -189,7 +336,7 @@ def _is_leading_continuation_text_block(block: BlockDict) -> bool:
 
 
 def _block_text_content(block: BlockDict) -> str:
-    """提取视觉块中的可见文本，用于续表 marker 判断。"""
+    """提取视觉块中的可见文本，用于判断表题、单位和续表标记。"""
     content = _get_block_field(block, "content", "")
     if isinstance(content, list):
         return inline_span_plain_text(item for item in content if isinstance(item, dict))
@@ -225,7 +372,7 @@ def _is_leading_continuation_cluster_near_table(
         block_height = max(block_bbox[3] - block_bbox[1], 1)
         vertical_gap = next_top - block_bbox[3]
         max_gap = stacked_caption_max_gap(max(max_child_height, block_height))
-        max_overlap = max(2, block_height * 0.3)
+        max_overlap = _stacked_caption_max_overlap(block_height)
         if vertical_gap > max_gap or vertical_gap < -max_overlap:
             return False
 
@@ -257,8 +404,95 @@ def fallback_stacked_table_caption_fragments(
             continue
 
         for block in caption_cluster[last_caption_pos + 1 :]:
-            if _block_type(block) in INLINE_CAPTION_FRAGMENT_TYPES and is_single_line_caption_fragment(block):
+            if (
+                _block_type(block) in INLINE_CAPTION_FRAGMENT_TYPES
+                and is_single_line_caption_fragment(block)
+                and not _is_footnote_of_other_visual(block, table_block)
+            ):
                 _set_block_field(block, "type", RAW_CAPTION)
+
+
+def fallback_table_top_misclassified_footnotes(
+    blocks: list[BlockDict],
+    visual_main_types: dict[str, str] | set[str],
+) -> None:
+    """在表顶缺少已知标题时，按文本或排版线索恢复误标为脚注的表题。"""
+    if not any(_block_type(block) == RAW_FOOTNOTE for block in blocks):
+        return
+
+    table_main_types = get_table_main_types(visual_main_types)
+    for table in blocks:
+        if _block_type(table) not in table_main_types:
+            continue
+        cluster = find_stacked_table_caption_cluster(table, blocks)
+        if not cluster or find_last_caption_position(cluster) is not None:
+            continue
+        bottom = cluster[-1]
+        if (
+            _block_type(bottom) != RAW_FOOTNOTE
+            or not is_single_line_caption_fragment(bottom)
+            or _is_footnote_of_other_visual(bottom, table)
+        ):
+            continue
+
+        text = _block_text_content(bottom)
+        is_unit = _is_table_unit_line(text)
+        if is_unit or _is_table_caption_prefix(text):
+            bottom["type"] = RAW_CAPTION
+            if is_unit and len(cluster) >= 2:
+                above = cluster[-2]
+                if (
+                    _block_type(above) == RAW_FOOTNOTE
+                    and is_single_line_caption_fragment(above)
+                    and not _is_footnote_of_other_visual(above, table)
+                    and _is_table_caption_prefix(_block_text_content(above))
+                ):
+                    above["type"] = RAW_CAPTION
+            continue
+
+        if _is_likely_footnote_text(text) or text.strip().endswith(("。", ".")):
+            continue
+        if _is_separated_table_top_footnote(bottom, table, blocks):
+            bottom["type"] = RAW_CAPTION
+
+
+def _is_separated_table_top_footnote(bottom: BlockDict, table: BlockDict, blocks: list[BlockDict]) -> bool:
+    """检查表顶候选行是否通过留白或对齐方式与上方内容分开。"""
+    left, top, right, bottom_y = _block_bbox(bottom)
+    table_left, table_top, table_right, _ = _block_bbox(table)
+    height = max(bottom_y - top, 1.0)
+    gap_to_table = max(table_top - bottom_y, 0.0)
+    if gap_to_table > max(8.0, height * 0.8):
+        return False
+
+    upper = None
+    max_overlap = _stacked_caption_max_overlap(height)
+    for block in blocks:
+        if block is table or block is bottom or _block_type(block) in VISUAL_RELATION_IGNORED_TYPES:
+            continue
+        bbox = _block_bbox(block)
+        if (bbox[1] + bbox[3]) / 2 >= top or bbox[3] > top + max_overlap:
+            continue
+        if is_horizontally_near_table(block, table) and (upper is None or bbox[3] > _block_bbox(upper)[3]):
+            upper = block
+    if upper is None:
+        return False
+
+    upper_bbox = _block_bbox(upper)
+    gap_above = max(top - upper_bbox[3], 0.0)
+    if gap_above > max(gap_to_table * 2.0, height * 0.6):
+        return True
+
+    width = max(table_right - table_left, 1.0)
+    center = (table_left + table_right) / 2
+    centered = abs((left + right) / 2 - center) <= width * 0.12
+    right_aligned = abs(right - table_right) <= width * 0.08 and left > center
+    return (
+        _block_type(upper) == RAW_FOOTNOTE
+        and gap_to_table <= max(6.0, height * 0.5)
+        and left - upper_bbox[0] >= width * 0.15
+        and (centered or right_aligned)
+    )
 
 
 def get_table_main_types(visual_main_types: dict[str, str] | set[str]) -> set[str]:
@@ -280,14 +514,19 @@ def find_stacked_table_caption_cluster(
     # 同栏的前一张表或节标题会结束上一组表题，不能跨过它们把正文接到下一张表。
     barriers = {BlockType.TABLE, BlockType.TABLE_BODY, BlockType.DOC_TITLE, BlockType.PARAGRAPH_TITLE}
     allowed = STACKED_TABLE_CAPTION_CLUSTER_TYPES | barriers
-    above_candidates = [
-        block
-        for block in blocks
-        if block is not table_block
-        and _block_type(block) in allowed
-        and _block_bbox(block)[3] <= table_top
-        and is_horizontally_near_table(block, table_block)
-    ]
+    above_candidates = []
+    for block in blocks:
+        kind = _block_type(block)
+        if block is table_block or kind not in allowed:
+            continue
+        _, top, _, bottom = _block_bbox(block)
+        if kind in barriers:
+            if top >= table_top or bottom > table_top + 2.0:
+                continue
+        elif (top + bottom) / 2 >= table_top or bottom > table_top + _stacked_caption_max_overlap(bottom - top):
+            continue
+        if is_horizontally_near_table(block, table_block):
+            above_candidates.append(block)
     if not above_candidates:
         return []
 
@@ -305,7 +544,8 @@ def find_stacked_table_caption_cluster(
         block_height = max(block_bbox[3] - block_bbox[1], 1)
         max_allowed_gap = stacked_caption_max_gap(max(max_child_height, block_height))
         vertical_gap = next_top - block_bbox[3]
-        if not 0 <= vertical_gap <= max_allowed_gap:
+        center_y = (block_bbox[1] + block_bbox[3]) / 2
+        if center_y >= next_top or not -_stacked_caption_max_overlap(block_height) <= vertical_gap <= max_allowed_gap:
             break
 
         caption_cluster.append(block)
@@ -342,6 +582,11 @@ def stacked_caption_max_gap(block_height: float) -> float:
     return max(12, block_height * 1.5)
 
 
+def _stacked_caption_max_overlap(block_height: float) -> float:
+    """容许表题行与下一行或表顶轻微相交。"""
+    return max(2.0, block_height * 0.3)
+
+
 def find_previous_effective_block(ordered_blocks: list[BlockDict], pos: int) -> BlockDict | None:
     """向前查找参与视觉关系判断的有效块，跳过页眉页脚等外围块。"""
     for index in range(pos - 1, -1, -1):
@@ -372,17 +617,19 @@ def is_inline_caption_fragment(
 
     caption_height = max(caption_bbox[3] - caption_bbox[1], 1)
     text_height = max(text_bbox[3] - text_bbox[1], 1)
-    min_text_height = max(min(caption_height, text_height), 1)
-
-    vertical_overlap = min(caption_bbox[3], text_bbox[3]) - max(caption_bbox[1], text_bbox[1])
-    center_y_diff = abs(((caption_bbox[1] + caption_bbox[3]) / 2) - ((text_bbox[1] + text_bbox[3]) / 2))
-    is_same_line = vertical_overlap / min_text_height >= 0.6 or center_y_diff <= max(caption_height, text_height) * 0.5
-    if not is_same_line:
+    if not _same_caption_line(caption_bbox, text_bbox, caption_height, text_height):
         return False
 
     vertical_gap_to_visual = visual_bbox[1] - max(caption_bbox[3], text_bbox[3])
     max_allowed_gap = max(12, max(caption_height, text_height) * 1.5)
     return 0 <= vertical_gap_to_visual <= max_allowed_gap
+
+
+def _same_caption_line(first: BBox, second: BBox, first_height: float, second_height: float) -> bool:
+    """按纵向重叠比例或中心高度差判断两段题注是否同行。"""
+    overlap = min(first[3], second[3]) - max(first[1], second[1])
+    center_diff = abs((first[1] + first[3]) / 2 - (second[1] + second[3]) / 2)
+    return overlap / min(first_height, second_height) >= 0.6 or center_diff <= max(first_height, second_height) * 0.5
 
 
 def regroup_visual_blocks(
@@ -491,6 +738,83 @@ def regroup_visual_blocks(
     return grouped_blocks, unmatched_child_blocks
 
 
+def _table_chain_has_caption_at_end(
+    blocks: list[BlockDict],
+    pos: int,
+    step: int,
+    main_types: dict[Any, Any],
+    type_by_index: dict[int, str] | None,
+) -> bool:
+    """从表格向一侧跨过仅由题注连接的相邻表，判断最外侧是否有题注。"""
+    while True:
+        cursor = pos + step
+        while 0 <= cursor < len(blocks):
+            child_visual_type, kind = VISUAL_CHILD_TYPE_MAPPING.get(block_type(blocks[cursor], type_by_index), (None, None))
+            if kind != "caption" or child_visual_type not in (None, BlockType.TABLE):
+                break
+            cursor += step
+        if cursor == pos + step:
+            return False
+        if not 0 <= cursor < len(blocks):
+            return True
+        visual_type = main_types.get(block_type(blocks[cursor], type_by_index))
+        if visual_type != BlockType.TABLE:
+            # 向上遇到其他视觉主体时，紧随其后的通用题注归该主体；显式 table_caption 仍属本表。
+            if step < 0 and visual_type is not None:
+                first_caption_type = block_type(blocks[cursor - step], type_by_index)
+                return VISUAL_CHILD_TYPE_MAPPING.get(first_caption_type, (None, None))[0] == BlockType.TABLE
+            return True
+        pos = cursor
+
+
+def _same_table_caption_cluster(upper: BlockDict, lower: BlockDict, tables: list[BlockDict]) -> bool:
+    """仅合并同栏的同行或紧邻表题片段，新表题前缀会切断标题簇。"""
+    if _is_table_caption_prefix(_block_text_content(lower)):
+        return False
+    if not any(is_horizontally_near_table(upper, table) and is_horizontally_near_table(lower, table) for table in tables):
+        return False
+    a, b = _block_bbox(upper), _block_bbox(lower)
+    upper_height, lower_height = max(a[3] - a[1], 1.0), max(b[3] - b[1], 1.0)
+    if _same_caption_line(a, b, upper_height, lower_height):
+        return True
+    gap = b[1] - a[3]
+    return a[1] + a[3] < b[1] + b[3] and -_stacked_caption_max_overlap(upper_height) <= gap <= stacked_caption_max_gap(
+        max(upper_height, lower_height)
+    )
+
+
+def _table_caption_cluster_bbox(
+    blocks: list[BlockDict],
+    child_pos: int,
+    tables: list[BlockDict],
+    first_pos: int,
+    last_pos: int,
+    type_by_index: dict[int, str] | None,
+) -> BBox:
+    """只在候选表之间扩展连续题注，以整簇外框计算到两表的距离。"""
+    left, top, right, bottom = _block_bbox(blocks[child_pos])
+    shared_tables = [table for table in tables if is_horizontally_near_table(blocks[child_pos], table)]
+    if not shared_tables:
+        return left, top, right, bottom
+    for step in (-1, 1):
+        pos = child_pos
+        while first_pos < pos + step < last_pos:
+            neighbor = blocks[pos + step]
+            if child_kind_from_type(block_type(neighbor, type_by_index)) != "caption":
+                break
+            next_tables = [table for table in shared_tables if is_horizontally_near_table(neighbor, table)]
+            if not next_tables:
+                break
+            upper, lower = (neighbor, blocks[pos]) if step < 0 else (blocks[pos], neighbor)
+            if not _same_table_caption_cluster(upper, lower, next_tables):
+                break
+            shared_tables = next_tables
+            x0, y0, x1, y1 = _block_bbox(neighbor)
+            left, top, right, bottom = min(left, x0), min(top, y0), max(right, x1), max(bottom, y1)
+            pos += step
+    return left, top, right, bottom
+
+
 def find_best_visual_parent(
     child_block: BlockDict,
     main_blocks: list[BlockDict],
@@ -521,15 +845,9 @@ def find_best_visual_parent(
         return None
 
     # 原生视觉证据已确认父框时，仅在合法邻居中唯一匹配，不能被通用距离规则重新绑定。
-    native_parent = child_block.get("_native_annotation_parent_bbox")
-    if (
-        use_bbox
-        and isinstance(native_parent, (list, tuple))
-        and len(native_parent) == 4
-        and all(isinstance(value, (int, float)) for value in native_parent)
-    ):
-        target = _bbox_for_calculation(native_parent)
-        matches = [main for main in candidates if all(abs(a - b) <= 1e-6 for a, b in zip(_block_bbox(main), target))]
+    target = _native_parent_bbox(child_block) if use_bbox else None
+    if target is not None:
+        matches = [main for main in candidates if _matches_parent_bbox(main, target)]
         if len(matches) == 1:
             return matches[0]
 
@@ -557,7 +875,25 @@ def find_best_visual_parent(
     if len(closest_index_candidates) == 1:
         return closest_index_candidates[0]
 
+    child_kind = child_kind_from_type(block_type(child_block, type_by_index))
+    between_tables = child_kind == "caption" and all(
+        main_type_to_visual_type.get(block_type(main_block, type_by_index)) == BlockType.TABLE
+        for main_block in closest_index_candidates
+    )
+    if between_tables:
+        positions = [position_by_index[_block_index(main)] for main in closest_index_candidates]
+        first_pos, last_pos = min(positions), max(positions)
+
     if not use_bbox:
+        if between_tables:
+            first_has_above = _table_chain_has_caption_at_end(
+                ordered_blocks, first_pos, -1, main_type_to_visual_type, type_by_index
+            )
+            last_has_below = _table_chain_has_caption_at_end(
+                ordered_blocks, last_pos, 1, main_type_to_visual_type, type_by_index
+            )
+            if first_has_above or not last_has_below:
+                return max(closest_index_candidates, key=_block_index)
         child_index = _block_index(child_block)
         previous_candidates = [main_block for main_block in closest_index_candidates if _block_index(main_block) < child_index]
         if previous_candidates:
@@ -565,6 +901,15 @@ def find_best_visual_parent(
         return min(closest_index_candidates, key=_block_index)
 
     child_bbox = _block_bbox(child_block)
+    if between_tables:
+        child_bbox = _table_caption_cluster_bbox(
+            ordered_blocks,
+            position_by_index[_block_index(child_block)],
+            closest_index_candidates,
+            first_pos,
+            last_pos,
+            type_by_index,
+        )
     edge_distances = [
         (
             main_block,
@@ -579,11 +924,7 @@ def find_best_visual_parent(
             key=lambda item: (item[1], _block_index(item[0])),
         )[0]
 
-    child_kind = child_kind_from_type(block_type(child_block, type_by_index))
-    if child_kind == "caption" and all(
-        main_type_to_visual_type.get(block_type(main_block, type_by_index)) == BlockType.TABLE
-        for main_block in closest_index_candidates
-    ):
+    if between_tables:
         # 表格 caption 位于两个表之间且距离接近时，优先归属后一个表。
         return max(closest_index_candidates, key=_block_index)
 
