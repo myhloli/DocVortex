@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from copy import deepcopy
 from typing import Any
 
@@ -24,6 +25,13 @@ STACKED_TABLE_CAPTION_CLUSTER_TYPES = {
     BlockType.TEXT,
     RAW_FOOTNOTE,
 }
+_NO_BBOX_CAPTION_PREFIXES = {
+    BlockType.TABLE: ("表", "table"),
+    BlockType.IMAGE: ("图", "fig"),
+    BlockType.CHART: ("图", "fig", "chart"),
+}
+# 表题与表体之间的单位行，例如“单位：万元”“（金额单位：元）”“Unit: USD”。
+_TABLE_UNIT_LINE = re.compile(r"[(（]?\s*(?:(?:金额|货币)?单位|units?)\s*[:：]", re.IGNORECASE)
 VISUAL_CHILD_TYPE_MAPPING: dict[str, tuple[str | None, str]] = {
     RAW_CAPTION: (None, "caption"),
     RAW_FOOTNOTE: (None, "footnote"),
@@ -115,25 +123,54 @@ def fallback_no_bbox_caption_fragments(
     visual_main_types: dict[str, str],
 ) -> None:
     """将无坐标视觉主体后紧邻且带标题前缀的 text 兜底为 caption。"""
-    caption_prefixes = {
-        BlockType.TABLE: ("表", "table"),
-        BlockType.IMAGE: ("图", "fig"),
-        BlockType.CHART: ("图", "fig", "chart"),
-    }
     ordered_blocks = sorted(blocks, key=_block_index)
     for pos, block in enumerate(ordered_blocks[:-1]):
         visual_type = visual_main_types.get(_block_type(block))
-        prefixes = caption_prefixes.get(visual_type)
+        prefixes = _NO_BBOX_CAPTION_PREFIXES.get(visual_type)
         if not prefixes:
             continue
 
         next_block = ordered_blocks[pos + 1]
-        if _block_type(next_block) != BlockType.TEXT:
+        if not _is_prefixed_text(next_block, prefixes):
             continue
+        if visual_type == BlockType.TABLE and _caption_introduces_next_table(ordered_blocks, pos, visual_main_types):
+            continue
+        _set_block_field(next_block, "type", RAW_CAPTION)
 
-        content = _block_text_content(next_block).strip().lower()
-        if any(content.startswith(prefix) for prefix in prefixes):
-            _set_block_field(next_block, "type", RAW_CAPTION)
+
+def _is_prefixed_text(block: BlockDict, prefixes: tuple[str, ...]) -> bool:
+    """判断 block 是否是以指定标题前缀开头的 text。"""
+    return _block_type(block) == BlockType.TEXT and _block_text_content(block).strip().lower().startswith(prefixes)
+
+
+def _is_table_unit_line(block: BlockDict) -> bool:
+    """判断 block 是否是表格上方的单位行。"""
+    return _block_type(block) == BlockType.TEXT and bool(_TABLE_UNIT_LINE.match(_block_text_content(block).strip()))
+
+
+def _caption_introduces_next_table(
+    ordered_blocks: list[BlockDict],
+    table_pos: int,
+    visual_main_types: dict[str, str],
+) -> bool:
+    """判断表格后的标题是否属于下一个表格。
+
+    标题与下一个表格之间有单位行时直接成立；直接相邻时方向不明确，
+    仅当当前表格上方已有自己的标题时才成立。
+    """
+    following = ordered_blocks[table_pos + 2 : table_pos + 4]
+    has_unit_line = bool(following) and _is_table_unit_line(following[0])
+    if has_unit_line:
+        following = following[1:]
+    if not following or visual_main_types.get(_block_type(following[0])) != BlockType.TABLE:
+        return False
+    if has_unit_line:
+        return True
+
+    preceding = ordered_blocks[max(table_pos - 2, 0) : table_pos]
+    if preceding and _is_table_unit_line(preceding[-1]):
+        preceding = preceding[:-1]
+    return bool(preceding) and _is_prefixed_text(preceding[-1], _NO_BBOX_CAPTION_PREFIXES[BlockType.TABLE])
 
 
 def fallback_leading_table_continuation_captions(

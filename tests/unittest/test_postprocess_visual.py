@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from docvortex.postprocess.visual import (
     VISUAL_MAIN_TYPES,
     _bbox_for_calculation,
@@ -392,3 +394,37 @@ def test_no_bbox_caption_fallback_uses_office_prefixes() -> None:
         fallback_no_bbox_caption_fragments(blocks, VISUAL_MAIN_TYPES)
 
         assert blocks[1]["type"] == expected_type
+
+
+@pytest.mark.parametrize(
+    ("contents", "expected_captions"),
+    [
+        # 标题在表格上方，标题与表格之间有单位行。
+        (["表 资产负债表", "单位：万元", None, "表 利润表", "单位：万元", None], []),
+        # 首个表格没有标题，单位行仍能说明标题属于下一个表格。
+        (["单位：万元", None, "表 坏账准备情况表", "单位：万元、%", None], []),
+        # 标题在表格上方，标题与表格直接相邻。
+        (["Table 1", None, "Table 2", None, "Table 3", None], []),
+        # 标题在表格下方。
+        ([None, "Table 1", None, "Table 2", None, "Table 3"], [1, 3, 5]),
+        # 下一个表格之前还有正文。
+        (["表 1", None, "表 2", "正文", None], [2]),
+    ],
+)
+def test_no_bbox_table_caption_fallback_respects_next_table(
+    contents: list[str | None],
+    expected_captions: list[int],
+) -> None:
+    """验证连续表格之间的标题不会被挂到上一个表格，None 表示表格主体。"""
+    blocks = [
+        {
+            "index": index,
+            "type": BlockType.TABLE_BODY if content is None else BlockType.TEXT,
+            "content": content or "",
+        }
+        for index, content in enumerate(contents)
+    ]
+
+    fallback_no_bbox_caption_fragments(blocks, VISUAL_MAIN_TYPES)
+
+    assert [block["index"] for block in blocks if block["type"] == RAW_CAPTION] == expected_captions
