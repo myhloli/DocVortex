@@ -349,7 +349,7 @@ def test_freeze_v2_counts_distinct_tiers_and_requires_only_gold_gt(tmp_path):
     sample["fixed_gold"] = True
     variant = {**sample, "sample_id": "variant", "fixed_gold": False, "annotation_path": None, "variant_of": "fixture"}
     (tmp_path / "corpus/manifest.jsonl").write_text("\n".join(map(json.dumps, (sample, variant))) + "\n")
-    policy = Path(__file__).parents[1] / ".baseline/long-image-pagination/evaluation-policy-v2.json"
+    policy = Path(__file__).parent / "fixtures/long_image_pagination/evaluation-policy-v2.json"
     args = argparse.Namespace(root=tmp_path, policy=policy)
     assert freeze(args) == 1
     report = json.loads(next((tmp_path / "corpus").glob("freeze-audit-*.json")).read_text())

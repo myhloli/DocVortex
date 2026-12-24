@@ -166,7 +166,7 @@ def test_windows_peak_rss_without_resource(monkeypatch, fields, expected):
 )
 def test_policy_v2_latency_alternatives_and_40mp_limits(relative, ms, passed):
     """用实际发布的策略核对两个普通图门槛的等号，并独立覆盖四千万像素耗时及内存。"""
-    policy = json.loads((Path(__file__).parents[1] / ".baseline/long-image-pagination/evaluation-policy-v2.json").read_text())
+    policy = json.loads((Path(__file__).parent / "fixtures/long_image_pagination/evaluation-policy-v2.json").read_text())
     candidate = {"measurement_ok": True, "operation_seconds": {"max": 2}, "process_peak_rss_bytes": {"max": 600_000_000}}
     summary = {
         "sample_id": "sample",

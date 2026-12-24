@@ -9,12 +9,6 @@ dist/
 build/
 *.egg-info/
 .baseline/
-# Keep the published pagination policy alongside local evaluation evidence.
-!/.baseline/
-/.baseline/*
-!/.baseline/long-image-pagination/
-/.baseline/long-image-pagination/*
-!/.baseline/long-image-pagination/evaluation-policy-v2.json
 .baseline-*.log
 .DS_Store
 .idea
