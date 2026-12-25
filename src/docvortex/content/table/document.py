@@ -6,7 +6,7 @@ from typing import Any
 
 from ...schema import MERGE_TRANSPARENT_BLOCK_TYPES, BlockType
 
-from .blocks import _get_or_create_table_state
+from .blocks import _get_or_create_table_state, _seal_overlaps_table
 from .models import BlockDict, PageInfoDict, TableMergeState
 from .structure import can_merge_tables
 
@@ -37,16 +37,20 @@ def _clear_nested_continuation_markers(block: BlockDict) -> None:
 
 
 def _find_boundary_table(blocks: list[Any], *, from_end: bool) -> BlockDict | None:
-    """从页边界扫描 table；噪声块可跳过，其他语义块立即阻断。"""
+    """从页边界找最近的表，沿途的印章必须都与这张表相交。"""
     ordered_blocks = reversed(blocks) if from_end else iter(blocks)
+    seals = []
     for block in ordered_blocks:
         if not isinstance(block, dict):
             return None
         block_type = block.get("type")
         if block_type in TABLE_BOUNDARY_IGNORED_TYPES:
             continue
+        if block_type == BlockType.IMAGE and block.get("sub_type") == "seal":
+            seals.append(block)
+            continue
         if block_type == BlockType.TABLE:
-            return block
+            return block if all(_seal_overlaps_table(seal, block) for seal in seals) else None
         return None
     return None
 

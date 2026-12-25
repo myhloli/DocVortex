@@ -7,11 +7,22 @@ from typing import Any
 
 from bs4 import BeautifulSoup
 
+from ...foundation._coordinates import normalize_bbox
+from ...foundation._geometry import calculate_overlap_area_2_minbox_area_ratio
 from ...schema import BlockType
 
 from .html import _build_front_cache, _scan_rows
 from .models import MAX_HEADER_ROWS, BlockDict, CalculationBBox, TableMergeState
 from .rules import _matches_continuation_caption_prefix, is_table_continuation_text
+
+
+def _seal_overlaps_table(seal: BlockDict, table: BlockDict) -> bool:
+    """题注归属和续表判断共用原始浮点框，缺框或仅贴边的印章不算压表。"""
+    seal_box = normalize_bbox(seal.get("bbox"))
+    table_box = normalize_bbox(table.get("bbox"))
+    return (
+        seal_box is not None and table_box is not None and calculate_overlap_area_2_minbox_area_ratio(seal_box, table_box) > 0
+    )
 
 
 def _bbox_for_calculation(bbox: Any) -> CalculationBBox | None:

@@ -227,3 +227,61 @@ def test_existing_stacked_promotion_produces_a_normal_caption() -> None:
     assert table.continues_prev is True
     html = BeautifulSoup(render_html(document), "html.parser")
     assert [cell.get_text() for cell in html.find_all(["th", "td"])] == ["H", "A", "B"]
+
+
+def _seal(name: str, top: float) -> dict[str, Any]:
+    """创建跨过表格边界的独立印章，保留可核对的内容与图片路径。"""
+    return {
+        "type": "image",
+        "sub_type": "seal",
+        "bbox": [0.5, top, 0.7, top + 0.16],
+        "content": name,
+        "image_path": f"images/{name}.png",
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind", "title", "continues"), [("caption", "表 2 其他记录", False), ("caption", "续表", True), ("text", "续表", True)]
+)
+def test_overlapping_seals_preserve_caption_and_footnote_ownership(kind: str, title: str, continues: bool) -> None:
+    """表首与表尾印章不能抢走新表题、续表题或表注。"""
+    caption = _annotation(title, kind=kind)
+    if kind == "text":
+        caption["lines"] = [dict(bbox=caption["bbox"])]
+    document = _document(
+        [
+            [_table("A"), _seal("end", 0.62), _annotation("注：上页", kind="footnote", below=True)],
+            [caption, _seal("start", 0.07), _table("B")],
+        ]
+    )
+    previous, end = document.pages[0].blocks
+    start, current = document.pages[1].blocks
+    assert [block.type for block in previous.content] == ["table_body", "table_footnote"]
+    assert [block.type for block in current.content] == ["table_caption", "table_body"]
+    assert inline_text(current.content[0].content) == title
+    assert bool(current.continues_prev) is continues
+    assert all(block.sub_type == "seal" and len(block.content) == 1 for block in (start, end))
+
+
+def test_seals_keep_source_order_in_three_page_table() -> None:
+    """跨页只拼接表体，保留每枚章、物理分页和原始阅读顺序。"""
+    document = _document(
+        [
+            [_seal("first", 0.07), _table("A"), _seal("tail", 0.63)],
+            [_seal("next", 0.08), _table("B"), _seal("inner", 0.3)],
+            [_table("C"), _seal("last", 0.65)],
+        ]
+    )
+    tables = [b for page in document.pages for b in page.blocks if isinstance(b, TableBlock)]
+    assert [b.continues_prev for b in tables] == [None, True, True]
+    before = document.model_dump()
+    html = BeautifulSoup(render_html(document, standalone=False), "html.parser")
+    assert len(html.find_all("table")) == 1
+    assert [cell.get_text() for cell in html.select("th,td")] == ["H", "A", "B", "C"]
+    markdown = render_markdown(document)
+    order = ["first.png", "| A |", "| B |", "| C |", "tail.png", "next.png", "inner.png", "last.png"]
+    assert all(markdown.count(token) == 1 for token in order)
+    assert [markdown.index(token) for token in order] == sorted(markdown.index(token) for token in order)
+    assert len(BeautifulSoup(render_html(document, mode=RenderMode.FULL), "html.parser").select("table")) == 3
+    assert [len(page["blocks"]) for page in render_structured_content(document)["pages"]] == [3, 3, 2]
+    assert document.model_dump() == before

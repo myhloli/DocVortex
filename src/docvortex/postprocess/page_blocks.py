@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..content.table.blocks import _seal_overlaps_table
 from ..foundation._text import clean_isolated_formula
 from ..foundation.language import guess_code_language
 from ..schema import RAW_ALGORITHM, RAW_CAPTION, RAW_FOOTNOTE, VISUAL_MAIN_TYPES, BlockType
@@ -191,16 +192,32 @@ def process_page_blocks(
 
         return process_structure_blocks(page_model_list, use_bbox=resolved_use_bbox)
     blocks = _normalize_raw_blocks(page_model_list)
-    _apply_caption_fallbacks(blocks, use_bbox=resolved_use_bbox)
+    # 压表印章保留原索引，单独成图，避免截断续表题或抢走表格的标题和脚注。
+    table_seals = [
+        block
+        for block in blocks
+        if resolved_use_bbox
+        and block["type"] == BlockType.IMAGE_BODY
+        and block.get("sub_type") == "seal"
+        and any(t["type"] == BlockType.TABLE_BODY and _seal_overlaps_table(block, t) for t in blocks)
+    ]
+    relation_blocks = blocks
+    if table_seals:
+        seal_indices = {seal["index"] for seal in table_seals}
+        relation_blocks = [block for block in blocks if block["index"] not in seal_indices]
+    _apply_caption_fallbacks(relation_blocks, use_bbox=resolved_use_bbox)
     text_blocks, ref_text_blocks, list_blocks, index_blocks = _prepare_lists_and_indices(
         blocks,
         use_bbox=resolved_use_bbox,
     )
     visual_groups, unmatched_child_blocks = regroup_visual_blocks(
-        blocks,
+        relation_blocks,
         use_bbox=resolved_use_bbox,
     )
     image_blocks = visual_groups[BlockType.IMAGE]
+    if table_seals:
+        seal_groups, _ = regroup_visual_blocks(table_seals)
+        image_blocks.extend(seal_groups[BlockType.IMAGE])
     table_blocks = visual_groups[BlockType.TABLE]
     chart_blocks = visual_groups[BlockType.CHART]
     code_blocks = visual_groups[BlockType.CODE]
