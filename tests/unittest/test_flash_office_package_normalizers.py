@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from io import BytesIO
+from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 import docx
@@ -134,6 +135,24 @@ def test_docx_phonetic_guide_keeps_base_text(tmp_path, body: str, expected: str)
     markdown = output.read_text(encoding="utf-8")
     assert expected in markdown.splitlines()
     assert "hànzì" not in markdown
+
+
+@pytest.mark.parametrize("encoding", ["UTF-8", "UTF-16"])
+def test_docx_phonetic_guide_in_relocated_document(tmp_path: Path, encoding: str) -> None:
+    """验证 word/ 目录外的 UTF-8、UTF-16 正文也保留注音原文。"""
+    fixture = Path(__file__).resolve().parents[1] / "fixtures/docx/handmade-altpath.docx"
+    with ZipFile(fixture) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    root = etree.fromstring(members["content/main.xml"])
+    root.find("{*}body").append(parse_xml(f"<w:p {nsdecls('w')}>{_RUBY_SENTENCE}</w:p>"))
+    members["content/main.xml"] = etree.tostring(root, encoding=encoding, xml_declaration=True)
+    source = tmp_path / "relocated.docx"
+    source.write_bytes(_zip_bytes(members))
+    output = tmp_path / "relocated.md"
+
+    docvortex.parse(source).export(output, output_format="markdown")
+
+    assert "学习汉字的读音" in output.read_text(encoding="utf-8").splitlines()
 
 
 def test_docx_normalizer_unwraps_ruby_in_run_order() -> None:

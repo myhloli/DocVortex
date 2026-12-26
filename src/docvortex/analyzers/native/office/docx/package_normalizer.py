@@ -1,5 +1,6 @@
 import posixpath
 import zlib
+from codecs import BOM_UTF16_BE, BOM_UTF16_LE
 from copy import deepcopy
 from io import BytesIO
 from typing import Iterator
@@ -83,7 +84,8 @@ def normalize_docx_package(file_bytes: bytes) -> bytes:
                 normalized_data = translate_strict_ooxml_uris(normalized_data, STRICT_DOCX_REPLACEMENTS)
                 if normalized_data != member_data:
                     changed = True
-            if info.filename.startswith("word/") and info.filename.endswith(".xml"):
+            # 正文位置由包关系指定，可能位于 word/ 目录之外。
+            if info.filename.endswith(".xml"):
                 normalized_data = _unwrap_ruby_base_runs(normalized_data)
                 if normalized_data != member_data:
                     changed = True
@@ -120,7 +122,8 @@ def _unwrap_ruby_base_runs(part_xml: bytes) -> bytes:
 
     python-docx 与 mammoth 都不读取 w:ruby，不展开时被注音的原文会从正文和表格中丢失。
     """
-    if b"rubyBase" not in part_xml:
+    # UTF-16 中标签名的字节不连续，交给 XML 解析器按字节序读取。
+    if b"rubyBase" not in part_xml and not part_xml.startswith((BOM_UTF16_LE, BOM_UTF16_BE)):
         return part_xml
     try:
         parser = etree.XMLParser(resolve_entities=False, remove_blank_text=False)
