@@ -554,6 +554,34 @@ def test_html_table_materializes_merges_inline_content_link_and_image() -> None:
     assert "https://example.com/table" in relationships
 
 
+@pytest.mark.parametrize(
+    "link",
+    [
+        '<a name="top">label</a>',
+        '<a href="">label</a>',
+        '<a href="javascript:alert(1)">label</a>',
+        '<strong><a href="javascript:alert(1)">label</a></strong>',
+    ],
+    ids=["anchor-name", "empty-href", "unsafe-href", "unsafe-href-in-style"],
+)
+def test_html_table_link_without_usable_target_keeps_text(link: str) -> None:
+    """验证单元格链接没有可用目标时保留文字，不中断整份 DOCX 导出。"""
+    html = f'<table><tr><td>{link}</td><td><a href="https://example.com/ok">ok</a></td></tr></table>'
+    table = TableBlock(
+        type="table",
+        index=0,
+        content=[TableBodyBlock(type="table_body", index=0, content=html)],
+    )
+
+    result = render_docx(_middle(_page(0, table)))
+    row = Document(BytesIO(result)).tables[0].rows[0]
+    relationships = _part(result, "word/_rels/document.xml.rels")
+
+    assert [cell.text for cell in row.cells] == ["label", "ok"]
+    assert "https://example.com/ok" in relationships
+    assert "javascript" not in relationships
+
+
 def test_html_table_does_not_restore_legacy_text_style_tags() -> None:
     """验证旧 text-style 容器只保留文字，标准 strong 标签继续恢复粗体。"""
     table = TableBlock(

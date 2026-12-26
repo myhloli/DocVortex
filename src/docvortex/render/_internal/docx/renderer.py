@@ -22,6 +22,7 @@ from loguru import logger
 from lxml import etree
 
 from ....content.inline import normalize_inline_spans
+from ....foundation._hyperlink import OFFICE_EXTERNAL_HYPERLINK_SCHEMES, sanitize_hyperlink_target
 from ....foundation._image_payload import validate_remote_image_url
 from ....schema import (
     PAGE_AUXILIARY_BLOCK_TYPES,
@@ -670,11 +671,7 @@ class _DocxRenderer:
             return paragraph, bool(spans)
         if name == "a":
             children = _html_inline_spans(node, inherited_styles=inherited_styles)
-            append_inline_spans(
-                paragraph,
-                [HyperlinkSpan(type="hyperlink", content=children, url=str(node.get("href", "")).strip())] if children else [],
-                context=context,
-            )
+            append_inline_spans(paragraph, _html_link_spans(node, children), context=context)
             return paragraph, bool(children)
         if name in {"ul", "ol"}:
             start_value = node.get("start", "1")
@@ -822,6 +819,20 @@ def _plain_html_text(content: str) -> str:
     return BeautifulSoup(content, "html.parser").get_text(" ", strip=True)
 
 
+def _html_link_spans(link: Tag, children: list[InlineSpan]) -> list[InlineSpan]:
+    """目标可用时把链接内容包成超链接，否则只保留原有文字。"""
+    non_link_children = [item for item in children if not isinstance(item, HyperlinkSpan)]
+    target = sanitize_hyperlink_target(
+        link.get("href"),
+        allowed_schemes=OFFICE_EXTERNAL_HYPERLINK_SCHEMES,
+        allow_relative=True,
+        allow_fragment=True,
+    )
+    if target is None or not non_link_children:
+        return non_link_children
+    return [HyperlinkSpan(type="hyperlink", content=non_link_children, url=target)]
+
+
 def _html_inline_spans(node: Tag, *, inherited_styles: tuple[str, ...] = ()) -> list[InlineSpan]:
     """把表格单元格中的安全 HTML 行内标签转换为结构化 Span。"""
     spans: list[InlineSpan] = []
@@ -854,12 +865,7 @@ def _html_inline_spans(node: Tag, *, inherited_styles: tuple[str, ...] = ()) -> 
         styles = tuple(dict.fromkeys((*inherited_styles, style))) if style else inherited_styles
         children = _html_inline_spans(child, inherited_styles=styles)
         if name == "a":
-            non_link_children = [item for item in children if not isinstance(item, HyperlinkSpan)]
-            url = str(child.get("href", "")).strip()
-            if non_link_children and url:
-                spans.append(HyperlinkSpan(type="hyperlink", content=non_link_children, url=url))
-            else:
-                spans.extend(non_link_children)
+            spans.extend(_html_link_spans(child, children))
         elif name not in {"img", "table"}:
             spans.extend(children)
     return normalize_inline_spans(spans)
