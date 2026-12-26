@@ -476,7 +476,7 @@ Pass `assets=result.assets` when rendering `result.middle_json` directly.
 write any required sidecar assets; DOCX, EPUB and PDF package their assets inside
 the main output.
 
-PDF visual crops use lossless WebP by default. LaTeX export converts local WebP
+PDF visual crops use lossy WebP by default (`quality=90`, `method=0`). LaTeX export converts local WebP
 assets to PNG and updates the references in the TeX source, including images
 inside tables. The original document and its WebP assets remain available for
 other formats. Use `result.export("output/report.tex", output_format="latex")`

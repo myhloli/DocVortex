@@ -50,4 +50,4 @@ def visible_callout_underlay(page, base, note, normalized):
     # 普通 PDF 裁片以白纸为底。源 JPEG 的近白噪点不能变成透明轮廓的毛边。
     finished = np.where(visible[:, :, None], paper, np.uint8(255))
     with Image.fromarray(finished) as out:
-        return image_to_b64str(out, "PNG")
+        return image_to_b64str(out, "WEBP")

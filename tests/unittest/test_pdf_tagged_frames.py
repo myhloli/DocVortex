@@ -86,7 +86,7 @@ def _marked_phone_document(case, *, left=12, scale=1):
 
 @pytest.mark.parametrize(("left", "scale", "case"), [(12, 1, "normal"), (29, 0.82, "normal"), (12, 1, "composed")])
 def test_tagged_aperture_unites_the_correct_screen_and_keeps_both_node_paths(tmp_path, left, scale, case):
-    """输出两个完整屏幕，真实 PNG 同时含边框与各自颜色；两个原节点指向该图。"""
+    """输出两个完整屏幕，WebP 裁片同时含边框与各自颜色；两个原节点指向该图。"""
     data, frames, subjects = _marked_phone_document(case, left=left, scale=scale)
     result = parse(data, keep_model_json=True)
     page = result.to_dict()["pages"][0]
@@ -99,6 +99,7 @@ def test_tagged_aperture_unites_the_correct_screen_and_keeps_both_node_paths(tmp
 
     for b, red in zip(images, (True, False), strict=True):
         path = b["content"][0]["image_path"]
+        assert path.endswith(".webp") and result.assets[path][8:16] == b"WEBPVP8 "
         assert path in (tmp_path / "doc.html").read_text() and path in (tmp_path / "doc.md").read_text()
         with Image.open(BytesIO(result.assets[path])) as im:
             ar = np.asarray(im.convert("RGB")).astype(int)
@@ -122,7 +123,7 @@ def test_independent_tagged_figures_keep_their_images(case, expected):
     assert len(images) == expected
 
 
-def test_opaque_sibling_cover_leaves_only_visible_frame_pixels():
+def test_opaque_sibling_cover_leaves_only_visible_frame_pixels(webp_source_pixels):
     """整层实心覆盖时仅导出原纸的两个图面，早画异色节点和 MCID 继续可追溯。"""
     import numpy as np
 
@@ -132,8 +133,7 @@ def test_opaque_sibling_cover_leaves_only_visible_frame_pixels():
     images = [b for b in page["blocks"] if b["type"] == "image"]
     assert len(images) == len(result.assets) == 2
     for image in images:
-        with Image.open(BytesIO(result.assets[image["content"][0]["image_path"]])) as png:
-            pixels = np.asarray(png.convert("RGB"))
+        pixels = webp_source_pixels[result.assets[image["content"][0]["image_path"]]]
         assert np.all(pixels[3:-3, 3:-3] == (40, 80, 142))
     extension = result.to_dict()["extensions"]["docvortex_pdf_structure"]
     for node in frames:

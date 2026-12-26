@@ -68,6 +68,15 @@ def test_png_crop_preserves_rendered_pixels(rotation: int, bbox: tuple) -> None:
             assert legacy.format == "JPEG"
 
 
+def test_webp_region_uses_fast_q90_encoding() -> None:
+    """单独请求 WebP 区域截图时，与解析产物使用同一套编码参数。"""
+    bbox = (0.1, 0.2, 0.8, 0.7)
+    with PDFDocument(_detail_pdf()) as document:
+        with document.render_page(0).pil_image as page, crop_pil_image(bbox, page) as crop, BytesIO() as expected:
+            crop.save(expected, format="WEBP", quality=90, lossless=False, method=0)
+            assert document.render_image(0, bbox=bbox, image_format="webp").data == expected.getvalue()
+
+
 @pytest.mark.parametrize("bbox", [(0, 0, 0, 1), (0, float("nan"), 1, 1), (2, 2, 3, 3)])
 def test_invalid_region_rejected(bbox: tuple) -> None:
     """拒绝空区域、非有限坐标和完全超出页面的区域。"""

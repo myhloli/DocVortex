@@ -32,7 +32,7 @@ def hide_drawings(drawings):
 
 
 def render_source_patch(page, scale, crop, *, transparent=False):
-    """按与公开 PNG 相同的整页采样相位直接渲染局部画布。"""
+    """按与导出裁图相同的整页采样相位直接渲染局部画布。"""
     color = (0, 0, 0, 0) if transparent else (255, 255, 255, 255)
     with closing(page.render(scale=scale, crop=crop, fill_color=color)) as bitmap, bitmap.to_pil() as image:
         return image.copy()

@@ -22,7 +22,7 @@ def native():
 @pytest.mark.parametrize("mode", ["BGR", "BGRX", "BGRA", "RGB", "RGBX", "RGBA", "L"])
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
 def test_padded_bitmap_crop_matches_pillow(native, mode, angle):
-    """随机像素与非零行填充逐字节比对 Pillow 独立裁剪、旋转及最终 JPEG。"""
+    """随机像素与非零行填充逐字节比对 Pillow 独立裁剪、旋转及最终 WebP。"""
     rng = np.random.default_rng(123)
     width, height = 37, 29
     channels = 1 if mode == "L" else len(mode)

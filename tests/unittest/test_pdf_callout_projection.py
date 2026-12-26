@@ -43,7 +43,7 @@ def _draw_test_page(shift, overlap):
 
 
 @pytest.mark.parametrize("shift", [0, 117])
-def test_only_visible_underlay_ink_is_exported(shift):
+def test_only_visible_underlay_ink_is_exported(shift, webp_source_pixels):
     """平移底图和注框后，保住独立底图颜色，注框内早画的紫色和后画蓝色均不应进入导出。"""
     from docvortex.document.pdf.callout_projection import visible_callout_underlay
 
@@ -51,9 +51,8 @@ def test_only_visible_underlay_ink_is_exported(shift):
     with pdfium.PdfDocument(data) as doc, closing(doc[0]) as page:
         normalized = tuple(v / (450, 320)[i % 2] for i, v in enumerate(box))
         uri = visible_callout_underlay(page, box, note, normalized)
-        assert uri and uri.startswith("data:image/png;base64,")
-    with Image.open(BytesIO(b64decode(uri.split(",", 1)[1]))) as image:
-        rgb = np.array(image.convert("RGB"))
+        assert uri and uri.startswith("data:image/webp;base64,")
+    rgb = webp_source_pixels[b64decode(uri.split(",", 1)[1])]
     assert (rgb[:, :, :3] == [56, 137, 93]).all(axis=2).mean() > 0.5
     assert (rgb == [174, 41, 75]).all(axis=2).mean() > 0.015
     assert (rgb[int(0.35 * rgb.shape[0]), int(0.42 * rgb.shape[1])] == 255).all()
@@ -72,7 +71,7 @@ def test_underlay_visible_in_the_annotation_is_not_removed(overlap):
 
 
 @pytest.mark.parametrize("options", [{}, {"parse_mode": "txt"}], ids=["default", "native"])
-def test_published_thunderstorm_map_retains_its_note_and_regions(options, tmp_path):
+def test_published_thunderstorm_map_retains_its_note_and_regions(options, tmp_path, webp_source_pixels):
     """按官方整册验证阿拉斯加和美国本土同时可见，蓝色说明框与独立原生文字各自保留。"""
     base = Path(__file__).resolve().parents[1] / "fixtures"
     src = json.loads((base / "flash_r21_callout_underlay.json").read_bytes())
@@ -103,8 +102,7 @@ def test_published_thunderstorm_map_retains_its_note_and_regions(options, tmp_pa
         result.export(f, output_format=fmt)
         text = f.read_text()
         assert sentence in text and map_body["image_path"] in text and note_body["image_path"] in text
-    with Image.open(tmp_path / map_body["image_path"]) as pic:
-        crop = np.array(pic.convert("RGB"))
+    crop = webp_source_pixels[(tmp_path / map_body["image_path"]).read_bytes()]
     with pdfium.PdfDocument(path) as doc, closing(doc[n]) as page, closing(page.render(scale=200 / 72)) as bitmap:
         source = np.array(bitmap.to_pil().convert("RGB"))
     h, w = source.shape[:2]

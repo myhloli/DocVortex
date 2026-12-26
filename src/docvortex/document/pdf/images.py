@@ -143,7 +143,7 @@ def _close_image_dicts(images_list: list[dict[str, Any]] | None) -> None:
 def _load_visual_crops_worker(
     pdf_bytes, dpi, start_page_id, end_page_id, prepared_pages, auto_upscale=None, max_upscale_dpi=None
 ):
-    """在渲染进程内裁剪并编码视觉素材，只向父进程传递原块索引和无损 WebP。"""
+    """在渲染进程内裁剪并编码视觉素材，只向父进程传递原块索引和 WebP 数据。"""
     from .visuals import _attach_prepared_visual_block_images
 
     images = None

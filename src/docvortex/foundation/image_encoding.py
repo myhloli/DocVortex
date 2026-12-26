@@ -73,9 +73,12 @@ def image_to_bytes(
     image: Image.Image,
     image_format: str = "JPEG",
 ) -> bytes:
-    """按指定格式把 Pillow 图片编码为字节。"""
+    """所有 WebP 切图统一用有损 Q90 快速编码，减少扫描底噪带来的耗时和体积。"""
     with BytesIO() as image_buffer:
-        image.save(image_buffer, format=image_format)
+        if image_format.upper() == "WEBP":
+            image.save(image_buffer, format="WEBP", lossless=False, quality=90, method=0)
+        else:
+            image.save(image_buffer, format=image_format)
         return image_buffer.getvalue()
 
 

@@ -84,7 +84,7 @@ def _candidate_pairs(page, blocks, parents):
 
 
 def join_tagged_frames(document, page, blocks, parents):
-    """在物化 PNG 前合并唯一匹配的成员，保持两个源节点均可回溯到同一公开块。"""
+    """在生成裁图前合并唯一匹配的成员，保持两个源节点均可回溯到同一公开块。"""
     pairs = list(_candidate_pairs(page, blocks, parents))
     if not pairs:
         return

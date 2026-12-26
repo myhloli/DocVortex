@@ -11,6 +11,7 @@ from PIL import Image
 
 from ..schema import BBox
 from ._geometry import normalize_to_int_bbox
+from .image_encoding import image_to_b64str
 
 
 def rotate_image_to_upright(image: np.ndarray, angle: int) -> np.ndarray:
@@ -46,10 +47,9 @@ def _encode_rgb_as_jpeg_bytes(image: np.ndarray) -> bytes:
 
 
 def _encode_rgb_as_webp_data_uri(image: np.ndarray) -> str:
-    """统一编码普通页图和原生位图裁片，使用最快的无损 WebP 模式。"""
-    with closing(Image.fromarray(_crop_rgb_pixels(image))) as pil_image, BytesIO() as output:
-        pil_image.save(output, format="WEBP", lossless=True, method=0)
-        return f"data:image/webp;base64,{base64.b64encode(output.getvalue()).decode('ascii')}"
+    """普通页图和原生位图裁片共用 WebP 编码设置。"""
+    with closing(Image.fromarray(_crop_rgb_pixels(image))) as pil_image:
+        return image_to_b64str(pil_image, "WEBP")
 
 
 def _crop_upright_rgb(np_image: np.ndarray, page_bbox: BBox, angle: int) -> np.ndarray | None:
@@ -67,7 +67,7 @@ def _crop_upright_rgb(np_image: np.ndarray, page_bbox: BBox, angle: int) -> np.n
 
 
 def encode_crop_as_webp_data_uri(np_image: np.ndarray, page_bbox: BBox, angle: int) -> str:
-    """默认裁片采用无损 WebP，实际编码异常交由调用方报告。"""
+    """裁剪并回正后编码为 WebP，实际编码异常交由调用方报告。"""
     crop_rgb = _crop_upright_rgb(np_image, page_bbox, angle)
     return _encode_rgb_as_webp_data_uri(crop_rgb) if crop_rgb is not None else ""
 

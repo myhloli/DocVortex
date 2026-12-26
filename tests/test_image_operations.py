@@ -53,8 +53,8 @@ def test_unhandled_rotation_returns_original(angle: int) -> None:
     assert rotate_image_to_upright(image, angle) is image
 
 
-def test_webp_crop_is_lossless_and_uses_fast_method() -> None:
-    """用独立裁剪和 Pillow 编码结果核对角度、逐像素保真与 method=0 参数。"""
+def test_webp_crop_uses_quality_90_and_fast_method() -> None:
+    """用独立裁剪和 Pillow 编码结果核对回正方向及有损 Q90、method=0 参数。"""
     image = np.arange(39 * 53 * 3, dtype=np.uint8).reshape(39, 53, 3)
     uri = encode_crop_as_webp_data_uri(image, (5, 3, 44, 32), 90)
     assert uri.startswith("data:image/webp;base64,")
@@ -62,8 +62,8 @@ def test_webp_crop_is_lossless_and_uses_fast_method() -> None:
     expected = np.rot90(image[3:32, 5:44])
     with Image.open(BytesIO(data)) as decoded, Image.fromarray(expected) as reference, BytesIO() as output:
         assert decoded.format == "WEBP"
-        np.testing.assert_array_equal(np.asarray(decoded), expected)
-        reference.save(output, format="WEBP", lossless=True, method=0)
+        assert decoded.size == reference.size
+        reference.save(output, format="WEBP", lossless=False, quality=90, method=0)
         assert data == output.getvalue()
     assert encode_crop_as_webp_data_uri(image, (60, 0, 80, 30), 0) == ""
 

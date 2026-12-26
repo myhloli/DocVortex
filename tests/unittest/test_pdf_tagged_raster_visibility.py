@@ -1,9 +1,6 @@
 """用带结构树的真实 PDF 验证前画位图裁图的最终像素。"""
 
-from io import BytesIO
-
 import numpy as np
-from PIL import Image
 import pytest
 from pypdf.generic import DecodedStreamObject, NameObject, NumberObject
 
@@ -77,7 +74,7 @@ def _fixture(case, offset, *, anonymous=False):
     return builder.finish([builder.node("Sect", list(nodes.values()))])
 
 
-def _bodies(result):
+def _bodies(result, webp_source_pixels):
     """依据结构 Alt 到实际公共图像映射，检查源成员仍然在同一结构节点。"""
     extension = result.middle_json.extensions["docvortex_pdf_structure"]
     paths = [(tuple(item["bbox"]), item["_pdf_structure"]) for item in result.model_json.pages[0] if item["type"] == "image"]
@@ -88,18 +85,17 @@ def _bodies(result):
         (marker,) = [marker for bbox, marker in paths if bbox == tuple(block.bbox)]
         alt = extension["nodes"][marker["node_id"]]["alt"]
         (body,) = block.content
-        with Image.open(BytesIO(result.assets[body.image_path])) as image:
-            output[alt] = np.asarray(image.convert("RGB")).copy()
+        output[alt] = webp_source_pixels[result.assets[body.image_path]]
         assert len(marker["members"]) == 1
     return output
 
 
 @pytest.mark.parametrize("offset", [0, 19])
 @pytest.mark.parametrize("case", ["plain", "hole"])
-def test_visible_shell_includes_final_screen_and_banner(case, offset):
+def test_visible_shell_includes_final_screen_and_banner(case, offset, webp_source_pixels):
     """被遮住的旧屏以实际最终图层替换，外壳和真正透明孔原样保留。"""
     result = parse(_fixture(case, offset), parse_mode="txt", keep_model_json=True)
-    bodies = _bodies(result)
+    bodies = _bodies(result, webp_source_pixels)
     assert set(bodies) == {"lower figure", "upper figure", "banner figure"}
     pixels = bodies["lower figure"]
     pixel_count = pixels.shape[0] * pixels.shape[1]
@@ -114,15 +110,15 @@ def test_visible_shell_includes_final_screen_and_banner(case, offset):
 
 
 @pytest.mark.parametrize("case", ["reverse", "vector", "covered-independent", "covered-hole"])
-def test_no_patch_without_partial_later_raster_coverage(case):
+def test_no_patch_without_partial_later_raster_coverage(case, webp_source_pixels):
     """前画内图、不透明矢量和全覆盖独立 Figure 均保持各自结构与裁片。"""
     result = parse(_fixture(case, 0), parse_mode="txt", keep_model_json=True)
-    bodies = _bodies(result)
+    bodies = _bodies(result, webp_source_pixels)
     assert set(bodies) == {"lower figure", "upper figure"}
     assert np.all(bodies["lower figure"][3:-3, 3:-3] == _SHELL)
 
 
-def test_anonymous_components_share_physical_owner():
+def test_anonymous_components_share_physical_owner(webp_source_pixels):
     """同父无独立语义的上屏与前景，经像素证明后保留节点和成员但共用一张成品。"""
     result = parse(_fixture("plain", 19, anonymous=True), parse_mode="txt", keep_model_json=True)
     (image,) = [block for block in result.model_json.pages[0] if block["type"] == "image"]
@@ -135,8 +131,7 @@ def test_anonymous_components_share_physical_owner():
         assert extension["blocks"][ident] == extension["blocks"][marker["node_id"]]
     assert len(result.assets) == 1
     body = next(block.content[0] for block in result.middle_json.pages[0].blocks if block.type == "image")
-    with Image.open(BytesIO(result.assets[body.image_path])) as png:
-        pixels = np.asarray(png.convert("RGB"))
+    pixels = webp_source_pixels[result.assets[body.image_path]]
     assert np.any(np.all(pixels == _SCREEN, axis=-1))
     assert np.any(np.all(pixels == _SHELL, axis=-1))
     assert np.any(np.all(np.abs(pixels.astype(int) - _BANNER) <= 1, axis=-1))
@@ -150,10 +145,10 @@ def test_anonymous_clip_hole_preserves_component_ownership():
     assert all(len(marker["members"]) == 1 and "component_node_ids" not in marker for marker in images)
 
 
-def test_fully_hidden_sibling_keeps_alt_and_source_without_image():
+def test_fully_hidden_sibling_keeps_alt_and_source_without_image(webp_source_pixels):
     """完全被遮的同父 Figure 保留原 Alt 和 MCID，公开图像只引用有实墨的后层。"""
     result = parse(_fixture("covered", 19), parse_mode="txt", keep_model_json=True)
-    images = _bodies(result)
+    images = _bodies(result, webp_source_pixels)
     assert set(images) == {"upper figure"}
     assert np.all(images["upper figure"][3:-3, 3:-3] == _SCREEN)
     extension = result.middle_json.extensions["docvortex_pdf_structure"]

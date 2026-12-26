@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ctypes as ct
-import base64
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -267,7 +266,7 @@ def render_marked_visuals(
 ) -> None:
     """渲染所属成员和装饰背景，避免组合矢量图的矩形裁图带入邻近正文。"""
     from ...foundation._image import crop_pil_image
-    from ...foundation.image_encoding import encode_image
+    from ...foundation.image_encoding import image_to_b64str
     from .raster import DEFAULT_PDF_IMAGE_DPI, page_to_image
     from .drawing_visibility import hide_drawings
     from .marked_visibility import marked_visibility_patches, fully_covered_figures
@@ -328,8 +327,7 @@ def render_marked_visuals(
                 with image, crop_pil_image(tuple(block["bbox"]), image) as crop:
                     if patch is not None:
                         crop.paste(patch[0], (0, 0), patch[1])
-                    artifact = encode_image(crop, image_format="png")
-                block["image_base64"] = "data:image/png;base64," + base64.b64encode(artifact.data).decode("ascii")
+                    block["image_base64"] = image_to_b64str(crop, "WEBP")
                 marker = block["_pdf_structure"]
                 marker["image_ready"] = True
                 if patch is not None and patch[2]:
