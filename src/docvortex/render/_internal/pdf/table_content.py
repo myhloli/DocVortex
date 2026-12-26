@@ -109,9 +109,10 @@ class PreparedCell:
 class PdfTableContent:
     """绑定单张表格的解析树；缓存只在一次 renderer 生命周期内存在。"""
 
-    def __init__(self, source: HtmlTableSource) -> None:
+    def __init__(self, source: HtmlTableSource, *, split_large: bool = False) -> None:
         """预检顶层 HTML，嵌套网格和单元格按首次使用准备，保留既有异常顺序。"""
         self.source = source
+        self._split_large = split_large
         self._grids: dict[str | int, tuple[HtmlTableGrid, ...]] = {}
         self._cells: dict[int, PreparedCell] = {}
         self._styles: dict[int, tuple[ParagraphStyle, tuple, tuple]] = {}
@@ -126,7 +127,7 @@ class PdfTableContent:
 
         key = source if isinstance(source, str) else id(source)
         if key not in self._grids:
-            self._grids[key] = parse_html_tables(source)
+            self._grids[key] = parse_html_tables(source, split_large=self._split_large and source is self.source)
         return self._grids[key]
 
     def style_key(self, style: ParagraphStyle) -> tuple:

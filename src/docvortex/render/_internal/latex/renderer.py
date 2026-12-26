@@ -47,7 +47,8 @@ from .table import LatexTableError, LatexTableRenderer
 
 _HTML_TABLE_RE = re.compile(r"<\s*table\b", re.IGNORECASE)
 _TOP_LEVEL_DISPLAY_ENV_RE = re.compile(
-    r"^\s*\\begin\{(?P<name>align\*?|equation\*?|gather\*?|multline\*?)\}",
+    r"\s*\\begin\s*\{(?P<name>(?:align|alignat|flalign|eqnarray|equation|gather|multline)\*?|displaymath)\}"
+    r".*\\end\s*\{(?P=name)\}\s*",
     re.DOTALL,
 )
 _PREAMBLE_LINES = (
@@ -472,9 +473,8 @@ def _paragraph(content: str) -> str:
 
 
 def _wrap_display_formula(content: str) -> str:
-    """保留完整 AMS display 环境，其它裸公式统一放入 equation*。"""
-    match = _TOP_LEVEL_DISPLAY_ENV_RE.match(content)
-    if match is not None and content.rstrip().endswith(rf"\end{{{match.group('name')}}}"):
+    """保留已成对的顶层展示环境，其它裸公式统一放入 equation*。"""
+    if _TOP_LEVEL_DISPLAY_ENV_RE.fullmatch(content):
         return content
     return "\n".join((r"\begin{equation*}", content, r"\end{equation*}"))
 

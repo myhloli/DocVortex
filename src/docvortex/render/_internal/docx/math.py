@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from latex2mathml.converter import convert as latex_to_mathml
+import re
+
 from lxml import etree
 from mathml2omml import convert as mathml_to_omml
-import re
+
+from ..common.formula import latex_to_mathml
 
 _OFFICE_MATH_NAMESPACE = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 _EMPTY_SCRIPT_RE = re.compile(r"(?:_\s*\{\s*\}|\^\s*\{\s*\})")

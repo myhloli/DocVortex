@@ -16,6 +16,7 @@ from reportlab.platypus import Flowable
 import ziamath
 from ziamath.tex import tex2mml
 
+from ..common.formula import checked_mathml, mathml_source
 from .diagnostics import report_pdf_diagnostic
 
 MAX_FORMULA_CHARACTERS = 20_000
@@ -280,14 +281,13 @@ def _render_ziamath_formula(latex: str, *, inline: bool, font_size: float, color
             previous_svg2 = ziamath.config.svg2
             ziamath.config.svg2 = False
             try:
-                if inline:
-                    formula = ziamath.Latex(latex, inline=True, size=font_size, color=color, margin=0)
-                else:
-                    # 使用 ZiaMath 自身的转换保留 aligned、运算符等现有 LaTeX 预处理。
-                    mathml = ElementTree.fromstring(tex2mml(latex, inline=False))
+                # 保留 ZiaMath 对 aligned 和运算符的预处理，绘制前检查是否存在未转换命令。
+                markup = checked_mathml(tex2mml(mathml_source(latex), inline=inline))
+                mathml = ElementTree.fromstring(markup)
+                if not inline:
                     _normalize_display_mathml(mathml)
-                    mathml.set("mathcolor", color)
-                    formula = ziamath.Math(mathml, size=font_size, margin=0)
+                mathml.set("mathcolor", color)
+                formula = ziamath.Math(mathml, size=font_size, margin=0)
                 root = formula.svgxml()
                 axis_height = font_size * formula.font.math.consts.axisHeight / formula.font.info.layout.unitsperem
             finally:

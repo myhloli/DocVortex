@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from io import BytesIO
+import re
 
 from PIL import Image as PillowImage
 from pypdf import PdfReader
@@ -12,6 +13,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
+from docvortex import render_artifact
 from docvortex.render import render_pdf
 from docvortex.render._internal.pdf.pagination import protect_paragraphs, protect_tables
 from docvortex.render._internal.pdf.styles import FRAME_PADDING, PAGE_MARGIN, build_pdf_styles
@@ -222,6 +224,75 @@ def test_long_table_preserves_rowspans_across_page_boundaries() -> None:
         page = next(page for page in pages if f"PAIR_{pair:03}_A" in page)
         assert f"PAIR_{pair:03}_B" in page
     assert "AFTER_TABLE" in pages[-1] and "PAIR_039_B" in pages[-1]
+
+
+def _reflow_table_pages(rows: str) -> list[str]:
+    """从公共导出入口验证带标题和说明的 HTML 表格，无占位或纯文本回退。"""
+    heading = ParagraphTitleBlock(type="paragraph_title", index=0, level=2, content=[{"type": "text", "content": "TITLE"}])
+    table = TableBlock(
+        type="table",
+        index=1,
+        content=[
+            {"type": "table_caption", "content": [{"type": "text", "content": "CAPTION"}]},
+            {"type": "table_body", "index": 1, "content": f"<table>{rows}</table>"},
+        ],
+    )
+    artifact = render_artifact(_middle([heading, table]), "pdf")
+    assert not artifact.diagnostics
+    return _page_texts(artifact.content)
+
+
+@pytest.mark.parametrize("count", [36, 80])
+def test_pdf_reflow_splits_only_rowspans_too_tall_for_a_page(count: int) -> None:
+    """标题占用首段空间或合并格跨越多页时，续页保留表头和列位，数据只出现一次。"""
+    rows = '<tr><th colspan="2">GROUP</th><th>VALUE</th></tr>'
+    rows += f'<tr><td colspan="2" rowspan="{count}">Fractions</td><td>R000</td></tr>'
+    rows += "".join(f"<tr><td>R{i:03}</td></tr>" for i in range(1, count))
+    pages = _reflow_table_pages(rows)
+    assert len(pages) >= 2
+    assert all(label in pages[0] for label in ("TITLE", "CAPTION", "Fractions", "R000"))
+    assert all(page.count("GROUP") == page.count("VALUE") == 1 for page in pages)
+    assert "".join(pages).count("Fractions") == 1
+    assert re.findall(r"R\d{3}", "".join(pages)) == [f"R{i:03}" for i in range(count)]
+
+
+@pytest.mark.parametrize("headers", [499, 501])
+def test_pdf_reflow_preserves_headers_taller_than_a_page(headers: int) -> None:
+    """分片表头本身超过一页时按普通行分页，表头和后续数据均应恰好输出一次。"""
+    tags = ["th"] * headers + ["td"] * (501 - headers)
+    pages = _reflow_table_pages("".join(f"<tr><{tag}>R{i:03}</{tag}></tr>" for i, tag in enumerate(tags)))
+    assert len(pages) > 1
+    assert re.findall(r"R\d{3}", "".join(pages)) == [f"R{i:03}" for i in range(501)]
+
+
+def test_pdf_reflow_repeats_header_when_first_body_row_can_split() -> None:
+    """正文首行过高时优先行内分页，避免表头独占首页且续页丢失表头。"""
+    rows = "<tr><th>HEADER</th></tr><tr><td>" + "word " * 3000 + "</td></tr><tr><td>AFTER</td></tr>"
+    pages = _reflow_table_pages(rows)
+    assert len(pages) > 1 and "word" in pages[0] and "AFTER" in pages[-1]
+    assert all(page.count("HEADER") == 1 for page in pages)
+    assert sum(page.count("word") for page in pages) == 3000
+
+
+def test_pdf_reflow_preserves_wide_merged_column_groups() -> None:
+    """49 列月表按完整月份切片，四列合并表头不被复制或切断。"""
+    labels = "".join(f'<th colspan="4">MONTH{i:02}</th>' for i in range(12))
+    values = "".join(f"<td>V{i:02}</td>" for i in range(48))
+    empty_rows = ("<tr>" + "<td></td>" * 49 + "</tr>") * 39
+    pages = _reflow_table_pages(f"<tr><th>Name</th>{labels}</tr><tr><td>Data</td>{values}</tr>{empty_rows}")
+    assert len(pages) == 1
+    text = "".join(pages)
+    assert re.findall(r"MONTH\d{2}", text) == [f"MONTH{i:02}" for i in range(12)]
+    assert re.findall(r"V\d{2}", text) == [f"V{i:02}" for i in range(48)]
+
+
+def test_pdf_reflow_preserves_values_from_oversized_tables() -> None:
+    """不超总占位预算的超长或超宽表按原顺序输出全部值。"""
+    cells = [f"<td>V{i:03}</td>" for i in range(600)]
+    for rows in ("".join(f"<tr>{cell}</tr>" for cell in cells), f"<tr>{''.join(cells)}</tr>"):
+        pages = _reflow_table_pages(rows)
+        assert all(page.strip() for page in pages)
+        assert re.findall(r"V\d{3}", "".join(pages)) == [f"V{i:03}" for i in range(600)]
 
 
 def test_public_pdf_short_text_and_html_table_move_whole() -> None:

@@ -23,7 +23,7 @@ from .math import DocxFormulaError, latex_to_omml
 _BOOKMARK_SAFE_RE = re.compile(r"[^A-Za-z0-9_]+")
 _BOOKMARK_MAX_LENGTH = 40
 _INVALID_XML_TEXT_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
-_BARE_SCRIPT_RE = re.compile(r"^\s*(?P<marker>[\^_])\s*\{(?P<content>[^{}]+)\}\s*$")
+_BARE_SCRIPT_RE = re.compile(r"^\s*(?P<marker>[\^_])\s*\{(?P<content>[^{}\\]+)\}\s*$")
 _VISIBLE_SPACE_STYLES = frozenset({"underline", "strikethrough", "emphasis"})
 _NONBREAKING_SPACE = "\u00a0"
 

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from bisect import bisect_right
+from dataclasses import dataclass, replace
 import re
 from typing import TypeAlias
 
@@ -12,6 +13,9 @@ MAX_NESTED_TABLE_DEPTH = 4
 MAX_TABLE_ROWS = 500
 MAX_TABLE_COLUMNS = 100
 MAX_TABLE_SLOTS = 10_000
+# 重排时允许拆分尺寸过大的表，限制原表总占位数及每个分片的规模。
+REFLOW_TABLE_COLUMNS = 12
+_MAX_REFLOW_SLOTS = MAX_TABLE_ROWS * MAX_TABLE_COLUMNS
 _POSITIVE_INTEGER_RE = re.compile(r"[0-9]+")
 
 HtmlTableSource: TypeAlias = str | BeautifulSoup | Tag
@@ -54,7 +58,7 @@ class HtmlTableGrid:
     header_rows: tuple[int, ...]
 
 
-def parse_html_tables(source: HtmlTableSource) -> tuple[HtmlTableGrid, ...]:
+def parse_html_tables(source: HtmlTableSource, *, split_large: bool = False) -> tuple[HtmlTableGrid, ...]:
     """解析 source 中相对当前上下文的一个或多个顶层 table。"""
     root = BeautifulSoup(source, "html.parser") if isinstance(source, str) else source
     if not isinstance(root, (BeautifulSoup, Tag)):
@@ -66,16 +70,20 @@ def parse_html_tables(source: HtmlTableSource) -> tuple[HtmlTableGrid, ...]:
         table_tags = tuple(table for table in root.find_all("table") if table.find_parent("table") is parent_table)
     if not table_tags:
         raise HtmlTableError("HTML does not contain a top-level table")
-    return tuple(_parse_html_table(table) for table in table_tags)
+    grids = (_parse_html_table(table, split_large=split_large) for table in table_tags)
+    return tuple(part for grid in grids for part in _reflow_parts(grid)) if split_large else tuple(grids)
 
 
-def _parse_html_table(table: Tag) -> HtmlTableGrid:
+def _parse_html_table(table: Tag, *, split_large: bool = False) -> HtmlTableGrid:
     """把单个 table 标签解析为严格矩形占位网格。"""
     if table.name != "table":
         raise HtmlTableError("Expected a <table> tag")
     rows = tuple(row for row in table.find_all("tr") if row.find_parent("table") is table)
-    if not rows or len(rows) > MAX_TABLE_ROWS:
-        raise HtmlTableError(f"Table row count must be between 1 and {MAX_TABLE_ROWS}")
+    slot_limit = _MAX_REFLOW_SLOTS if split_large else MAX_TABLE_SLOTS
+    row_limit = slot_limit if split_large else MAX_TABLE_ROWS
+    column_limit = slot_limit if split_large else MAX_TABLE_COLUMNS
+    if not rows or len(rows) > row_limit:
+        raise HtmlTableError(f"Table row count must be between 1 and {row_limit}")
 
     occupied: dict[tuple[int, int], HtmlTableCell] = {}
     cells: list[HtmlTableCell] = []
@@ -88,8 +96,10 @@ def _parse_html_table(table: Tag) -> HtmlTableGrid:
             colspan = _parse_span(source_cell, "colspan")
             if row_index + rowspan > len(rows):
                 raise HtmlTableError(f"rowspan exceeds table bounds at row={row_index}, column={column_index}")
-            if column_index + colspan > MAX_TABLE_COLUMNS:
-                raise HtmlTableError(f"Table column count exceeds {MAX_TABLE_COLUMNS}")
+            if column_index + colspan > column_limit:
+                raise HtmlTableError(f"Table column count exceeds {column_limit}")
+            if len(occupied) + rowspan * colspan > slot_limit:
+                raise HtmlTableError(f"Table occupancy exceeds {slot_limit} slots")
             coordinates = tuple(
                 (target_row, target_column)
                 for target_row in range(row_index, row_index + rowspan)
@@ -108,8 +118,6 @@ def _parse_html_table(table: Tag) -> HtmlTableGrid:
             )
             cells.append(placement)
             occupied.update(dict.fromkeys(coordinates, placement))
-            if len(occupied) > MAX_TABLE_SLOTS:
-                raise HtmlTableError(f"Table occupancy exceeds {MAX_TABLE_SLOTS} slots")
             column_index += colspan
 
     if not occupied:
@@ -138,6 +146,59 @@ def _parse_html_table(table: Tag) -> HtmlTableGrid:
         column_count=column_count,
         cells=tuple(cells),
         header_rows=header_rows,
+    )
+
+
+def _breaks(size: int, limit: int, blocked: set[int]) -> list[int]:
+    """从前往后选择不穿过合并单元格的分界，无法拆开的区间保留为整体。"""
+    cuts = [0]
+    while cuts[-1] + limit < size:
+        end = cuts[-1] + limit
+        while end in blocked:
+            end -= 1
+        if end == cuts[-1]:
+            end += limit
+            while end in blocked:
+                end += 1
+        cuts.append(end)
+    if cuts[-1] != size:
+        cuts.append(size)
+    return cuts
+
+
+def _reflow_parts(grid: HtmlTableGrid) -> tuple[HtmlTableGrid, ...]:
+    """只拆过宽或超限网格，按列带、行段切分，原始单元格只出现一次。"""
+    if (
+        grid.column_count <= 2 * REFLOW_TABLE_COLUMNS
+        and grid.row_count <= MAX_TABLE_ROWS
+        and (grid.row_count * grid.column_count <= MAX_TABLE_SLOTS)
+    ):
+        return (grid,)
+    blocked_x = {x for c in grid.cells for x in range(c.column + 1, c.end_column + 1)}
+    blocked_y = {y for c in grid.cells for y in range(c.row + 1, c.end_row + 1)}
+    xs = _breaks(grid.column_count, REFLOW_TABLE_COLUMNS, blocked_x)
+    widest = max(b - a for a, b in zip(xs, xs[1:]))
+    if widest > MAX_TABLE_COLUMNS:
+        raise HtmlTableError("Cannot split merged columns within the table limit")
+    height = min(MAX_TABLE_ROWS, MAX_TABLE_SLOTS // widest)
+    ys = _breaks(grid.row_count, height, blocked_y)
+    if any(b - a > height for a, b in zip(ys, ys[1:])):
+        raise HtmlTableError("Cannot split merged rows within the table limit")
+
+    groups: dict[tuple[int, int], list[HtmlTableCell]] = {}
+    for cell in grid.cells:
+        i = bisect_right(xs, cell.column) - 1
+        j = bisect_right(ys, cell.row) - 1
+        groups.setdefault((i, j), []).append(replace(cell, row=cell.row - ys[j], column=cell.column - xs[i]))
+    return tuple(
+        HtmlTableGrid(
+            tag=grid.tag,
+            row_count=ys[j + 1] - ys[j],
+            column_count=xs[i + 1] - xs[i],
+            cells=tuple(cells),
+            header_rows=tuple(r - ys[j] for r in grid.header_rows if ys[j] <= r < ys[j + 1]),
+        )
+        for (i, j), cells in sorted(groups.items())
     )
 
 

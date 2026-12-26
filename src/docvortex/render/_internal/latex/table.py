@@ -46,10 +46,16 @@ class LatexTableRenderer:
         if depth > MAX_NESTED_TABLE_DEPTH:
             raise LatexTableError(f"Nested table depth exceeds {MAX_NESTED_TABLE_DEPTH}")
         try:
-            grids = parse_html_tables(source)
+            grids = parse_html_tables(source, split_large=depth == 1)
         except HtmlTableError as exc:
             raise LatexTableError(str(exc)) from exc
-        return "\n\n".join(self._render_grid(grid, depth=depth) for grid in grids)
+        rendered = "\n\n".join(self._render_grid(grid, depth=depth) for grid in grids)
+        if depth == 1 and (columns := max(grid.column_count for grid in grids)) > 2:
+            # 列正文已占 94% 的行宽，宽表的左右列间距合计控制在 4%，其余留给竖线。
+            return "\n".join(
+                (r"\begingroup", rf"\setlength{{\tabcolsep}}{{{0.02 / columns:.6f}\linewidth}}", rendered, r"\endgroup")
+            )
+        return rendered
 
     def _render_grid(self, grid: HtmlTableGrid, *, depth: int) -> str:
         """把严格占位网格转换为 longtable 或嵌套 tabular。"""

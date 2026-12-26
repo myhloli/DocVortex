@@ -254,13 +254,16 @@ def _materialize_grid(
     column_widths = _split_width(width_twips, grid.column_count)
     table = _add_table(container, grid.row_count, grid.column_count, width_twips)
     _configure_table_geometry(table, width_twips, column_widths)
-    _apply_cell_merges(table, grid)
+    # python-docx 的 Table.cell 每次都会重建整张表的逻辑网格。合并前只取一次，
+    # 已校验的各合并区互不相交，后续只写入保留下来的左上角单元格。
+    cells = table._cells
+    _apply_cell_merges(cells, grid)
     _normalize_cell_widths(table, column_widths)
     _clear_fixed_row_heights(table)
     _mark_header_rows(table, grid.header_rows)
 
     for placement in grid.cells:
-        origin_cell = table.cell(placement.row, placement.column)
+        origin_cell = cells[placement.row * grid.column_count + placement.column]
         origin_width = sum(column_widths[placement.column : placement.column + placement.colspan])
 
         def write_nested(
@@ -378,13 +381,15 @@ def _configure_table_geometry(
             cell_width.w = column_width
 
 
-def _apply_cell_merges(table: Table, grid: HtmlTableGrid) -> None:
+def _apply_cell_merges(cells: list[_Cell], grid: HtmlTableGrid) -> None:
     """按已验证 origin placement 为 Word 表格应用水平和垂直合并。"""
     for placement in grid.cells:
         if placement.rowspan == 1 and placement.colspan == 1:
             continue
         try:
-            table.cell(placement.row, placement.column).merge(table.cell(placement.end_row, placement.end_column))
+            start = placement.row * grid.column_count + placement.column
+            end = placement.end_row * grid.column_count + placement.end_column
+            cells[start].merge(cells[end])
         except (IndexError, InvalidSpanError, ValueError) as exc:
             raise DocxTableError(f"Failed to merge cell at row={placement.row}, column={placement.column}") from exc
 

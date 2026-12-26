@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import Counter
+from copy import copy
 from dataclasses import dataclass, replace
 from math import isfinite
 from typing import Protocol
@@ -71,18 +73,52 @@ class _PdfLongTable(LongTable):
 
     def split(self, availWidth: float, availHeight: float) -> list[Flowable]:
         """先禁用行内拆分尝试分页，页首失败后再启用原有兜底能力。"""
+        frame = getattr(self, "_frame", None)
+        at_top = frame is None or frame._atTop
         split_in_row = self.splitInRow
         self.splitInRow = 0
         try:
             parts = super().split(availWidth, availHeight)
+            if not parts and at_top and self._spanCmds:
+                parts = self._split_rowspans(availWidth, availHeight)
         finally:
             self.splitInRow = split_in_row
         for part in parts:
             part.splitInRow = split_in_row
-        frame = getattr(self, "_frame", None)
-        if not parts and (frame is None or frame._atTop):
+        if not parts and at_top:
             parts = super().split(availWidth, availHeight)
+            # 正文行内拆分也失败且表头阻塞分页时，只在分页副本中停止重复表头。
+            if (
+                not parts
+                and self.repeatRows
+                and self._getFirstPossibleSplitRowPosition(availHeight, ignoreSpans=True) <= self.repeatRows
+            ):
+                trial = copy(self)
+                trial.repeatRows = 0
+                return trial.split(availWidth, availHeight)
         return parts
+
+    def _split_rowspans(self, width: float, height: float) -> list[Flowable]:
+        """整页放不下合并行组时，仅沿最后可容纳的行边界切开跨页合并格。"""
+        cut = self._getFirstPossibleSplitRowPosition(height, ignoreSpans=True)
+        if cut <= self.repeatRows:
+            return []
+        spans = []
+        for command, (left, top), (right, bottom) in self._spanCmds:
+            if top < cut <= bottom:
+                # 原网格仅左上角有内容，续页沿用原位的空格，保留列跨度和其余行组。
+                spans.append((command, (left, top), (right, cut - 1)))
+                spans.append((command, (left, cut), (right, bottom)))
+            else:
+                spans.append((command, (left, top), (right, bottom)))
+        if len(spans) == len(self._spanCmds):
+            return []
+        trial = copy(self)
+        trial._spanCmds = spans
+        trial._spanRects = {}
+        # 合并区域变小后须按实际内容重新计算行高，不能把高段落裁到首段框外。
+        trial._argH = trial._rowHeights = [None] * self._nrows
+        return LongTable.split(trial, width, height)
 
 
 class ParagraphBuilder(Protocol):
@@ -101,10 +137,10 @@ class HtmlImageBuilder(Protocol):
         ...
 
 
-def parse_html_tables(source: HtmlTableSource) -> tuple[HtmlTableGrid, ...]:
+def parse_html_tables(source: HtmlTableSource, *, split_large: bool = False) -> tuple[HtmlTableGrid, ...]:
     """复用共用网格解析，并保持 PDF 私有异常类型不变。"""
     try:
-        return _parse_common_html_tables(source)
+        return _parse_common_html_tables(source, split_large=split_large)
     except HtmlTableError as exc:
         raise PdfTableError(str(exc)) from exc
 
@@ -141,6 +177,7 @@ def build_pdf_tables(
     prepared = prepared if prepared is not None else PdfTableContent(source)
     prepared.begin_build()
     grids = prepared.grids(source)
+    parts = Counter(id(grid.tag) for grid in grids)
     return tuple(
         _build_pdf_table(
             grid,
@@ -151,6 +188,7 @@ def build_pdf_tables(
             depth=depth,
             spatial=spatial,
             prepared=prepared,
+            split_grid=parts[id(grid.tag)] > 1,
         )
         for grid in grids
     )
@@ -166,6 +204,7 @@ def _build_pdf_table(
     depth: int,
     spatial: SpatialTableOptions | None = None,
     prepared: PdfTableContent,
+    split_grid: bool,
 ) -> Table:
     """物化一个网格，写入单元格内容、合并区域与固定打印样式。"""
     column_plan = (
@@ -174,7 +213,8 @@ def _build_pdf_table(
         else None
     )
     column_widths = column_plan.widths if column_plan is not None else _column_widths(available_width, grid.column_count)
-    horizontal_padding, vertical_padding = (2, _SPATIAL_VERTICAL_PADDING) if spatial is not None else (5, 4)
+    # 分片表格复用紧凑内边距，保留稀疏列组的空行位置，避免整页只有空网格。
+    horizontal_padding, vertical_padding = (2, _SPATIAL_VERTICAL_PADDING) if spatial is not None or split_grid else (5, 4)
     data: list[list[object]] = [["" for _ in range(grid.column_count)] for _ in range(grid.row_count)]
     commands: list[tuple[object, ...]] = [
         ("GRID", (0, 0), (-1, -1), 0.5, BORDER_COLOR),
@@ -189,6 +229,8 @@ def _build_pdf_table(
     for placement in grid.cells:
         cell_width = sum(column_widths[placement.column : placement.column + placement.colspan]) - horizontal_padding * 2
         style = styles.table_header if placement.is_header else styles.table_cell
+        if cell_width <= 0:
+            raise PdfTableError("Merged table cannot fit within the available column width")
         data[placement.row][placement.column] = _cell_flowables(
             placement.tag,
             max_width=max(1.0, cell_width),

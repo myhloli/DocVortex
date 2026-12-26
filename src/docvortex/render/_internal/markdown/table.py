@@ -15,7 +15,12 @@ from bs4.element import NavigableString, Tag
 
 from ....options import LatexDelimitersConfig
 from .assets import prefix_html_image_sources
-from .escaping import MARKDOWN_ENTITY_RE, escape_markdown_entities, escape_markdown_entity_match
+from .escaping import (
+    MARKDOWN_ENTITY_RE,
+    escape_conservative_markdown_text,
+    escape_markdown_entities,
+    escape_markdown_entity_match,
+)
 from .inline import markdown_styles_require_html, render_styled_markdown_text
 
 _INLINE_EQ_RE = re.compile(r"<eq>(?P<latex>.*?)</eq>", re.IGNORECASE | re.DOTALL)
@@ -421,8 +426,9 @@ def _join_cell_parts(parts: list[str]) -> str:
 
 
 def _escape_cell_text(content: str) -> str:
-    """保留普通 &，保护字面字符引用，并转义尖括号、反斜杠和管道符。"""
-    return escape_markdown_entities(content).replace("<", "&lt;").replace("\\", "\\\\").replace("|", r"\|")
+    """保护普通文本中的强调符号等字面值，代码、公式和显式样式由各自路径处理。"""
+    text = escape_markdown_entities(content).replace("<", "&lt;").replace("\\", "\\\\").replace("|", r"\|")
+    return escape_conservative_markdown_text(text)
 
 
 def _normalize_cell_text(content: str) -> str:

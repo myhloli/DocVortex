@@ -22,6 +22,19 @@ def test_render_html_table_uses_first_row_when_th_is_absent() -> None:
     )
 
 
+def test_render_html_table_literal_emphasis_and_explicit_markup() -> None:
+    """单元格的星号和下划线按原值回读，同时保留显式强调、代码和公式的语义。"""
+    source = (
+        "<table><tr><th>Value</th></tr><tr><td>*ERROR*</td></tr><tr><td>*_*_*_*_</td></tr>"
+        "<tr><td><em>ok</em> <code>a_b</code> <eq>x_1*y</eq></td></tr></table>"
+    )
+    rendered = render_html_table(source, asset_base_url="", delimiters=DELIMITERS)
+    cells = BeautifulSoup(markdown.markdown(rendered, extensions=["tables"]), "html.parser").find_all("td")
+    assert [c.get_text() for c in cells[:2]] == ["*ERROR*", "*_*_*_*_"]
+    assert cells[2].em.get_text() == "ok" and cells[2].code.get_text() == "a_b"
+    assert "$x_1*y$" in rendered
+
+
 def test_render_html_table_preserves_supported_inline_markup() -> None:
     """验证简单单元格保留链接、强调、代码、换行和上下标。"""
     html = (

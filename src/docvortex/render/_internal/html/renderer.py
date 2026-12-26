@@ -960,7 +960,8 @@ window.MathJax = {{
     processEscapes: true,
     processEnvironments: false,
     processRefs: false,
-    packages: {{'[-]': ['require']}}
+    // 未知命令的参数边界无法推断，让 MathJax 将其报告为公式错误。
+    packages: {{'[-]': ['require', 'noundefined']}}
   }},
   options: {{
     ignoreHtmlClass: 'docvortex-document',
@@ -975,6 +976,19 @@ window.MathJax = {{
       var options = window.MathJax.startup.document.options;
       options.enableMenu = false;
       options.enableEnrichment = false;
+    }},
+    // 仅将排版失败的公式还原成可复制的源码，保留原始分组、换行和特殊字符。
+    pageReady: async function () {{
+      await window.MathJax.startup.defaultPageReady();
+      for (const error of document.querySelectorAll('.docvortex-math[data-docvortex-latex] mjx-merror')) {{
+        const host = error.closest('.docvortex-math');
+        const block = host.dataset.formulaDisplay === 'block';
+        const source = document.createElement(block ? 'pre' : 'code');
+        source.className = block ? 'docvortex-raw-fallback' : 'docvortex-preserve-whitespace';
+        if (block) source.style.textAlign = 'start';
+        source.textContent = host.dataset.docvortexLatex;
+        host.replaceChildren(source);
+      }}
     }}
   }}
 }};

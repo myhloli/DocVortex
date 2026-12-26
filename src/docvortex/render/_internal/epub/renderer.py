@@ -14,7 +14,6 @@ from uuid import NAMESPACE_URL, uuid5
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 from bs4.element import Comment, Doctype, ProcessingInstruction
-from latex2mathml.converter import convert as latex_to_mathml
 from lxml import etree
 
 from ....content.inline import inline_plain_text, join_inline_spans, normalize_inline_spans
@@ -55,6 +54,7 @@ from ....schema import (
 from ...contracts import AssetResolver, EpubRenderOptions
 from ..common.index import strip_index_page_tail
 from ..common.anchors import iter_visual_annotations
+from ..common.formula import latex_to_mathml
 from ..common.list_items import ListItem, parse_list_item_marker, reference_list_needs_bullets
 from ..common.planner import PlannedBlock, build_render_plan
 from .assets import EpubAssetRegistry

@@ -350,7 +350,7 @@ class _PdfRenderer:
         if content:
             return [
                 self._paragraph(
-                    [TextSpan(type="text", content=content)],
+                    [TextSpan(type="text", content=content.expandtabs(4))],
                     self.styles.formula_fallback,
                     page_idx,
                     block,
@@ -440,7 +440,7 @@ class _PdfRenderer:
                 content = child.content.strip()
                 if content and _HTML_TABLE_RE.search(content):
                     try:
-                        rendered.extend(self._html_tables(content, page_idx=page_idx, block=child))
+                        rendered.extend(self._html_tables(content, page_idx=page_idx, block=child, split_large=True))
                         continue
                     except PdfTableError as exc:
                         self._diagnostic("pdf_table_fallback", str(exc), page_idx, child)
@@ -481,7 +481,7 @@ class _PdfRenderer:
                 content = child.content.strip()
                 if content and _HTML_TABLE_RE.search(content):
                     try:
-                        rendered.extend(self._html_tables(content, page_idx=page_idx, block=child))
+                        rendered.extend(self._html_tables(content, page_idx=page_idx, block=child, split_large=True))
                     except PdfTableError as exc:
                         self._diagnostic("pdf_table_fallback", str(exc), page_idx, child)
                         if not image_succeeded:
@@ -577,6 +577,7 @@ class _PdfRenderer:
         block: BlockBase,
         available_width: float | None = None,
         spatial: SpatialTableOptions | None = None,
+        split_large: bool = False,
     ) -> list[Table]:
         """使用当前 block 上下文把 HTML table 物化为 ReportLab 表格。"""
 
@@ -623,7 +624,7 @@ class _PdfRenderer:
                 build_paragraph=build_paragraph,
                 build_image=build_image,
                 spatial=spatial,
-                prepared=self._table_content(block, content),
+                prepared=PdfTableContent(content, split_large=True) if split_large else self._table_content(block, content),
             )
         )
 

@@ -268,7 +268,7 @@ def _render_span(
         markup = render_plain_text_markup(span.content, preserve_newlines=preserve_newlines)
         return _apply_text_styles(markup, tuple(span.styles))
     if isinstance(span, CodeInlineSpan):
-        markup = render_plain_text_markup(span.content, preserve_newlines=preserve_newlines)
+        markup = render_plain_text_markup(span.content.expandtabs(4), preserve_newlines=preserve_newlines)
         return f'<font name="{MONO_FONT}" size="{max(6.0, font_size * 0.9):.3f}">{markup}</font>'
     if isinstance(span, EquationInlineSpan):
         try:
@@ -285,7 +285,7 @@ def _render_span(
                 f"PDF inline formula fallback: {exc} ({context.location(page_idx, block_index, block_type)})",
                 page_idx,
             )
-            fallback = render_plain_text_markup(f"${span.content}$", preserve_newlines=preserve_newlines)
+            fallback = render_plain_text_markup(f"${span.content.expandtabs(4)}$", preserve_newlines=preserve_newlines)
             return f'<font name="{MONO_FONT}" color="#6b7280">{fallback}</font>'
     if isinstance(span, HyperlinkSpan):
         child_markup = "".join(

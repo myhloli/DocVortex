@@ -111,6 +111,12 @@ def test_pdf_uses_default_planner_without_source_page_boundaries() -> None:
     assert middle == original
 
 
+def test_pdf_inline_code_expands_tabs_before_font_rendering() -> None:
+    """行内代码的制表符展开为空白，避免等宽字体将其绘制成缺字黑块。"""
+    block = TextBlock(type="text", index=0, content=[{"type": "code_inline", "content": "abc\tdef"}])
+    assert _page_text(_reader(render_pdf(_middle(_page(0, block)))), 0).strip() == "abc def"
+
+
 def test_pdf_renders_inline_and_display_formulas_as_vector_paths_with_links() -> None:
     """验证行内/行间公式矢量化、标签、中文混排及内外部链接。"""
     middle = _middle(

@@ -6,7 +6,7 @@ import pytest
 from bs4.element import Tag
 from docx import Document
 from docx.oxml.ns import qn
-from docx.table import _Cell
+from docx.table import Table, _Cell
 
 from docvortex.render._internal.docx.table import (
     DocxTableError,
@@ -92,6 +92,31 @@ def test_materialize_rowspan_and_colspan_as_gridspan_and_vmerge() -> None:
     assert _xml_value(second_row_cells[0].tcPr.vMerge, "w:val") is None
     assert first_row_cells[0].tcPr.tcW.w == 4000
     assert second_row_cells[0].tcPr.tcW.w == 4000
+
+
+def test_docx_builds_logical_cell_index_once_per_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    """混合二维合并与普通单元格，校验整表索引创建次数及合并后的真实写入位置。"""
+    getter = Table._cells.fget
+    calls = 0
+
+    def count_cells(table: Table) -> list[_Cell]:
+        """累计 python-docx 实际展开完整逻辑网格的次数，不依赖机器计时。"""
+        nonlocal calls
+        calls += 1
+        return getter(table)
+
+    monkeypatch.setattr(Table, "_cells", property(count_cells))
+    markup = (
+        '<table><tr><td colspan="2" rowspan="2">A</td><td>B</td><td rowspan="2">C</td></tr>'
+        '<tr><td>D</td></tr><tr><td>E</td><td colspan="3">F</td></tr></table>'
+    )
+    (table,) = materialize_docx_tables(Document(), markup, fill_cell=_text_filler([]))
+    assert calls == 1
+    assert [[cell.text for cell in row.cells] for row in table.rows] == [
+        ["A", "A", "B", "C"],
+        ["A", "A", "D", "C"],
+        ["E", "F", "F", "F"],
+    ]
 
 
 def test_parse_and_materialize_multiple_top_level_tables() -> None:

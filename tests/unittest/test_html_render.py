@@ -225,7 +225,30 @@ def test_inline_html_escapes_plain_text_and_renders_styles_links_and_math() -> N
     assert "mathjax@4.1.2/tex-chtml.js" in result
     assert "loader: {load: ['ui/safe']}" in result
     assert "ignoreHtmlClass: 'docvortex-document'" in result
-    assert "packages: {'[-]': ['require']}" in result
+    assert "packages: {'[-]': ['require', 'noundefined']}" in result
+
+
+def test_mathjax_errors_keep_original_latex_as_plain_text() -> None:
+    """验证独立页仅对报错公式回显原始源码，保留自定义命令参数和多行环境，避免注入 HTML。"""
+    inline = r"\ip{A}{B} = \sum_i a_i b_i"
+    display = "\\begin{tabularx}\n<img src=x onerror=alert(1)> & x\n\\end{tabularx}"
+    middle = _middle(
+        _page(
+            0,
+            TextBlock(type="text", index=0, content=[{"type": "equation_inline", "content": inline}]),
+            EquationBlock(type="equation", index=1, content=display),
+            EquationBlock(type="equation", index=2, content="x^2"),
+        )
+    )
+    soup = BeautifulSoup(render_html(middle), "html.parser")
+
+    assert [node["data-docvortex-latex"] for node in soup.select(".docvortex-math")] == [inline, display, "x^2"]
+    assert soup.select_one("img") is None
+    config = soup.select_one("script:not([src])").string
+    assert "await window.MathJax.startup.defaultPageReady()" in config
+    assert ".docvortex-math[data-docvortex-latex] mjx-merror" in config
+    assert "source.textContent = host.dataset.docvortexLatex" in config
+    assert "innerHTML" not in config
 
 
 def test_plain_text_autolinks_mpe_style_urls_domains_and_email() -> None:
