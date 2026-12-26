@@ -17,6 +17,7 @@ from lxml import etree  # type: ignore[reportMissingImports]
 from lxml import html as lxml_html
 from PIL import Image
 
+import docvortex
 from docvortex.analyzers.native import HtmlModel
 from docvortex.analyzers.native._shared.markup import MarkupProjector
 from docvortex.analyzers.native.html import HtmlResourceLimitError
@@ -2155,3 +2156,65 @@ def test_html_remote_images_stay_external_and_offline(tmp_path: Path) -> None:
         reloaded_body = reloaded.middle_json.pages[0].blocks[0].content[0]
         assert reloaded_body.image_url == url and not reloaded_body.image_path
         assert hits == []
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            "<ul><li>Fruit</li><ul><li>Apple</li><li>Pear</li></ul><li>Vegetables</li></ul>",
+            ["- Fruit", "    - Apple", "    - Pear", "- Vegetables"],
+        ),
+        (
+            "<ol><li>Open</li><ol><li>Unlock</li></ol><li>Close</li></ol>",
+            ["1. Open", "    1. Unlock", "2. Close"],
+        ),
+        (
+            "<ul><li>Fruit</li><ul><li>Apple</li><ul><li>Fuji</li></ul></ul></ul>",
+            ["- Fruit", "    - Apple", "        - Fuji"],
+        ),
+        (
+            '<ol start="4"><ul><li>First</li></ul><li>Next</li></ol>',
+            ["- First", "4. Next"],
+        ),
+        (
+            "<ul><li>Parent<ul><ul><li>First</li></ul><li>Next</li></ul></li><li>Last</li></ul>",
+            ["- Parent", "    - First", "    - Next", "- Last"],
+        ),
+        (
+            "<ol><li>One<table><tr><td>Cell</td></tr></table></li><ul><li>Sub</li></ul><li>Two</li></ol>",
+            ["1. One", "| Cell |", "| --- |", "- Sub", "2. Two"],
+        ),
+    ],
+    ids=["unordered", "ordered", "three-levels", "before-first-item", "nested-before-first-item", "after-table"],
+)
+def test_html_list_placed_directly_in_list_is_kept(tmp_path, body: str, expected: list[str]) -> None:
+    """验证直接写在 ul/ol 下、未包在 li 中的子列表不会丢失。"""
+    source = tmp_path / "list.html"
+    source.write_text(f"<!DOCTYPE html><html><body>{body}</body></html>", encoding="utf-8")
+    output = tmp_path / "list.md"
+
+    docvortex.parse(source).export(output, output_format="markdown")
+
+    assert [line for line in output.read_text(encoding="utf-8").splitlines() if line.strip()] == expected
+
+
+def test_html_list_placed_directly_in_list_with_table_keeps_order(tmp_path) -> None:
+    """验证列表含表格而被切段时，直接嵌套的子列表仍按原顺序输出。"""
+    source = tmp_path / "list.html"
+    source.write_text(
+        "<!DOCTYPE html><html><body><ol><li>One</li><ul><li>Inner one</li></ul>"
+        "<li>Two<table><tr><td>Cell</td></tr></table></li>"
+        "<ul><li>Inner two<table><tr><td>Inner cell</td></tr></table></li></ul>"
+        "<li>Three</li></ol></body></html>",
+        encoding="utf-8",
+    )
+    output = tmp_path / "list.md"
+
+    docvortex.parse(source).export(output, output_format="markdown")
+
+    markdown = output.read_text(encoding="utf-8")
+    markers = ["1. One", "Inner one", "2. Two", "Cell", "Inner two", "Inner cell", "3. Three"]
+    positions = [markdown.find(marker) for marker in markers]
+    assert -1 not in positions
+    assert positions == sorted(positions)
