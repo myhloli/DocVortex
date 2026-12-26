@@ -268,3 +268,18 @@ def test_missing_and_directory_inputs_keep_io_errors(tmp_path) -> None:
     with pytest.raises(type(native_error.value)) as detection_error:
         detection.guess_suffix_by_path(tmp_path)
     assert detection_error.value.errno == native_error.value.errno
+
+
+def test_latex_filename_hint_and_auxiliary_files(tmp_path: Path) -> None:
+    """无签名公式片段由明确文件名或调用者指定，辅助文件不被通用分类标签误收。"""
+    import docvortex
+
+    for ext in ("tex", "latex"):
+        path = tmp_path / f"formula.{ext}"
+        path.write_bytes(b"$x^2$")
+        assert detection.guess_suffix_by_path(path) == detection.guess_suffix_by_bytes(path.read_bytes(), path.name) == "tex"
+        assert docvortex.parse(path).middle_json == docvortex.parse(path.read_bytes(), file_suffix="tex").middle_json
+    assert detection.guess_suffix_by_bytes(b"%PDF-1.7", "disguised.tex") == "pdf"
+    assert detection.guess_suffix_by_bytes(b"\x00\x01", "binary.tex") != "tex"
+    assert detection.guess_suffix_by_bytes(rb"\relax\newlabel{a}{{1}{2}}", "paper.aux") != "tex"
+    assert detection.guess_suffix_by_bytes(rb"\NeedsTeXFormat{LaTeX2e}\ProvidesPackage{x}", "test.sty") != "tex"

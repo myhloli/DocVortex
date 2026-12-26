@@ -65,6 +65,10 @@ FileSuffix: TypeAlias = Literal[
     "odt",
     "ods",
     "odp",
+    "tex",
+    "pages",
+    "numbers",
+    "key",
 ]
 FILE_SUFFIXES: frozenset[FileSuffix] = frozenset(cast(tuple[FileSuffix, ...], get_args(FileSuffix)))
 

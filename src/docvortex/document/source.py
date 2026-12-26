@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from docvortex.document.contracts import HtmlSourceContext
+from docvortex.document.filetypes import IWORK_EXTENSIONS
 
 from ..errors import InvalidRequestError
 from ..schema import FILE_SUFFIXES, DocumentProperties, FileSuffix
@@ -59,6 +60,8 @@ def prepare_source(
     document = None
     path = Path(source) if isinstance(source, (str, Path)) else None
     if path is not None:
+        if path.suffix.lower().lstrip(".") in IWORK_EXTENSIONS and path.is_dir():
+            raise InvalidRequestError("file_type_unsupported", "Save the iWork package as a single file before parsing")
         data = path.read_bytes()
     elif isinstance(source, bytes):
         data = source

@@ -74,7 +74,7 @@ The extension is required; missing, unloadable or incompatible binaries fail wit
 installation guidance. The current source ignores the retired `DOCVORTEX_COMPUTE_BACKEND`
 and `DOCVORTEX_BUILD_NATIVE` variables regardless of their values.
 This compatibility fix is not released yet; the published 0.6.0 package still rejects these variables.
-Computation errors propagate. The current private protocol is **36**. Rebuild an
+Computation errors propagate. The current private protocol is **54**. Rebuild an
 editable extension after changing native sources and restart existing processes. Module-only refactors
 preserve the protocol and all Python-visible registrations.
 
@@ -83,6 +83,7 @@ Python extension interface. Rust modules do not become Python submodules:
 
 | Module | Responsibility |
 | --- | --- |
+| `iwork` | IWA object graphs, document identity, sparse cell values and text style references |
 | `geometry` | Character geometry, coordinate conversion, visual runs, anchor pairs and coordinate-object reuse |
 | `statistics` | Ordered clustering, typography and lane-gap statistics |
 | `tables` | Table kernels, column accumulation, row geometry and note-metric state |

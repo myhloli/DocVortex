@@ -22,7 +22,7 @@
 
 DocVortex is a standalone Python engine for parsing and converting documents. It reads native text and document structure into a single representation that you can export through the CLI or Python SDK.
 
-- **Multi-format input** — read PDFs, Word and RTF files, presentations, spreadsheets, OpenDocument files, EPUB, HTML/MHTML, OFD and delimited text.
+- **Multi-format input** — read PDFs, Word and RTF files, presentations, spreadsheets, OpenDocument files, Apple iWork, LaTeX sources, EPUB, HTML/MHTML, OFD and delimited text.
 - **Parse once, export many times** — use one result for Markdown, HTML, LaTeX, DOCX, EPUB, PDF and structured JSON.
 - **Portable results** — package the document structure and image assets in a Bundle for reuse without the source file.
 - **Composable APIs** — run the full pipeline or use analysis, postprocessing and rendering separately.
@@ -74,7 +74,7 @@ Subsequent exports reuse the parsed result without reopening the source, and acc
 
 ## Supported formats
 
-### Inputs · 17 formats, 20 extensions
+### Inputs · 21 formats, 25 extensions
 
 | Document family | File extensions |
 | --- | --- |
@@ -83,10 +83,14 @@ Subsequent exports reuse the parsed result without reopening the source, and acc
 | Presentations | `.ppt`, `.pptx` |
 | Spreadsheets | `.xls`, `.xlsx`, `.csv`, `.tsv` |
 | OpenDocument | `.odt`, `.ods`, `.odp` |
+| Apple iWork | `.pages`, `.numbers`, `.key` |
+| LaTeX source | `.tex`, `.latex` |
 | E-books | `.epub` |
 | Web documents | `.html`, `.htm`, `.shtml` |
 | Web archives | `.mhtml`, `.mht` |
 | Open Fixed-layout Document | `.ofd` |
+
+Use modern, unencrypted single-file iWork documents and UTF-8 LaTeX sources. Parsing preserves math and external references without compiling TeX or opening other files. [See input limits](docs/USAGE.md#apple-iwork-and-latex-input).
 
 PDFs that need OCR raise `pdf_ocr_unsupported` during parsing; send those files to [MinerU](https://github.com/opendatalab/MinerU). `docvortex classify` offers a quick offline preflight.
 

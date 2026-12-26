@@ -12,3 +12,6 @@ crate-type = ["cdylib"]
 docvortex-pdfium = { path = "../docvortex-pdfium" }
 docvortex-core = { path = "../docvortex-core" }
 pyo3 = { version = "=0.28.2", features = ["abi3-py311"] }
+iwork = "=0.4.0"
+serde_json = "1"
+snap = "1.1"

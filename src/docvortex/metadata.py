@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from .document.filetypes import IWORK_EXTENSIONS
 from .errors import DocumentError, InvalidRequestError
 from .result import Diagnostic, MetadataResult
 from .schema import FILE_SUFFIXES, DocumentMetadata, DocumentProperties, FileSuffix, Producer
@@ -116,6 +117,15 @@ def _read_properties(
         from .analyzers.native.ofd.metadata import read_ofd_properties
 
         return read_ofd_properties(data)
+    if suffix == "tex":
+        from .analyzers.native.tex import read_tex_properties
+
+        return read_tex_properties(data)
+    if suffix in IWORK_EXTENSIONS:
+        from .document.iwork import open_iwork, properties
+
+        with open_iwork(data, suffix, metadata_only=True) as (_, index):
+            return properties(index), []
     if suffix == "rtf":
         from .analyzers.native.office.rtf.metadata import read_rtf_properties
 

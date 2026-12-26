@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 from .assets import AssetStore
+from .document.filetypes import IWORK_EXTENSIONS
 from .document.source import HtmlSourceContext, prepare_source
 from .render.contracts import DocxRenderOptions, EpubRenderOptions, PdfRenderOptions, RenderFormat, RenderOptions
 from .result import AnalysisResult, Diagnostic, DocumentResult, ExportResult, MetadataResult, RenderArtifact
@@ -68,7 +69,7 @@ def analyze(
             raise InvalidRequestError("parse_mode_invalid", "Explicit parse modes are supported only for PDF", "parse_mode")
         properties = prepared.source_properties
         metadata_diagnostics = tuple(Diagnostic("read_metadata_failed", message) for message in prepared.metadata_warnings)
-        if prepared.file_suffix not in {"pdf", "mhtml"}:
+        if prepared.file_suffix not in {"pdf", "mhtml", "tex", *IWORK_EXTENSIONS}:
             try:
                 extracted = extract_metadata(
                     prepared.data, file_suffix=prepared.file_suffix, source_context=prepared.source_context
@@ -128,6 +129,14 @@ def analyze(
             pages = converter.pages
             properties = converter.properties
             native_diagnostics = converter.diagnostics
+        elif prepared.file_suffix == "tex":
+            from .analyzers.native.tex import convert_tex
+
+            pages, properties, native_diagnostics = convert_tex(prepared.data)
+        elif prepared.file_suffix in IWORK_EXTENSIONS:
+            from .analyzers.native.office.iwork.converter import convert_iwork
+
+            pages, properties, native_diagnostics = convert_iwork(prepared.data, prepared.file_suffix)
         elif prepared.file_suffix in {"csv", "tsv"}:
             pages = models.CsvModel().predict(BytesIO(prepared.data), prefer_tab=prepared.file_suffix == "tsv")
         else:

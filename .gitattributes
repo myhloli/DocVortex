@@ -7,6 +7,10 @@
 *.pptx binary
 *.xls binary
 *.xlsx binary
+*.pages binary
+*.numbers binary
+*.key binary
+*.tex text eol=lf
 *.rtf text eol=lf
 *.json text eol=lf
 *.py text eol=lf

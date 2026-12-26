@@ -22,7 +22,7 @@
 
 DocVortex 是一个独立的 Python 文档解析与转换引擎。它读取文档中的原生文字和结构，生成统一的解析结果，可通过命令行或 Python SDK 导出。
 
-- **多格式输入** — 支持 PDF、Word、RTF、演示文稿、电子表格、OpenDocument、EPUB、HTML/MHTML、OFD 及 CSV/TSV。
+- **多格式输入** — 支持 PDF、Word、RTF、演示文稿、电子表格、OpenDocument、Apple iWork、LaTeX 源文档、EPUB、HTML/MHTML、OFD 及 CSV/TSV。
 - **一次解析，多种导出** — 同一份结果可生成 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 和结构化 JSON。
 - **解析结果可携带** — 将文档结构和图像素材保存为 Bundle，离开源文件也能继续导出。
 - **按需调用 API** — 可以运行完整流程，也可以单独调用分析、后处理或渲染接口。
@@ -74,7 +74,7 @@ result.export("output/report.docx", output_format="docx")
 
 ## 格式支持
 
-### 输入 · 17 种格式，20 个扩展名
+### 输入 · 21 种格式，25 个扩展名
 
 | 文档类别 | 文件后缀 |
 | --- | --- |
@@ -83,10 +83,14 @@ result.export("output/report.docx", output_format="docx")
 | 演示文稿 | `.ppt`, `.pptx` |
 | 电子表格 | `.xls`, `.xlsx`, `.csv`, `.tsv` |
 | OpenDocument | `.odt`, `.ods`, `.odp` |
+| Apple iWork | `.pages`, `.numbers`, `.key` |
+| LaTeX 源文档 | `.tex`, `.latex` |
 | 电子书 | `.epub` |
 | 网页文档 | `.html`, `.htm`, `.shtml` |
 | 网页归档 | `.mhtml`, `.mht` |
 | 开放版式文档 | `.ofd` |
+
+iWork 支持未加密的现代单文件文档。LaTeX 直接读取 UTF-8 源码，保留公式和外部引用，不执行编译或加载其他文件。[查看支持范围](docs/USAGE.md#apple-iwork-and-latex-input)
 
 需要 OCR 的 PDF 在解析时会返回 `pdf_ocr_unsupported`，可将这类文件交给 [MinerU](https://github.com/opendatalab/MinerU) 处理。`docvortex classify` 可用于快速离线预检。
 

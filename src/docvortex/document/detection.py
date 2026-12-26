@@ -17,7 +17,15 @@ from ..foundation.ooxml_zip import OoxmlZipFile
 if TYPE_CHECKING:
     from ..foundation.magika import Magika
 
-from .filetypes import CSV_EXTENSIONS, HTML_EXTENSIONS, IMAGE_EXTENSIONS, has_mhtml_header, rtf_header_offset
+from .filetypes import (
+    CSV_EXTENSIONS,
+    HTML_EXTENSIONS,
+    IMAGE_EXTENSIONS,
+    IWORK_EXTENSIONS,
+    TEX_EXTENSIONS,
+    has_mhtml_header,
+    rtf_header_offset,
+)
 
 PDF_SIG_BYTES = b"%PDF"
 OLE2_SIG_BYTES = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
@@ -84,6 +92,7 @@ _STRONG_CONTENT_SUFFIXES = frozenset(
         "ods",
         "odp",
         *IMAGE_EXTENSIONS,
+        *IWORK_EXTENSIONS,
     }
 )
 
@@ -150,12 +159,16 @@ def _ooxml_main_part_suffix(package: ZipFile, part_name: str) -> str | None:
 
 
 def _guess_ooxml_suffix_from_zip(package: ZipFile) -> str | None:
-    """根据 OOXML 包内标准主文档关系和主内容类型判断 Office 子类型。
+    """复用已预检的 ZIP 目录识别 iWork 或 OOXML 子类型。
 
     非标准包的 Content_Types Override 可能缺失或指向不存在的 part，关系类型也可能
     是 ISO Strict 变体；Override 判定失败时按主文档 part 根元素兜底，再退到惯例路径。
     """
     if isinstance(package, OoxmlZipFile) and not package.is_ooxml:
+        if "Index/Document.iwa" in package.NameToInfo:
+            from .iwork import read_index
+
+            return read_index(package, metadata_only=True)["suffix"]
         return None
     try:
         rels_root = ElementTree.fromstring(package.read(OOXML_ROOT_RELS))
@@ -417,6 +430,28 @@ def _resolve_signatureless_package_suffix(
     return suffix
 
 
+def _resolve_document_suffix(suffix: str, header: bytes, file_path: str | Path | None) -> str:
+    """收束无签名回退，阻止 CSV 猜测或普通文本绕过包身份验证。"""
+    suffix = _prefer_extension_over_office_guess(suffix, file_path)
+    if suffix in IWORK_EXTENSIONS:
+        suffix = "unknown"
+    suffix = _resolve_signatureless_csv_suffix(_reject_unverified_package_suffix(suffix), file_path)
+    if suffix in IWORK_EXTENSIONS:
+        return "unknown"
+    suffix = _resolve_signatureless_html_suffix(suffix, file_path)
+    extension = Path(file_path).suffix.lower().lstrip(".") if file_path else ""
+    if suffix not in _STRONG_CONTENT_SUFFIXES and (extension in TEX_EXTENSIONS or suffix in TEX_EXTENSIONS):
+        # .aux 和 .sty 也会被 Magika 标为 latex，裸字节只接收有明确文档结构的源码。
+        if not header or b"\0" in header or header.startswith((b"PK\x03\x04", OLE2_SIG_BYTES)):
+            return "unknown"
+        if extension in TEX_EXTENSIONS or (
+            not extension and any(marker in header for marker in (rb"\documentclass", rb"\begin{document}"))
+        ):
+            return "tex"
+        return "txt"
+    return suffix
+
+
 def _has_jpeg_header(header: bytes) -> bool:
     """Magika 低置信度时用 Pillow 确认 JPEG 头，像素解码和预算检查仍由图片入口负责。"""
     if not header.startswith(b"\xff\xd8\xff"):
@@ -470,9 +505,7 @@ def guess_suffix_by_bytes(file_bytes: bytes, file_path: str | None = None) -> st
         and file_bytes[:4] == PDF_SIG_BYTES
     ):
         suffix = "pdf"
-    suffix = _prefer_extension_over_office_guess(suffix, file_path)
-    suffix = _resolve_signatureless_csv_suffix(_reject_unverified_package_suffix(suffix), file_path)
-    suffix = _resolve_signatureless_html_suffix(suffix, file_path)
+    suffix = _resolve_document_suffix(suffix, file_bytes[:65536], file_path)
     return _resolve_signatureless_package_suffix(suffix, file_path, file_bytes)
 
 
@@ -525,9 +558,7 @@ def guess_suffix_by_path(file_path: str | Path) -> str:
                     suffix = "pdf"
         except Exception as e:
             logger.warning(f"Failed to read file {file_path} for PDF signature check: {e}")
-    suffix = _prefer_extension_over_office_guess(suffix, file_path)
-    suffix = _resolve_signatureless_csv_suffix(_reject_unverified_package_suffix(suffix), file_path)
-    suffix = _resolve_signatureless_html_suffix(suffix, file_path)
+    suffix = _resolve_document_suffix(suffix, header, file_path)
     return _resolve_signatureless_package_suffix(suffix, file_path, file_path)
 
 

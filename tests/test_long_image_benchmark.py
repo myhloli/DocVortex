@@ -54,7 +54,7 @@ def test_worker_measures_real_entrypoint_and_process_memory(tmp_path, kind: str)
     assert record["exit_code"] == 0 and record["status"] == "completed"
     assert record["operation_seconds"] > 0
     assert record["process_peak_rss_bytes"] > 0
-    assert record["native"]["protocol"] == 53
+    assert record["native"]["protocol"] == 54
     assert record["page_count"] == 1 if kind == "legacy" else record["page_count"] > 1
     if kind == "auto":
         assert record["timings"]["decode_normalize_seconds"] > 0

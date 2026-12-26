@@ -11,10 +11,7 @@ from typing import Final
 
 # Legacy Office binary formats and RTF are natively parsed by model.flash.office converters.
 # Unsupported document/e-book/archive-like formats:
-# "key",
 # "mobi",
-# "numbers",
-# "pages",
 # Unsupported mail formats:
 # "eml",
 # "mbox",
@@ -43,16 +40,24 @@ MHTML_EXTENSIONS: frozenset[str] = frozenset({"mhtml", "mht"})
 
 CSV_EXTENSIONS: frozenset[str] = frozenset({"csv", "tsv"})
 
-TEXT_EXTENSIONS: frozenset[str] = frozenset(
-    {"txt", "text", "ftxt", "md", "markdown", "mdx", "rst", "tex", "latex", "adoc", "asciidoc"}
-)
+IWORK_EXTENSIONS: frozenset[str] = frozenset({"pages", "numbers", "key"})
+TEX_EXTENSIONS: frozenset[str] = frozenset({"tex", "latex"})
+
+TEXT_EXTENSIONS: frozenset[str] = frozenset({"txt", "text", "ftxt", "md", "markdown", "mdx", "rst", "adoc", "asciidoc"})
 
 TIERED_PARSE_EXTENSIONS: frozenset[str] = PDF_EXTENSIONS | IMAGE_EXTENSIONS
 
 PAGE_RANGE_PARSE_EXTENSIONS: frozenset[str] = PDF_EXTENSIONS
 
 FLASH_ONLY_PARSE_EXTENSIONS: frozenset[str] = (
-    OFFICE_EXTENSIONS | HTML_EXTENSIONS | MHTML_EXTENSIONS | CSV_EXTENSIONS | EPUB_EXTENSIONS | OFD_EXTENSIONS
+    OFFICE_EXTENSIONS
+    | HTML_EXTENSIONS
+    | MHTML_EXTENSIONS
+    | CSV_EXTENSIONS
+    | EPUB_EXTENSIONS
+    | OFD_EXTENSIONS
+    | IWORK_EXTENSIONS
+    | TEX_EXTENSIONS
 )
 
 PARSEABLE_EXTENSIONS: frozenset[str] = TIERED_PARSE_EXTENSIONS | FLASH_ONLY_PARSE_EXTENSIONS
@@ -66,7 +71,7 @@ DISCOVERABLE_EXTENSIONS: frozenset[str] = INGESTIBLE_EXTENSIONS - IMAGE_EXTENSIO
 FILE_TYPE_BY_EXTENSION: dict[str, str] = {
     **dict.fromkeys(PDF_EXTENSIONS, "pdf"),
     **dict.fromkeys(IMAGE_EXTENSIONS, "image"),
-    **{ext: ext for ext in OFFICE_EXTENSIONS},
+    **{ext: ext for ext in OFFICE_EXTENSIONS | IWORK_EXTENSIONS},
     **dict.fromkeys(HTML_EXTENSIONS, "html"),
     **dict.fromkeys(MHTML_EXTENSIONS, "mhtml"),
     "csv": "csv",
@@ -90,6 +95,9 @@ TEXT_FILE_TYPES: frozenset[str] = frozenset(FILE_TYPE_BY_EXTENSION[ext] for ext 
 
 MIME_TYPE_BY_EXTENSION: dict[str, str] = {
     "pdf": "application/pdf",
+    "pages": "application/vnd.apple.pages",
+    "numbers": "application/vnd.apple.numbers",
+    "key": "application/vnd.apple.keynote",
     "doc": "application/msword",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "ppt": "application/vnd.ms-powerpoint",

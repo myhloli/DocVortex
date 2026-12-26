@@ -699,6 +699,45 @@ output, archive `pdf_bytes` and its mapping.
 before exposing its page count, bytes and text. Read `document.pagination_result`
 for the source mapping. Omitting `pagination` reads the source PDF directly.
 
+## Apple iWork and LaTeX input
+
+```python
+from docvortex import parse
+
+slides = parse("talk.key")
+slides.export("output/talk.md")
+paper = parse(rb"\section{Results} The score is $s=42$.", file_suffix="tex")
+paper.export("output/paper.html", output_format="html")
+```
+
+Use the **Single File** option in Pages, Numbers or Keynote. DocVortex reads
+unencrypted ZIP archives with a top-level `Index/Document.iwa`. Directory
+packages, nested `Index.zip` archives and older XML/APXL files are outside
+this reader's scope. The extension alone cannot identify an iWork document.
+
+- Pages preserves text flow, explicit breaks and anchored objects. Page layouts
+  use the positions of text boxes and graphics. Logical page boundaries may
+  differ from the printed pages.
+- Numbers emits one page per visible sheet. A sheet can hold multiple tables.
+  Form views do not duplicate the underlying data. Numbers and dates use the
+  stored values. Formulas are never recalculated. Custom display formats can
+  differ from the source app.
+- Keynote follows presentation order, skips hidden slides and places presenter
+  notes in page footnotes. Review notes before sharing the result. Animated
+  builds, transitions and playback are outside the static output.
+- Embedded images are read from the package. Charts can supply a data table.
+  Check `result.diagnostics` for missing media and unreadable older embedded
+  tables. An unsupported spreadsheet storage format can prevent conversion.
+
+For LaTeX, pass a UTF-8 `.tex` or `.latex` file up to 8 MiB. For a fragment
+in memory use `file_suffix="tex"`. Each source becomes one logical page.
+Structural commands, lists, math, code and simple tables are read directly.
+DocVortex never runs TeX, expands user-defined macros or loads external
+documents, images or bibliographies. It keeps unresolved references in place.
+Complex tables and malformed input may be preserved as source with a diagnostic.
+LaTeX export creates a new document from the parsed structure. It does not
+restore the original preamble, packages or macro definitions.
+
 ## CSV and TSV delimiter selection
 
 DocVortex detects the delimiter from complete records. For a `.tsv` path or

@@ -60,10 +60,10 @@ def test_source_checkout_is_not_accepted_as_installed_wheel(monkeypatch: pytest.
 
 
 def test_portable_semantic_expectations_bind_all_real_input_bytes() -> None:
-    """十四种真实格式的锚点绑定仓库输入字节，不能静默换用另一文档。"""
+    """十八种非 PDF 样本的锚点绑定仓库输入字节，不能静默换用另一文档。"""
     root = Path(__file__).resolve().parents[1]
     document = json.loads((root / "tests/fixtures/nonpdf_wheel_expectations.json").read_text(encoding="utf-8"))
-    assert document["schema_version"] == 1 and len(document["cases"]) == 14
+    assert document["schema_version"] == 1 and len(document["cases"]) == 18
     formats = set()
     for case in document["cases"]:
         source = root / case["path"]
@@ -71,4 +71,23 @@ def test_portable_semantic_expectations_bind_all_real_input_bytes() -> None:
         assert hashlib.sha256(source.read_bytes()).hexdigest() == case["sha256"]
         assert case["required_text"] and case["page_count"] > 0
         formats.add(case["file_suffix"])
-    assert formats == {"doc", "docx", "ppt", "pptx", "xls", "xlsx", "rtf", "odt", "ods", "odp", "html", "mhtml", "epub", "ofd"}
+    assert formats == {
+        "tex",
+        "pages",
+        "key",
+        "numbers",
+        "doc",
+        "docx",
+        "ppt",
+        "pptx",
+        "xls",
+        "xlsx",
+        "rtf",
+        "odt",
+        "ods",
+        "odp",
+        "html",
+        "mhtml",
+        "epub",
+        "ofd",
+    }

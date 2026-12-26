@@ -20,6 +20,7 @@ mod graphic_numeric;
 mod image_numeric;
 mod image_partition;
 mod inline_styles;
+mod iwork;
 mod marker_geometry;
 mod math_words;
 mod ofd_tables;
@@ -50,6 +51,7 @@ mod unmapped_ink;
 /// 注册私有扩展及协议号；公开 Python 接口仍由原模块提供。
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(iwork::iwork_read, module)?)?;
     module.add_function(wrap_pyfunction!(
         ofd_text_geometry::ofd_glyph_geometries,
         module

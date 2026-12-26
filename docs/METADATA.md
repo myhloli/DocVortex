@@ -39,6 +39,9 @@ FILETIME values are UTC. Missing or invalid dates are not replaced with filesyst
 | DOC / PPT / XLS | OLE SummaryInformation / DocumentSummaryInformation | `declared`, if stored |
 | ODT | `meta.xml` | `declared`, if stored |
 | ODS / ODP | `meta.xml` and visible sheet/slide structure | `sheet` / `slide` |
+| Pages | Declared document language, when available | Unset, sections do not determine the printed page count |
+| Numbers / Keynote | Document language and visible sheet or slide directory | `sheet` / `slide` |
+| LaTeX | Explicit title and author declarations | `logical`, 1 |
 | RTF | `info`, generator, declared language | `declared`, if stored |
 | EPUB | OPF Dublin Core and recognized meta properties | `spine` |
 | OFD | DocInfo; first nonempty scalar across DocBody entries | `physical`, summed across documents |

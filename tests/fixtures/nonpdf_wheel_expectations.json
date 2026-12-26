@@ -1,7 +1,7 @@
 {
   "schema": "docvortex.nonpdf-wheel-expectations",
   "schema_version": 1,
-  "provenance": "Semantic anchors from locally accepted R4C public ModelJson; native exact parity covered separately by frozen algorithm tests.",
+  "provenance": "Semantic anchors from locally accepted R4C public ModelJson; native exact parity covered separately by frozen algorithm tests. Original iWork test documents generated with iwork 0.4.0 and a standalone TeX fixture.",
   "cases": [
     {
       "name": "real-doc",
@@ -171,6 +171,59 @@
       "required_text": [
         "BMP格式 JPG格式 PNG格式 TIF格式 GIF格式 二值BMP",
         "符合标准的阅读器应同时看到以上的多个图片"
+      ]
+    },
+    {
+      "name": "sample-tex",
+      "path": "tests/fixtures/tex/sample.tex",
+      "file_suffix": "tex",
+      "source_context": null,
+      "sha256": "347a6e7b9a5928d0793aa29249241aeac2c6e01a9d9b04fd39a8bca0876a8730",
+      "page_count": 1,
+      "required_text": [
+        "DocVortex",
+        "概述",
+        "x^2+y^2"
+      ]
+    },
+    {
+      "name": "sample-pages",
+      "path": "tests/fixtures/iwork/sample.pages",
+      "file_suffix": "pages",
+      "source_context": null,
+      "sha256": "efa2c35f039e169830bdc779acfca834e0b6eaf7433fbc9f193bb64b1f610593",
+      "page_count": 1,
+      "required_text": [
+        "DocVortex 文档",
+        "中文与 emoji 🐱"
+      ]
+    },
+    {
+      "name": "sample-numbers",
+      "path": "tests/fixtures/iwork/sample.numbers",
+      "file_suffix": "numbers",
+      "source_context": null,
+      "sha256": "e4922cac80e3c2232dfaab99475e9b54b0ee000d40ff6de8f5546e50a54fcf65",
+      "page_count": 1,
+      "required_text": [
+        "Zürich",
+        "1240",
+        "2220"
+      ]
+    },
+    {
+      "name": "sample-key",
+      "path": "tests/fixtures/iwork/sample.key",
+      "file_suffix": "key",
+      "source_context": null,
+      "sha256": "c1e1206a2d44b77bd55b25bcc633e0f07f1136726f6c86857898ca826551520c",
+      "page_count": 2,
+      "required_text": [
+        "原生演示",
+        "演讲者备注",
+        "第二页",
+        "成本",
+        "320"
       ]
     }
   ]

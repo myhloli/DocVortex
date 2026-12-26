@@ -22,7 +22,11 @@
             "ofd",
             "odt",
             "ods",
-            "odp"
+            "odp",
+            "tex",
+            "pages",
+            "numbers",
+            "key"
           ],
           "title": "File Suffix",
           "type": "string"

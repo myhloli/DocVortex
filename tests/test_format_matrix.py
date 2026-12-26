@@ -1,4 +1,4 @@
-"""覆盖全部十七种原生文档输入与七种输出的独立端到端矩阵。"""
+"""覆盖全部二十一种原生文档输入与七种输出的独立端到端矩阵。"""
 
 from __future__ import annotations
 
@@ -27,6 +27,9 @@ def source_payload(suffix: str) -> bytes:
     }
     if suffix in builders:
         return builders[suffix]()
+    if suffix in {"pages", "numbers", "key", "tex"}:
+        family = "tex" if suffix == "tex" else "iwork"
+        return (root / f"tests/fixtures/{family}/sample.{suffix}").read_bytes()
     if suffix == "csv":
         return b"name,value\nalpha,1\nbeta,2\n"
     if suffix == "tsv":
@@ -58,6 +61,10 @@ def source_payload(suffix: str) -> bytes:
         "odt",
         "ods",
         "odp",
+        "pages",
+        "numbers",
+        "key",
+        "tex",
     ],
 )
 def test_all_native_formats_render_all_targets(suffix: str, monkeypatch: pytest.MonkeyPatch) -> None:
