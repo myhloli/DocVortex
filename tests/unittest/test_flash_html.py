@@ -2173,8 +2173,20 @@ def test_html_remote_images_stay_external_and_offline(tmp_path: Path) -> None:
             "<ul><li>Fruit</li><ul><li>Apple</li><ul><li>Fuji</li></ul></ul></ul>",
             ["- Fruit", "    - Apple", "        - Fuji"],
         ),
+        (
+            '<ol start="4"><ul><li>First</li></ul><li>Next</li></ol>',
+            ["- First", "4. Next"],
+        ),
+        (
+            "<ul><li>Parent<ul><ul><li>First</li></ul><li>Next</li></ul></li><li>Last</li></ul>",
+            ["- Parent", "    - First", "    - Next", "- Last"],
+        ),
+        (
+            "<ol><li>One<table><tr><td>Cell</td></tr></table></li><ul><li>Sub</li></ul><li>Two</li></ol>",
+            ["1. One", "| Cell |", "| --- |", "- Sub", "2. Two"],
+        ),
     ],
-    ids=["unordered", "ordered", "three-levels"],
+    ids=["unordered", "ordered", "three-levels", "before-first-item", "nested-before-first-item", "after-table"],
 )
 def test_html_list_placed_directly_in_list_is_kept(tmp_path, body: str, expected: list[str]) -> None:
     """验证直接写在 ul/ol 下、未包在 li 中的子列表不会丢失。"""

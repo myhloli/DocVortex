@@ -430,8 +430,8 @@ class MarkupProjector:
         if name in {"h1", "h2", "h3", "h4", "h5", "h6", "p"}:
             return self._parse_textual_block(element, name, resolved.text, resolved.visibility_hidden)
         if name in {"ul", "ol"}:
-            list_block, extras = self._parse_list(element, resolved.text, resolved.visibility_hidden)
-            return ([list_block] if list_block is not None else []) + extras
+            lists, extras = self._parse_list(element, resolved.text, resolved.visibility_hidden)
+            return lists + extras
         if name == "table":
             return self._parse_table(element, resolved.text, resolved.visibility_hidden)
         if name == "pre":
@@ -1101,14 +1101,13 @@ class MarkupProjector:
         element: etree._Element,
         style: TextStyle,
         visibility_hidden: bool = False,
-    ) -> tuple[dict[str, object] | None, list[dict[str, object]]]:
-        """解析有序/无序列表，并投影为连续阿拉伯编号结构。"""
+    ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+        """按原顺序返回可嵌套的同级列表，另行返回必须放到页面上的块。"""
         if self._list_contains_page_blocks(element):
             return self._parse_list_with_page_blocks(element, style, visibility_hidden)
         ordered = local_name(element) == "ol"
         items = [child for child in element if isinstance(child.tag, str) and local_name(child) in _LIST_CHILD_TAGS]
-        if not items:
-            return None, []
+        lists: list[dict[str, object]] = []
         children: list[dict[str, object]] = []
         extras: list[dict[str, object]] = []
         for item in items:
@@ -1120,8 +1119,9 @@ class MarkupProjector:
                 continue
             if local_name(item) != "li":
                 nested, nested_extras = self._parse_list(item, item_style.text, item_style.visibility_hidden)
-                if nested is not None:
-                    children.append(nested)
+                # 无前项可依附时保持同级，避免 Markdown 把悬空缩进识别成代码块。
+                target = children if children else lists
+                target.extend(nested)
                 extras.extend(nested_extras)
                 continue
             content_parts: list[_InlineSpanDict] = _SourceSpans()
@@ -1139,8 +1139,7 @@ class MarkupProjector:
                     nested_style = self.stylesheet.resolve(child, item_style.text, item_style.visibility_hidden)
                     if not nested_style.subtree_hidden:
                         nested, nested_extras = self._parse_list(child, nested_style.text, nested_style.visibility_hidden)
-                        if nested is not None:
-                            nested_lists.append(nested)
+                        nested_lists.extend(nested)
                         extras.extend(nested_extras)
                 elif name in {"table", "figure", "svg"}:
                     extras.extend(self._parse_block(child, item_style.text, item_style.visibility_hidden))
@@ -1167,16 +1166,10 @@ class MarkupProjector:
             if content:
                 children.append({"type": BlockType.TEXT, "content": content})
             children.extend(nested_lists)
-        if not children:
-            return None, extras
-        block: dict[str, object] = {
-            "type": BlockType.LIST,
-            "attribute": "ordered" if ordered else "unordered",
-            "content": children,
-        }
-        if ordered:
-            block["start"] = self._ordered_list_start(element)
-        return block, extras
+        if children:
+            start = self._ordered_list_start(element) if ordered else 1
+            lists.append(self._build_raw_list_block(children, ordered=ordered, start=start))
+        return lists, extras
 
     @staticmethod
     def _list_contains_page_blocks(element: etree._Element) -> bool:
@@ -1191,7 +1184,7 @@ class MarkupProjector:
         element: etree._Element,
         style: TextStyle,
         visibility_hidden: bool,
-    ) -> tuple[dict[str, object] | None, list[dict[str, object]]]:
+    ) -> tuple[list[dict[str, object]], list[dict[str, object]]]:
         """把含 visual 的列表切成有序 list/text/page block 片段，保持 DOM 阅读顺序。"""
         ordered = local_name(element) == "ol"
         list_start = self._ordered_list_start(element) if ordered else 1
@@ -1221,10 +1214,8 @@ class MarkupProjector:
                 continue
             if local_name(item) != "li":
                 nested, nested_blocks = self._parse_list(item, item_style.text, item_style.visibility_hidden)
-                if nested is not None:
-                    if not pending_children:
-                        pending_start = list_start + visible_item_ordinal
-                    pending_children.append(nested)
+                target = pending_children if pending_children else output
+                target.extend(nested)
                 if nested_blocks:
                     flush_pending()
                     output.extend(nested_blocks)
@@ -1265,13 +1256,8 @@ class MarkupProjector:
             visible_item_ordinal += 1
             has_page_blocks = True
 
-        if not has_page_blocks:
-            return (
-                self._build_raw_list_block(pending_children, ordered=ordered, start=list_start) if pending_children else None,
-                [],
-            )
         flush_pending()
-        return None, output
+        return ([], output) if has_page_blocks else (output, [])
 
     @staticmethod
     def _normalize_list_item_segments(
