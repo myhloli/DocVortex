@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc" lang="zh-CN">
   <title id="title">DocVortex · 原生文档解析与转换</title>
-  <desc id="desc">从 PDF、办公文档、电子表格、演示文稿、网页、电子书等 21 种格式中提取文档结构和图像。同一份结果可以导出七种格式，也可保存为 Bundle，脱离原文件再次导出。</desc>
+  <desc id="desc">DocVortex 用统一的中间格式 Middle JSON 表示 21 种文档的页面和内容块。将结构和图片保存为 Bundle，无需原文件即可导出 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 或结构化 JSON。</desc>
   <style>
     svg{max-width:100%;height:auto;--bg:#f4f9ff;--paper:#fff;--pane:#f7faff;--stroke:#cfdef1;--ink:#102953;--mid:#405d80;--soft:#718bac;--blue:#096ded;--aqua:#007f96;--plum:#7951c9;--green:#0c8a65;--coral:#ce4f45;--line:#9ccdfc;--rear:#dfedfe;--glow:#a2dbff;--shelf:#ffffff;--nav:#edf5ff}
     @media(prefers-color-scheme:dark){
@@ -20,8 +20,8 @@
     .icon{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
     .group{font-size:24px;font-weight:620;letter-spacing:-.45px}
     .section{font-size:26px;font-weight:730;letter-spacing:-.45px}
-    .scene,.copy,.extract,.trip{opacity:0}
-    .overview,.first{opacity:1}
+    .scene{opacity:0}
+    .overview{opacity:1}
     .phase text{font-size:23px;font-weight:650;letter-spacing:-.35px;fill:var(--mid)}
     .phase .no{font-size:18px;font-weight:730;text-anchor:middle;fill:var(--blue)}
     .phase circle{fill:var(--nav);stroke:var(--stroke);stroke-width:1.3}
@@ -30,16 +30,30 @@
     .stream{stroke:var(--line);fill:none;stroke-width:2}
     .feature{fill:var(--paper);stroke:var(--stroke);stroke-width:1.5}
     .arc{fill:none;stroke:var(--blue);stroke-width:2.5;stroke-dasharray:24 90 5 32;opacity:.83}
-    /* 三个场景共用一条时间线，保持输入、结构与导出之间的对应关系。 */
-    .overview{animation:overview 24s ease-in-out infinite}
-    .parse{animation:parse 24s ease-in-out infinite}
-    .reuse{animation:reuse 24s ease-in-out infinite}
-    @keyframes overview{0%,27%,100%{opacity:1}29%,98%{opacity:0}}
-    @keyframes parse{0%,28%,59%,100%{opacity:0}30%,57%{opacity:1}}
-    @keyframes reuse{0%,58%,100%{opacity:0}60%,98%{opacity:1}}
-    .sweep{opacity:0;animation:formats 24s ease-in-out infinite}
-    .dest{animation-delay:3.2s}
-    @keyframes formats{0%{opacity:0;transform:translateY(0)}2%,10%{opacity:1}12.5%,100%{transform:translateY(308px);opacity:0}}
+    /* 首屏展示覆盖范围，随后对照同一份报告的输入、内容块和七种导出。 */
+    .overview{animation:overview 30s ease-in-out infinite}
+    .parse{animation:parse 30s ease-in-out infinite}
+    .reuse{animation:reuse 30s ease-in-out infinite}
+    @keyframes overview{
+      0%,20%,99%,100%{transform:translateX(0);opacity:1}
+      22%{transform:translateX(-1280px);opacity:1}
+      23%,95%{opacity:0;transform:translateX(-1280px)}
+      96%{opacity:0;transform:translateX(1280px)}
+      97%{opacity:1;transform:translateX(1280px)}
+    }
+    @keyframes parse{
+      0%,20%{transform:translateX(1280px);opacity:1}
+      22%,49%{transform:translateX(0);opacity:1}
+      51%,100%{transform:translateX(-1280px);opacity:1}
+    }
+    @keyframes reuse{
+      0%,49%{transform:translateX(1280px);opacity:1}
+      51%,97%{transform:translateX(0);opacity:1}
+      99%,100%{transform:translateX(-1280px);opacity:1}
+    }
+    .sweep{opacity:0;animation:formats 30s ease-in-out infinite}
+    .dest{animation-delay:3s}
+    @keyframes formats{0%{opacity:0;transform:translateY(0)}1.6%,8%{opacity:1}10%,100%{transform:translateY(308px);opacity:0}}
     .float{animation:bob 6s ease-in-out infinite}
     @keyframes bob{0%,100%{transform:translateY(4px) rotate(-1deg)}48%{transform:translateY(-6px) rotate(2deg)}}
     .eyes{animation:blink 6s ease-in-out infinite;transform-origin:0 -26px}
@@ -53,20 +67,27 @@
     @keyframes rise{0%,100%{transform:translate(-3px,2px)}50%{transform:translate(5px,-3px)}}
     .beacon{animation:twinkle 3s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
     @keyframes twinkle{0%,100%{opacity:.45;transform:scale(.7)}48%{opacity:1;transform:scale(1)}}
-    .extract{fill:currentColor;fill-opacity:.07;stroke:currentColor;stroke-width:2.7;animation:match 24s ease-in-out infinite;animation-delay:var(--when)}
-    @keyframes match{0%,30%,35.35%,100%{opacity:0}30.8%,34.5%{opacity:1}}
-    .trip{animation:flight 24s cubic-bezier(.35,0,.34,1) infinite;animation-delay:var(--when);transform:translate(640px,318px)}
-    @keyframes flight{0%,30%{opacity:0;transform:translate(440px,318px) scale(.6)}31.4%{opacity:1;transform:translate(482px,318px)}33.4%{opacity:0;transform:translate(590px,298px) scale(.6)}34%{opacity:0;transform:translate(690px,298px) scale(.6)}36%{opacity:1;transform:translate(797px,318px)}37%,100%{opacity:0;transform:translate(849px,318px) scale(.7)}}
-    .first{animation:md 24s ease-in-out infinite}
-    .second{animation:web 24s ease-in-out infinite}
-    .third{animation:pdf 24s ease-in-out infinite}
-    @keyframes md{0%,71.5%,100%{opacity:1}73%,98%{opacity:0}}
-    @keyframes web{0%,72%,86%,100%{opacity:0}73.5%,84.5%{opacity:1}}
-    @keyframes pdf{0%,85%,100%{opacity:0}86.5%,98%{opacity:1}}
-    .signal{animation:carry 3s ease-in-out infinite;stroke-dasharray:145;stroke-linecap:round}
-    @keyframes carry{0%{stroke-dashoffset:145}42%,82%{stroke-dashoffset:0}100%{stroke-dashoffset:-145}}
-    .progress{animation:step 24s linear infinite}
-    @keyframes step{0%,27%{transform:translateX(0)}30%,57%{transform:translateX(426px)}60%,98%{transform:translateX(853px)}99%,100%{transform:translateX(853px);opacity:0}}
+    .sample,.pick,.preview,.extract,.trace{opacity:0}
+    .sample,.pick,.preview{animation:var(--switch) 30s steps(1,end) infinite}
+    @keyframes from-html{0%,30%,100%{opacity:0}20%{opacity:1}}
+    @keyframes from-epub{0%,40%,100%{opacity:0}30%{opacity:1}}
+    @keyframes from-docx{0%,51%,100%{opacity:0}40%{opacity:1}}
+    .extract{fill:currentColor;fill-opacity:.075;stroke:currentColor;stroke-width:2.5;animation:match 30s ease-in-out var(--at) infinite}
+    @keyframes match{0%,22.5%,28.8%,100%{opacity:0}23.4%,27.8%{opacity:1}}
+    .trace{stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:240;animation:draw 30s ease-in-out var(--at) infinite}
+    @keyframes draw{0%,22.8%{stroke-dashoffset:240;opacity:0}23.2%{opacity:1}25.2%,27.7%{stroke-dashoffset:0;opacity:1}29%,100%{opacity:0;stroke-dashoffset:-240}}
+    /* 列表选中项与对应的预览使用同一关键帧。 */
+    @keyframes to-md{0%,57%,100%{opacity:0}50%{opacity:1}}
+    @keyframes to-html{0%,64%,100%{opacity:0}57%{opacity:1}}
+    @keyframes to-tex{0%,71%,100%{opacity:0}64%{opacity:1}}
+    @keyframes to-docx{0%,78%,100%{opacity:0}71%{opacity:1}}
+    @keyframes to-epub{0%,85%,100%{opacity:0}78%{opacity:1}}
+    @keyframes to-pdf{0%,92%,100%{opacity:0}85%{opacity:1}}
+    @keyframes to-json{0%,99%,100%{opacity:0}92%{opacity:1}}
+    .meter{animation:meter 30s linear var(--at) infinite}
+    @keyframes meter{0%,50%{transform:scaleX(0)}57%,100%{transform:scaleX(1)}}
+    .progress{animation:step 30s linear infinite}
+    @keyframes step{0%,20%{transform:translateX(0)}22%,49%{transform:translateX(426px)}51%,97%{transform:translateX(853px);opacity:1}98%{transform:translateX(853px);opacity:0}98.01%{transform:translateX(0);opacity:0}99%,100%{transform:translateX(0);opacity:1}}
     @media(prefers-reduced-motion:reduce){*{animation:none!important}}
   </style>
   <defs>
@@ -189,25 +210,25 @@
       <path d="M-60 174C254 26 419 377 733 460S1056 376 1340 409"/>
       <path d="M-60 185C254 37 417 386 733 466S1056 390 1340 420"/>
     </g>
-    <g transform="translate(425 318)"><use xlink:href="#flow"/></g>
-    <g transform="translate(855 318) rotate(180)" style="--direction:reverse"><use xlink:href="#flow"/></g>
-    <g fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m475 309 9 9-9 9M796 309l9 9-9 9"/>
-    </g>
-    <g transform="translate(640 309)">
-      <circle r="149" fill="url(#light)"/>
-      <ellipse rx="164" ry="85" transform="rotate(-14)" class="stream"/>
-      <ellipse class="arc" rx="164" ry="85" transform="rotate(-14)"/>
-      <g transform="translate(0 -13) scale(.93)"><g class="float"><use xlink:href="#mascot"/></g></g>
-      <use xlink:href="#star" x="-124" y="-90" class="beacon"/><use xlink:href="#star" x="96" y="-132" class="beacon"/>
-      <circle cx="132" cy="66" r="4" fill="#21c1d7"/><circle cx="-102" cy="103" r="5" fill="#4caafa"/>
-      <circle cx="137" cy="-108" r="4.3" fill="#ffb653"/><circle cx="-98" cy="-125" r="3.5" fill="#21c1d7"/>
-    </g>
-    <text x="640" y="492" text-anchor="middle" font-size="42" style="font-weight:800;letter-spacing:-1.9px">Doc<tspan class="blue">Vortex</tspan></text>
-    <text x="640" y="531" class="mid" font-size="22" text-anchor="middle" style="font-weight:620">Middle JSON + 图片</text>
-    <g filter="url(#shade)"><use xlink:href="#card" x="42" y="144"/><use xlink:href="#card" x="840" y="144"/></g>
     <!-- 格式全景 -->
     <g class="scene overview">
+      <g transform="translate(425 318)"><use xlink:href="#flow"/></g>
+      <g transform="translate(855 318) rotate(180)" style="--direction:reverse"><use xlink:href="#flow"/></g>
+      <g fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m475 309 9 9-9 9M796 309l9 9-9 9"/>
+      </g>
+      <g transform="translate(640 309)">
+        <circle r="149" fill="url(#light)"/>
+        <ellipse rx="164" ry="85" transform="rotate(-14)" class="stream"/>
+        <ellipse class="arc" rx="164" ry="85" transform="rotate(-14)"/>
+        <g transform="translate(0 -13) scale(.93)"><g class="float"><use xlink:href="#mascot"/></g></g>
+        <use xlink:href="#star" x="-124" y="-90" class="beacon"/><use xlink:href="#star" x="96" y="-132" class="beacon"/>
+        <circle cx="132" cy="66" r="4" fill="#21c1d7"/><circle cx="-102" cy="103" r="5" fill="#4caafa"/>
+        <circle cx="137" cy="-108" r="4.3" fill="#ffb653"/><circle cx="-98" cy="-125" r="3.5" fill="#21c1d7"/>
+      </g>
+      <text x="640" y="492" text-anchor="middle" font-size="42" style="font-weight:800;letter-spacing:-1.9px">Doc<tspan class="blue">Vortex</tspan></text>
+      <text x="640" y="531" class="mid" font-size="22" text-anchor="middle" style="font-weight:620">Middle JSON + 图片</text>
+      <g filter="url(#shade)"><use xlink:href="#card" x="42" y="144"/><use xlink:href="#card" x="840" y="144"/></g>
       <text x="640" y="65" text-anchor="middle" class="headline">多种文档，<tspan dx="0" class="blue">统一结构。</tspan></text>
       <text x="640" y="107" class="subtitle" text-anchor="middle">用命令行或 Python SDK 本地解析，无需下载模型。</text>
       <g transform="translate(42 144)">
@@ -237,126 +258,340 @@
         <g transform="translate(29 410)"><use xlink:href="#json" transform="translate(0 -14) scale(.86)" color="var(--blue)"/><text x="50" y="8" class="group">结构化 JSON</text></g>
       </g>
     </g>
-    <!-- 从一份文档提取内容块 -->
+    <!-- 同一份报告的三种版本，都按页和内容块组织。 -->
     <g class="scene parse">
-      <text x="640" y="65" class="headline" text-anchor="middle">从文档<tspan class="blue" dx="0">到结构化数据。</tspan></text>
-      <text x="640" y="107" class="subtitle" text-anchor="middle">按阅读顺序保留标题、正文、图片和表格。</text>
+      <text x="640" y="65" class="headline" text-anchor="middle">统一中间格式<tspan class="blue" dx="16">Middle JSON</tspan> </text>
+      <text x="640" y="107" class="subtitle" text-anchor="middle">同一份报告以不同格式保存，解析后都按页和内容块组织。</text>
+      <g filter="url(#shade)">
+        <g transform="translate(42 144)">
+          <rect width="420" height="448" rx="21" class="feature"/>
+          <path d="M1 22Q1 1 22 1H398Q419 1 419 22V66H1Z" fill="var(--pane)"/>
+          <path class="rule" d="M0 66H420"/>
+        </g>
+        <g transform="translate(648 144)">
+          <rect width="590" height="448" rx="21" class="feature"/>
+          <path d="M1 22Q1 1 22 1H568Q589 1 589 22V66H1Z" fill="var(--pane)"/>
+          <path class="rule" d="M0 66H590"/>
+        </g>
+      </g>
       <g transform="translate(42 144)">
-        <use xlink:href="#doc" color="var(--blue)" x="27" y="17"/>
-        <text x="77" y="43" class="file">observation<tspan class="blue">.docx</tspan></text>
-        <text x="30" y="116" class="title">海洋观测报告</text>
-        <text x="30" y="154" class="body">近岸站点海表温度</text>
-        <use xlink:href="#ocean" transform="translate(30 172) scale(.994 .86)"/>
-        <g transform="translate(30 318)">
-          <path d="M0 0H338V34H0Z" fill="var(--nav)"/>
-          <path class="rule" d="M0 0H338V104H0ZM0 34H338M0 69H338M142 0V104"/>
-          <g text-anchor="middle" font-size="20">
-            <text x="71" y="24" class="blue">站点</text><text x="240" y="24" class="blue">水温（℃）</text>
-            <text x="71" y="59">A01</text><text x="240" y="59">18.6</text>
-            <text x="71" y="94">A02</text><text x="240" y="94">19.2</text>
+        <g transform="translate(9 10)" color="var(--aqua)">
+          <rect class="sample" width="132" height="46" rx="12" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2" style="--switch:from-html"/>
+          <use xlink:href="#web" transform="translate(13 10) scale(.81)"/>
+          <text x="48" y="31" class="file" style="font-size:21px">HTML</text>
+        </g>
+        <g transform="translate(144 10)" color="var(--green)">
+          <rect class="sample" width="132" height="46" rx="12" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2" style="--switch:from-epub"/>
+          <use xlink:href="#book" transform="translate(13 10) scale(.81)"/>
+          <text x="48" y="31" class="file" style="font-size:21px">EPUB</text>
+        </g>
+        <g transform="translate(279 10)" color="var(--blue)">
+          <rect class="sample" width="132" height="46" rx="12" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2" style="--switch:from-docx"/>
+          <use xlink:href="#doc" transform="translate(13 10) scale(.81)"/>
+          <text x="48" y="31" class="file" style="font-size:21px">DOCX</text>
+        </g>
+        <g transform="translate(11)">
+          <text x="30" y="116" class="title">海洋观测报告</text>
+          <text x="30" y="154" class="body">近岸站点海表温度</text>
+          <use xlink:href="#ocean" transform="translate(30 172) scale(.994 .86)"/>
+          <g transform="translate(30 318)">
+            <path d="M0 0H338V34H0Z" fill="var(--nav)"/>
+            <path class="rule" d="M0 0H338V104H0ZM0 34H338M0 69H338M142 0V104"/>
+            <g text-anchor="middle" font-size="20">
+              <text x="71" y="24" class="blue">站点</text><text x="240" y="24" class="blue">水温（℃）</text>
+              <text x="71" y="59">A01</text><text x="240" y="59">18.6</text>
+              <text x="71" y="94">A02</text><text x="240" y="94">19.2</text>
+            </g>
           </g>
         </g>
-        <rect x="21" y="81" width="356" height="45" rx="8" class="extract" style="color:var(--blue);--when:0s"/>
-        <rect x="21" y="127" width="356" height="37" rx="8" class="extract" style="color:var(--plum);--when:1.6s"/>
-        <rect x="26" y="168" width="346" height="137" rx="11" class="extract" style="color:var(--aqua);--when:3.2s"/>
-        <rect x="25" y="313" width="348" height="114" rx="8" class="extract" style="color:var(--green);--when:4.8s"/>
+        <rect class="extract" style="color:var(--blue);--at:0s" x="20" y="81" width="380" height="45" rx="9"/>
+        <rect class="extract" style="color:var(--plum);--at:2s" x="20" y="129" width="380" height="36" rx="9"/>
+        <rect class="extract" style="color:var(--aqua);--at:4s" x="20" y="168" width="380" height="137" rx="9"/>
+        <rect class="extract" style="color:var(--green);--at:6s" x="20" y="313" width="380" height="114" rx="9"/>
       </g>
-      <g transform="translate(840 144)">
-        <use xlink:href="#json" color="var(--blue)" x="27" y="17"/>
-        <text x="77" y="43" class="file">Middle JSON</text>
-        <g transform="translate(30 83)">
-          <path d="M16 20V302" stroke="var(--stroke)" stroke-width="2.5"/>
-          <g color="var(--blue)">
-            <circle cx="16" cy="18" r="17" fill="var(--nav)"/>
-            <path d="M9 13V10H23V13M16 10V26M12 26H20" class="icon"/>
-            <text class="mono blue" x="53" y="25" font-size="20">doc_title</text>
-            <text x="53" y="56" font-size="23" style="font-weight:710">海洋观测报告</text>
-            <rect class="extract" style="--when:.28s" x="39" y="-1" width="310" height="70" rx="10"/>
-          </g>
-          <g transform="translate(0 80)" color="var(--plum)">
-            <circle cx="16" cy="18" r="17" fill="var(--pane)"/><use xlink:href="#lines" transform="translate(4 6) scale(.75)"/>
-            <text x="53" y="25" class="mono plum" font-size="20">text</text>
-            <text x="53" y="56" font-size="20">近岸站点海表温度</text>
-            <rect class="extract" style="--when:1.88s" x="39" y="-1" width="310" height="70" rx="10"/>
-          </g>
-          <g transform="translate(0 160)" color="var(--aqua)">
-            <circle cx="16" cy="18" r="17" fill="var(--pane)"/><use xlink:href="#image" transform="translate(4 6) scale(.75)"/>
-            <text x="53" y="25" class="mono teal" font-size="20">image</text>
-            <use xlink:href="#ocean" transform="translate(53 37) scale(.33)"/>
-            <text x="178" y="67" class="mid" font-size="18">图片素材</text>
-            <rect class="extract" style="--when:3.48s" x="39" y="-1" width="310" height="99" rx="10"/>
-          </g>
-          <g transform="translate(0 267)" color="var(--green)">
-            <circle cx="16" cy="18" r="17" fill="var(--pane)"/><use xlink:href="#grid" transform="translate(4 6) scale(.75)"/>
-            <text x="53" y="25" class="mono green" font-size="20">table</text>
-            <text x="53" y="55" font-size="20">A01</text><text x="230" y="55" font-size="20">18.6</text>
-            <text x="53" y="80" font-size="20">A02</text><text x="230" y="80" font-size="20">19.2</text>
-            <rect class="extract" style="--when:5.08s" x="39" y="-1" width="310" height="89" rx="10"/>
-          </g>
+      <g transform="translate(0 144)" fill="none">
+        <g color="var(--blue)" style="--at:0s">
+          <path d="M462 103C548 103 562 206 648 206" stroke="currentColor" stroke-width="2.5" opacity=".34"/>
+          <path d="M462 103C548 103 562 206 648 206" class="trace"/>
+          <g fill="currentColor"><circle cx="462" cy="103" r="5"/><circle cx="648" cy="206" r="5"/></g>
+        </g>
+        <g color="var(--plum)" style="--at:2s">
+          <path d="M462 148C548 148 562 264 648 264" stroke="currentColor" stroke-width="2.5" opacity=".34"/>
+          <path d="M462 148C548 148 562 264 648 264" class="trace"/>
+          <g fill="currentColor"><circle cx="462" cy="148" r="5"/><circle cx="648" cy="264" r="5"/></g>
+        </g>
+        <g color="var(--aqua)" style="--at:4s">
+          <path d="M462 236C548 236 562 331 648 331" stroke="currentColor" stroke-width="2.5" opacity=".34"/>
+          <path d="M462 236C548 236 562 331 648 331" class="trace"/>
+          <g fill="currentColor"><circle cx="462" cy="236" r="5"/><circle cx="648" cy="331" r="5"/></g>
+        </g>
+        <g color="var(--green)" style="--at:6s">
+          <path d="M462 370C548 370 562 402 648 402" stroke="currentColor" stroke-width="2.5" opacity=".34"/>
+          <path d="M462 370C548 370 562 402 648 402" class="trace"/>
+          <g fill="currentColor"><circle cx="462" cy="370" r="5"/><circle cx="648" cy="402" r="5"/></g>
         </g>
       </g>
-      <g class="trip" style="--when:0s"><circle r="24" class="feature"/><text text-anchor="middle" y="9" class="blue" style="font-size:24px;font-weight:750">T</text></g>
-      <g class="trip" style="--when:1.6s"><circle r="24" class="feature"/><use xlink:href="#lines" x="-16" y="-16" color="var(--plum)"/></g>
-      <g class="trip" style="--when:3.2s"><circle r="24" class="feature"/><use xlink:href="#image" x="-16" y="-16" color="var(--aqua)"/></g>
-      <g class="trip" style="--when:4.8s"><circle r="24" class="feature"/><use xlink:href="#grid" x="-16" y="-16" color="var(--green)"/></g>
+      <g transform="translate(648 144)">
+        <use xlink:href="#json" color="var(--blue)" x="24" y="17"/>
+        <text x="71" y="43" class="section">middle.json</text>
+        <text x="562" y="41" class="mono mid" text-anchor="end" font-size="20">docvortex.middle</text>
+        <text x="28" y="108" class="mono mid" font-size="22">metadata.file_suffix</text>
+        <text x="326" y="108" class="sample mono" style="--switch:from-html;fill:var(--aqua)" font-size="23">"html"</text>
+        <text x="326" y="108" class="sample mono" style="--switch:from-epub;fill:var(--green)" font-size="23">"epub"</text>
+        <text x="326" y="108" class="sample mono" style="--switch:from-docx;fill:var(--blue)" font-size="23">"docx"</text>
+        <path class="rule" d="M28 129H562M38 171V402"/>
+        <text x="28" y="164" class="mono blue" font-size="22">pages[0].blocks</text>
+        <text x="562" y="164" text-anchor="end" class="mid" font-size="20">内容预览</text>
+        <g transform="translate(0 206)" color="var(--blue)">
+          <rect class="extract" x="62" y="-25" width="510" height="50" rx="10" style="--at:0.42s"/>
+          <path d="M38 0H57" class="rule"/>
+          <circle cx="38" r="5" fill="currentColor"/>
+          <text x="72" y="7" class="mono mid" font-size="20">[0]</text>
+          <text x="117" y="7" class="mono" style="fill:currentColor" font-size="20">doc_title</text>
+          <text x="255" y="8" class="file">海洋观测报告</text>
+        </g>
+        <g transform="translate(0 264)" color="var(--plum)">
+          <rect class="extract" x="62" y="-25" width="510" height="50" rx="10" style="--at:2.42s"/>
+          <path d="M38 0H57" class="rule"/>
+          <circle cx="38" r="5" fill="currentColor"/>
+          <text x="72" y="7" class="mono mid" font-size="20">[1]</text>
+          <text x="117" y="7" class="mono" style="fill:currentColor" font-size="20">text</text>
+          <text x="255" y="7" class="body">近岸站点海表温度</text>
+        </g>
+        <g transform="translate(0 331)" color="var(--aqua)">
+          <rect class="extract" x="62" y="-25" width="510" height="50" rx="10" style="--at:4.42s"/>
+          <path d="M38 0H57" class="rule"/>
+          <circle cx="38" r="5" fill="currentColor"/>
+          <text x="72" y="7" class="mono mid" font-size="20">[2]</text>
+          <text x="117" y="7" class="mono" style="fill:currentColor" font-size="20">image</text>
+          <text x="255" y="7" class="mono mid" font-size="19">images/page_0_image_2.png</text>
+        </g>
+        <g transform="translate(0 402)" color="var(--green)">
+          <rect class="extract" x="62" y="-30" width="510" height="60" rx="10" style="--at:6.42s"/>
+          <path d="M38 0H57" class="rule"/>
+          <circle cx="38" r="5" fill="currentColor"/>
+          <text x="72" y="7" class="mono mid" font-size="20">[3]</text>
+          <text x="117" y="7" class="mono" style="fill:currentColor" font-size="20">table</text>
+          <g font-size="20"><text x="255" y="-4">A01</text><text x="392" y="-4">18.6</text><text x="255" y="22">A02</text><text x="392" y="22">19.2</text></g>
+        </g>
+      </g>
     </g>
-    <!-- 从同一份解析结果反复导出 -->
+    <!-- 始终列出七种格式，逐一预览同一份报告的导出内容。 -->
     <g class="scene reuse">
-      <text x="640" y="65" class="headline" text-anchor="middle">一次解析，<tspan dx="0" class="blue">七种导出。</tspan></text>
-      <text x="640" y="107" class="subtitle" text-anchor="middle">将结构和图片保存为 Bundle，下次导出无需原文件。</text>
+      <text x="640" y="65" class="headline" text-anchor="middle">一个 Bundle，<tspan dx="0" class="blue">七种导出。</tspan></text>
+      <text x="640" y="107" class="subtitle" text-anchor="middle">将 Middle JSON 和图片一起保存，无需原文件即可再次导出。</text>
+      <g filter="url(#shade)">
+        <g transform="translate(42 144)">
+          <rect width="338" height="448" rx="21" class="feature"/>
+          <path d="M1 22Q1 1 22 1H316Q337 1 337 22V66H1Z" fill="var(--pane)"/>
+          <path class="rule" d="M0 66H338"/>
+        </g>
+        <g transform="translate(437 144)">
+          <rect width="294" height="448" rx="21" class="feature"/>
+          <path d="M1 22Q1 1 22 1H272Q293 1 293 22V66H1Z" fill="var(--pane)"/>
+          <path class="rule" d="M0 66H294"/>
+        </g>
+        <g transform="translate(794 144)">
+          <rect width="444" height="448" rx="21" class="feature"/>
+          <path d="M1 22Q1 1 22 1H422Q443 1 443 22V66H1Z" fill="var(--pane)"/>
+          <path class="rule" d="M0 66H444"/>
+        </g>
+      </g>
       <g transform="translate(42 144)">
-        <use xlink:href="#archive" x="27" y="17" color="var(--blue)"/>
-        <text x="77" y="43" class="file">observation<tspan class="blue">.bundle</tspan></text>
-        <g transform="translate(199 153)">
+        <use xlink:href="#archive" x="21" y="17" color="var(--blue)"/>
+        <text x="67" y="43" class="file">observation<tspan class="blue">.bundle</tspan></text>
+        <g transform="translate(169 153)">
           <path d="M-90-35Q-90-47-78-47H-27L-9-31H78Q90-31 90-19V47H-90Z" fill="url(#deep)"/>
           <g transform="rotate(-9)"><rect class="feature" x="-65" y="-49" width="97" height="90" rx="7"/><path d="M-52-32H17M-52-21H2" stroke="#73a0c8" stroke-width="4"/></g>
           <g transform="rotate(9)"><rect x="-14" y="-48" width="95" height="76" rx="7" class="feature"/><use xlink:href="#ocean" transform="translate(-8 -41) scale(.245)"/></g>
           <path d="M-96-3Q-98-15-85-15H85Q98-15 96-3L88 54Q87 63 76 63H-76Q-87 63-88 54Z" fill="url(#whirl)"/>
           <use xlink:href="#json" x="-16" y="8" color="#fff"/>
         </g>
-        <path d="M35 250V388Q35 397 44 397H59M35 275H59M35 335H59" fill="none" stroke="var(--line)" stroke-width="2.6"/>
-        <use xlink:href="#doc" color="var(--soft)" x="69" y="259"/>
-        <use xlink:href="#json" color="var(--blue)" x="69" y="319"/>
-        <use xlink:href="#image" color="var(--aqua)" x="69" y="381"/>
-        <g font-size="23"><text x="116" y="283" class="mono">manifest.json</text><text x="116" y="343" class="mono">middle.json</text><text x="116" y="405" class="mono">images/</text></g>
+        <path d="M30 250V388Q30 397 39 397H49M30 275H49M30 335H49" fill="none" stroke="var(--line)" stroke-width="2.6"/>
+        <use xlink:href="#doc" color="var(--soft)" x="58" y="259"/>
+        <use xlink:href="#json" color="var(--blue)" x="58" y="319"/>
+        <use xlink:href="#image" color="var(--aqua)" x="58" y="381"/>
+        <g font-size="23"><text x="99" y="283" class="mono">manifest.json</text><text x="99" y="343" class="mono">middle.json</text><text x="99" y="405" class="mono">images/</text></g>
       </g>
-      <g transform="translate(840 144)">
-        <g class="copy first">
-          <use xlink:href="#md" x="27" y="17" color="var(--blue)"/><text x="77" y="43" class="section">Markdown</text>
-          <g class="code">
-            <text x="26" y="122" style="font-size:26px;font-weight:710"><tspan class="blue"># </tspan>海洋观测报告</text>
-            <text x="26" y="180" class="mid" font-size="19">近岸站点海表温度</text>
-            <text x="26" y="238" font-size="18.5"><tspan class="blue">![](</tspan><tspan class="teal">images/page_0_image_2.png</tspan><tspan class="blue">)</tspan></text>
-            <g xml:space="preserve" class="mono">
-              <text x="26" y="302" class="blue">|<tspan x="51">站点</tspan><tspan x="151">|</tspan><tspan x="178">水温（℃）</tspan><tspan x="331">|</tspan></text>
-              <text x="26" y="336" class="soft">|<tspan x="51">----</tspan><tspan x="151">|</tspan><tspan x="178">----------</tspan><tspan x="331">|</tspan></text>
-              <text x="26" y="370">|<tspan x="51">A01</tspan><tspan x="151">|</tspan><tspan x="178">18.6</tspan><tspan x="331">|</tspan></text>
-              <text x="26" y="404">|<tspan x="51">A02</tspan><tspan x="151">|</tspan><tspan x="178">19.2</tspan><tspan x="331">|</tspan></text>
+      <path d="M380 368H429M421 361L429 368 421 375" color="var(--blue)" class="icon"/>
+      <g transform="translate(437 144)">
+        <use xlink:href="#out" x="25" y="17" color="var(--blue)"/>
+        <text x="68" y="43" class="section">导出格式</text>
+        <g color="var(--blue)" transform="translate(0 104)">
+          <g class="pick" style="--switch:to-md">
+            <rect x="12" y="-23" width="270" height="46" rx="10" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2"/>
+            <path d="M294 0H349M341-7 349 0 341 7" class="icon" stroke-width="3.5"/>
+          </g>
+          <use xlink:href="#md" transform="translate(27 -14) scale(.86)" />
+          <text x="68" y="8" class="group">Markdown</text>
+        </g>
+        <g color="var(--aqua)" transform="translate(0 155)">
+          <g class="pick" style="--switch:to-html">
+            <rect x="12" y="-23" width="270" height="46" rx="10" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2"/>
+            <path d="M294 0H349M341-7 349 0 341 7" class="icon" stroke-width="3.5"/>
+          </g>
+          <use xlink:href="#web" transform="translate(27 -14) scale(.86)" />
+          <text x="68" y="8" class="group">HTML</text>
+        </g>
+        <g color="var(--plum)" transform="translate(0 206)">
+          <g class="pick" style="--switch:to-tex">
+            <rect x="12" y="-23" width="270" height="46" rx="10" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2"/>
+            <path d="M294 0H349M341-7 349 0 341 7" class="icon" stroke-width="3.5"/>
+          </g>
+          <use xlink:href="#equation" transform="translate(27 -14) scale(.86)" />
+          <text x="68" y="8" class="group">LaTeX</text>
+        </g>
+        <g color="var(--blue)" transform="translate(0 257)">
+          <g class="pick" style="--switch:to-docx">
+            <rect x="12" y="-23" width="270" height="46" rx="10" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2"/>
+            <path d="M294 0H349M341-7 349 0 341 7" class="icon" stroke-width="3.5"/>
+          </g>
+          <use xlink:href="#doc" transform="translate(27 -14) scale(.86)" />
+          <text x="68" y="8" class="group">DOCX</text>
+        </g>
+        <g color="var(--green)" transform="translate(0 308)">
+          <g class="pick" style="--switch:to-epub">
+            <rect x="12" y="-23" width="270" height="46" rx="10" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2"/>
+            <path d="M294 0H349M341-7 349 0 341 7" class="icon" stroke-width="3.5"/>
+          </g>
+          <use xlink:href="#book" transform="translate(27 -14) scale(.86)" />
+          <text x="68" y="8" class="group">EPUB</text>
+        </g>
+        <g color="var(--coral)" transform="translate(0 359)">
+          <g class="pick" style="--switch:to-pdf">
+            <rect x="12" y="-23" width="270" height="46" rx="10" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2"/>
+            <path d="M294 0H349M341-7 349 0 341 7" class="icon" stroke-width="3.5"/>
+          </g>
+          <use xlink:href="#pdf" transform="translate(27 -14) scale(.86)" />
+          <text x="68" y="8" class="group">PDF</text>
+        </g>
+        <g color="var(--blue)" transform="translate(0 410)">
+          <g class="pick" style="--switch:to-json">
+            <rect x="12" y="-23" width="270" height="46" rx="10" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-width="2"/>
+            <path d="M294 0H349M341-7 349 0 341 7" class="icon" stroke-width="3.5"/>
+          </g>
+          <use xlink:href="#json" transform="translate(27 -14) scale(.86)" />
+          <text x="68" y="8" class="group">结构化 JSON</text>
+        </g>
+      </g>
+      <g transform="translate(794 144)">
+        <g class="preview" style="--switch:to-md;--at:0.0s">
+          <rect y="64" width="444" height="4" class="meter" fill="var(--blue)"/>
+          <use xlink:href="#md" x="27" y="17" color="var(--blue)"/>
+          <text x="76" y="43" class="section">observation<tspan style="fill:var(--blue)">.md</tspan></text>
+          <g transform="translate(23)">
+            <g class="code">
+              <text x="26" y="122" style="font-size:26px;font-weight:710"><tspan class="blue"># </tspan>海洋观测报告</text>
+              <text x="26" y="180" class="mid" font-size="19">近岸站点海表温度</text>
+              <text x="26" y="238" font-size="18.5"><tspan class="blue">![](</tspan><tspan class="teal">images/page_0_image_2.png</tspan><tspan class="blue">)</tspan></text>
+              <g xml:space="preserve" class="mono">
+                <text x="26" y="302" class="blue">|<tspan x="51">站点</tspan><tspan x="151">|</tspan><tspan x="178">水温（℃）</tspan><tspan x="331">|</tspan></text>
+                <text x="26" y="336" class="soft">|<tspan x="51">---</tspan><tspan x="151">|</tspan><tspan x="178">---</tspan><tspan x="331">|</tspan></text>
+                <text x="26" y="370">|<tspan x="51">A01</tspan><tspan x="151">|</tspan><tspan x="178">18.6</tspan><tspan x="331">|</tspan></text>
+                <text x="26" y="404">|<tspan x="51">A02</tspan><tspan x="151">|</tspan><tspan x="178">19.2</tspan><tspan x="331">|</tspan></text>
+              </g>
             </g>
           </g>
         </g>
-        <g class="copy second">
-          <use xlink:href="#web" color="var(--aqua)" x="27" y="17"/><text x="77" y="43" class="section">HTML</text>
-          <text x="30" y="122" class="title">海洋观测报告</text>
-          <text x="30" y="161" class="body">近岸站点海表温度</text>
-          <use xlink:href="#ocean" transform="translate(30 181) scale(.994 .77)"/>
-          <text x="36" y="333" class="blue" font-size="21">站点</text><text x="208" y="333" class="blue" font-size="21">水温（℃）</text>
-          <path class="rule" d="M30 347H368M30 386H368M30 425H368"/>
-          <g font-size="21"><text x="36" y="374">A01</text><text x="208" y="374">18.6</text><text x="36" y="413">A02</text><text x="208" y="413">19.2</text></g>
-        </g>
-        <g class="copy third">
-          <use xlink:href="#pdf" x="27" y="17" color="var(--coral)"/><text x="77" y="43" class="section">PDF</text>
-          <text x="199" y="125" class="title serif" text-anchor="middle">海洋观测报告</text>
-          <text x="199" y="164" class="body serif" text-anchor="middle">近岸站点海表温度</text>
-          <use xlink:href="#ocean" transform="translate(55 186) scale(.85 .77)"/>
-          <path d="M54 320H344V424H54ZM54 354H344M54 389H344M177 320V424" class="rule"/>
-          <g font-size="20" text-anchor="middle">
-            <text class="serif" x="116" y="344">站点</text><text class="serif" x="260" y="344">水温（℃）</text>
-            <text class="serif" x="116" y="379">A01</text><text class="serif" x="260" y="379">18.6</text>
-            <text class="serif" x="116" y="414">A02</text><text class="serif" x="260" y="414">19.2</text>
+        <g class="preview" style="--switch:to-html;--at:2.1s">
+          <rect y="64" width="444" height="4" class="meter" fill="var(--aqua)"/>
+          <use xlink:href="#web" x="27" y="17" color="var(--aqua)"/>
+          <text x="76" y="43" class="section">observation<tspan style="fill:var(--aqua)">.html</tspan></text>
+          <g transform="translate(23)">
+            <text x="30" y="122" class="title">海洋观测报告</text>
+            <text x="30" y="161" class="body">近岸站点海表温度</text>
+            <use xlink:href="#ocean" transform="translate(30 181) scale(.994 .77)"/>
+            <text x="36" y="333" class="blue" font-size="21">站点</text><text x="208" y="333" class="blue" font-size="21">水温（℃）</text>
+            <path class="rule" d="M30 347H368M30 386H368M30 425H368"/>
+            <g font-size="21"><text x="36" y="374">A01</text><text x="208" y="374">18.6</text><text x="36" y="413">A02</text><text x="208" y="413">19.2</text></g>
           </g>
         </g>
-        <path class="signal" d="M23 65H168" stroke="var(--blue)" stroke-width="3"/>
+        <g class="preview" style="--switch:to-tex;--at:4.2s">
+          <rect y="64" width="444" height="4" class="meter" fill="var(--plum)"/>
+          <use xlink:href="#equation" x="27" y="17" color="var(--plum)"/>
+          <text x="76" y="43" class="section">observation<tspan style="fill:var(--plum)">.tex</tspan></text>
+          <g class="code">
+            <text x="29" y="112" class="mid">LaTeX 源码节选</text>
+            <text x="29" y="155"><tspan class="plum">\begin</tspan>{document}</text>
+            <text x="29" y="192"><tspan class="plum">\section*</tspan>&#123;海洋观测报告&#125;</text>
+            <text x="29" y="228">近岸站点海表温度<tspan class="plum">\par</tspan></text>
+            <text x="29" y="264" class="mid">…</text>
+            <text x="29" y="301"><tspan class="plum">\begin</tspan>{longtable}{…}</text>
+            <text x="54" y="337" class="mid">…</text>
+            <text x="29" y="373"><tspan class="plum">\end</tspan>{longtable}</text>
+            <text x="29" y="410"><tspan class="plum">\end</tspan>{document}</text>
+          </g>
+        </g>
+        <g class="preview" style="--switch:to-docx;--at:6.3s">
+          <rect y="64" width="444" height="4" class="meter" fill="var(--blue)"/>
+          <use xlink:href="#doc" x="27" y="17" color="var(--blue)"/>
+          <text x="76" y="43" class="section">observation<tspan style="fill:var(--blue)">.docx</tspan></text>
+          <g transform="translate(23)">
+            <text x="30" y="116" class="title blue">海洋观测报告</text>
+            <text x="30" y="154" class="body">近岸站点海表温度</text>
+            <use xlink:href="#ocean" transform="translate(30 172) scale(.994 .86)"/>
+            <g transform="translate(30 318)">
+              <path d="M0 0H338V34H0Z" fill="var(--nav)"/>
+              <path class="rule" d="M0 0H338V104H0ZM0 34H338M0 69H338M142 0V104"/>
+              <g text-anchor="middle" font-size="20">
+                <text x="71" y="24" class="blue">站点</text><text x="240" y="24" class="blue">水温（℃）</text>
+                <text x="71" y="59">A01</text><text x="240" y="59">18.6</text>
+                <text x="71" y="94">A02</text><text x="240" y="94">19.2</text>
+              </g>
+            </g>
+          </g>
+        </g>
+        <g class="preview" style="--switch:to-epub;--at:8.4s">
+          <rect y="64" width="444" height="4" class="meter" fill="var(--green)"/>
+          <use xlink:href="#book" x="27" y="17" color="var(--green)"/>
+          <text x="76" y="43" class="section">observation<tspan style="fill:var(--green)">.epub</tspan></text>
+          <rect x="37" y="84" width="370" height="344" rx="17" fill="var(--pane)" stroke="var(--stroke)" stroke-width="2.5"/>
+          <path d="M349 84H374V125L361 117 349 125Z" fill="var(--green)"/>
+          <g class="serif">
+            <text class="title serif" x="61" y="130">海洋观测报告</text>
+            <text class="body serif" x="61" y="165">近岸站点海表温度</text>
+            <use xlink:href="#ocean" transform="translate(61 184) scale(.947 .72)"/>
+            <path d="M61 332H383M61 388H383" class="rule"/>
+            <g text-anchor="middle" font-size="19">
+              <text x="137" y="321" class="serif">站点</text><text x="298" y="321" class="serif">水温（℃）</text>
+              <text x="137" y="355" class="serif">A01</text><text x="298" y="355" class="serif">18.6</text>
+              <text x="137" y="381" class="serif">A02</text><text x="298" y="381" class="serif">19.2</text>
+            </g>
+          </g>
+          <rect x="202" y="405" width="40" height="5" rx="2.5" fill="var(--stroke)"/>
+        </g>
+        <g class="preview" style="--switch:to-pdf;--at:10.5s">
+          <rect y="64" width="444" height="4" class="meter" fill="var(--coral)"/>
+          <use xlink:href="#pdf" x="27" y="17" color="var(--coral)"/>
+          <text x="76" y="43" class="section">observation<tspan style="fill:var(--coral)">.pdf</tspan></text>
+          <g transform="translate(23)">
+            <text x="199" y="125" class="title serif" text-anchor="middle">海洋观测报告</text>
+            <text x="199" y="164" class="body serif" text-anchor="middle">近岸站点海表温度</text>
+            <use xlink:href="#ocean" transform="translate(55 186) scale(.85 .77)"/>
+            <path d="M54 320H344V424H54ZM54 354H344M54 389H344M177 320V424" class="rule"/>
+            <g font-size="20" text-anchor="middle">
+              <text class="serif" x="116" y="344">站点</text><text class="serif" x="260" y="344">水温（℃）</text>
+              <text class="serif" x="116" y="379">A01</text><text class="serif" x="260" y="379">18.6</text>
+              <text class="serif" x="116" y="414">A02</text><text class="serif" x="260" y="414">19.2</text>
+            </g>
+          </g>
+        </g>
+        <g class="preview" style="--switch:to-json;--at:12.6s">
+          <rect y="64" width="444" height="4" class="meter" fill="var(--blue)"/>
+          <use xlink:href="#json" x="27" y="17" color="var(--blue)"/>
+          <text x="76" y="43" class="section">observation<tspan style="fill:var(--blue)">.json</tspan></text>
+          <g class="code">
+            <text x="28" y="112" class="mid">pages[0].blocks[0]</text>
+            <text x="28" y="152">{</text>
+            <text x="49" y="188"><tspan class="blue">"type"</tspan>: <tspan class="teal">"doc_title"</tspan>,</text>
+            <text x="49" y="224"><tspan class="blue">"level"</tspan>: 1,</text>
+            <text x="49" y="260"><tspan class="blue">"content"</tspan>: <tspan class="teal">"海洋观测报告"</tspan></text>
+            <text x="28" y="296">}</text>
+            <path d="M28 320H416" class="rule"/>
+            <text x="28" y="359" class="mid">pages[0].blocks[2].image_source</text>
+            <text x="28" y="400" class="teal">"images/page_0_image_2.png"</text>
+          </g>
+        </g>
       </g>
     </g>
     <g class="phase" transform="translate(0 620)">
@@ -368,11 +603,11 @@
       </g>
       <g transform="translate(480 51)">
         <circle r="22"/><text y="6" class="no">02</text>
-        <text x="38" y="8">提取图文结构</text>
+        <text x="38" y="8">统一中间格式</text>
       </g>
       <g transform="translate(901 51)">
         <circle r="22"/><text y="6" class="no">03</text>
-        <text x="38" y="8">用 Bundle 再次导出</text>
+        <text x="38" y="8">从 Bundle 导出</text>
       </g>
       <g class="rule" stroke-width="2.5" stroke-linecap="round"><path d="M366 51H408m-9-9 9 9-9 9M786 51H828m-9-9 9 9-9 9"/></g>
       <rect class="active progress" width="427" height="5" rx="2.5"/>

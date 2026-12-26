@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc" lang="zh-CN">
   <title id="title">DocVortex · 原生文档解析与转换</title>
-  <desc id="desc">从 PDF、办公文档、电子表格、演示文稿、网页、电子书等 21 种格式中提取文档结构和图像。同一份结果可以导出七种格式，也可保存为 Bundle，脱离原文件再次导出。</desc>
+  <desc id="desc">DocVortex 用统一的中间格式 Middle JSON 表示 21 种文档的页面和内容块。将结构和图片保存为 Bundle，无需原文件即可导出 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 或结构化 JSON。</desc>
   <style>
     svg{max-width:100%;height:auto;--bg:#f4f9ff;--paper:#fff;--pane:#f7faff;--stroke:#cfdef1;--ink:#102953;--mid:#405d80;--soft:#718bac;--blue:#096ded;--aqua:#007f96;--plum:#7951c9;--green:#0c8a65;--coral:#ce4f45;--line:#9ccdfc;--rear:#dfedfe;--glow:#a2dbff;--shelf:#ffffff;--nav:#edf5ff}
     @media(prefers-color-scheme:dark){
@@ -20,8 +20,8 @@
     .icon{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
     .group{font-size:24px;font-weight:620;letter-spacing:-.45px}
     .section{font-size:26px;font-weight:730;letter-spacing:-.45px}
-    .scene,.copy,.extract,.trip{opacity:0}
-    .overview,.first{opacity:1}
+    .scene{opacity:0}
+    .overview{opacity:1}
     .phase text{font-size:23px;font-weight:650;letter-spacing:-.35px;fill:var(--mid)}
     .phase .no{font-size:18px;font-weight:730;text-anchor:middle;fill:var(--blue)}
     .phase circle{fill:var(--nav);stroke:var(--stroke);stroke-width:1.3}
@@ -126,25 +126,25 @@
       <path d="M-60 174C254 26 419 377 733 460S1056 376 1340 409"/>
       <path d="M-60 185C254 37 417 386 733 466S1056 390 1340 420"/>
     </g>
-    <g transform="translate(425 318)"><use xlink:href="#flow"/></g>
-    <g transform="translate(855 318) rotate(180)" style="--direction:reverse"><use xlink:href="#flow"/></g>
-    <g fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m475 309 9 9-9 9M796 309l9 9-9 9"/>
-    </g>
-    <g transform="translate(640 309)">
-      <circle r="149" fill="url(#light)"/>
-      <ellipse rx="164" ry="85" transform="rotate(-14)" class="stream"/>
-      <ellipse class="arc" rx="164" ry="85" transform="rotate(-14)"/>
-      <g transform="translate(0 -13) scale(.93)"><g class="float"><use xlink:href="#mascot"/></g></g>
-      <use xlink:href="#star" x="-124" y="-90" class="beacon"/><use xlink:href="#star" x="96" y="-132" class="beacon"/>
-      <circle cx="132" cy="66" r="4" fill="#21c1d7"/><circle cx="-102" cy="103" r="5" fill="#4caafa"/>
-      <circle cx="137" cy="-108" r="4.3" fill="#ffb653"/><circle cx="-98" cy="-125" r="3.5" fill="#21c1d7"/>
-    </g>
-    <text x="640" y="492" text-anchor="middle" font-size="42" style="font-weight:800;letter-spacing:-1.9px">Doc<tspan class="blue">Vortex</tspan></text>
-    <text x="640" y="531" class="mid" font-size="22" text-anchor="middle" style="font-weight:620">Middle JSON + 图片</text>
-    <g filter="url(#shade)"><use xlink:href="#card" x="42" y="144"/><use xlink:href="#card" x="840" y="144"/></g>
     <!-- 格式全景 -->
     <g class="scene overview">
+      <g transform="translate(425 318)"><use xlink:href="#flow"/></g>
+      <g transform="translate(855 318) rotate(180)" style="--direction:reverse"><use xlink:href="#flow"/></g>
+      <g fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m475 309 9 9-9 9M796 309l9 9-9 9"/>
+      </g>
+      <g transform="translate(640 309)">
+        <circle r="149" fill="url(#light)"/>
+        <ellipse rx="164" ry="85" transform="rotate(-14)" class="stream"/>
+        <ellipse class="arc" rx="164" ry="85" transform="rotate(-14)"/>
+        <g transform="translate(0 -13) scale(.93)"><g class="float"><use xlink:href="#mascot"/></g></g>
+        <use xlink:href="#star" x="-124" y="-90" class="beacon"/><use xlink:href="#star" x="96" y="-132" class="beacon"/>
+        <circle cx="132" cy="66" r="4" fill="#21c1d7"/><circle cx="-102" cy="103" r="5" fill="#4caafa"/>
+        <circle cx="137" cy="-108" r="4.3" fill="#ffb653"/><circle cx="-98" cy="-125" r="3.5" fill="#21c1d7"/>
+      </g>
+      <text x="640" y="492" text-anchor="middle" font-size="42" style="font-weight:800;letter-spacing:-1.9px">Doc<tspan class="blue">Vortex</tspan></text>
+      <text x="640" y="531" class="mid" font-size="22" text-anchor="middle" style="font-weight:620">Middle JSON + 图片</text>
+      <g filter="url(#shade)"><use xlink:href="#card" x="42" y="144"/><use xlink:href="#card" x="840" y="144"/></g>
       <text x="640" y="65" text-anchor="middle" class="headline">多种文档，<tspan dx="0" class="blue">统一结构。</tspan></text>
       <text x="640" y="107" class="subtitle" text-anchor="middle">用命令行或 Python SDK 本地解析，无需下载模型。</text>
       <g transform="translate(42 144)">
@@ -181,11 +181,11 @@
       </g>
       <g transform="translate(480 51)">
         <circle r="22"/><text y="6" class="no">02</text>
-        <text x="38" y="8">提取图文结构</text>
+        <text x="38" y="8">统一中间格式</text>
       </g>
       <g transform="translate(901 51)">
         <circle r="22"/><text y="6" class="no">03</text>
-        <text x="38" y="8">用 Bundle 再次导出</text>
+        <text x="38" y="8">从 Bundle 导出</text>
       </g>
       <g class="rule" stroke-width="2.5" stroke-linecap="round"><path d="M366 51H408m-9-9 9 9-9 9M786 51H828m-9-9 9 9-9 9"/></g>
     </g>
