@@ -773,9 +773,12 @@ The output targets are Markdown, HTML, LaTeX, DOCX, EPUB, PDF and
 exporting those formats. MinerU-specific Content List outputs belong to MinerU;
 see [rendering ownership](RENDER_OWNERSHIP.md).
 
-DocVortex document JSON uses `docvortex.model` or `docvortex.middle` schema identity
-and schema version `2.0`, with required `metadata.file_suffix` and
+DocVortex document JSON uses `docvortex.model` 2.0 or `docvortex.middle` 2.1,
+with required `metadata.file_suffix` and
 `metadata.producer`. Application-specific metadata belongs in `extensions`.
+For visual blocks, use `block.bbox` to locate the group including its captions
+and notes. Use `block.body.bbox` to crop the original body. PDF and OFD
+documents require both boxes, even for manually constructed groups.
 See the [JSON protocol](JSON_PROTOCOL.md), [schema definitions](../schemas/)
 and [HTML protocol](HTML_PROTOCOL.md).
 

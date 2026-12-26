@@ -676,9 +676,26 @@ class _VisualBlockBase(BlockBase):
 
     _body_types: ClassVar[tuple[str, ...]]
 
+    @property
+    def body(self) -> ImageBodyBlock | TableBodyBlock | ChartBodyBlock | CodeBodyBlock | AlgorithmBodyBlock:
+        """按类型取唯一主体，说明可能排在主体之前。"""
+        return next(child for child in getattr(self, "content") if child.type in self._body_types)
+
+    def enclosing_bbox(self) -> BBox | None:
+        """计算同一物理页内有坐标的直接子块外接框，无坐标的说明不参与。"""
+        boxes = [child.bbox for child in getattr(self, "content") if child.bbox is not None]
+        if len(boxes) < 2:
+            return boxes[0] if boxes else None
+        return (
+            min(box[0] for box in boxes),
+            min(box[1] for box in boxes),
+            max(box[2] for box in boxes),
+            max(box[3] for box in boxes),
+        )
+
     @model_validator(mode="after")
     def _validate_visual_children(self) -> _VisualBlockBase:
-        """校验视觉父块只有一个 body，且父子定位字段保持一致。"""
+        """保证主体唯一且索引一致。跨页渲染会组合异页子块，外接框只在物理文档中校验。"""
         children = getattr(self, "content", [])
         bodies = [child for child in children if child.type in self._body_types]
         if len(bodies) != 1:
@@ -687,8 +704,6 @@ class _VisualBlockBase(BlockBase):
         body = bodies[0]
         if self.index is not None and body.index != self.index:
             raise ValueError(f"{self.type} body index must equal parent index")
-        if self.bbox is not None and body.bbox is not None and body.bbox != self.bbox:
-            raise ValueError(f"{self.type} body bbox must equal parent bbox")
         return self
 
 
@@ -748,7 +763,7 @@ class CodeBlock(_VisualBlockBase):
     @model_validator(mode="after")
     def _validate_language(self) -> CodeBlock:
         """代码块要求语言，算法块则禁止携带代码语言猜测结果。"""
-        body = next(child for child in self.content if child.type in self._body_types)
+        body = self.body
         if self.sub_type == BlockType.CODE:
             if body.type != BlockType.CODE_BODY:
                 raise ValueError("code block must contain code_body")
@@ -1081,12 +1096,13 @@ class MiddleJson(DocumentModel):
     """Analyze 返回的完整严格 Middle JSON 对象。"""
 
     schema_id: Literal["docvortex.middle"] = Field(default="docvortex.middle", alias="schema")
+    schema_version: Literal["2.1"] = "2.1"  # type: ignore[reportIncompatibleVariableOverride]
     pages: list[PageInfo]
     is_full_document: bool
 
     @model_validator(mode="after")
     def _validate_document(self) -> MiddleJson:
-        """校验页号唯一有序，并要求固定版式文档顶层 block 均具有 bbox。"""
+        """校验页号顺序、固定版式的主体定位和视觉父块的同页外接框。"""
         page_indices = [page.page_idx for page in self.pages]
         if len(page_indices) != len(set(page_indices)):
             raise ValueError("page_idx values must be unique")
@@ -1100,6 +1116,13 @@ class MiddleJson(DocumentModel):
                             f"Fixed-layout top-level block requires bbox: "
                             f"file_suffix={self.metadata.file_suffix}, page_idx={page.page_idx}, index={block.index}"
                         )
+                    if isinstance(block, _VisualBlockBase):
+                        if block.body.bbox is None:
+                            raise ValueError(f"{block.body.type} requires bbox: page_idx={page.page_idx}, index={block.index}")
+                        if block.bbox != block.enclosing_bbox():
+                            raise ValueError(
+                                f"{block.type} bbox must equal child bounds: page_idx={page.page_idx}, index={block.index}"
+                            )
         return self
 
 

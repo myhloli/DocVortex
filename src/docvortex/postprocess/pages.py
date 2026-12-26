@@ -11,7 +11,7 @@ from .lists import fix_office_index_title_blocks, fix_office_paragraph_titles
 from .page_blocks import process_page_blocks
 from .paragraphs import merge_para_text_blocks
 from ..content.table import merge_table
-from ..schema import ModelJson, PageInfo
+from ..schema import ChartBlock, CodeBlock, ImageBlock, ModelJson, PageInfo, TableBlock
 from ..foundation.language import _code_language_model_scope
 
 PAGE_INFO_LIST_ADAPTER = TypeAdapter(list[PageInfo])
@@ -58,6 +58,21 @@ def _blocks_to_raw_page_info(
     return {"page_idx": page_idx, "blocks": page_blocks}
 
 
+def _finalize_pages(raw_pages: list[dict[str, Any]]) -> list[PageInfo]:
+    """普通归组与原生结构归组共用此出口，在归属和续表判定结束后生成页内整体框。"""
+    for page in raw_pages:
+        for block in page["blocks"]:
+            _remove_private_block_metadata(block)
+    pages = PAGE_INFO_LIST_ADAPTER.validate_python(raw_pages)
+    for page in pages:
+        for block in page.blocks:
+            if isinstance(block, (ImageBlock, TableBlock, ChartBlock, CodeBlock)):
+                bounds = block.enclosing_bbox()
+                if block.bbox != bounds:
+                    block.bbox = bounds
+    return pages
+
+
 def blocks_to_page_info(
     page_model_list: list[dict[str, Any]],
     *,
@@ -75,9 +90,7 @@ def blocks_to_page_info(
         page_idx=page_idx,
         use_bbox=resolved_use_bbox,
     )
-    for block in raw_page["blocks"]:
-        _remove_private_block_metadata(block)
-    return PageInfo.model_validate(raw_page)
+    return _finalize_pages([raw_page])[0]
 
 
 def model_json_to_pages(model_json: ModelJson, *, structure_extension: dict | None = None) -> list[PageInfo]:
@@ -107,7 +120,4 @@ def model_json_to_pages(model_json: ModelJson, *, structure_extension: dict | No
 
         finish_structure_pages(raw_pages, structure_extension)
 
-    for page in raw_pages:
-        for block in page["blocks"]:
-            _remove_private_block_metadata(block)
-    return PAGE_INFO_LIST_ADAPTER.validate_python(raw_pages)
+    return _finalize_pages(raw_pages)

@@ -74,7 +74,7 @@ def test_table_body_and_replaced_footnote_sources() -> None:
             dict(
                 type="table",
                 index=0,
-                bbox=BOX,
+                bbox=[0.1, 0.1, 0.9, 0.5 + index * 0.1],
                 continues_prev=index > 0,
                 content=[
                     dict(
@@ -84,7 +84,9 @@ def test_table_body_and_replaced_footnote_sources() -> None:
                     ),
                     dict(type="table_body", index=0, bbox=BOX, content=f"<table><tr><td>{index}</td></tr></table>"),
                     dict(
-                        type="table_footnote", content=[dict(type="text", content=f"note {index}")], bbox=[0.1, 0.41, 0.9, 0.5]
+                        type="table_footnote",
+                        content=[dict(type="text", content=f"note {index}")],
+                        bbox=[0.1, 0.41, 0.9, 0.5 + index * 0.1],
                     ),
                 ],
             )
@@ -94,8 +96,11 @@ def test_table_body_and_replaced_footnote_sources() -> None:
     for page_idx, page in enumerate(middle.pages, start=2):
         page.page_idx = page_idx
     nodes = _targets(middle)
+    parent = next(refs for node, refs in nodes if node.get("data-block-type") == "table")
+    assert [ref["bbox"] for ref in parent] == [table["bbox"] for table in tables]
     body = next(refs for node, refs in nodes if node.get("data-block-type") == "table_body")
     assert [ref["page_idx"] for ref in body] == [2, 3, 4]
+    assert [ref["bbox"] for ref in body] == [BOX] * 3
     caption = next(refs for node, refs in nodes if node.get("data-block-type") == "table_caption")
     note = next(refs for node, refs in nodes if node.get("data-block-type") == "table_footnote")
     assert caption[0]["page_idx"] == 2

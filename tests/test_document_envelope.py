@@ -30,7 +30,7 @@ def test_shared_schema_and_lossless_roundtrip(kind: str, skip_defaults: bool, sc
     document = source if kind == "model" else model_json_to_middle_json(source)
     payload = document.to_dict(skip_defaults=skip_defaults)
     assert payload["schema"] == f"docvortex.{kind}"
-    assert payload["schema_version"] == "2.0"
+    assert payload["schema_version"] == ("2.0" if kind == "model" else "2.1")
     assert payload["metadata"]["producer"] == {"name": "external", "version": "original"}
     assert not {"file_suffix", "producer", "effort", "mineru_version"} & payload.keys()
     schema = type(document).model_json_schema(mode=schema_mode)

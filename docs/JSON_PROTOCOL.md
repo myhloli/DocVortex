@@ -1,17 +1,18 @@
-# Shared document JSON 2.0
+# Model JSON 2.0 and Middle JSON 2.1
 
-DocVortex 0.2.0 and MinerU use the same Model/Middle wire protocol. This is a
-direct format switch: old DocVortex 1.0, MinerU envelopes without a schema
-identity, and historical `pdf_info` results must be regenerated from the source.
+DocVortex 0.10.0 and MinerU 4.5.6 use Middle JSON 2.1. Upgrade readers and
+writers together. MinerU 4.5.5 requires `docvortex>=0.9.5,<0.10` for Middle JSON 2.0.
+To regenerate a 2.0 result as 2.1, run postprocessing on Model JSON 2.0
+with its assets, or parse the source again.
 Loading never rewrites files, drops unknown application extensions, or invents a producer.
 
 ```json
 {
   "schema": "docvortex.middle",
-  "schema_version": "2.0",
+  "schema_version": "2.1",
   "metadata": {
     "file_suffix": "pdf",
-    "producer": {"name": "mineru", "version": "4.0.0b1"}
+    "producer": {"name": "mineru", "version": "4.5.6"}
   },
   "extensions": {"mineru": {"tier": "standard", "parse_mode": "txt"}},
   "is_full_document": true,
@@ -19,12 +20,30 @@ Loading never rewrites files, drops unknown application extensions, or invents a
 }
 ```
 
-Model JSON instead uses `schema: "docvortex.model"`, `page_index_map`, and its
-existing array-of-page-block-arrays. Middle JSON keeps `PageInfo`, Block and Span
-semantics unchanged. Both versions are `2.0`; the schema identity must also match.
+Model JSON uses `schema: "docvortex.model"`, version `2.0`, `page_index_map`, and
+its existing array of raw page blocks. Readers check both identity and version.
 The declared Pydantic fields generate `schemas/model-2.0.json` and
-`schemas/middle-2.0.json`. Default serialization retains protocol fields,
+`schemas/middle-2.1.json`. Default serialization retains protocol fields,
 complete metadata and even empty `extensions`.
+
+## Visual block coordinates
+
+Each `image`, `table`, `chart`, or `code` group has one body. Its top-level
+`bbox` is the smallest rectangle enclosing that body and all its attached
+captions and footnotes with coordinates on the same page. The parent and
+body share the same index. A caption may come first in the child array.
+
+For PDF and OFD documents the parent and body must both have valid, positive-area
+normalized boxes. The document validator rejects missing body boxes and
+incorrect parent bounds. Annotations without coordinates keep their content
+and anchors. Office documents can still omit geometry.
+
+For precise crops use `block.body.bbox` in Python. In JSON, select the child
+by type (`image_body`, `table_body`, `chart_body`, `code_body`, or `algorithm_body`).
+Structured Content, both MinerU Content List formats and Doclib screenshots
+continue to use body coordinates. Table width and seal overlap checks use
+the physical bodies. Rendering a continued table keeps each page's sources
+separate even when a footnote comes from the last page.
 
 ## Python access and reading
 
@@ -75,7 +94,7 @@ JSON and the existing asset paths, sizes and hashes. Old bundles are rejected.
 
 MinerU HTTP output filenames and request parameters are unchanged. Only Doclib's
 persisted Middle JSON reader additionally accepts recognizable MinerU 3.4.5/1.0
-pages and the former MinerU schema 2.0 envelope, converting them in memory to the
+pages, the former MinerU 2.0 envelope and `docvortex.middle` 2.0, converting them in memory to the
 current document. Generic ParseResult, HTTP/ZIP, Gradio and DocVortex codecs remain
 strict. Successfully converted batches can be cached and compacted when their
 metadata/extensions/full-document flags agree; ordinary reads never rewrite files.
@@ -99,7 +118,7 @@ Content retain their existing physical representation.
 
 The public `merge_table_content()` function accepts arbitrary pairs and still
 checks their relationship, even if the second table carries `continues_prev=True`.
-No schema fields or versions change. Previously stored incorrect markers cannot
+Previously stored incorrect markers cannot
 reliably recover their intended target; regenerate them from Model JSON or the source.
 
 ## Optional source properties (DocVortex 0.2.5)
@@ -109,16 +128,14 @@ publication, date, authoring-software, and qualified count fields are shared by 
 `extract_metadata()` API and native analysis. It is distinct from the parser identity in
 `metadata.producer` and application data in `extensions`.
 
-The schema version remains 2.0. New readers accept absent source properties in existing documents;
-old strict readers require an upgrade to accept this addition. No legacy data is rewritten or
+Readers accept absent source properties. No legacy data is rewritten or
 silently enriched. See [source metadata](METADATA.md) for field and format semantics.
 
 ## Optional visual annotation anchors
 
 Image, table, chart and code captions and footnotes accept an optional nullable
 `anchor` string, using the same source bookmark identity as body text and titles.
-The schema version remains 2.0. Existing documents without this field remain
-readable; older strict readers need an upgrade to accept it.
+Documents can omit this field.
 
 Markdown, HTML, DOCX, PDF, EPUB and LaTeX render visible annotations as internal
 link targets. Empty annotations do not claim a target, and links to duplicate
@@ -159,8 +176,7 @@ crop transform when placing the image. Structured HTML tables use the same angle
 to restore the source orientation after layout in upright coordinates. No extra
 image data or schema fields are required.
 
-This uses the existing JSON extension mechanism; Model/Middle/bundle schema
-versions remain 2.0. Older documents without this extension remain readable.
+This uses the existing JSON extension mechanism. The extension is optional.
 OFD geometry is not collected in this version. Other producers can supply the
 same extension for PDF results without depending on a live PDFDocument.
 

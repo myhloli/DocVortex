@@ -206,7 +206,7 @@ def test_structured_table_replaces_region_image_without_duplicate_caption() -> N
                     {
                         "type": "table",
                         "index": 0,
-                        "bbox": bbox,
+                        "bbox": (0.1, 0.1, 0.6, 0.6),
                         "content": [
                             {
                                 "type": "table_body",
@@ -271,7 +271,13 @@ def test_missing_child_geometry_uses_parent_group() -> None:
                         "index": 0,
                         "bbox": (0.1, 0.1, 0.9, 0.9),
                         "content": [
-                            {"type": "image_body", "index": 0, "content": "", "image_base64": _png_uri()},
+                            {
+                                "type": "image_body",
+                                "index": 0,
+                                "bbox": (0.1, 0.1, 0.9, 0.9),
+                                "content": "",
+                                "image_base64": _png_uri(),
+                            },
                             _text("CAPTION", type="image_caption", index=1, bbox=None),
                         ],
                     },

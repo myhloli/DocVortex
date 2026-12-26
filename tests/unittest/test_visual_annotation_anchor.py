@@ -77,7 +77,7 @@ def _visual_document(
     visual = {
         "type": prefix,
         "index": 0,
-        "bbox": body["bbox"],
+        "bbox": [0.1, 0.12, 0.9, 0.58],
         "content": [
             {
                 "type": f"{prefix}_caption",
@@ -152,7 +152,7 @@ def test_annotation_anchor_is_optional_strict_and_roundtrips(block_type: str) ->
 def test_checked_middle_schema_and_structured_anchor_defaults(prefix: str) -> None:
     """验证提交的 JSON Schema 接受说明书签，缺省字段不改变结构化输出。"""
     middle = _visual_document(prefix)
-    schema = json.loads((Path(__file__).resolve().parents[2] / "schemas/middle-2.0.json").read_text(encoding="utf-8"))
+    schema = json.loads((Path(__file__).resolve().parents[2] / "schemas/middle-2.1.json").read_text(encoding="utf-8"))
     Draft202012Validator(schema).validate(middle.to_dict())
     assert MiddleJson.from_json(middle.to_json()) == middle
     for child in middle.pages[1].blocks[0].content:

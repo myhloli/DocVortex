@@ -26,7 +26,7 @@ def test_only_new_package_and_protocol_names_are_available() -> None:
     for document, schema, loader in [(model, "docvortex.model", load_model), (middle, "docvortex.middle", load_middle)]:
         payload = document.to_dict(skip_defaults=False)
         assert payload["schema"] == schema
-        assert payload["schema_version"] == "2.0"
+        assert payload["schema_version"] == ("2.0" if schema == "docvortex.model" else "2.1")
         assert payload["metadata"]["producer"] == {"name": "docvortex", "version": "0.2.0"}
         assert loader(payload).to_dict(skip_defaults=False) == payload
         payload["schema"] = schema.replace("docvortex", "docgale")
@@ -67,3 +67,22 @@ def test_old_producer_and_user_text_are_not_rebranded_on_load() -> None:
     )
     payload = model.to_dict(skip_defaults=False)
     assert load_model(payload).to_dict(skip_defaults=False) == payload
+
+
+def test_bundle_validates_middle_independently_of_manifest_and_model(tmp_path: Path) -> None:
+    """清单和 Model 仍为 2.0，包内 Middle 必须是 2.1，不能套用 Doclib 的旧缓存转换。"""
+    from docvortex import postprocess_document
+
+    model = ModelJson(
+        pages=[], page_index_map=[], metadata={"file_suffix": "pdf", "producer": {"name": "external", "version": "original"}}
+    )
+    save_bundle(postprocess_document(model, keep_model_json=True), tmp_path)
+    assert json.loads((tmp_path / "manifest.json").read_bytes())["schema_version"] == "2.0"
+    result = load_bundle(tmp_path)
+    assert result.model_json == model and result.model_json.schema_version == "2.0"
+    assert result.middle_json.schema_version == "2.1"
+    path = tmp_path / "middle.json"
+    stale = dict(json.loads(path.read_bytes()), schema_version="2.0")
+    path.write_text(json.dumps(stale))
+    with pytest.raises(ValueError, match=r"docvortex.middle schema version 2\.1"):
+        load_bundle(tmp_path)

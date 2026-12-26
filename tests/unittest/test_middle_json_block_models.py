@@ -425,7 +425,7 @@ def test_visual_parent_requires_exactly_one_body(visual_type: str) -> None:
 
 
 def test_visual_parent_body_location_contract() -> None:
-    """验证视觉 parent/body 的 index 和同时存在的 bbox 必须一致。"""
+    """主体必须与父块共享 index，单独视觉块可能用于跨页渲染。"""
     with pytest.raises(ValidationError, match="index"):
         parse_block(
             {
@@ -434,14 +434,52 @@ def test_visual_parent_body_location_contract() -> None:
                 "content": [{"type": "image_body", "index": 2, "content": ""}],
             }
         )
-    with pytest.raises(ValidationError, match="bbox"):
-        parse_block(
-            {
-                "type": "image",
-                "bbox": [0.1, 0.1, 0.9, 0.9],
-                "content": [{"type": "image_body", "bbox": [0.2, 0.2, 0.8, 0.8], "content": ""}],
-            }
-        )
+
+
+@pytest.mark.parametrize("suffix", ["pdf", "ofd"])
+@pytest.mark.parametrize("kind", ["image", "table", "chart", "code", "algorithm"])
+def test_physical_visual_bounds_and_required_body(suffix: str, kind: str) -> None:
+    """固定版式强制主体有框，父框精确包含全部可定位说明，且不覆盖子块元数据。"""
+    items = _public_block_payloads()
+    family = "code" if kind == "algorithm" else kind
+    block = items[family]
+    if kind == "algorithm":
+        block.pop("guess_lang")
+        block["sub_type"] = "algorithm"
+    body = dict(items[kind + "_body"], index=2, bbox=[0.2, 0.3, 0.8, 0.7])
+    block.update(
+        index=2,
+        bbox=[0.1, 0.1, 0.9, 0.85],
+        content=[
+            dict(items[family + "_caption"], index=0, bbox=[0.1, 0.1, 0.7, 0.2]),
+            dict(items[family + "_caption"], index=1, anchor="missing"),
+            body,
+            dict(items[family + "_footnote"], index=3, bbox=[0.3, 0.72, 0.9, 0.85]),
+        ],
+    )
+    payload = {
+        "schema": "docvortex.middle",
+        "schema_version": "2.1",
+        "metadata": {"file_suffix": suffix, "producer": {"name": "test", "version": "1"}},
+        "pages": [{"page_idx": 4, "blocks": [block]}],
+        "is_full_document": False,
+    }
+    doc = MiddleJson.from_dict(payload)
+    visual = doc.pages[0].blocks[0]
+    assert visual.body.bbox == tuple(body["bbox"])
+    assert visual.content[1].bbox is None and visual.content[1].anchor == "missing"
+    assert MiddleJson.from_json(doc.to_json()) == doc
+    for bad in (body["bbox"], [0, 0, 1, 1], None):
+        block["bbox"] = bad
+        with pytest.raises(ValidationError, match="bbox"):
+            MiddleJson.from_dict(payload)
+    block["bbox"] = [0.1, 0.1, 0.9, 0.85]
+    body.pop("bbox")
+    with pytest.raises(ValidationError, match=rf"{kind}_body requires bbox.*page_idx=4, index=2"):
+        MiddleJson.from_dict(payload)
+    body["bbox"] = None
+    with pytest.raises(ValidationError, match="requires bbox"):
+        MiddleJson.from_dict(payload)
 
 
 def test_visual_parent_rejects_other_family_annotation() -> None:

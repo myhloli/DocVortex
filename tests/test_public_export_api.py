@@ -21,7 +21,7 @@ def test_public_export_preserves_payloads_geometry_and_code() -> None:
     middle = MiddleJson.from_dict(
         {
             "schema": "docvortex.middle",
-            "schema_version": "2.0",
+            "schema_version": "2.1",
             "is_full_document": False,
             "metadata": {"file_suffix": "pdf", "producer": {"name": "test", "version": "1"}},
             "extensions": {
@@ -38,7 +38,15 @@ def test_public_export_preserves_payloads_geometry_and_code() -> None:
                             "type": "table",
                             "index": 2,
                             "bbox": [0.1, 0.1, 0.4, 0.5],
-                            "content": [{"type": "table_body", "index": 2, "content": markup, "image_base64": uri}],
+                            "content": [
+                                {
+                                    "type": "table_body",
+                                    "index": 2,
+                                    "bbox": [0.1, 0.1, 0.4, 0.5],
+                                    "content": markup,
+                                    "image_base64": uri,
+                                }
+                            ],
                         },
                         {
                             "type": "code",
@@ -46,7 +54,7 @@ def test_public_export_preserves_payloads_geometry_and_code() -> None:
                             "guess_lang": "html",
                             "index": 3,
                             "bbox": [0.1, 0.6, 0.9, 0.8],
-                            "content": [{"type": "code_body", "index": 3, "content": markup}],
+                            "content": [{"type": "code_body", "index": 3, "bbox": [0.1, 0.6, 0.9, 0.8], "content": markup}],
                         },
                     ],
                 }

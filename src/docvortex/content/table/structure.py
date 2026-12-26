@@ -8,7 +8,13 @@ from bs4 import Tag
 
 from ...schema import BlockType
 
-from .blocks import _bbox_for_calculation, _is_continuation_caption, _is_post_table_non_continuation_caption, _table_children
+from .blocks import (
+    _bbox_for_calculation,
+    _body_bbox,
+    _is_continuation_caption,
+    _is_post_table_non_continuation_caption,
+    _table_children,
+)
 from .html import _colspan, _rowspan, calculate_row_rendered_segments
 from .models import MAX_HEADER_ROWS, TableMergeState
 
@@ -179,7 +185,10 @@ def can_merge_tables(current_state: TableMergeState, previous_state: TableMergeS
     elif footnote_count > 0:
         return False
 
-    if not _table_widths_are_compatible(current_table_block.get("bbox"), previous_table_block.get("bbox")):
+    if not _table_widths_are_compatible(
+        _body_bbox(current_table_block, BlockType.TABLE_BODY),
+        _body_bbox(previous_table_block, BlockType.TABLE_BODY),
+    ):
         return False
 
     return can_merge_by_structure(current_state, previous_state)

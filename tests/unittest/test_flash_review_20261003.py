@@ -1424,11 +1424,16 @@ def test_parallel_table_panel_notes_bind_own_body_and_shared_caption_is_unique(p
     from docvortex import parse
 
     blocks=parse(FIXTURES/'two_column_retrieval.pdf',keep_model_json=True).to_dict()['pages'][page-1]['blocks']
-    panels=[block for block in blocks if block['type']=='table'
-            and metric not in _visible_text(next(child for child in block['content'] if child['type']=='table_body').get('content',''))
-            and block['bbox'][1]>.1 and (page==15 or block['bbox'][1]>.6)]
+    # 跨栏总表题会扩展父框，左右面板的位置由各自的表体决定。
+    panels = []
+    for block in blocks:
+        if block['type'] != 'table':
+            continue
+        body = next(child for child in block['content'] if child['type'] == 'table_body')
+        if metric not in _visible_text(body['content']) and body['bbox'][1] > (.1 if page == 15 else .6):
+            panels.append((body['bbox'][0], block))
     assert len(panels)==2
-    panels.sort(key=lambda block:block['bbox'][0])
+    panels = [panel for _, panel in sorted(panels, key=lambda pair: pair[0])]
     for panel,letter,anchor in zip(panels,['a','b'],['validation set','test set']):
         captions=[child for child in panel['content'] if child['type']=='table_caption']
         notes=[child for child in captions if _visible_text(child['content']).startswith(f'({letter})')]

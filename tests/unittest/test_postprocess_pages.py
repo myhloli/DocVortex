@@ -125,12 +125,40 @@ def test_model_json_to_pages_returns_typed_pdf_tree_without_mutating_input() -> 
     assert isinstance(pages[0], PageInfo)
     assert pages[0].page_idx == 7
     assert isinstance(pages[0].blocks[0], ImageBlock)
+    assert pages[0].blocks[0].bbox == (0.1, 0.05, 0.9, 0.45)
+    assert pages[0].blocks[0].body.bbox == (0.1, 0.12, 0.9, 0.45)
+    assert pages_module.blocks_to_page_info(_model_json(model_list).pages[0], page_idx=7) == pages[0]
     assert [child.type for child in pages[0].blocks[0].content] == [
         "image_caption",
         "image_body",
     ]
     assert isinstance(pages[0].blocks[1], ListBlock)
     assert isinstance(pages[0].blocks[1].content[0], TextBlock)
+
+
+def test_structured_pdf_visual_bounds_after_annotation_binding() -> None:
+    """原生结构按节点挂接题注和脚注，单页与整本文档都只能在挂接后计算父框。"""
+    raw = [
+        {"type": "table", "content": "<table/>", "bbox": [0.3, 0.3, 0.7, 0.5], "_pdf_structure": {"node_id": "t"}},
+        {
+            "type": "table_caption",
+            "content": _inline("Caption"),
+            "bbox": [0.1, 0.2, 0.9, 0.25],
+            "_pdf_structure": {"node_id": "a", "visual_parent": "t"},
+        },
+        {
+            "type": "table_footnote",
+            "content": _inline("Note"),
+            "bbox": [0.2, 0.6, 0.7, 0.65],
+            "_pdf_structure": {"node_id": "b", "inferred_visual_parent": "t"},
+        },
+    ]
+    original = deepcopy(raw)
+    page = pages_module.blocks_to_page_info(raw)
+    assert page == model_json_to_pages(_model_json([raw]))[0]
+    assert raw == original
+    assert page.blocks[0].bbox == (0.1, 0.2, 0.9, 0.65)
+    assert page.blocks[0].body.bbox == (0.3, 0.3, 0.7, 0.5)
 
 
 def test_model_json_to_pages_preserves_recursive_office_list_and_index() -> None:

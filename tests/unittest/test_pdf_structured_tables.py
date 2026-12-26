@@ -40,7 +40,7 @@ def _text(index: int, rect: tuple, text: str, kind: str = "text") -> dict:
 def _table(index: int, rect: tuple, html: str, *, image: bool = True, caption: bool = False, missing: bool = False) -> dict:
     """构造可带原图、表题和缺失子框的严格表格。"""
     bbox = [rect[0] / 400, rect[1] / 600, rect[2] / 400, rect[3] / 600]
-    body = {"type": "table_body", "index": index, "bbox": None if missing else bbox, "content": html}
+    body = {"type": "table_body", "index": index, "bbox": bbox, "content": html}
     if image:
         body["image_base64"] = _png()
     content = [body]
@@ -48,6 +48,8 @@ def _table(index: int, rect: tuple, html: str, *, image: bool = True, caption: b
         label = _text(index + 1, (rect[0], rect[3] + 5, rect[2], rect[3] + 25), "UNIQUE CAPTION", "table_caption")
         if missing:
             label["bbox"] = None
+        else:
+            bbox = [*bbox[:3], label["bbox"][3]]
         content.append(label)
     return {"type": "table", "index": index, "bbox": bbox, "content": content}
 

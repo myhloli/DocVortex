@@ -59,7 +59,7 @@ def _document() -> MiddleJson:
             "is_full_document": True,
             "metadata": {"file_suffix": "html", "producer": {"name": "docvortex", "version": "0.2.0"}},
             "schema": "docvortex.middle",
-            "schema_version": "2.0",
+            "schema_version": "2.1",
         }
     )
 

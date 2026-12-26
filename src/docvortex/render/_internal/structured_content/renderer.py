@@ -127,6 +127,11 @@ def _render_content_block(
         )
         return payload
 
+    # 展平后的唯一 bbox 定位主体，标题和脚注继续独立携带坐标。
+    if block.body.bbox is None:
+        payload.pop("bbox", None)
+    else:
+        payload["bbox"] = list(block.body.bbox)
     payload["content"] = render_visual_body_content(
         block,
         delimiters=delimiters,
