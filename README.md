@@ -26,7 +26,7 @@ DocVortex is a standalone Python engine for parsing and converting documents. It
 <summary>Four conversion examples</summary>
 <br>
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-en.svg#still">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-en-still.svg">
   <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-en.svg" width="100%" alt="DocVortex turns Pages, Numbers, Keynote and LaTeX files into reusable Middle JSON and images for seven export formats.">
 </picture>
 </details>

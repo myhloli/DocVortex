@@ -26,7 +26,7 @@ DocVortex 是一个独立的 Python 文档解析与转换引擎。它读取文�
 <summary>四种格式的转换演示</summary>
 <br>
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-zh.svg#still">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-zh-still.svg">
   <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-zh.svg" width="100%" alt="DocVortex 从 Pages、Numbers、Keynote 和 LaTeX 文件中提取图片、表格、备注和公式，一次解析可导出七种格式。">
 </picture>
 </details>

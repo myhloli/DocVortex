@@ -53,7 +53,7 @@
     @keyframes twinkle{0%,100%{opacity:.45;transform:scale(.7)}48%{opacity:1;transform:scale(1)}}
     .draw{stroke-dasharray:240;animation:draw 6s ease-in-out infinite}
     @keyframes draw{0%,6%{stroke-dashoffset:240}35%,96%{stroke-dashoffset:0}100%{stroke-dashoffset:-240}}
-    /* README 的 picture 在减弱动效模式下使用 #still。 */
+    /* 直接打开 #still 也可以查看静态首帧。 */
     svg:target *{animation:none!important}
     @media(prefers-reduced-motion:reduce){*{animation:none!important}}
   </style>
