@@ -4,8 +4,13 @@ import xml.etree.ElementTree as ET
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 
+import docx
+import pytest
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls
 from lxml import etree
 
+import docvortex
 from docvortex.analyzers.native.office.docx.package_normalizer import normalize_docx_package
 from docvortex.analyzers.native.office.pptx.package_normalizer import normalize_pptx_package
 from docvortex.analyzers.native.office.xlsx.package_normalizer import normalize_xlsx_package
@@ -75,3 +80,82 @@ def test_xlsx_normalizer_fills_empty_style_fill() -> None:
         root = ET.fromstring(archive.read("xl/styles.xml"))
     pattern_fill = root.find(f".//{{{_SPREADSHEETML_NS}}}patternFill")
     assert pattern_fill is not None
+
+
+def _word_run(text: str, properties: str = "") -> str:
+    """生成一个保留空白的 Word run。"""
+    return f'<w:r>{properties}<w:t xml:space="preserve">{text}</w:t></w:r>'
+
+
+def _word_ruby(base: str, reading: str) -> str:
+    """生成 Word“拼音指南”写出的 ruby 内容，base 为一个或多个 run。"""
+    return (
+        '<w:ruby><w:rubyPr><w:rubyAlign w:val="distributeSpace"/><w:hps w:val="10"/></w:rubyPr>'
+        f"<w:rt>{_word_run(reading)}</w:rt><w:rubyBase>{base}</w:rubyBase></w:ruby>"
+    )
+
+
+def _docx_with_body(body: str) -> bytes:
+    """把正文 XML 放进 python-docx 默认模板。"""
+    document = docx.Document()
+    fragment = parse_xml(f"<w:body {nsdecls('w')}>{body}</w:body>")
+    for index, element in enumerate(list(fragment)):
+        document.element.body.insert(index, element)
+    output = BytesIO()
+    document.save(output)
+    return output.getvalue()
+
+
+_RUBY_SENTENCE = _word_run("学习") + f"<w:r>{_word_ruby(_word_run('汉字'), 'hànzì')}</w:r>" + _word_run("的读音")
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (f"<w:p>{_RUBY_SENTENCE}</w:p>", "学习汉字的读音"),
+        (f'<w:p><w:pPr><w:pStyle w:val="ListBullet"/></w:pPr>{_RUBY_SENTENCE}</w:p>', "- 学习汉字的读音"),
+        (f'<w:p><w:hyperlink w:anchor="a">{_RUBY_SENTENCE}</w:hyperlink></w:p>', "[学习汉字的读音](#a)"),
+        (
+            '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>'
+            f"<w:tr><w:tc><w:tcPr/><w:p>{_RUBY_SENTENCE}</w:p></w:tc></w:tr></w:tbl>",
+            "| 学习汉字的读音 |",
+        ),
+    ],
+    ids=["paragraph", "list", "hyperlink", "table"],
+)
+def test_docx_phonetic_guide_keeps_base_text(tmp_path, body: str, expected: str) -> None:
+    """验证带拼音指南的文字保留原文，且注音不混入正文。"""
+    source = tmp_path / "ruby.docx"
+    source.write_bytes(_docx_with_body(body))
+    output = tmp_path / "ruby.md"
+
+    docvortex.parse(source).export(output, output_format="markdown")
+
+    markdown = output.read_text(encoding="utf-8")
+    assert expected in markdown.splitlines()
+    assert "hànzì" not in markdown
+
+
+def test_docx_normalizer_unwraps_ruby_in_run_order() -> None:
+    """验证 ruby 前后的同 run 内容保持顺序，外层与 base run 的格式都保留。"""
+    bold = "<w:rPr><w:b/></w:rPr>"
+    italic = "<w:rPr><w:i/></w:rPr>"
+    base = _word_run("漢", bold) + _word_run("字")
+    body = f"<w:p><w:r>{italic}<w:t>A</w:t>{_word_ruby(base, 'かんじ')}<w:t>B</w:t></w:r></w:p>"
+
+    document = docx.Document(BytesIO(normalize_docx_package(_docx_with_body(body))))
+
+    runs = document.paragraphs[0].runs
+    assert [(run.text, run.bold, run.italic) for run in runs] == [
+        ("A", None, True),
+        ("漢", True, None),
+        ("字", None, None),
+        ("B", None, True),
+    ]
+
+
+def test_docx_normalizer_leaves_package_without_ruby_unchanged() -> None:
+    """验证没有 ruby 的正常文档不会被重写。"""
+    source = _docx_with_body(f"<w:p>{_word_run('ruby')}</w:p>")
+
+    assert normalize_docx_package(source) == source
