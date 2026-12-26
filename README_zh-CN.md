@@ -26,8 +26,8 @@ DocVortex 是一个独立的 Python 文档解析与转换引擎。它读取文�
 <summary>DocVortex 如何解析和复用文档</summary>
 <br>
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-zh-still.svg?v=2">
-  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-zh.svg?v=2" width="100%" alt="DocVortex 将 21 种输入格式解析成统一的文档结构，可将结构和图片存为 Bundle，不再打开源文件就能导出七种格式。">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7aa50d3bb3e74c2d2c0a0ea01fe99660389ab410/docs/images/docvortex-overview-zh-still.svg">
+  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7aa50d3bb3e74c2d2c0a0ea01fe99660389ab410/docs/images/docvortex-overview-zh.svg" width="100%" alt="DocVortex 将 21 种输入格式解析成统一的文档结构，可将结构和图片存为 Bundle，不再打开源文件就能导出七种格式。">
 </picture>
 </details>
 

@@ -26,8 +26,8 @@ DocVortex is a standalone Python engine for parsing and converting documents. It
 <summary>How DocVortex parses and reuses documents</summary>
 <br>
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-en-still.svg?v=2">
-  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-en.svg?v=2" width="100%" alt="DocVortex reads 21 input formats into a common document structure. Save it with the images in a Bundle and export to seven formats without reopening the source file.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7aa50d3bb3e74c2d2c0a0ea01fe99660389ab410/docs/images/docvortex-overview-en-still.svg">
+  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7aa50d3bb3e74c2d2c0a0ea01fe99660389ab410/docs/images/docvortex-overview-en.svg" width="100%" alt="DocVortex reads 21 input formats into a common document structure. Save it with the images in a Bundle and export to seven formats without reopening the source file.">
 </picture>
 </details>
 
