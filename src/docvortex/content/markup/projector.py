@@ -108,6 +108,8 @@ _FOOTNOTE_TOKENS = frozenset(
     }
 )
 _VISUAL_ELEMENT_TAGS = frozenset({"img", "image", "pre", "svg", "table"})
+# HTML 要求子列表写在 li 内；直接写在父列表下的 ul/ol 虽不合规，浏览器仍会显示。
+_LIST_CHILD_TAGS = frozenset({"li", "ol", "ul"})
 _LIST_PAGE_BLOCK_TAGS = frozenset({"figure", "image", "img", "math", "pre", "svg", "table"})
 _InlineSpanDict: TypeAlias = dict[str, object]
 _InlineProjectionSegment: TypeAlias = list[_InlineSpanDict] | dict[str, object]
@@ -1104,7 +1106,7 @@ class MarkupProjector:
         if self._list_contains_page_blocks(element):
             return self._parse_list_with_page_blocks(element, style, visibility_hidden)
         ordered = local_name(element) == "ol"
-        items = [child for child in element if isinstance(child.tag, str) and local_name(child) == "li"]
+        items = [child for child in element if isinstance(child.tag, str) and local_name(child) in _LIST_CHILD_TAGS]
         if not items:
             return None, []
         children: list[dict[str, object]] = []
@@ -1115,6 +1117,12 @@ class MarkupProjector:
                 continue
             if self.context.note_anchor(item) is not None:
                 extras.extend(self._parse_note_element(item, item_style.text, item_style.visibility_hidden))
+                continue
+            if local_name(item) != "li":
+                nested, nested_extras = self._parse_list(item, item_style.text, item_style.visibility_hidden)
+                if nested is not None:
+                    children.append(nested)
+                extras.extend(nested_extras)
                 continue
             content_parts: list[_InlineSpanDict] = _SourceSpans()
             if not item_style.visibility_hidden:
@@ -1187,7 +1195,7 @@ class MarkupProjector:
         """把含 visual 的列表切成有序 list/text/page block 片段，保持 DOM 阅读顺序。"""
         ordered = local_name(element) == "ol"
         list_start = self._ordered_list_start(element) if ordered else 1
-        items = [child for child in element if isinstance(child.tag, str) and local_name(child) == "li"]
+        items = [child for child in element if isinstance(child.tag, str) and local_name(child) in _LIST_CHILD_TAGS]
         pending_children: list[dict[str, object]] = []
         pending_start = list_start
         output: list[dict[str, object]] = []
@@ -1210,6 +1218,17 @@ class MarkupProjector:
                 flush_pending()
                 output.extend(self._parse_note_element(item, item_style.text, item_style.visibility_hidden))
                 has_page_blocks = True
+                continue
+            if local_name(item) != "li":
+                nested, nested_blocks = self._parse_list(item, item_style.text, item_style.visibility_hidden)
+                if nested is not None:
+                    if not pending_children:
+                        pending_start = list_start + visible_item_ordinal
+                    pending_children.append(nested)
+                if nested_blocks:
+                    flush_pending()
+                    output.extend(nested_blocks)
+                    has_page_blocks = True
                 continue
 
             segments = self._normalize_list_item_segments(
