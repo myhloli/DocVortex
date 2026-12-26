@@ -22,6 +22,15 @@
 
 DocVortex is a standalone Python engine for parsing and converting documents. It reads native text and document structure into a single representation that you can export through the CLI or Python SDK.
 
+<details open>
+<summary>Four conversion examples</summary>
+<br>
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-en.svg#still">
+  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview-en.svg" width="100%" alt="DocVortex turns Pages, Numbers, Keynote and LaTeX files into reusable Middle JSON and images for seven export formats.">
+</picture>
+</details>
+
 - **Multi-format input** — read PDFs, Word and RTF files, presentations, spreadsheets, OpenDocument files, Apple iWork, LaTeX sources, EPUB, HTML/MHTML, OFD and delimited text.
 - **Parse once, export many times** — use one result for Markdown, HTML, LaTeX, DOCX, EPUB, PDF and structured JSON.
 - **Portable results** — package the document structure and image assets in a Bundle for reuse without the source file.
@@ -29,8 +38,6 @@ DocVortex is a standalone Python engine for parsing and converting documents. It
 
 > [!NOTE]
 > DocVortex runs without model downloads and does not perform OCR. When a PDF needs OCR, parsing reports `pdf_ocr_unsupported`. Use [MinerU](https://github.com/opendatalab/MinerU) to recognize the text.
-
-![DocVortex pipeline: native documents become a unified representation, then Markdown, HTML, LaTeX, DOCX, EPUB, PDF or structured JSON.](https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-overview.jpg)
 
 ## What's new
 

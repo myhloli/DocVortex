@@ -1,0 +1,342 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="660" viewBox="0 0 1280 660" role="img" aria-labelledby="title desc" lang="en">
+  <title id="title">DocVortex · Parse once, export seven ways</title>
+  <desc id="desc">An ocean field journal in Pages, a Numbers table, a Keynote slide and LaTeX equations flow through DocVortex. A reusable Middle JSON document and its images can be exported to Markdown, HTML, DOCX, EPUB, LaTeX, PDF or structured JSON.</desc>
+  <style>
+    svg{max-width:100%;height:auto;--bg:#f4f9ff;--paper:#fff;--pane:#f7faff;--stroke:#cfdef1;--ink:#102953;--mid:#405d80;--soft:#718bac;--blue:#096ded;--aqua:#007f96;--plum:#7951c9;--green:#0c8a65;--coral:#ce4f45;--line:#9ccdfc;--rear:#dfedfe;--glow:#a2dbff;--shelf:#ffffff;--nav:#edf5ff}
+    @media(prefers-color-scheme:dark){
+      svg{--bg:#0b172c;--paper:#142743;--pane:#182e4d;--stroke:#304968;--ink:#f2f7ff;--mid:#c1d5eb;--soft:#92accd;--blue:#68b9ff;--aqua:#5bdad9;--plum:#c2a6ff;--green:#62dcb0;--coral:#ff9389;--line:#335f98;--rear:#1b375c;--glow:#1256ad;--shelf:#10213b;--nav:#183965}
+    }
+    text{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;fill:var(--ink);font-weight:500}
+    .mono,.code text{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+    .serif{font-family:Georgia,"Times New Roman","Songti SC",serif}
+    .headline{font-weight:780;font-size:48px;letter-spacing:-1.1px}
+    .subtitle{fill:var(--mid);font-size:23px;font-weight:550}
+    .title{font-size:32px;font-weight:750;letter-spacing:-.7px}
+    .body{font-size:21px;fill:var(--mid)}
+    .file{font-size:23px;font-weight:670}
+    .code{font-size:20px}
+    .ink{fill:var(--ink)}.blue{fill:var(--blue)}.teal{fill:var(--aqua)}.green{fill:var(--green)}.plum{fill:var(--plum)}.soft{fill:var(--soft)}.mid{fill:var(--mid)}
+    .rule{fill:none;stroke:var(--stroke);stroke-width:1.5}
+    .icon{fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+    .outputs text{font-size:21px;font-weight:640;letter-spacing:-.35px}
+    .scene{opacity:0;animation:turn 24s ease-in-out infinite}
+    .s1{opacity:1;animation-delay:-1.5s}.s2{animation-delay:-19.5s}.s3{animation-delay:-13.5s}.s4{animation-delay:-7.5s}
+    @keyframes turn{0%{opacity:0;transform:translateY(7px)}1.3%,24.2%{opacity:1;transform:translateY(0)}25.5%,100%{opacity:0;transform:translateY(-7px)}}
+    .float{animation:bob 6s ease-in-out infinite}
+    @keyframes bob{0%,100%{transform:translateY(4px) rotate(-1deg)}48%{transform:translateY(-6px) rotate(2deg)}}
+    .eyes{animation:blink 6s ease-in-out infinite;transform-origin:0 -26px}
+    @keyframes blink{0%,62%,68%,100%{transform:scaleY(1)}65%{transform:scaleY(.06)}}
+    .pulse{opacity:.58;animation:transit 4s linear infinite;animation-direction:var(--direction,normal);stroke-dasharray:12 194;stroke-linecap:round}
+    .late{animation-delay:-1s}.later{animation-delay:-2s}
+    @keyframes transit{to{stroke-dashoffset:-412}}
+    .wake{animation:wake 6s linear infinite;stroke-dasharray:25 70 4 52}
+    @keyframes wake{to{stroke-dashoffset:-302}}
+    .rise{animation:rise 6s ease-in-out infinite}
+    @keyframes rise{0%,100%{transform:translate(-3px,2px)}50%{transform:translate(5px,-3px)}}
+
+    .parcel{transform:translate(640px,290px);animation:send 6s -1.5s cubic-bezier(.38,0,.28,1) infinite;opacity:0}
+    @keyframes send{
+      0%,16%{opacity:0;transform:translate(430px,290px) scale(.52)}
+      23%{opacity:1;transform:translate(478px,290px) scale(1)}
+      35%{opacity:1;transform:translate(528px,274px) scale(.84)}
+      42%{opacity:0;transform:translate(594px,273px) scale(.35)}
+      47%{opacity:0;transform:translate(685px,277px) scale(.35)}
+      54%{opacity:1;transform:translate(750px,274px) scale(.84)}
+      66%{opacity:1;transform:translate(802px,290px) scale(1)}
+      73%,100%{opacity:0;transform:translate(850px,290px) scale(.52)}
+    }
+    .picked{fill:none;stroke:var(--blue);stroke-width:3;opacity:0;animation:mark 6s -1.5s ease-in-out infinite}
+    .out .picked{animation-delay:1.65s}
+    @keyframes mark{0%,5%,38%,100%{opacity:0}12%,28%{opacity:.87}}
+    .focus{fill:var(--blue);opacity:.9}
+    .beacon{animation:twinkle 3s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+    @keyframes twinkle{0%,100%{opacity:.45;transform:scale(.7)}48%{opacity:1;transform:scale(1)}}
+    .draw{stroke-dasharray:240;animation:draw 6s ease-in-out infinite}
+    @keyframes draw{0%,6%{stroke-dashoffset:240}35%,96%{stroke-dashoffset:0}100%{stroke-dashoffset:-240}}
+    /* README 的 picture 在减弱动效模式下使用 #still。 */
+    svg:target *{animation:none!important}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+  </style>
+  <defs>
+    <radialGradient id="light">
+      <stop stop-color="var(--glow)" stop-opacity=".66"/><stop offset="1" stop-color="var(--glow)" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fold" x1="0" y1="1" x2="1" y2=".15">
+      <stop stop-color="#21d6ff"/><stop offset="1" stop-color="#0067fa"/>
+    </linearGradient>
+    <linearGradient id="whirl" x1="0" y1=".3" x2=".9" y2=".6">
+      <stop stop-color="#14c6ff"/><stop offset=".55" stop-color="#0090ff"/><stop offset="1" stop-color="#1756f5"/>
+    </linearGradient>
+    <linearGradient id="deep" x1="0" x2="1">
+      <stop stop-color="#1273f7"/><stop offset="1" stop-color="#0c2d84"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#82d7ed"/><stop offset=".77" stop-color="#fff0d3"/>
+    </linearGradient>
+    <linearGradient id="whale" x1=".4" y1="0" x2=".7" y2="1">
+      <stop stop-color="#164f89"/><stop offset=".55" stop-color="#0a3269"/><stop offset="1" stop-color="#081f50"/>
+    </linearGradient>
+    <filter id="shade" x="-24%" y="-24%" width="150%" height="164%">
+      <feDropShadow dx="0" dy="9" stdDeviation="10" flood-color="#082f72" flood-opacity=".13"/>
+    </filter>
+    <clipPath id="frame"><rect x="1" y="1" width="1278" height="658" rx="32"/></clipPath>
+    <clipPath id="seaFrame"><rect width="340" height="150" rx="11"/></clipPath>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.2" fill="var(--line)" opacity=".5"/></pattern>
+    <path id="star" d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10" fill="var(--blue)"/>
+    <g id="paper">
+      <rect width="400" height="366" rx="20" fill="var(--paper)" stroke="var(--stroke)" stroke-width="1.5"/>
+      <path fill="var(--pane)" d="M1 20Q1 1 20 1H380Q399 1 399 20V61H1Z"/>
+      <path class="rule" d="M0 61H400"/>
+    </g>
+    <g id="ocean" clip-path="url(#seaFrame)">
+      <rect width="340" height="150" fill="url(#sky)"/>
+      <circle cx="265" cy="53" r="40" fill="#ffe2ac" opacity=".5"/>
+      <circle cx="265" cy="53" r="32" fill="#ff9c54"/>
+      <path d="M0 61L18 56 43 58 75 50 110 62 134 65H0M340 54L323 52 308 60 281 56 247 66H340" fill="#73adc0"/>
+      <path d="M0 64Q60 60 126 66L169 62 231 66 340 62V150H0Z" fill="#35b4cd"/>
+      <path d="M0 78Q35 58 88 78T181 75T256 78T344 77V150H0" fill="#1286b3"/>
+      <path d="M230 68h49m-29 6h40m-50 6h22M10 72h34m16-8h19M310 70h22" stroke="#ffedd7" stroke-width="2.3" stroke-linecap="round"/>
+      <g fill="none" stroke="#204976" stroke-width="1.8" stroke-linecap="round"><path d="M32 27q5-2 10 4 3-6 9-6M58 14q4-1 7 3 3-4 7-4M290 24q5-1 9 4 3-6 10-5"/></g>
+      <g class="rise">
+        <path d="M79 90Q51 96 41 114Q58 99 87 100L102 87" fill="#133768"/>
+        <path d="M51 66C83 27 144 13 190 36Q201 41 214 37L210 46Q227 61 244 85Q253 97 263 87C265 73 258 57 244 53Q266 45 279 65Q295 48 318 56C304 58 292 66 288 79Q284 85 273 90C244 120 216 73 170 85Q101 114 60 88Q38 76 51 66Z" fill="url(#whale)"/>
+        <path d="M51 66C89 28 144 14 191 36C130 21 85 47 51 66M206 49q28 14 42 41-23-26-42-41" fill="#437fb0"/>
+        <path d="M49 73Q87 88 135 60L171 85Q97 115 57 86Q48 80 49 73" fill="#e2f5ed"/>
+        <path d="M50 76Q70 90 110 78M56 82Q87 99 135 78M66 89Q98 104 139 84" fill="none" stroke="#83bfd0" stroke-width="1.5"/>
+        <path d="M123 73C151 101 185 121 220 111Q183 103 169 72Q146 58 123 73Z" fill="#0a2958"/>
+        <path d="M125 74Q181 119 218 111Q177 126 125 74" fill="#88cfe2"/>
+        <circle cx="105" cy="61" r="3.7" fill="#021734"/><circle cx="104" cy="60" r="1.25" fill="white"/>
+        <path d="M57 66l5-3m6-3 3-2m7-3 2-1m75-15 5 1m8 2h3m30 16 4 2m6 5 2 1" stroke="#80c9d8" stroke-width="2.2" stroke-linecap="round" opacity=".72"/>
+      </g>
+      <path d="M0 99Q32 82 66 100T137 101Q176 90 219 104T298 96Q320 85 340 92V150H0Z" fill="#0d5d98"/>
+      <path d="M0 118Q38 103 73 117T157 115Q196 101 244 116T340 109V150H0Z" fill="#103873"/>
+      <path d="M0 140Q28 118 78 134T154 135T238 133T340 129V150H0Z" fill="#0a2355"/>
+      <path d="M0 99q30-15 55-3m43 12q18 0 40-8m101 10q27 5 62-15m-65 30q40 10 81-7M24 126l17-2m46 15q16 5 37 2m178-4 18-4" fill="none" stroke="#6cdae4" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M41 91l-8-12m5 15-14-5m254 11 9-8m1 4 13-3" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="mascot">
+      <path d="M-110 10C-108-28 32-69 90-50Q132-37 98-3L70 8Q89-7 77-13C32-25-72 6-87 30Z" fill="url(#deep)"/>
+      <g transform="rotate(-12)">
+        <path d="M-73 10V-88Q-73-108-53-108H28L76-60V14Q23 33-73 10Z" fill="#fff" stroke="#061d47" stroke-width="9.6" stroke-linejoin="round"/>
+        <path d="M28-108V-70Q28-60 38-60H76Z" fill="url(#fold)" stroke="#061d47" stroke-width="9.6" stroke-linejoin="round"/>
+        <g class="eyes">
+          <g fill="#061d47"><rect x="-35" y="-42" width="15" height="27" rx="8"/><rect x="20" y="-42" width="15" height="27" rx="8"/></g>
+          <circle cx="-29" cy="-35" r="2.8" fill="white"/><circle cx="26" cy="-35" r="2.8" fill="white"/>
+        </g>
+        <path d="M-12-11q12 13 24 0" stroke="#061d47" fill="none" stroke-width="6" stroke-linecap="round"/>
+      </g>
+      <path d="M-87-24C-130 11-90 30-23 20C48 11 124-17 86-50C152-38 124 18 30 44C-58 67-134 52-129 15Q-127-12-87-24Z" fill="url(#whirl)" stroke="var(--bg)" stroke-width="4.5"/>
+      <path d="M-75 58Q5 65 88 26C54 64-58 97-75 58Z" fill="url(#deep)"/>
+      <path d="M-26 83C14 79 103 44 103 15C129 38 41 94-26 83Z" fill="#0c397d"/>
+      <path d="M-36 88Q14 101 64 80C40 116-28 119-36 88Z" fill="url(#whirl)"/>
+      <path d="M-18 114Q14 120 40 107C31 131-9 136-18 114Z" fill="url(#deep)"/>
+      <path d="M-10 132Q3 138 20 131Q5 160-10 132Z" fill="url(#whirl)"/>
+      <g fill="none" stroke="url(#whirl)" stroke-width="5.5" stroke-linecap="round">
+        <path d="M-134-13Q-126-32-101-43M-89 68Q-79 84-55 89M104-68Q132-56 138-31"/>
+      </g>
+    </g>
+    <g id="pen" class="icon">
+      <path d="M3 28l2-8L22 3q2-2 5 1t2 5L12 26ZM18 7l7 7M5 20l7 6M17 29h12"/>
+    </g>
+    <g id="grid" class="icon">
+      <rect x="2" y="3" width="28" height="26" rx="4"/><path d="M3 11H29M3 20H29M12 12V29M21 12V29"/>
+    </g>
+    <g id="deck" class="icon">
+      <path d="M1 4H31M4 5V22H28V5M16 22V28M10 29H22M9 16l5-5 4 4 5-6"/>
+    </g>
+    <g id="equation" class="icon"><path d="M27 6q-9-7-12 5l-3 14q-2 7-9 3M7 14h15M21 21l8 8m0-8-8 8"/></g>
+    <g id="md" class="icon"><rect x="0" y="5" width="34" height="22" rx="3"/><path d="M5 21V11l5 6 5-6v10M25 11v10m-4-4 4 4 4-4"/></g>
+    <g id="web" class="icon"><path d="m9 8-8 8 8 8M24 8l8 8-8 8M20 4l-7 24"/></g>
+    <g id="doc" class="icon"><path d="M7 2H20L28 10V30H5V2ZM19 2v9h9M11 17h11M11 23h9"/></g>
+    <g id="book" class="icon"><path d="M1 5Q9 3 16 8 23 3 31 5V26Q24 24 16 29 8 24 1 26ZM16 8V29"/></g>
+    <g id="pdf" class="icon"><path d="M5 2H21L28 9V30H5ZM11 23C15 20 20 8 16 8S16 21 23 21C25 18 13 16 9 22Q8 25 11 23Z"/></g>
+    <g id="json" class="icon"><path d="M12 2Q6 2 6 8V12Q6 16 1 16 6 16 6 20V24Q6 30 12 30M20 2Q26 2 26 8V12Q26 16 31 16 26 16 26 20V24Q26 30 20 30"/></g>
+    <g id="track">
+      <path d="M0-48C75-48 61 0 156 0M0 0H156M0 48C75 48 61 0 156 0" fill="none" stroke="var(--line)" stroke-width="2"/>
+      <g stroke="var(--blue)" stroke-width="3.6" fill="none">
+        <path class="pulse" d="M0-48C75-48 61 0 156 0"/><path class="pulse late" d="M0 0H156"/>
+        <path class="pulse later" d="M0 48C75 48 61 0 156 0"/>
+      </g>
+    </g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="660" fill="var(--bg)"/>
+    <ellipse cx="640" cy="309" rx="475" ry="333" fill="url(#light)" opacity=".66"/>
+    <path d="M0 0H365L0 239ZM1280 0H914L1280 239ZM0 370L393 542H0ZM1280 370L887 542H1280Z" fill="url(#dots)" opacity=".64"/>
+    <g fill="none" stroke="var(--line)" stroke-width="1.4" opacity=".32">
+      <path d="M-60 397C187 343 275 601 563 466S1077 39 1320 171"/>
+      <path d="M-60 408C187 354 284 611 563 472S1077 57 1320 182"/>
+      <path d="M-60 419C187 365 292 621 563 478S1077 75 1320 193"/>
+      <path d="M-60 163C254 15 421 368 733 454S1056 362 1340 398"/>
+      <path d="M-60 174C254 26 419 377 733 460S1056 376 1340 409"/>
+      <path d="M-60 185C254 37 417 386 733 466S1056 390 1340 420"/>
+    </g>
+    <text x="640" y="67" class="headline" text-anchor="middle">Parse once. <tspan dx="6" class="blue">Export seven ways.</tspan></text>
+    <text x="640" y="109" class="subtitle" text-anchor="middle">21 input formats including Pages, Numbers, Keynote and LaTeX</text>
+    <g transform="translate(418 290)"><use xlink:href="#track"/></g>
+    <g transform="translate(862 290) rotate(180)" style="--direction:reverse"><use xlink:href="#track"/></g>
+    <g fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m477 281 9 9-9 9M791 281l9 9-9 9"/>
+    </g>
+    <g transform="translate(640 277)">
+      <circle r="135" fill="url(#light)"/>
+      <ellipse rx="161" ry="75" transform="rotate(-13)" fill="none" stroke="var(--line)" stroke-width="1.5"/>
+      <ellipse class="wake" rx="161" ry="75" transform="rotate(-13)" fill="none" stroke="var(--blue)" stroke-width="2.7" stroke-linecap="round"/>
+      <g transform="translate(0 -9) scale(.86)"><g class="float"><use xlink:href="#mascot"/></g></g>
+      <use xlink:href="#star" x="-129" y="-70" class="beacon"/><use xlink:href="#star" x="96" y="-116" class="beacon"/>
+      <circle cx="126" cy="58" r="4" fill="#21c1d7"/><circle cx="-102" cy="96" r="5" fill="#4caafa"/>
+      <circle cx="137" cy="-96" r="4.3" fill="#ffb653"/><circle cx="-98" cy="-97" r="3.5" fill="#21c1d7"/>
+    </g>
+    <!-- Image, cell, note and formula share a single path through the document. -->
+    <g class="parcel">
+      <rect x="-30" y="-22" width="60" height="46" rx="11" fill="#002b68" opacity=".15"/>
+      <rect x="-30" y="-25" width="60" height="46" rx="11" fill="var(--paper)" stroke="var(--stroke)" stroke-width="2"/>
+      <g class="scene s1">
+        <rect x="-21" y="-16" width="42" height="28" rx="4" fill="#78d8ef"/>
+        <circle cx="10" cy="-8" r="5" fill="#ffb64d"/>
+        <path d="M-21 2Q-11-6 1 1T21-1V10Q21 12 17 12H-17Q-21 12-21 8Z" fill="#0870ed"/>
+        <path d="M-21 7Q-14 3 0 7T21 5V8Q21 12 17 12H-17Q-21 12-21 8Z" fill="#0d3f8b"/>
+      </g>
+      <g class="scene s2"><text x="0" y="7" class="green" style="font-size:26px;font-weight:750" text-anchor="middle">24</text></g>
+      <g class="scene s3"><path d="M-15-15H15V6H-5L-13 12V6H-15ZM-8-8H8M-8-1H4" class="icon" color="var(--blue)"/></g>
+      <g class="scene s4"><text x="0" y="7" class="plum serif" font-size="27" text-anchor="middle" font-style="italic">d/t</text></g>
+    </g>
+    <text x="640" y="443" text-anchor="middle" font-size="40" style="font-weight:800;letter-spacing:-1.9px">Doc<tspan class="blue">Vortex</tspan></text>
+    <text x="640" y="481" class="mid" font-size="21" text-anchor="middle" style="font-weight:620">Middle JSON + images</text>
+    <!-- Native documents -->
+    <g transform="translate(43 151)">
+      <use xlink:href="#paper" transform="rotate(-3 190 210)" opacity=".65"/>
+      <use xlink:href="#paper" filter="url(#shade)"/>
+      <g class="scene s1">
+        <use xlink:href="#pen" color="#eb8827" x="28" y="14"/>
+        <text x="74" y="39" class="file">Field notes<tspan fill="#dc7b22">.pages</tspan></text>
+        <text x="30" y="108" class="title">Whale song</text>
+        <use xlink:href="#ocean" x="30" y="126"/>
+        <text x="30" y="310" class="body">Sound travels faster in water</text>
+        <text x="30" y="339" class="body">than in air.</text>
+        <rect class="picked" x="28" y="124" width="344" height="154" rx="12"/>
+      </g>
+      <g class="scene s2">
+        <use xlink:href="#grid" color="var(--green)" x="28" y="14"/>
+        <text x="74" y="39" class="file">Survey<tspan class="green">.numbers</tspan></text>
+        <text x="30" y="108" class="title">Whale sightings</text>
+        <g transform="translate(29 131)">
+          <rect width="342" height="204" rx="4" fill="var(--pane)"/>
+          <path fill="#108962" d="M0 33H342V77H0Z"/>
+          <path class="rule" d="M0 0H342V204H0ZM0 33H342M0 77H342M0 119H342M0 161H342M36 0V204M144 0V204M239 0V204"/>
+          <g font-size="17" text-anchor="middle"><text x="90" y="23" class="soft">A</text><text x="191" y="23" class="soft">B</text><text x="291" y="23" class="soft">C</text><text x="18" y="104" class="soft">2</text><text x="18" y="146" class="soft">3</text><text x="18" y="188" class="soft">4</text></g>
+          <g font-size="19" text-anchor="middle">
+            <text x="18" y="62" style="fill:white">1</text><text x="90" y="62" style="fill:white">Site</text><text x="191" y="62" style="fill:white">Adults</text><text x="291" y="62" style="fill:white">Calves</text>
+            <text x="90" y="105">North</text><text x="191" y="105">18</text><text x="291" y="105">3</text>
+            <text x="90" y="147">West</text><text x="191" y="147">12</text><text x="291" y="147">2</text>
+            <text x="90" y="189">South</text><text x="191" y="189">24</text><text x="291" y="189">5</text>
+          </g>
+          <rect x="144" y="161" width="95" height="43" stroke="var(--green)" stroke-width="3" fill="#21bb8b" fill-opacity=".1"/>
+          <circle cx="239" cy="204" r="5" fill="var(--green)"/>
+        </g>
+        <rect class="picked" x="173" y="292" width="95" height="43" rx="3"/>
+      </g>
+      <g class="scene s3">
+        <use xlink:href="#deck" color="var(--blue)" x="28" y="14"/>
+        <text x="74" y="39" class="file">Ocean life<tspan class="blue">.key</tspan></text>
+        <g transform="translate(25 83)">
+          <rect width="350" height="197" rx="10" fill="#092659"/>
+          <use xlink:href="#ocean" transform="scale(1.03)"/>
+          <path d="M0 140H350V159H0Z" fill="#0a2355"/>
+          <text x="19" y="181" font-size="26" style="fill:#fff;font-weight:710">Humpback whales</text>
+        </g>
+        <text x="26" y="311" font-size="17" class="soft" style="font-weight:660">Presenter notes</text>
+        <text x="26" y="341" class="body">Listen for repeating patterns.</text>
+        <rect class="picked" x="17" y="315" width="366" height="36" rx="7"/>
+      </g>
+      <g class="scene s4">
+        <use xlink:href="#equation" color="var(--plum)" x="28" y="14"/>
+        <text x="74" y="39" class="file">Dive log<tspan class="plum">.tex</tspan></text>
+        <g class="code">
+          <text x="26" y="112"><tspan class="plum">\section</tspan>{<tspan>Dive speed</tspan>}</text>
+          <text x="26" y="159" class="mid">A 120 m dive in 40 s.</text>
+          <text x="26" y="206" class="plum">\[</text>
+          <text x="51" y="241">v = <tspan class="teal">\frac</tspan>{d}{t}</text>
+          <text x="51" y="276">= 3<tspan class="teal">\,\mathrm</tspan>{m/s}</text>
+          <text x="26" y="311" class="plum">\]</text>
+        </g>
+        <rect class="picked" x="35" y="208" width="301" height="85" rx="7"/>
+      </g>
+    </g>
+    <!-- Reusable output -->
+    <g class="out" transform="translate(837 151)">
+      <use xlink:href="#paper" transform="rotate(3 210 210)" opacity=".65"/>
+      <use xlink:href="#paper" filter="url(#shade)"/>
+      <g class="scene s1">
+        <use xlink:href="#md" color="var(--blue)" x="27" y="15"/>
+        <text x="76" y="39" class="file">Markdown</text>
+        <g class="code">
+          <text x="26" y="111" style="font-size:25px;font-weight:680"><tspan class="blue"># </tspan>Whale song</text>
+          <text x="26" y="158" style="font-size:18.5px"><tspan class="blue">![](</tspan><tspan class="teal">images/page_0_image_1.png</tspan><tspan class="blue">)</tspan></text>
+          <text x="26" y="204" class="mid">Sound travels faster in water</text>
+          <text x="26" y="234" class="mid">than in air.</text>
+        </g>
+        <path d="M26 261H374" class="rule"/>
+        <use xlink:href="#ocean" transform="translate(26 281) scale(.415)"/>
+        <text x="186" y="304" font-size="17" class="soft">Linked image</text>
+        <text x="186" y="332" font-size="16" class="mono">page_0_image_1.png</text>
+        <rect class="picked" x="17" y="132" width="366" height="40" rx="6"/>
+      </g>
+      <g class="scene s2">
+        <use xlink:href="#web" color="var(--aqua)" x="26" y="15"/>
+        <text x="76" y="39" class="file">HTML</text>
+        <text x="30" y="108" class="title">Whale sightings</text>
+        <rect x="29" y="137" width="342" height="46" rx="6" fill="var(--nav)"/>
+        <g font-size="21">
+          <text x="44" y="167" class="blue">Site</text><text x="163" y="167" class="blue">Adults</text><text x="278" y="167" class="blue">Calves</text>
+          <text x="44" y="217">North</text><text x="183" y="217">18</text><text x="303" y="217">3</text>
+          <text x="44" y="267">West</text><text x="183" y="267">12</text><text x="303" y="267">2</text>
+          <text x="44" y="317">South</text><text x="183" y="317" class="green" style="font-weight:750">24</text><text x="303" y="317">5</text>
+        </g>
+        <path class="rule" d="M30 233H370M30 283H370M30 333H370"/>
+        <rect class="picked" x="166" y="290" width="57" height="39" rx="6"/>
+      </g>
+      <g class="scene s3">
+        <use xlink:href="#doc" color="var(--blue)" x="27" y="15"/>
+        <text x="76" y="39" class="file">DOCX</text>
+        <text x="30" y="110" class="title">Humpback whales</text>
+        <use xlink:href="#ocean" x="30" y="131"/>
+        <text x="30" y="328" class="body">Listen for repeating patterns.</text>
+        <rect class="picked" x="20" y="300" width="360" height="43" rx="6"/>
+      </g>
+      <g class="scene s4">
+        <use xlink:href="#pdf" color="var(--coral)" x="27" y="14"/>
+        <text x="76" y="39" class="file">PDF</text>
+        <text x="32" y="127" class="title serif">Dive speed</text>
+        <text x="32" y="171" class="serif" font-size="24">A 120 m dive in 40 s.</text>
+        <g class="serif" font-size="37">
+          <text x="71" y="263" class="serif" font-style="italic">v =</text>
+          <text x="151" y="238" class="serif" font-style="italic" text-anchor="middle">d</text>
+          <path d="M130 251h42" stroke="var(--ink)" stroke-width="2"/>
+          <text x="151" y="284" class="serif" font-style="italic" text-anchor="middle">t</text>
+          <text x="189" y="263" class="serif">= 3 m/s</text>
+        </g>
+        <path class="draw" d="M67 307q105 6 238-2" fill="none" stroke="#14bad1" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+        <rect class="picked" x="64" y="193" width="274" height="106" rx="9"/>
+      </g>
+    </g>
+    <g class="outputs" transform="translate(0 554)">
+      <rect width="1280" height="106" fill="var(--shelf)"/>
+      <path d="M0 0H1280" class="rule"/>
+      <g class="out">
+        <g class="scene s1"><rect class="focus" x="38" y="4" width="154" height="5" rx="2.5"/></g>
+        <g class="scene s2"><rect class="focus" x="242" y="4" width="103" height="5" rx="2.5"/></g>
+        <g class="scene s3"><rect class="focus" x="403" y="4" width="105" height="5" rx="2.5"/></g>
+        <g class="scene s4"><rect class="focus" x="872" y="4" width="85" height="5" rx="2.5"/></g>
+      </g>
+      <g transform="translate(38 0)"><use xlink:href="#md" color="var(--ink)" y="37"/><text x="46" y="61">Markdown</text></g>
+      <g transform="translate(242 0)"><use xlink:href="#web" color="var(--aqua)" y="37"/><text x="45" y="61">HTML</text></g>
+      <g transform="translate(403 0)"><use xlink:href="#doc" color="var(--blue)" y="36"/><text x="43" y="61">DOCX</text></g>
+      <g transform="translate(564 0)"><use xlink:href="#book" color="var(--green)" y="37"/><text x="44" y="61">EPUB</text></g>
+      <g transform="translate(717 0)"><use xlink:href="#equation" color="var(--plum)" y="37"/><text x="44" y="61">LaTeX</text></g>
+      <g transform="translate(872 0)"><use xlink:href="#pdf" color="var(--coral)" y="36"/><text x="42" y="61">PDF</text></g>
+      <g transform="translate(1004 0)"><use xlink:href="#json" color="var(--blue)" y="37"/><text x="45" y="61">Structured JSON</text></g>
+    </g>
+  </g>
+  <rect x="1" y="1" width="1278" height="658" rx="32" fill="none" stroke="var(--stroke)" stroke-width="2"/>
+</svg>
