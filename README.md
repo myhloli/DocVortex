@@ -1,11 +1,11 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-icon-dark.svg">
-  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-icon-light.svg" alt="DocVortex logo" width="156" height="156">
-</picture>
-
-# DocVortex
+<h1 id="docvortex">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-logo-dark.svg">
+    <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-logo-light.svg" alt="DocVortex" width="480">
+  </picture>
+</h1>
 
 **Native document parsing. One structure, many outputs.**
 
