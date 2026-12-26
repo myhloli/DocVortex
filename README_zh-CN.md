@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-logo.jpg" alt="DocVortex 标志" width="200">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-icon-dark.svg">
+  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@main/docs/images/docvortex-icon-light.svg" alt="DocVortex 标志" width="156" height="156">
+</picture>
 
 # DocVortex
 
