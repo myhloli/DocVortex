@@ -1,42 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -87 756 201" width="756" height="201" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -67 756 181" width="756" height="181" role="img" aria-labelledby="title">
   <title id="title">DocVortex</title>
   <defs>
     <linearGradient id="funnel" x2="0" y2="1">
-      <stop stop-color="#082773"/>
-      <stop offset=".58" stop-color="#076bf9"/>
-      <stop offset="1" stop-color="#1455ed"/>
+      <stop stop-color="#1a407e"/>
+      <stop offset=".58" stop-color="#226bc9"/>
+      <stop offset="1" stop-color="#2059c1"/>
     </linearGradient>
     <linearGradient id="blue" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="103">
-      <stop stop-color="#079afa"/>
-      <stop offset="1" stop-color="#1455ed"/>
+      <stop stop-color="#2376cf"/>
+      <stop offset="1" stop-color="#2059c1"/>
     </linearGradient>
     <linearGradient id="paper" x1=".3" y1=".25" x2=".68" y2="1">
       <stop stop-color="#fff"/>
-      <stop offset=".72" stop-color="#f6fcff"/>
-      <stop offset="1" stop-color="#c2ebff"/>
+      <stop offset=".72" stop-color="#f6faff"/>
+      <stop offset="1" stop-color="#d3e9ff"/>
     </linearGradient>
     <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="-24" y1="-110" x2="18" y2="8">
-      <stop stop-color="#041638"/>
-      <stop offset="1" stop-color="#0c3575"/>
+      <stop stop-color="#142946"/>
+      <stop offset="1" stop-color="#214878"/>
     </linearGradient>
     <linearGradient id="fold" x2=".8" y2=".67">
-      <stop stop-color="#03cfff"/>
-      <stop offset="1" stop-color="#0865f6"/>
+      <stop stop-color="#5db9e7"/>
+      <stop offset="1" stop-color="#2876ce"/>
     </linearGradient>
     <linearGradient id="wave" x1=".05" y1=".8" x2=".99" y2=".25">
-      <stop stop-color="#04c4f6"/>
-      <stop offset=".45" stop-color="#008aff"/>
-      <stop offset="1" stop-color="#154eef"/>
+      <stop stop-color="#289ed7"/>
+      <stop offset=".45" stop-color="#2182d7"/>
+      <stop offset="1" stop-color="#285ac0"/>
     </linearGradient>
     <linearGradient id="crest" x1=".04" y1=".32" x2=".98" y2=".65">
-      <stop stop-color="#037bff"/>
-      <stop offset="1" stop-color="#081d57"/>
+      <stop stop-color="#307bc7"/>
+      <stop offset="1" stop-color="#193962"/>
     </linearGradient>
     <clipPath id="rim">
       <path d="M-95-41C-158 28 158 28 95-41V-125H-95Z"/>
     </clipPath>
   </defs>
-  <g fill="#091f46" fill-rule="evenodd">
+  <g fill="#162e4c" fill-rule="evenodd">
     <path d="M0 3Q0 0 3 0H41C74 0 95 20 95 50S74 100 41 100H3Q0 100 0 97ZM25 22V78H40C58 78 69 68 69 50S58 22 40 22Z"/>
     <path transform="translate(101)" d="M40 24C63 24 80 40 80 63S63 102 40 102 0 86 0 63 17 24 40 24ZM40 45C30 45 23 52 23 63S30 81 40 81 57 74 57 63 50 45 40 45Z"/>
     <path transform="translate(187)" d="M40 24C55 24 67 31 74 43L55 54C52 48 47 45 40 45C30 45 23 52 23 63S30 81 40 81Q50 81 55 72L74 83Q64 102 40 102C17 102 0 86 0 63S17 24 40 24Z"/>
@@ -53,10 +53,6 @@
     <path d="M-13 40Q6 37 19 28Q11 43-13 40Z" fill="url(#crest)"/>
     <path d="M-9 46Q1 47 10 42Q4 52-9 46Z" fill="url(#wave)"/>
     <g transform="translate(0 3) scale(.5)">
-      <g transform="translate(104 -124)" fill="#ffb32e">
-        <circle r="17"/>
-        <path d="M0-26v-6M0 26v6M-26 0h-6M26 0h6M-18-18l-5-5M18 18l5 5M18-18l5-5M-18 18l-5 5" stroke="#ffac25" stroke-width="5.5" stroke-linecap="round"/>
-      </g>
       <g transform="rotate(-12)">
         <g clip-path="url(#rim)">
           <path d="M-86-27Q-114-13-86 0Q-92-13-86-27M86-27Q114-13 86 0Q92-13 86-27" fill="url(#crest)"/>
@@ -64,7 +60,7 @@
             <path d="M-76 30V-91Q-76-111-56-111H26L76-61V30Z" fill="url(#paper)"/>
             <path d="M26-111V-72Q26-61 37-61H76Z" fill="url(#fold)"/>
           </g>
-          <g fill="#071e4b">
+          <g fill="#152f51">
             <rect x="-37" y="-46" width="16" height="28" rx="8"/>
             <rect x="21" y="-46" width="16" height="28" rx="8"/>
           </g>
@@ -72,7 +68,7 @@
             <circle cx="-31" cy="-39" r="2.8"/>
             <circle cx="28" cy="-39" r="2.8"/>
           </g>
-          <path d="M-13-15Q0 0 13-15" stroke="#071e4b" stroke-width="7" stroke-linecap="round" fill="none"/>
+          <path d="M-13-15Q0 0 13-15" stroke="#152f51" stroke-width="7" stroke-linecap="round" fill="none"/>
         </g>
         <path d="M-95-34C-165-11-142 48-21 50C142 54 171-11 95-34C158 35-158 35-95-34Z" fill="url(#wave)"/>
         <path d="M-140-15Q-134-32-112-42M110-44Q133-35 141-13" fill="none" stroke="url(#wave)" stroke-width="7" stroke-linecap="round"/>

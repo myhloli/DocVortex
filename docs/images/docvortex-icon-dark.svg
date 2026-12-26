@@ -1,35 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-160 -160 320 320" width="320" height="320" role="img" aria-labelledby="title">
-  <title id="title">DocVortex · Night</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-160 -146 320 320" width="320" height="320" role="img" aria-labelledby="title">
+  <title id="title">DocVortex</title>
   <defs>
     <linearGradient id="paper" x1=".3" y1=".25" x2=".68" y2="1">
-      <stop stop-color="#102650"/>
-      <stop offset=".72" stop-color="#143876"/>
-      <stop offset="1" stop-color="#1166c1"/>
+      <stop stop-color="#182e4c"/>
+      <stop offset=".72" stop-color="#203d63"/>
+      <stop offset="1" stop-color="#2e5883"/>
     </linearGradient>
     <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="-24" y1="-110" x2="18" y2="8">
-      <stop stop-color="#f6fcff"/>
-      <stop offset="1" stop-color="#8bdcff"/>
+      <stop stop-color="#d2e0ee"/>
+      <stop offset="1" stop-color="#96bbdf"/>
     </linearGradient>
     <linearGradient id="fold" x2=".8" y2=".67">
-      <stop stop-color="#c7ffff"/>
-      <stop offset="1" stop-color="#16acff"/>
+      <stop stop-color="#95c7ec"/>
+      <stop offset="1" stop-color="#5195d5"/>
     </linearGradient>
     <linearGradient id="wave" x1=".05" y1=".8" x2=".99" y2=".25">
-      <stop stop-color="#80fff5"/>
-      <stop offset=".45" stop-color="#24cafa"/>
-      <stop offset="1" stop-color="#4b7aff"/>
+      <stop stop-color="#79c3df"/>
+      <stop offset=".45" stop-color="#58a4da"/>
+      <stop offset="1" stop-color="#507fcd"/>
     </linearGradient>
     <linearGradient id="crest" x1=".04" y1=".32" x2=".98" y2=".65">
-      <stop stop-color="#5476ff"/>
-      <stop offset="1" stop-color="#00d8ff"/>
+      <stop stop-color="#587ec5"/>
+      <stop offset="1" stop-color="#68afd8"/>
     </linearGradient>
     <clipPath id="rim">
       <path d="M-95-41C-158 28 158 28 95-41V-125H-95Z"/>
     </clipPath>
   </defs>
-  <path d="M102-135a26 26 0 1 0 18 39c-23 4-36-22-18-39Z" fill="#ffe49c"/>
-  <path d="M119-133Q120-124 129-123Q120-122 119-113Q118-122 109-123Q118-124 119-133" fill="#fff3bb"/>
-  <path d="M-123-93Q-122-79-109-78Q-122-77-123-63Q-124-77-137-78Q-124-79-123-93M132 27Q133 38 144 39Q133 40 132 51Q131 40 120 39Q131 38 132 27" fill="#96f3ff"/>
   <g transform="rotate(-12)">
     <g clip-path="url(#rim)">
       <path d="M-86-27Q-114-13-86 0Q-92-13-86-27M86-27Q114-13 86 0Q92-13 86-27" fill="url(#crest)"/>
@@ -37,19 +34,19 @@
         <path d="M-76 30V-91Q-76-111-56-111H26L76-61V30Z" fill="url(#paper)"/>
         <path d="M26-111V-72Q26-61 37-61H76Z" fill="url(#fold)"/>
       </g>
-      <g fill="#f3fbff">
+      <g fill="#d4e1ef">
         <rect x="-37" y="-46" width="15" height="27" rx="7.5"/>
         <rect x="22" y="-46" width="15" height="27" rx="7.5"/>
       </g>
-      <g fill="#51caff">
+      <g fill="#6eaad8">
         <circle cx="-31" cy="-39" r="2.8"/>
         <circle cx="28" cy="-39" r="2.8"/>
       </g>
-      <path d="M-12-16Q0-2 12-16" stroke="#f3fbff" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <path d="M-12-16Q0-2 12-16" stroke="#d4e1ef" stroke-width="6" stroke-linecap="round" fill="none"/>
     </g>
     <path d="M-95-34C-165-11-142 48-21 50C142 54 171-11 95-34C158 35-158 35-95-34Z" fill="url(#wave)"/>
     <path d="M-95 46C-47 64 51 63 93 41C62 68-66 96-95 46Z" fill="url(#crest)"/>
-    <path d="M-51 86C20 85 98 58 110 35C129 64 39 102-51 86Z" fill="#498cff"/>
+    <path d="M-51 86C20 85 98 58 110 35C129 64 39 102-51 86Z" fill="#648ed2"/>
     <path d="M-71 90Q-14 106 57 89C28 115-54 124-71 90Z" fill="url(#wave)"/>
     <path d="M-55 117Q-15 124 20 113C5 138-42 143-55 117Z" fill="url(#crest)"/>
     <path d="M-46 139Q-30 144-9 138Q-27 165-46 139" fill="url(#wave)"/>
