@@ -88,6 +88,7 @@ _CONTEXT.add_context_category(
         MacroSpec("shortstack", "[{"),
         MacroSpec("textsuperscript", "{"),
         MacroSpec("textsubscript", "{"),
+        MacroSpec("DeclarePairedDelimiter", "{{{"),
     ],
     environments=[
         *(EnvironmentSpec(name, _CodeParser(name)) for name in ("lstlisting", "minted", "Verbatim", "verbatim*")),
@@ -115,6 +116,7 @@ class SourceWalker(LatexWalker):
         if "\x00" in source:
             raise DocumentError("open_failed", "TeX input contains null bytes")
         self.node_count = 0
+        self.preamble: list[Any] = []
         super().__init__(source.replace("\r\n", "\n").replace("\r", "\n"), latex_context=_CONTEXT, tolerant_parsing=False)
 
     def make_node(self, node_class, **kwargs):
@@ -157,11 +159,16 @@ class SourceWalker(LatexWalker):
             # 导言区的自定义宏可能分别定义环境开头和结尾，无须展开宏体。
             if token.tok in {"macro", "brace_open"}:
                 try:
-                    _, _, size = self.get_latex_nodes(pos=token.pos, read_max_nodes=1)
+                    nodes, _, size = self.get_latex_nodes(pos=token.pos, read_max_nodes=1)
+                    if body_start is None:
+                        self.preamble.extend(nodes)
                     pos = token.pos + size
                 except PARSE_ERRORS:
                     if not in_preamble:
                         break
+        if body_start is None:
+            # 独立片段的开头也属于正文，不能把同一份声明注册两次。
+            self.preamble.clear()
         return declarations, body_start
 
     def body(self, start: int | None) -> list[Any]:

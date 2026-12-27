@@ -64,14 +64,19 @@ def _rows(nodes: list[Any]) -> list[list[list[Any]]] | None:
     return rows
 
 
-def parse_table(node: LatexEnvironmentNode, parser: InlineParser) -> str | None:
-    """验证各行宽度和显式跨格占位，拒绝猜测缺失单元格或覆盖已有值。"""
+def table_html(parts: list[str | list[dict[str, Any]]]) -> str:
+    """在整张表验证成功且公式已转换后，才转义并拼接单元格。"""
+    return "".join(part if isinstance(part, str) else _cell_html(part) for part in parts)
+
+
+def parse_table(node: LatexEnvironmentNode, parser: InlineParser) -> list[str | list[dict[str, Any]]] | None:
+    """保留单元格 Span，验证各行宽度和显式跨格占位，拒绝猜测缺失单元格。"""
     rows = _rows(node.nodelist)
     if not rows:
         return None
     width = None
     covered: dict[int, int] = {}
-    output = ["<table><tbody>"]
+    output: list[str | list[dict[str, Any]]] = ["<table><tbody>"]
     for y, row in enumerate(rows):
         x = 0
         output.append("<tr>")
@@ -106,7 +111,7 @@ def parse_table(node: LatexEnvironmentNode, parser: InlineParser) -> str | None:
                 raise ResourceLimitError("TeX tables exceed the grid limit")
             if colspan > 1 and any(covered.get(i, 0) > y for i in range(x, x + colspan)):
                 return None
-            output.append(f"<td{attrs}>{_cell_html(parser.spans(cell))}</td>")
+            output.extend((f"<td{attrs}>", parser.spans(cell), "</td>"))
             x += colspan
         if width is not None and width != x:
             return None
@@ -114,4 +119,4 @@ def parse_table(node: LatexEnvironmentNode, parser: InlineParser) -> str | None:
         output.append("</tr>")
     output.append("</tbody></table>")
     parser.table_slots += len(rows) * width
-    return "".join(output)
+    return output

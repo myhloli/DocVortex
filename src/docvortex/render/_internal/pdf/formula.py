@@ -309,6 +309,10 @@ def _normalize_display_mathml(element: ElementTree.Element, displaystyle: bool =
     name = _local_name(element.tag)
     if name == "mo" and element.text == "∑" and not displaystyle:
         element.attrib.setdefault("stretchy", "false")
+    # ZiaMath 对单侧上下标的求和号试排会产生约 2000 pt 的伸缩括号。
+    # 保留 largeop 的展示字号，只禁止求和号参与行高拉伸。
+    if name in {"msub", "msup"} and len(element) and _local_name(element[0].tag) == "mo" and element[0].text == "∑":
+        element[0].attrib.setdefault("stretchy", "false")
     for child in element:
         if name == "mfrac":
             # 显式 displaystyle 属性及后代 mstyle 可覆盖默认继承，不改原 LaTeX。

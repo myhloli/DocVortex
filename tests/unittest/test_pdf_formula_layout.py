@@ -126,6 +126,14 @@ def test_fraction_style_is_compact_but_explicit_styles_and_limits_survive() -> N
     assert renderer.render(r"\dfrac{a}{\frac{b}{c}}", inline=False, font_size=14).height > 0
 
 
+@pytest.mark.parametrize("script", ["_t", "^T"])
+def test_fenced_sum_with_one_script_keeps_normal_display_height(script: str) -> None:
+    """展开期望宏后，只有一侧上下标的求和号不能把伸缩括号撑到整页之外。"""
+    source = r"\mathbb{E}_{q}\!\left[ \sum" + script + r" \frac{x}{y} \right]"
+    formula = FormulaRenderer().render(source, inline=False, font_size=11)
+    assert 11 < formula.height < 5 * 11
+
+
 def test_inline_formula_svg_is_unchanged_and_aligned_stays_multiline() -> None:
     """兼容层不触碰行内公式；现有 aligned 预处理和多行检测仍然生效。"""
     source = r"\frac{\sum_i^N x_i^2}{y}"

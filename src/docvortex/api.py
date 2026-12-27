@@ -132,7 +132,7 @@ def analyze(
         elif prepared.file_suffix == "tex":
             from .analyzers.native.tex import convert_tex
 
-            pages, properties, native_diagnostics = convert_tex(prepared.data)
+            pages, properties, native_diagnostics = convert_tex(prepared.data, extensions=extensions)
         elif prepared.file_suffix in IWORK_EXTENSIONS:
             from .analyzers.native.office.iwork.converter import convert_iwork
 

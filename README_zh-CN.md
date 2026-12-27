@@ -102,7 +102,7 @@ result.export("output/report.docx", output_format="docx")
 | 网页归档 | `.mhtml`, `.mht` |
 | 开放版式文档 | `.ofd` |
 
-iWork 支持未加密的现代单文件文档。LaTeX 直接读取 UTF-8 源码，保留公式和外部引用，不执行编译或加载其他文件。[查看支持范围](docs/USAGE.md#apple-iwork-and-latex-input)
+iWork 支持未加密的现代单文件文档。LaTeX 直接读取 UTF-8 源码，将支持的数学宏转换为通用公式，并在 JSON 中保留原式。解析时不编译 TeX，也不打开引用的文件。[查看支持范围](docs/USAGE.md#apple-iwork-and-latex-input)
 
 需要 OCR 的 PDF 在解析时会返回 `pdf_ocr_unsupported`，可将这类文件交给 [MinerU](https://github.com/opendatalab/MinerU) 处理。`docvortex classify` 可用于快速离线预检。
 

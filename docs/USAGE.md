@@ -750,11 +750,41 @@ this reader's scope. The extension alone cannot identify an iWork document.
 For LaTeX, pass a UTF-8 `.tex` or `.latex` file up to 8 MiB. For a fragment
 in memory use `file_suffix="tex"`. Each source becomes one logical page.
 Structural commands, lists, math, code and simple tables are read directly.
-DocVortex never runs TeX, expands user-defined macros or loads external
-documents, images or bibliographies. It keeps unresolved references in place.
+DocVortex never runs TeX or loads external packages, documents, images or
+bibliographies. It keeps unresolved references in place.
 Complex tables and malformed input may be preserved as source with a diagnostic.
 LaTeX export creates a new document from the parsed structure. It does not
 restore the original preamble, packages or macro definitions.
+
+### Portable LaTeX formulas
+
+DocVortex rewrites supported math shorthand during parsing. Both Model and
+Middle JSON contain the portable formula, so all exports can reuse it without
+the original file. For example, a vector defined in the same file can render
+in a viewer that has never seen its definition.
+
+```python
+from docvortex import parse
+
+paper = parse(rb"\newcommand{\vx}{\mathrm{x}}$\vx_i$", file_suffix="tex")
+assert paper.middle_json.pages[0].blocks[0].content[0].content == r"\mathrm{x}_i"
+originals = paper.middle_json.extensions["docvortex_tex"]["originals"]
+assert originals[0]["latex"] == r"\vx_i"
+```
+
+Supported cases include simple aliases and fixed arguments in top-level
+`\newcommand` and `\def` declarations, and `\DeclareMathOperator`. An explicit
+`\usepackage` without options enables selected forms from `bm`, `mathtools`
+and `physics`, such as `\bm{x}`, `\coloneqq` and `\dv{f}{x}`. The parser
+uses only declarations visible before the formula. It leaves the whole
+formula intact when a required definition is missing or an argument is
+ambiguous. Rendering then depends on the target viewer.
+
+Only changed formulas have [originals in the JSON](JSON_PROTOCOL.md#original-latex-formulas).
+Check `paper.diagnostics` for `tex_math_recursive`, `tex_math_conflict`
+and `tex_math_limit`. Each is reported at most once per document. An unknown
+command alone does not trigger a warning. Metadata extraction still reads
+the original title independently of the body.
 
 ## CSV and TSV delimiter selection
 

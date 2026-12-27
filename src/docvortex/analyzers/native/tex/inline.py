@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from typing import Any
 
 from pylatexenc.latex2text import LatexNodes2Text
@@ -77,6 +78,34 @@ def formula(node: LatexMathNode) -> str:
     return node.latex_verbatim()[len(left) : -len(right)].strip()
 
 
+def formulas(items: list[Any]) -> Iterator[dict[str, Any]]:
+    """按块内阅读顺序访问公式，包括列表、链接和暂未序列化的表格单元格。"""
+    for item in items:
+        if isinstance(item, list):
+            yield from formulas(item)
+        elif isinstance(item, dict):
+            if item["type"] in {"equation", "equation_inline"}:
+                yield item
+            elif isinstance(item.get("content"), list):
+                yield from formulas(item["content"])
+
+
+def _append_math(spans: list[dict[str, Any]], latex: str, pos: int) -> None:
+    """暂存调用位置，用于判定定义是否已生效；空公式不产生位置记录。"""
+    if latex.strip():
+        append_equation_span(spans, latex)
+        spans[-1]["_tex_pos"] = pos
+
+
+def _trim(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """公用裁剪会重建 Span，按未改变的非空公式顺序传递临时位置。"""
+    positions = [span.pop("_tex_pos") for span in formulas(spans)]
+    trimmed = strip_span_dicts(spans)
+    for span, pos in zip(formulas(trimmed), positions, strict=True):
+        span["_tex_pos"] = pos
+    return trimmed
+
+
 class InlineParser:
     """将脚注和去重后的诊断限定在当前源文档内。"""
 
@@ -107,7 +136,7 @@ class InlineParser:
             elif isinstance(node, LatexSpecialsNode):
                 append_text_span(spans, self.symbols.node_to_text(node), styles)
             elif isinstance(node, LatexMathNode):
-                append_equation_span(spans, formula(node))
+                _append_math(spans, formula(node), node.pos)
             elif isinstance(node, LatexGroupNode):
                 spans.extend(self.spans(node.nodelist, styles=styles, trim=False))
             elif isinstance(node, LatexMacroNode) and node.macroname in _DECLARATION:
@@ -130,7 +159,7 @@ class InlineParser:
                     append_text_span(spans, " ", styles)
                 index = end
                 self.warn("tex_source_preserved", "Unresolved TeX constructs were retained as source.")
-        return strip_span_dicts(spans) if trim else spans
+        return _trim(spans) if trim else spans
 
     def _macro(self, node: LatexMacroNode, spans: list[dict[str, Any]], styles: tuple[str, ...]) -> bool:
         """只解释不依赖宏执行或文件系统的行内语义。"""
@@ -163,7 +192,7 @@ class InlineParser:
         elif name == "texttt":
             append_code_span(spans, inline_span_plain_text(self.spans(argument(node))))
         elif name == "ensuremath":
-            append_equation_span(spans, source(argument(node)))
+            _append_math(spans, source(argument(node)), node.pos)
         elif name == "footnote":
             note = self.spans(argument(node))
             if note:

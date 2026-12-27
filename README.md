@@ -102,7 +102,7 @@ Subsequent exports reuse the parsed result without reopening the source, and acc
 | Web archives | `.mhtml`, `.mht` |
 | Open Fixed-layout Document | `.ofd` |
 
-Use modern, unencrypted single-file iWork documents and UTF-8 LaTeX sources. Parsing preserves math and external references without compiling TeX or opening other files. [See input limits](docs/USAGE.md#apple-iwork-and-latex-input).
+Use modern, unencrypted single-file iWork documents and UTF-8 LaTeX sources. DocVortex converts supported math macros to portable formulas and keeps the originals in JSON. It never compiles TeX or opens referenced files. [See input limits](docs/USAGE.md#apple-iwork-and-latex-input).
 
 PDFs that need OCR raise `pdf_ocr_unsupported` during parsing; send those files to [MinerU](https://github.com/opendatalab/MinerU). `docvortex classify` offers a quick offline preflight.
 

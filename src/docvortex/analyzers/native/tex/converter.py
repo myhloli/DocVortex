@@ -18,9 +18,10 @@ from ....content.spans import inline_span_plain_text
 from ....errors import ResourceLimitError
 from ....result import Diagnostic
 from ....schema import BlockType, DocumentProperties
-from .inline import InlineParser, argument, formula, source
+from .inline import InlineParser, argument, formula, formulas, source
+from .math import MathMacros
 from .reader import PARSE_ERRORS, SourceWalker
-from .table import parse_table
+from .table import parse_table, table_html
 
 _HEADINGS = ("chapter", "section", "subsection", "subsubsection", "paragraph", "subparagraph")
 _LISTS = {"itemize", "enumerate", "description"}
@@ -35,6 +36,9 @@ _DECLARATIONS = {
     "newcommand",
     "renewcommand",
     "providecommand",
+    "DeclareMathOperator",
+    "DeclarePairedDelimiter",
+    "usepackage",
     "setlength",
     "setcounter",
 }
@@ -133,7 +137,7 @@ class TexConverter(InlineParser):
         name = node.environmentname.rstrip("*")
         if name in {"equation", "align", "alignat", "gather", "multline", "flalign", "eqnarray", "displaymath"}:
             latex = source(node.nodelist) if name == "displaymath" else node.latex_verbatim()
-            blocks.append({"type": BlockType.EQUATION, "content": latex.strip()})
+            blocks.append({"type": BlockType.EQUATION, "content": latex.strip(), "_tex_pos": node.pos})
         elif name in _LISTS:
             blocks.append(self._list(node))
         elif name in {"verbatim", "lstlisting", "minted", "Verbatim"}:
@@ -141,9 +145,9 @@ class TexConverter(InlineParser):
             blocks.append({"type": BlockType.CODE, "content": content if content is not None else source(node.nodelist)})
         elif name in {"tabular", "tabularx"}:
             notes_before = len(self.notes)
-            html = parse_table(node, self)
-            if html:
-                blocks.append({"type": BlockType.TABLE, "content": html})
+            parts = parse_table(node, self)
+            if parts:
+                blocks.append({"type": BlockType.TABLE, "content": parts})
                 return
             del self.notes[notes_before:]
             self.warn("tex_table_preserved", "An ambiguous TeX table was retained as source.")
@@ -178,7 +182,7 @@ class TexConverter(InlineParser):
                 continue
             if isinstance(node, LatexMathNode) and node.displaytype == "display":
                 flush()
-                blocks.append({"type": BlockType.EQUATION, "content": formula(node)})
+                blocks.append({"type": BlockType.EQUATION, "content": formula(node), "_tex_pos": node.pos})
                 continue
             if isinstance(node, LatexEnvironmentNode):
                 flush()
@@ -216,7 +220,25 @@ class TexConverter(InlineParser):
         flush()
 
 
-def convert_tex(data: bytes) -> tuple[list[list[dict[str, Any]]], DocumentProperties, tuple[Diagnostic, ...]]:
+def _finish_blocks(blocks: list[dict[str, Any]], macros: MathMacros, extensions: dict[str, Any]) -> None:
+    """仅转换最终保留的公式，按源块和块内公式序号保存原式，随后封装表格。"""
+    originals = []
+    for index, block in enumerate(blocks):
+        for slot, item in enumerate(formulas([block])):
+            original = item["content"]
+            latex = macros.normalize(original, item.pop("_tex_pos"))
+            if latex != original:
+                item["content"] = latex
+                originals.append({"page_idx": 0, "block_index": index, "formula_index": slot, "latex": original})
+        if block["type"] == BlockType.TABLE:
+            block["content"] = table_html(block["content"])
+    if originals:
+        extensions["docvortex_tex"] = {"originals": originals}
+
+
+def convert_tex(
+    data: bytes, *, extensions: dict[str, Any] | None = None
+) -> tuple[list[list[dict[str, Any]]], DocumentProperties, tuple[Diagnostic, ...]]:
     """严格读取完整正文，边界不明确时只保留源码并返回诊断。"""
     walker = SourceWalker(data)
     properties = DocumentProperties(page_count=1, page_count_kind="logical")
@@ -230,6 +252,8 @@ def convert_tex(data: bytes) -> tuple[list[list[dict[str, Any]]], DocumentProper
             blocks.append({"type": BlockType.DOC_TITLE, "level": 1, "content": title})
         parser.flow(nodes, blocks)
         blocks.extend(parser.notes)
+        macros = MathMacros(walker.preamble, nodes, parser.warn)
+        _finish_blocks(blocks, macros, extensions if extensions is not None else {})
         return [blocks], properties, tuple(parser.diagnostics.values())
     except PARSE_ERRORS:
         message = Diagnostic("tex_parse_failed", "Cannot parse TeX structure; the original source was retained.", 0)

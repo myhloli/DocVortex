@@ -100,6 +100,42 @@ strict. Successfully converted batches can be cached and compacted when their
 metadata/extensions/full-document flags agree; ordinary reads never rewrite files.
 Unknown or damaged formats still require source reparse.
 
+## Original LaTeX formulas
+
+For [LaTeX input](USAGE.md#portable-latex-formulas), Model and Middle JSON
+store the portable formula directly in the content. If any formulas were
+rewritten, `extensions.docvortex_tex.originals` contains one entry per changed
+occurrence. For example, given `$\vx_i$` followed by `$\mathrm{x}_i$` in the
+first paragraph and a matching definition for `\vx`, both spans can contain
+`\mathrm{x}_i`. Only the first has an entry.
+
+```json
+{
+  "docvortex_tex": {
+    "originals": [
+      {"page_idx": 0, "block_index": 0, "formula_index": 0, "latex": "\\vx_i"}
+    ]
+  }
+}
+```
+
+The indices refer to the original parsed document and start at zero.
+
+- `page_idx` is the logical page index, currently `0` for single-file TeX.
+- `block_index` is the source block's position in the Model page. In Middle
+  JSON, match the block's `index`. For a grouped table, look up the caption
+  and table body separately by their own indices.
+- `formula_index` counts **all** formulas within that source block in reading
+  order, including unchanged ones. Descend into links and nested lists.
+  Count table `<eq>` elements in cell order. A display equation has index `0`.
+- `latex` is the parsed formula before rewriting, with paired math delimiters
+  stripped. Named equation environments retain their wrappers.
+
+The record survives Bundle reload with or without Model JSON. Structured
+Content copies the extension, but the indices still refer to the source
+blocks. If you reorder blocks or edit formulas, update or remove the affected
+records before reusing them.
+
 ## Table continuation relationships
 
 For a top-level table, `continues_prev=True` refers to the nearest preceding
