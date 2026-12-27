@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TypeAlias
 
+from ..word_comments import WordComments
+
 
 @dataclass(frozen=True, slots=True)
 class DocCharStyle:
@@ -29,6 +31,7 @@ class DocTextRun:
     style: DocCharStyle = DocCharStyle()
     hyperlink: str | None = None
     formula: bool = False
+    comment_reference: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,3 +166,4 @@ class DocDocument:
     """一份可投影为 model-list 的 DOC 文档。"""
 
     sections: list[DocSection] = field(default_factory=list)
+    comments: WordComments = field(default_factory=WordComments)

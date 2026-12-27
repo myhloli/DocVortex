@@ -280,6 +280,8 @@ class _PdfRenderer:
                     planned.page_idx,
                     block,
                     anchor=visible_block_anchor(block),
+                    # Word 有锚点的批注脚注使用显式换行区分段落和不同作者的回复。
+                    preserve_newlines=self.middle_json.metadata.file_suffix in {"doc", "docx"} and bool(block.anchor),
                 )
             ]
         if isinstance(block, EquationBlock):

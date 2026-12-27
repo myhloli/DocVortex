@@ -8,8 +8,10 @@ from loguru import logger
 from .....foundation._symbol_fonts import decode_office_symbol
 from ..errors import LegacyOfficeMalformedError
 from ..legacy.binary import bounded_slice
+from ..word_comments import WordComments
 
 from .bookmarks import parse_bookmarks
+from .comments import read_comments
 from .fib import (
     FCLCB_BOOKMARK_END,
     FCLCB_BOOKMARK_NAMES,
@@ -161,6 +163,7 @@ class _Assembler:
             return
         if (
             target
+            and not (run.comment_reference or target[-1].comment_reference)
             and target[-1].style == run.style
             and target[-1].hyperlink == run.hyperlink
             and target[-1].formula == run.formula
@@ -248,9 +251,13 @@ class _Assembler:
         runs: list[DocTextRun],
         images: list[DocVisualPayload],
         keywords: set[str],
+        text_only: bool = False,
     ) -> DocParagraph | None:
         """把段落终止字符上的 PAPX 解析为完整语义段落。"""
 
+        if text_only:
+            # 批注只提取可见文字，不能推进正文列表计数或占用正文书签。
+            return DocParagraph(cp_start, cp_end, runs=runs) if runs else None
         style_id, pap = self._paragraph_properties(fc, char_index)
         style = self.stylesheet.get(style_id)
         cell_mark = terminator == "\x07" or bool(pap.inner_cell)
@@ -286,12 +293,25 @@ class _Assembler:
             table_format=pap.table,
         )
 
+    def comment_text(self, reference: int, start: int, end: int) -> str:
+        """只读可见引用对应的批注和回复，保留域结果和段落换行。"""
+        index = self.text.index_of_cp(reference)
+        if index >= len(self.text.chars) or self.text.cps[index] != reference or self.text.chars[index] != "\x05":
+            return ""
+        style = self._character_style(self.text.fcs[index], index)
+        if style.hidden or style.deleted:
+            return ""
+        lines = ("".join(run.text for run in p.runs).strip() for p in self.paragraphs(start, end, text_only=True))
+        return "\n".join(line for line in lines if line)
+
     def paragraphs(
         self,
         cp_start: int,
         cp_end: int,
         *,
         note_refs: dict[int, str] | None = None,
+        comments: WordComments | None = None,
+        text_only: bool = False,
     ) -> list[DocParagraph]:
         """解析一个 story CP 范围内的全部段落。"""
 
@@ -313,6 +333,8 @@ class _Assembler:
                 continue
             if char == "\x14":
                 self._field_separator(keywords)
+                if text_only:
+                    continue
                 character_run = self.formatting.character_at(fc)
                 location = chpx_picture_location(character_run.grpprl) if character_run is not None else None
                 formula = self.native_equations.get(location) if location is not None else None
@@ -325,6 +347,16 @@ class _Assembler:
                 continue
             if char == "\x15":
                 self._field_end(visible, keywords, images)
+                continue
+            if char == "\x05" and comments is not None:
+                if self._fields and not self._fields[-1].in_result:
+                    continue
+                style = self._character_style(fc, char_index)
+                if not style.hidden and not style.deleted and (ref := comments.reference(cp)):
+                    label, anchor = ref
+                    self._push_visible_run(
+                        visible, DocTextRun(label, DocCharStyle(superscript=True), f"#{anchor}", comment_reference=True)
+                    )
                 continue
             if cp in refs:
                 self._push_visible_run(
@@ -342,6 +374,7 @@ class _Assembler:
                     runs=visible,
                     images=images,
                     keywords=keywords,
+                    text_only=text_only,
                 )
                 if paragraph is not None:
                     paragraphs.append(paragraph)
@@ -351,7 +384,7 @@ class _Assembler:
                 paragraph_start = cp + 1
                 continue
             if char == "\x01":
-                if self._fields and self._fields[-1].native_formula:
+                if text_only or (self._fields and self._fields[-1].native_formula):
                     continue
                 character_run = self.formatting.character_at(fc)
                 location = chpx_picture_location(character_run.grpprl) if character_run is not None else None
@@ -415,6 +448,7 @@ class _Assembler:
                     runs=visible,
                     images=images,
                     keywords=keywords,
+                    text_only=text_only,
                 )
                 if paragraph is not None:
                     paragraphs.append(paragraph)
@@ -846,7 +880,11 @@ def parse_doc_document(
         native_equations=native_equations,
         native_charts=native_charts,
     )
-    main_paragraphs = assembler.paragraphs(0, fib.ccp_text, note_refs=note_refs)
+    comments = WordComments()
+    if fib.ccp_annotation:
+        comments.load(read_comments(table_stream, fib, budget, assembler.comment_text))
+        comments.reserve(name for names_at_cp in bookmarks.values() for name in names_at_cp)
+    main_paragraphs = assembler.paragraphs(0, fib.ccp_text, note_refs=note_refs, comments=comments)
     shape_pair = fib.pair(FCLCB_SHAPE_MAIN)
     drawing_pair = fib.pair(FCLCB_DGG_INFO)
     floating = floating_pictures(
@@ -864,4 +902,4 @@ def parse_doc_document(
     sections = _distribute_sections(ranges, elements)
     _attach_headers(sections, assembler, table_stream, fib, budget)
     _attach_notes(sections, assembler, foot_ranges, end_ranges)
-    return DocDocument(sections=sections)
+    return DocDocument(sections=sections, comments=comments)

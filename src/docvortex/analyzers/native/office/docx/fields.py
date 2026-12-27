@@ -184,7 +184,12 @@ class _DocxFields:
         for content_index, content in enumerate(inner_contents):
             if isinstance(content, Hyperlink):
                 hyperlink_target = self._python_docx_hyperlink_target(content)
-                if suppress_internal_links and isinstance(hyperlink_target, str) and hyperlink_target.startswith("#"):
+                if (
+                    suppress_internal_links
+                    and isinstance(hyperlink_target, str)
+                    and hyperlink_target.startswith("#")
+                    and not self._comments.is_reference(hyperlink_target)
+                ):
                     hyperlink_target = None
                 hyperlink_elements: list[_ParagraphElement] = []
                 for hyperlink_run in content.runs:
@@ -522,6 +527,8 @@ class _DocxFields:
         if not elements:
             return
 
+        # 目录叶子整体链接到章节，不在目录导航内嵌套批注链接或保留孤立的上标。
+        elements = [item for item in elements if not self._comments.is_reference(str(item[2]))]
         content_text = self._build_text_with_equations_and_hyperlinks(elements, text, equations)
         content_text = self._normalize_text_block_content(content_text)
         if not content_text:
@@ -632,7 +639,7 @@ class _DocxFields:
         anchors = []
         for hl in paragraph_element.findall(".//w:hyperlink", namespaces=_DocxConstants._BLIP_NAMESPACES):
             anchor = hl.get(anchor_attr, "").strip()
-            if anchor:
+            if anchor and not self._comments.is_reference(f"#{anchor}"):
                 anchors.append(anchor)
         for anchor in anchors:
             if anchor.startswith("_Toc"):

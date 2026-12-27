@@ -32,6 +32,7 @@ def build_doc(
     flags_extra: int = 0,
     n_fib: int = 0x00C1,
     footnote_text: str | None = None,
+    comments: list[tuple[str, str, int | None]] | None = None,
     codec: str = "cp1252",
     lid: int = 0x0409,
     font_table: bytes = b"",
@@ -44,15 +45,19 @@ def build_doc(
     footnote_value = footnote_text or ""
     footnote_encoded = footnote_value.encode(codec) if compressed else footnote_value.encode("utf-16le")
     footnote_cp_count = len(footnote_encoded) if compressed else len(footnote_encoded) // 2
-    encoded = main_encoded + footnote_encoded
-    cp_count = main_cp_count + footnote_cp_count
+    annotations = [f"\x05{body}\r" for _, body, _ in comments or []]
+    annotation_text = "".join(annotations) + "\r" if annotations else ""
+    annotation_encoded = annotation_text.encode(codec if compressed else "utf-16le")
+    annotation_cp_count = len(annotation_encoded) if compressed else len(annotation_encoded) // 2
+    encoded = main_encoded + footnote_encoded + annotation_encoded
+    cp_count = main_cp_count + footnote_cp_count + annotation_cp_count
     text_fc = 1024
     clx = _piece_table(text_fc, cp_count, compressed=compressed, prm=piece_prm)
     section_ends = section_ends or [main_cp_count]
     sections = _section_plc(section_ends)
     table = clx + sections
 
-    pair_count = 75
+    pair_count = 113 if comments else 75
     pairs = [(0, 0)] * pair_count
     pairs[6] = (len(clx), len(sections))
     pairs[33] = (0, len(clx))
@@ -60,7 +65,8 @@ def build_doc(
         pairs[15] = (len(table), len(font_table))
         table += font_table
     if footnote_text is not None:
-        reference_cp = text.index("\x02")
+        prefix = text[: text.index("\x02")]
+        reference_cp = len(prefix.encode(codec)) if compressed else utf16_cp(prefix)
         footnote_ref = struct.pack("<IIH", reference_cp, main_cp_count, 1)
         footnote_ranges = struct.pack("<II", 0, footnote_cp_count)
         pairs[2] = (len(table), len(footnote_ref))
@@ -71,6 +77,30 @@ def build_doc(
         # 合法空脚注 reference PLC：仅保留终止 CP。
         pairs[2] = (len(table), 4)
         table += struct.pack("<I", 0)
+
+    if comments:
+        # 构造独立的批注 story，正文引用和文字范围都使用 Word CP。
+        refs = [
+            len(text[:i].encode(codec)) if compressed else utf16_cp(text[:i]) for i, char in enumerate(text) if char == "\x05"
+        ]
+        assert len(refs) == len(comments)
+        refs.append(main_cp_count)
+        records = struct.pack(f"<{len(refs)}I", *refs)
+        offsets = [0]
+        owners = extra = b""
+        depths = []
+        for i, (author, _, parent) in enumerate(comments):
+            records += struct.pack("<20xH4xi", i, -1)
+            owners += struct.pack("<H", utf16_cp(author)) + author.encode("utf-16le")
+            depths.append(0 if parent is None else depths[parent] + 1)
+            extra += struct.pack("<6xIi4x", depths[i], 0 if parent is None else parent - i)
+            length = len(annotations[i].encode(codec)) if compressed else utf16_cp(annotations[i])
+            offsets.append(offsets[-1] + length)
+        offsets.append(annotation_cp_count)
+        positions = struct.pack(f"<{len(offsets)}I", *offsets)
+        for slot, payload in ((4, records), (5, positions), (36, owners), (112, extra)):
+            pairs[slot] = (len(table), len(payload))
+            table += payload
 
     base = bytearray(32)
     struct.pack_into("<HH", base, 0, 0xA5EC, n_fib)
@@ -85,6 +115,7 @@ def build_doc(
     rglw[0] = text_fc + len(encoded)
     rglw[3] = main_cp_count
     rglw[4] = footnote_cp_count
+    rglw[7] = annotation_cp_count
     fib = bytes(base)
     fib += struct.pack("<H", len(rgw)) + struct.pack(f"<{len(rgw)}H", *rgw)
     fib += struct.pack("<H", len(rglw)) + struct.pack(f"<{len(rglw)}I", *rglw)

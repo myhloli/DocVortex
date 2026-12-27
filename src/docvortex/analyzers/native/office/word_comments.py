@@ -1,0 +1,171 @@
+"""将 Word 正文中的批注线程投影为带引用的页面脚注。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Iterable, Iterator
+from uuid import uuid4
+
+from ....content.links import sanitize_hyperlink_target
+from ....content.spans import append_hyperlink_span, append_text_span, text_spans
+from ....schema import RAW_CAPTION, BlockType
+
+if TYPE_CHECKING:
+    from bs4 import Tag
+
+
+@dataclass(frozen=True, slots=True)
+class WordComment:
+    """一条批注或回复；父键来自文件明确记录的回复关系。"""
+
+    author: str
+    text: str
+    parent: int | None = None
+
+
+def _group_comments(comments: dict[int, WordComment]) -> dict[int, list[WordComment]]:
+    """按源顺序归入主批注，缓存祖先并将断链、环路中的批注独立处理。"""
+    roots: dict[int, int] = {}
+    for key in comments:
+        current = key
+        path: set[int] = set()
+        while current not in roots:
+            if current in path:
+                roots.update((item, item) for item in path)
+                break
+            path.add(current)
+            parent = comments[current].parent
+            if parent is None or parent not in comments:
+                break
+            current = parent
+        root = roots.get(current, current)
+        for item in path:
+            roots.setdefault(item, root)
+
+    groups: dict[int, list[WordComment]] = {}
+    for key, comment in comments.items():
+        if not comment.text:
+            continue
+        root = roots[key]
+        group = groups.setdefault(root, [])
+        if key == root:
+            group.insert(0, comment)
+        else:
+            group.append(comment)
+    return groups
+
+
+def _block_links(block: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any] | Tag]]:
+    """枚举实际输出的可更新链接，表格只在编号变化时回写单元格 HTML。"""
+    content = block.get("content")
+    if block["type"] == BlockType.TABLE:
+        if isinstance(content, str) and "#word-comment-" in content:
+            from bs4 import BeautifulSoup
+
+            soup = BeautifulSoup(content, "html.parser")
+            changed = False
+            for link in soup.find_all("a", href=True):
+                href = link["href"]
+                yield href, link
+                changed |= link["href"] != href
+            if changed:
+                block["content"] = str(soup)
+    elif block["type"] in (BlockType.LIST, BlockType.INDEX):
+        for child in content:
+            yield from _block_links(child)
+    elif isinstance(content, list):
+        for span in content:
+            if span.get("type") == "hyperlink":
+                yield span["url"], span
+
+
+def _note_content(label: str, target: str | None, group: list[WordComment]) -> list[dict[str, Any]]:
+    """合并一组作者和文字，给有有效回跳目标的脚注编号添加链接。"""
+    content: list[dict[str, Any]] = []
+    append_hyperlink_span(content, text_spans(label), target)
+    for index, message in enumerate(group):
+        append_text_span(content, "\n" if index else " ")
+        if message.author:
+            append_text_span(content, message.author, ["bold"])
+            append_text_span(content, "　")
+        append_text_span(content, message.text)
+    return content
+
+
+class WordComments:
+    """在一份 Word 文档内分配批注编号、脚注锚点和正文回链。"""
+
+    def __init__(self) -> None:
+        """各文档独立保存已占用的书签和等待挂载的批注。"""
+        self._groups: dict[int, list[WordComment]] = {}
+        self._reserved: set[str] = set()
+        self._pending: dict[str, list[WordComment]] = {}
+
+    def load(self, comments: dict[int, WordComment]) -> None:
+        """预先关联回复，使正文只需按主批注键取一次上标。"""
+        self._groups = _group_comments(comments)
+
+    def reserve(self, anchors: Iterable[str]) -> None:
+        """预留源文档的书签和内部链接目标，避免覆盖原始跳转。"""
+        self._reserved.update(anchor.strip() for anchor in anchors)
+
+    def _anchor(self, name: str) -> str:
+        """为批注或回跳段落分配确定且不重名的锚点。"""
+        candidate = name
+        suffix = 1
+        while candidate in self._reserved:
+            suffix += 1
+            candidate = f"{name}-{suffix}"
+        self._reserved.add(candidate)
+        return candidate
+
+    def reference(self, key: int) -> tuple[str, str] | None:
+        """用仅在解析阶段有效的目标标识合成引用，避免与原文复杂域的链接混淆。"""
+        group = self._groups.pop(key, None)
+        if not group:
+            return None
+        number = len(self._pending) + 1
+        anchor = f"word-comment-pending-{uuid4().hex}"
+        self._pending[f"#{anchor}"] = group
+        return f"[C{number}]", anchor
+
+    def is_reference(self, url: str) -> bool:
+        """按本次转换登记的地址判断链接是否为批注上标。"""
+        return url in self._pending
+
+    def append_notes(self, pages: list[list[dict[str, Any]]]) -> None:
+        """只在实际保留引用的逻辑页末尾追加脚注，列表及表格不生成回链。"""
+        if not self._pending:
+            return
+        # 复杂域的目标到投影完成才全部可见，先预留原有地址，再为可见上标分配稳定编号。
+        self.reserve(
+            url[1:]
+            for page in pages
+            for block in page
+            for url, _ in _block_links(block)
+            if url.startswith("#word-comment-") and not self.is_reference(url)
+        )
+        number = 0
+        for page in pages:
+            notes = []
+            for block in page:
+                for url, link in _block_links(block):
+                    group = self._pending.pop(url, None)
+                    if group is None:
+                        continue
+                    number += 1
+                    destination = "#" + self._anchor(f"word-comment-{number}")
+                    label = f"[C{number}]"
+                    if isinstance(link, dict):
+                        link.update(url=destination, content=text_spans(label, ["superscript"]))
+                    else:
+                        link["href"] = destination
+                        link.string.replace_with(label)
+                    target = None
+                    if block["type"] in (BlockType.TEXT, BlockType.DOC_TITLE, BlockType.PARAGRAPH_TITLE, RAW_CAPTION):
+                        if not block.get("anchor"):
+                            block["anchor"] = self._anchor(f"word-comment-ref-{number}")
+                        target = sanitize_hyperlink_target(f"#{block['anchor']}", allow_fragment=True)
+                    content = _note_content(label, target, group)
+                    notes.append({"type": BlockType.PAGE_FOOTNOTE, "anchor": destination[1:], "content": content})
+            page.extend(notes)

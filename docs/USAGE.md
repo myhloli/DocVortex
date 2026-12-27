@@ -54,6 +54,24 @@ The stage functions live in `docvortex.api`. Root-level aliases include
 The `docvortex.render` package provides lower-level renderers whose return values
 can be strings, bytes, dictionaries or lists, rather than `RenderArtifact` objects.
 
+## Word comments and tracked changes
+
+DOC and DOCX parsing keeps the final text of tracked edits. By default, a
+comment in the document body adds a superscript link such as `[C1]` at the
+reference and a `page_footnote` at the end of that logical page. Comment numbers
+run through the document independently of ordinary footnotes.
+
+**Exports include comment text and author names, even for resolved comments.**
+Replies with a known parent appear on separate lines in the same note. Review
+these notes before sharing an export. Comment timestamps, status, drawings and
+attachments are omitted.
+
+The note number links back to the paragraph or heading when it has a usable
+anchor. References in list items and table cells link to the note in one
+direction. Table of contents entries keep their chapter links and omit
+comments attached to the entries themselves. DOCX exports use linked notes and do
+not recreate editable Word comments.
+
 ## PDF page selection and ownership
 
 `parse()` and `analyze()` accept a filesystem path, document bytes or a

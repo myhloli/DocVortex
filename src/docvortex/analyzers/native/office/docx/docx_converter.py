@@ -13,6 +13,7 @@ from lxml import etree
 
 from ..equation.ooxml import OoxmlEquationDecoder
 from ..equation.image import OfficeImageEquationDecoder
+from ..word_comments import WordComments
 from .....schema import RAW_CAPTION
 from .equationxml import DocxEquationXmlDecoder
 from .package_normalizer import normalize_docx_package
@@ -55,6 +56,7 @@ class DocxConverter(_DocxConstants, _DocxResources, _DocxStyles, _DocxNumbering,
         self._close_mammoth_fallback_context()
         self._fallback_docx_bytes: Optional[bytes] = None  # 仅转换期间保留规范化后的原包
         self.docx_obj = None
+        self._comments = WordComments()
         self.pages = []
         self.cur_page = []
         self._mammoth_tables_html: list = []  # 与正文顶层表格对齐的 mammoth 预解析 HTML，None 表示回退解析
@@ -113,7 +115,7 @@ class DocxConverter(_DocxConstants, _DocxResources, _DocxStyles, _DocxNumbering,
 
     def _sanitize_missing_internal_relationships(self, file_bytes: bytes) -> bytes:
         """规范化 DOCX 包，兼容缺失内部关系和损坏图片成员。"""
-        return normalize_docx_package(file_bytes)
+        return normalize_docx_package(file_bytes, comments=self._comments)
 
     def _start_new_page(self) -> None:
         self.cur_page = []
@@ -172,6 +174,7 @@ class DocxConverter(_DocxConstants, _DocxResources, _DocxStyles, _DocxNumbering,
             self.pages.append(self.cur_page)
             self._walk_linear(self.docx_obj.element.body)
             self._add_header_footer(self.docx_obj)
+            self._comments.append_notes(self.pages)
         finally:
             self._close_mammoth_fallback_context()
             self._fallback_docx_bytes = None

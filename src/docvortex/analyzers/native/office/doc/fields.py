@@ -98,4 +98,5 @@ def apply_field_result(instruction: str, runs: list[DocTextRun]) -> list[DocText
     target = hyperlink_target(instruction)
     if target is None:
         return runs
-    return [DocTextRun(run.text, run.style, target, run.formula) for run in runs]
+    # 批注上标有自己的文档内目标，不能被外层 HYPERLINK 域覆盖。
+    return [run if run.comment_reference else DocTextRun(run.text, run.style, target, run.formula) for run in runs]

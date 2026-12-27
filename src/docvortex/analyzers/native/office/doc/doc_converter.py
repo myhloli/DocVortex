@@ -182,7 +182,7 @@ class DocConverter:
     def _plain_text(paragraph: DocParagraph) -> str:
         """返回段落不含内部标记的可见文本。"""
 
-        return "".join(run.text for run in paragraph.runs)
+        return "".join(run.text for run in paragraph.runs if not run.comment_reference)
 
     @staticmethod
     def _serialize_image(payload: DocImagePayload) -> str | None:
@@ -226,7 +226,7 @@ class DocConverter:
     def _toc_runs(cls, paragraph: DocParagraph) -> list[DocTextRun]:
         """从 TOC 段落末尾移除仅用于排版的 tab/page number。"""
 
-        runs = list(paragraph.runs)
+        runs = [run for run in paragraph.runs if not run.comment_reference]
         while runs and re.fullmatch(r"[\s\t]*\d+[\s\t]*", runs[-1].text):
             runs.pop()
         if runs:
@@ -241,7 +241,7 @@ class DocConverter:
         """读取 TOC 超链接指向的内部书签。"""
 
         for run in paragraph.runs:
-            if run.hyperlink and run.hyperlink.startswith("#") and len(run.hyperlink) > 1:
+            if not run.comment_reference and run.hyperlink and run.hyperlink.startswith("#") and len(run.hyperlink) > 1:
                 return run.hyperlink[1:]
         return paragraph.anchor
 
@@ -369,7 +369,10 @@ class DocConverter:
                 block = {"type": BlockType.CODE, "content": cls._plain_text(paragraph)}
             else:
                 block = {"type": BlockType.TEXT, "content": content}
-            if paragraph.anchor and block["type"] in {BlockType.DOC_TITLE, BlockType.PARAGRAPH_TITLE}:
+            if paragraph.anchor and (
+                block["type"] in {BlockType.DOC_TITLE, BlockType.PARAGRAPH_TITLE}
+                or (block["type"] in {BlockType.TEXT, RAW_CAPTION} and any(run.comment_reference for run in paragraph.runs))
+            ):
                 block["anchor"] = paragraph.anchor
             blocks.append(block)
         for payload in paragraph.images:
@@ -571,4 +574,5 @@ class DocConverter:
         """转换整份 DOC，并至少保留一个空 section page。"""
 
         pages = [cls._section_page(section) for section in document.sections]
+        document.comments.append_notes(pages)
         return pages or [[]]

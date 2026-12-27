@@ -251,6 +251,23 @@ def test_nested_complex_toc_fields_preserve_titles_and_strict_index_targets() ->
     assert inline_plain_text(typed_index.content[1].content) == "二、缺失章节\t9"
 
 
+def test_toc_comment_does_not_replace_field_target_or_consume_a_number() -> None:
+    """目录项整体保留原章节跳转，目录内的批注不能抢占正文上标和编号。"""
+    document = Document(BytesIO(_build_complex_toc_docx()))
+    document.add_comment(document.paragraphs[0].runs[-1], "目录批注", author="甲")
+    document.add_comment(document.add_paragraph("正文").runs[0], "正文批注", author="乙")
+    output = BytesIO()
+    document.save(output)
+    middle, model = analyze_native_test_document(output.getvalue(), file_suffix="docx")
+    index, heading, body, note = middle.pages[0].blocks
+    assert index.content[0].anchor == heading.anchor == "_TocTarget"
+    assert inline_plain_text(index.content[0].content) == "一、建设项目基本情况\t1"
+    assert inline_plain_text(body.content) == "正文[C1]"
+    assert inline_urls(body.content) == [f"#{note.anchor}"]
+    assert inline_plain_text(note.content) == "[C1] 乙　正文批注"
+    assert "word-comment-pending-" not in model.to_json()
+
+
 def test_external_complex_hyperlink_preserves_bookmark_switch() -> None:
     """验证外部复杂字段把文档地址与 bookmark 合成为同一个链接目标。"""
 

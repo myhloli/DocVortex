@@ -21,6 +21,8 @@ from ..opc import (
     translate_strict_ooxml_uris,
     write_zip_package,
 )
+from ..word_comments import WordComments
+from .comments import replace_comment_references
 
 
 PACKAGE_RELATIONSHIPS_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -54,7 +56,7 @@ DOCX_REL_CONTENT_TYPES = {
 }
 
 
-def normalize_docx_package(file_bytes: bytes) -> bytes:
+def normalize_docx_package(file_bytes: bytes, *, comments: WordComments | None = None) -> bytes:
     """在进入 python-docx 前修复 DOCX 包级容错问题。"""
     with OoxmlZipFile(BytesIO(file_bytes)) as source:
         package_members = {info.filename for info in source.infolist()}
@@ -100,21 +102,64 @@ def normalize_docx_package(file_bytes: bytes) -> bytes:
                     changed = True
             rewritten_members.append((info, normalized_data))
 
-        repaired_content_types = repair_content_type_overrides(
-            {info.filename: member_data for info, member_data in rewritten_members},
-            DOCX_REL_CONTENT_TYPES,
-        )
+        members = {info.filename: member_data for info, member_data in rewritten_members}
+        repaired_content_types = repair_content_type_overrides(members, DOCX_REL_CONTENT_TYPES)
         if repaired_content_types is not None:
-            rewritten_members = [
-                (info, repaired_content_types if info.filename == CONTENT_TYPES_MEMBER else member_data)
-                for info, member_data in rewritten_members
-            ]
+            members[CONTENT_TYPES_MEMBER] = repaired_content_types
+            changed = True
+        if comments is not None and _normalize_comments(members, comments):
             changed = True
 
     if not changed:
         return file_bytes
 
-    return write_zip_package(rewritten_members)
+    return write_zip_package([(info, members[info.filename]) for info, _ in rewritten_members])
+
+
+def _related_parts(members: dict[str, bytes], rels_name: str) -> dict[str, str]:
+    """按关系类型查找确实存在的内部部件，兼容非标准正文及批注路径。"""
+    if rels_name not in members:
+        return {}
+    try:
+        root = etree.fromstring(members[rels_name], etree.XMLParser(resolve_entities=False))
+    except etree.XMLSyntaxError:
+        return {}
+    parts = {}
+    for rel in root:
+        if not _is_relationship_element(rel) or rel.get("TargetMode") == "External":
+            continue
+        target = _resolve_internal_relationship_target(rels_name, rel.get("Target"))
+        if target and target in members:
+            parts.setdefault(rel.get("Type", "").rsplit("/", 1)[-1], target)
+    return parts
+
+
+def _normalize_comments(members: dict[str, bytes], comments: WordComments) -> bool:
+    """让 python-docx 和 Mammoth 同时读取带批注上标的正文，不额外打开文档。"""
+    if not any(
+        name.endswith(".rels") and (b"/comments" in data or data.startswith((BOM_UTF16_LE, BOM_UTF16_BE)))
+        for name, data in members.items()
+    ):
+        return False
+    main = _related_parts(members, "_rels/.rels").get("officeDocument")
+    if not main:
+        return False
+    parts = _related_parts(members, _relationship_part_rels_filename(main) or "")
+    part = parts.get("comments")
+    if not part:
+        return False
+    try:
+        body = replace_comment_references(
+            members[main], members[part], members.get(parts.get("commentsExtended", "")), comments
+        )
+    except etree.XMLSyntaxError:
+        # python-docx 会主动解析批注部件，损坏的可选批注不能阻断正文加载。
+        members[part] = f'<w:comments xmlns:w="{WORDPROCESSINGML_NS}"/>'.encode()
+        return True
+    if body is None:
+        return False
+    members[main] = body
+    return True
 
 
 def _unwrap_ruby_base_runs(part_xml: bytes) -> bytes:
