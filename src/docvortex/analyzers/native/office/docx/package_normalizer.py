@@ -22,7 +22,7 @@ from ..opc import (
     write_zip_package,
 )
 from ..word_comments import WordComments
-from .comments import replace_comment_references
+from .comments import read_comments, read_footnotes, replace_note_references
 
 
 PACKAGE_RELATIONSHIPS_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -107,7 +107,7 @@ def normalize_docx_package(file_bytes: bytes, *, comments: WordComments | None =
         if repaired_content_types is not None:
             members[CONTENT_TYPES_MEMBER] = repaired_content_types
             changed = True
-        if comments is not None and _normalize_comments(members, comments):
+        if comments is not None and _normalize_notes(members, comments):
             changed = True
 
     if not changed:
@@ -134,10 +134,11 @@ def _related_parts(members: dict[str, bytes], rels_name: str) -> dict[str, str]:
     return parts
 
 
-def _normalize_comments(members: dict[str, bytes], comments: WordComments) -> bool:
-    """让 python-docx 和 Mammoth 同时读取带批注上标的正文，不额外打开文档。"""
+def _normalize_notes(members: dict[str, bytes], comments: WordComments) -> bool:
+    """让 python-docx 和 Mammoth 同时读取带脚注和批注上标的正文，不额外打开文档。"""
     if not any(
-        name.endswith(".rels") and (b"/comments" in data or data.startswith((BOM_UTF16_LE, BOM_UTF16_BE)))
+        name.endswith(".rels")
+        and (b"/comments" in data or b"/footnotes" in data or data.startswith((BOM_UTF16_LE, BOM_UTF16_BE)))
         for name, data in members.items()
     ):
         return False
@@ -145,21 +146,21 @@ def _normalize_comments(members: dict[str, bytes], comments: WordComments) -> bo
     if not main:
         return False
     parts = _related_parts(members, _relationship_part_rels_filename(main) or "")
-    part = parts.get("comments")
-    if not part:
-        return False
-    try:
-        body = replace_comment_references(
-            members[main], members[part], members.get(parts.get("commentsExtended", "")), comments
-        )
-    except etree.XMLSyntaxError:
-        # python-docx 会主动解析批注部件，损坏的可选批注不能阻断正文加载。
-        members[part] = f'<w:comments xmlns:w="{WORDPROCESSINGML_NS}"/>'.encode()
-        return True
-    if body is None:
-        return False
-    members[main] = body
-    return True
+    changed = False
+    messages = {}
+    if part := parts.get("comments"):
+        try:
+            messages = read_comments(members[part], members.get(parts.get("commentsExtended", "")))
+        except etree.XMLSyntaxError:
+            # python-docx 会主动解析批注部件，损坏的可选批注不能阻断正文加载。
+            members[part] = f'<w:comments xmlns:w="{WORDPROCESSINGML_NS}"/>'.encode()
+            changed = True
+    footnotes = read_footnotes(members[parts["footnotes"]]) if "footnotes" in parts else {}
+    body = replace_note_references(members[main], messages, footnotes, comments)
+    if body is not None:
+        members[main] = body
+        changed = True
+    return changed
 
 
 def _unwrap_ruby_base_runs(part_xml: bytes) -> bytes:

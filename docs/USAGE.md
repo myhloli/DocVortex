@@ -73,6 +73,14 @@ values, slides and pictures. WPS-specific objects can be missing or appear as
 preview images. Pictures containing text remain images. These extensions are
 input-only.
 
+## DOCX footnotes
+
+DOCX parsing turns ordinary footnote references into numbered superscript links
+such as `[1]`. Each link points to a `page_footnote` at the end of the logical
+page containing the reference. Notes retain visible text and paragraph breaks.
+Numbers follow reading order across the document, including tables. Custom
+number formats and page-level restarts are not reproduced.
+
 ## Word comments and tracked changes
 
 DOC and DOCX parsing keeps the final text of tracked edits. By default, a
