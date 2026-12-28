@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, replace
+from math import ceil
 import re
 from threading import RLock
 from typing import Any
@@ -14,6 +16,7 @@ from reportlab.graphics.shapes import Drawing, Group, Path, Rect
 from reportlab.lib.colors import Color, toColor
 from reportlab.platypus import Flowable
 import ziamath
+from ziamath.operators import operators
 from ziamath.tex import tex2mml
 
 from ..common.formula import checked_mathml, mathml_source
@@ -26,6 +29,11 @@ _MAX_SVG_PATH_CHARACTERS = 20_000_000
 _SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 _ZIAMATH_LOCK = RLock()
 _SVG_PATH_COMMAND_RE = re.compile(r"[A-DF-Za-df-z]")
+_STRETCHY_LIMIT_OPERATORS = {
+    symbol
+    for (symbol, form), params in operators.items()
+    if form == "prefix" and params.get("movablelimits") == "true" and params.get("stretchy") == "true"
+}
 
 
 class PdfFormulaError(ValueError):
@@ -96,6 +104,48 @@ class FormulaRenderer:
             self._cache[key] = vector
         return vector
 
+    def display_rows(self, latex: str, vector: FormulaVector, *, font_size: float, page_height: float) -> list[FormulaVector]:
+        """仅在超出完整页高时重排。先生成完整 MathML，原行号随行分页，不给每页重新编号。"""
+        if vector.height <= page_height:
+            return [vector]
+        try:
+            with _ZIAMATH_LOCK:
+                mathml = ElementTree.fromstring(checked_mathml(tex2mml(mathml_source(latex), inline=False)))
+            # 横向重音参与了 ZiaMath 的垂直试排时，外层根号和定界符可能伸展到数千磅。
+            for elem in mathml.iter():
+                if (
+                    _local_name(elem.tag) == "mover"
+                    and len(elem) == 2
+                    and _local_name(elem[1].tag) == "mo"
+                    and len("".join(elem[0].itertext()).strip()) == 1
+                ):
+                    elem[1].set("stretchy", "false")
+            parts = _display_parts(mathml, latex, ceil(vector.height / page_height))
+            return [
+                _render_ziamath_formula(latex, inline=False, font_size=font_size, color="#1f2937", mathml=part)
+                for part in parts
+            ]
+        except (ValueError, ElementTree.ParseError, RecursionError):
+            return [vector]
+
+
+def _display_parts(mathml: ElementTree.Element, latex: str, pages: int) -> list[ElementTree.Element]:
+    """只拆顶层对齐环境的完整行，嵌套矩阵与分组始终留在原单元格。"""
+    if not re.match(r"\\begin\{(?:align|gather|eqnarray)\*?\}", latex):
+        return [mathml]
+    table = mathml
+    while len(table) == 1 and _local_name(table.tag) in {"math", "mrow"}:
+        table = table[0]
+    if _local_name(table.tag) != "mtable" or len(table) < 2 or any(_local_name(row.tag) != "mtr" for row in table):
+        return [mathml]
+    rows = list(table)
+    per_page = ceil(len(rows) / pages)
+    parts = []
+    for i in range(0, len(rows), per_page):
+        table[:] = rows[i : i + per_page]
+        parts.append(deepcopy(mathml))
+    return parts
+
 
 class DisplayFormulaFlowable(Flowable):
     """在可用行宽内居中绘制公式，并把可选编号贴到右边界。"""
@@ -108,6 +158,7 @@ class DisplayFormulaFlowable(Flowable):
         font_size: float = 10.5,
         location: str = "",
         page_index: int | None = None,
+        page_height: float | None = None,
     ) -> None:
         """保存公式、可选编号以及延迟到 wrap 阶段计算的缩放参数。"""
         super().__init__()
@@ -116,6 +167,7 @@ class DisplayFormulaFlowable(Flowable):
         self.font_size = font_size
         self.location = location
         self.page_index = page_index
+        self.page_height = page_height
         self._available_width = formula.width
         self._formula_scale = 1.0
         self._tag_scale = 1.0
@@ -135,8 +187,8 @@ class DisplayFormulaFlowable(Flowable):
         return self.font_size * self._tag_scale if self.tag is not None else None
 
     def wrap(self, avail_width: float, _avail_height: float) -> tuple[float, float]:
-        """重排版只按行宽试排，页尾剩余高度交给分页器处理。"""
-        self.fit_to_box(avail_width, font_size=self.font_size)
+        """重排版按整栏尺寸试排，页尾剩余高度交给分页器处理。"""
+        self.fit_to_box(avail_width, font_size=self.font_size, max_height=self.page_height)
         return self.width, self.height
 
     def fit_to_box(self, width: float, *, font_size: float, max_height: float | None = None) -> None:
@@ -274,7 +326,9 @@ def draw_inline_formula(
     return width, height
 
 
-def _render_ziamath_formula(latex: str, *, inline: bool, font_size: float, color: str) -> FormulaVector:
+def _render_ziamath_formula(
+    latex: str, *, inline: bool, font_size: float, color: str, mathml: ElementTree.Element | None = None
+) -> FormulaVector:
     """在全局锁内临时关闭 SVG2 symbols，并转换单个 ZiaMath 结果。"""
     try:
         with _ZIAMATH_LOCK:
@@ -282,8 +336,8 @@ def _render_ziamath_formula(latex: str, *, inline: bool, font_size: float, color
             ziamath.config.svg2 = False
             try:
                 # 保留 ZiaMath 对 aligned 和运算符的预处理，绘制前检查是否存在未转换命令。
-                markup = checked_mathml(tex2mml(mathml_source(latex), inline=inline))
-                mathml = ElementTree.fromstring(markup)
+                if mathml is None:
+                    mathml = ElementTree.fromstring(checked_mathml(tex2mml(mathml_source(latex), inline=inline)))
                 if not inline:
                     _normalize_display_mathml(mathml)
                 mathml.set("mathcolor", color)
@@ -309,9 +363,14 @@ def _normalize_display_mathml(element: ElementTree.Element, displaystyle: bool =
     name = _local_name(element.tag)
     if name == "mo" and element.text == "∑" and not displaystyle:
         element.attrib.setdefault("stretchy", "false")
-    # ZiaMath 对单侧上下标的求和号试排会产生约 2000 pt 的伸缩括号。
-    # 保留 largeop 的展示字号，只禁止求和号参与行高拉伸。
-    if name in {"msub", "msup"} and len(element) and _local_name(element[0].tag) == "mo" and element[0].text == "∑":
+    # ZiaMath 对单侧上下标的大算子试排会产生约 2000 pt 的伸缩括号。
+    # 保留 largeop 的展示字号，只禁止此类算子参与行高拉伸。
+    if (
+        name in {"msub", "msup"}
+        and len(element)
+        and _local_name(element[0].tag) == "mo"
+        and element[0].text in _STRETCHY_LIMIT_OPERATORS
+    ):
         element[0].attrib.setdefault("stretchy", "false")
     for child in element:
         if name == "mfrac":

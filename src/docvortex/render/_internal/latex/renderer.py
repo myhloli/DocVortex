@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup
 from loguru import logger
 
 from ....content.inline import inline_plain_text
+from ....content.tex import portable_display
 from ....schema import (
     PAGE_AUXILIARY_BLOCK_TYPES,
     RAW_ALGORITHM,
@@ -81,6 +82,25 @@ _PREAMBLE_LINES = (
 )
 
 
+def _tex_displays(middle: MiddleJson) -> dict[int, str]:
+    """按源块索引定位单文件 TeX 的展示公式。扩展可由用户修改，实际使用前还要核对兼容式。"""
+    data = middle.extensions.get("docvortex_tex")
+    if middle.metadata.file_suffix != "tex" or len(middle.pages) != 1 or not isinstance(data, dict):
+        return {}
+    records = data.get("originals")
+    if not isinstance(records, list):
+        return {}
+    displays = {}
+    for entry in records:
+        if not isinstance(entry, dict) or entry.get("page_idx") != 0 or entry.get("formula_index") != 0:
+            continue
+        index = entry.get("block_index")
+        latex = entry.get("display_latex", entry.get("latex"))
+        if isinstance(index, int) and isinstance(latex, str):
+            displays[index] = latex
+    return displays
+
+
 class _LatexRenderer:
     """保存一次完整 LaTeX 文档渲染所需的确定性状态。"""
 
@@ -93,6 +113,7 @@ class _LatexRenderer:
     ) -> None:
         """初始化共享 planner、anchor、表格与代码环境上下文。"""
         self.middle_json = middle_json
+        self.tex_displays = _tex_displays(middle_json)
         self.asset_base_path = normalize_asset_base_path(asset_base_path)
         self.document_title = _resolve_document_title(middle_json, document_title)
         self.anchors = LatexAnchorRegistry(_collect_anchor_targets(middle_json))
@@ -181,6 +202,9 @@ class _LatexRenderer:
         """原样输出块级 LaTeX；空公式按 sidecar 与占位顺序回退。"""
         content = block.content.strip()
         if content:
+            display = self.tex_displays.get(block.index)
+            if display and portable_display(display) == content:
+                content = display
             return _wrap_display_formula(content)
         if not _has_image_payload(block):
             return self._placeholder("formula unavailable") + r"\par"

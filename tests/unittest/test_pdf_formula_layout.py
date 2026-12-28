@@ -13,6 +13,7 @@ from reportlab.graphics.shapes import Drawing
 from reportlab.pdfgen.canvas import Canvas
 from ziamath.tex import tex2mml
 
+from docvortex import parse, render_artifact
 from docvortex.render import render_pdf
 from docvortex.render._internal.pdf.diagnostics import collect_pdf_diagnostics
 from docvortex.render._internal.pdf.font_plan import PreparedBlock
@@ -20,6 +21,7 @@ from docvortex.render._internal.pdf.formula import (
     DisplayFormulaFlowable,
     FormulaRenderer,
     FormulaVector,
+    _display_parts,
     _normalize_display_mathml,
     _svg_root_to_vector,
 )
@@ -126,12 +128,49 @@ def test_fraction_style_is_compact_but_explicit_styles_and_limits_survive() -> N
     assert renderer.render(r"\dfrac{a}{\frac{b}{c}}", inline=False, font_size=14).height > 0
 
 
+@pytest.mark.parametrize("operator", [r"\sum", r"\prod", r"\coprod", r"\bigcup", r"\bigcap"])
 @pytest.mark.parametrize("script", ["_t", "^T"])
-def test_fenced_sum_with_one_script_keeps_normal_display_height(script: str) -> None:
-    """展开期望宏后，只有一侧上下标的求和号不能把伸缩括号撑到整页之外。"""
-    source = r"\mathbb{E}_{q}\!\left[ \sum" + script + r" \frac{x}{y} \right]"
+def test_fenced_operator_with_one_script_keeps_normal_display_height(operator: str, script: str) -> None:
+    """只有一侧上下标的求和、连乘或广义集合运算符不能把伸缩括号撑到整页之外。"""
+    source = r"\mathbb{E}_{q}\!\left[ " + operator + script + r" \frac{x}{y} \right]"
     formula = FormulaRenderer().render(source, inline=False, font_size=11)
     assert 11 < formula.height < 5 * 11
+
+
+def test_tall_display_keeps_vector_rows_and_following_text() -> None:
+    """真实长对齐式只在外层换行处分块，保住可读字号和后续正文。"""
+    rows = [rf"m_{{{i}}}&=\frac{{x_i}}{{y_i}}" for i in range(72)]
+    data = r"\begin{align*}" + r"\\".join(rows) + r"\end{align*} After."
+    result = parse(data.encode(), file_suffix="tex")
+    artifact = render_artifact(result.middle_json, "pdf")
+    pages = PdfReader(BytesIO(artifact.content)).pages
+    assert len(pages) >= 2
+    assert "After." in pages[-1].extract_text()
+    assert not any(d.code in {"pdf_formula_fallback", "pdf_layout_small_text"} for d in artifact.diagnostics)
+
+
+def test_full_page_limit_does_not_use_remaining_space() -> None:
+    """不可拆分的公式按整栏高度限制，页尾仅剩几磅时仍让分页器换页。"""
+    flow = DisplayFormulaFlowable(_vector(100, 760), page_height=710)
+    assert flow.wrap(420, 3)[1] == pytest.approx(710)
+    assert flow.wrap(420, 710)[1] == pytest.approx(710)
+
+
+def test_display_page_break_keeps_row_numbers_and_nested_rows() -> None:
+    """编号在整式上生成，内嵌矩阵不单独占用外层分页行数。"""
+    source = r"\begin{align}a&=1\\b&=\begin{matrix}1\\2\end{matrix}\\c&=3\end{align}"
+    parts = _display_parts(ElementTree.fromstring(tex2mml(source, inline=False)), source, 2)
+    assert [[n.text for n in part.iter() if n.tag.endswith("}mtext")] for part in parts] == [["(1)", "(2)"], ["(3)"]]
+    assert len(parts[0].findall(".//{*}mtable")) == 2
+
+
+def test_radical_with_two_accents_keeps_real_height() -> None:
+    """单字横线不能让根号外的括号占满几千磅。"""
+    renderer = FormulaRenderer()
+    source = r"\left(\sqrt{\bar{x}\bar{y}}\right)"
+    vector = renderer.render(source, inline=False, font_size=11)
+    (result,) = renderer.display_rows(source, vector, font_size=11, page_height=710)
+    assert 10 < result.height < 55
 
 
 def test_inline_formula_svg_is_unchanged_and_aligned_stays_multiline() -> None:

@@ -478,6 +478,7 @@ def test_tex_portable_math_reloads_for_all_exports() -> None:
             r"\lfloor T \cdot n\rfloor",
         ),
         (r"\newcommand{\bx}{\mathbf{x}}", r"\hat\bx_i", r"\hat{\mathbf{x}}_i"),
+        (r"\newcommand{\bx}{\mathbf{x}}", "a+% note\n\\hat\\bx_i", "a+% note\n\\hat{\\mathbf{x}}_i"),
         (r"\newcommand{\vxhat}{\widehat\mathrm{x}}", r"\vxhat", r"\widehat{\mathrm{x}}"),
         (r"\DeclareMathOperator*{\argMaxX}{argmax}", r"\argMaxX_{t}", r"\operatorname*{argmax}_{t}"),
         (r"\def\*#1{\mathbf{#1}}", r"\*{83.28}", r"\mathbf{83.28}"),
@@ -488,6 +489,39 @@ def test_tex_portable_math_reloads_for_all_exports() -> None:
             r"\left\vert \psi_k\right\rangle",
         ),
         (r"\newcommand{\vx}{\mathbf{x}}", r"\sqrt[2]{\frac{1}{\vx}}", r"\sqrt[2]{\frac{1}{\mathbf{x}}}"),
+        (r"\newcommand{\Z}{{\mathbb Z}}", r"\Z^2", r"{\mathbb{Z}}^2"),
+        (r"\newcommand{\F}{{\cal F}}", r"\sup_{x\in\F}\qquad x", r"\sup_{x\in{\cal F}}\qquad x"),
+        (r"\newcommand{\sun}{{\rm M}_{\odot}}", r"2\sun", r"2{\rm M}_{\odot}"),
+        (r"\newcommand{\ov}[1]{\overline{#1}}", r"\ov a+\ov{\ov b}", r"\overline{a}+\overline{\overline{b}}"),
+        (r"\usepackage{bm}", r"\bm\alpha_i+\bm x", r"\boldsymbol{\alpha}_i+\boldsymbol{x}"),
+        (r"\newcommand{\dom}{\textup{dom}}", r"\dom(F)", r"\textup{dom}(F)"),
+        (r"\newcommand{\family}[1]{\mathcal #1}", r"\family{X}", r"\mathcal{X}"),
+        (r"\newcommand{\bs}{\boldsymbol}", r"\bs{\alpha+x}", r"\boldsymbol{\alpha+x}"),
+        (r"\newcommand{\bs}{\boldsymbol}", r"\bs\alpha", r"\boldsymbol{\alpha}"),
+        (r"\newcommand{\X}{\mathbf{x}}", r"\overset{!}{\X}", r"\overset{!}{\mathbf{x}}"),
+        (r"\DeclareMathOperator{\GC}{\mathsf{GC}}", r"\GC(X)", r"\operatorname{\mathsf{GC}}(X)"),
+        (r"\newcommand{\trX}{\operatorname{tr}}", r"\trX A", r"\operatorname{tr}A"),
+        (r"\renewcommand{\d}{\mathrm{d}}", r"\int f(x)\d x", r"\int f(x)\mathrm{d}x"),
+        (r"\def\bX{\mathbf X}\def\bX{\mathbf X}", r"\bX_i", r"\mathbf{X}_i"),
+        (r"\usepackage{bm}\usepackage{bm}", r"\bm{q}", r"\boldsymbol{q}"),
+        (r"\usepackage{bbm}", r"\mathbbm{E}(X)", r"\mathbb{E}(X)"),
+        (r"\usepackage{dsfont}", r"\mathds P", r"\mathbb{P}"),
+        (r"\DeclareMathAlphabet{\altcal}{OMS}{cmsy}{m}{n}", r"\altcal{A}", r"\mathcal{A}"),
+        (r"\newcommand{\refl}{\textsc{Refl}}", r"\refl(W)", r"\text{Refl}(W)"),
+        (r"\newcommand{\vX}{\mathbf{x}}", r"\vX\xrightarrow{f}Y", r"\mathbf{x}\xrightarrow{f}Y"),
+        (
+            r"\DeclareMathAlphabet{\mathbf}{OT1}{cmr}{b}{n}\newcommand{\cat}[1]{\mathbf{#1}}",
+            r"\cat{FinSet}_\ast",
+            r"\mathbf{FinSet}_\ast",
+        ),
+        (
+            r"\usepackage{stmaryrd}\newcommand{\jump}[1]{\left\llbracket #1\right\rrbracket}",
+            r"\jump{x}",
+            r"\left\llbracket x\right\rrbracket",
+        ),
+        (r"\newcommand{\Id}{I}", r"\det\bigl(\Id\bigr)", r"\det\bigl(I\bigr)"),
+        ("", r"y=1\mbox{ if }x>0", r"y=1\text{ if }x>0"),
+        (r"\newcommand{\gev}{\,\mbox{GeV}}", r"10\gev", r"10\,\text{GeV}"),
     ],
 )
 def test_tex_portable_math_templates(declarations: str, original: str, expected: str) -> None:
@@ -505,6 +539,8 @@ def test_tex_portable_math_templates(declarations: str, original: str, expected:
         ("", r"\bm{x}+\dv{f}{t}"),
         (r"\usepackage[italicdiff]{physics}", r"\dv{f}{t}"),
         (r"\usepackage{physics}", r"\dv[3]{f}{t}"),
+        (r"\usepackage{physics}", r"\dv{x}y"),
+        (r"\usepackage{physics}", r"\pdv{x}t"),
         (r"\usepackage{physics}", r"\pdv{f}{t}{x}"),
         (r"\usepackage{physics}", r"\abs*{x}"),
         (r"\usepackage{physics}", r"\norm{x}+\dv{f}{x}(y)"),
@@ -513,6 +549,9 @@ def test_tex_portable_math_templates(declarations: str, original: str, expected:
         (r"\def\Pair#2{#2}", r"\Pair{x}"),
         (r"\def{\vx}{x}", r"\vx"),
         (r"\def\vx{a+b}", r"\hat\vx"),
+        (r"\newcommand{\bx}{\mathbf{x}}", "\\hat% note\n\\bx_i"),
+        (r"\newcommand{\bx}{\mathbf{x}}", "\\bx+\\tilde% note\n{\\bx}"),
+        (r"\def\vx{a+b}", "\\hat% note\n% more\n\\vx"),
         (r"\newcommand{\vx}{\mathbf{x}}", r"\frac\vx2"),
         (r"\newcommand{\vx}{\mathbf{x}}", r"\frac{1}\vx"),
         (r"\newcommand{\vx}{\mathbf{x}}", r"\sqrt\vx"),
@@ -523,6 +562,22 @@ def test_tex_portable_math_templates(declarations: str, original: str, expected:
         (r"\newcommand{\vx}{^^5cinput}", r"\vx"),
         (r"\newcommand{\vx}{x}", r"\verb|\vx|"),
         (r"\newcommand{\vx}{x}", r"\text{\vx}"),
+        (r"\newcommand{\family}[1]{\mathcal #1}", r"\family{AB}"),
+        (r"\newcommand{\vx}{x}", r"\textup{\vx}"),
+        (r"\newcommand{\ov}[1]{\overline{#1}}", r"\ov\frac{1}{2}"),
+        ("", r"\mbox{$x$}"),
+        ("", r"\mbox{safe}+\notDeclared"),
+        (r"\newcommand{\bs}{\boldsymbol}", r"\bs\frac{x}{y}"),
+        (r"\newcommand{\Re}{\mathop{\rm Re}\nolimits}", r"\Re(z)"),
+        (r"\renewcommand{\ker}{\mathop{\mathrm{Ker}}}", r"\ker \exp_a"),
+        (r"\DeclareMathAlphabet{\altcal}{OMS}{unknown}{m}{n}", r"\altcal{A}"),
+        (r"\usepackage{stmaryrd}", r"\left\llbracket x\right\rrbracket"),
+        ("", r"\textsc{\unresolved}"),
+        (r"\DeclareMathOperator*{\argmax}{arg\,max}", r"\argmax\limits_a Q_a"),
+        (r"\DeclareMathOperator*{\argmax}{arg\,max}", "\\argmax% note\n\\limits_a Q_a"),
+        (r"\usepackage{dsfont}", r"\mathds{1}"),
+        (r"\usepackage{bbm}", r"\mathbbm{ABC}"),
+        (r"\def\bX{x}\def\bX{y}", r"\bX"),
         (r"\iffalse\newcommand{\vx}{x}\fi", r"\vx"),
         (r"\newcommand{\vx}{\input{secrets}}", r"\vx"),
     ],
@@ -554,3 +609,106 @@ $\qty{1}{\metre}$ $\qty(a)$ {\renewcommand{\vx}{z}$\vx$}
     ]
     assert not result.middle_json.extensions
     assert [d.code for d in result.diagnostics].count("tex_math_conflict") == 1
+
+
+@pytest.mark.parametrize(
+    ("source", "portable", "exported"),
+    [
+        (
+            r"\begin{equation}\label{eq:example} A = \pi r^2\end{equation}",
+            r"\begin{equation}  A = \pi r^2\end{equation}",
+            r"\begin{equation}\label{eq:example} A = \pi r^2\end{equation}",
+        ),
+        (
+            r"\begin{align}a &= \vx\\b &= \alpha\label{eq:b_2}x\end{align}",
+            r"\begin{align}a &= \mathbf{x}\\b &= \alpha x\end{align}",
+            r"\begin{align}a &= \mathbf{x}\\b &= \alpha\label{eq:b_2}x\end{align}",
+        ),
+        (
+            r"\begin{eqnarray*}x&=&a+b\\y&=&c\end{eqnarray*}",
+            r"\begin{array}{rcl}x&=&a+b\\y&=&c\end{array}",
+            r"\begin{eqnarray*}x&=&a+b\\y&=&c\end{eqnarray*}",
+        ),
+        (
+            r"\begin{multline}a+b\\+c=d\label{eq: split}\end{multline}",
+            r"\begin{equation}\begin{gathered}a+b\\+c=d \end{gathered}\end{equation}",
+            r"\begin{multline}a+b\\+c=d\label{eq: split}\end{multline}",
+        ),
+    ],
+)
+def test_tex_display_projection_roundtrip(tmp_path: Path, source: str, portable: str, exported: str) -> None:
+    """检查实际兼容式和原始定位，并在脱离源文件后恢复含标签的 LaTeX 排版。"""
+    data = (r"\newcommand{\vx}{\mathbf{x}}" + source).encode()
+    result = parse(data, file_suffix="tex", keep_model_json=True)
+    assert result.middle_json.pages[0].blocks[0].content == portable
+    assert result.model_json.extensions == result.middle_json.extensions
+    assert result.middle_json.extensions["docvortex_tex"]["originals"][0]["latex"] == source
+    result.save_bundle(tmp_path / "bundle")
+    middle = load_bundle(tmp_path / "bundle").middle_json
+    assert portable in render_artifact(middle, "markdown").content.decode()
+    assert exported in render_artifact(middle, "latex").content.decode()
+    middle.pages[0].blocks[0].content = "x+y"
+    assert exported not in render_artifact(middle, "latex").content.decode()
+
+
+def test_tex_restored_inner_display_keeps_math_mode() -> None:
+    """恢复内层 aligned 标签后仍要补回解析时剥离的数学环境。"""
+    inner = r"\begin{aligned}a&=1\label{a}\\b&=2\end{aligned}"
+    middle = parse((r"\[" + inner + r"\]").encode(), file_suffix="tex").middle_json
+    assert r"\label{a}" not in middle.pages[0].blocks[0].content
+    expected = "\n".join((r"\begin{equation*}", inner, r"\end{equation*}"))
+    assert expected in render_artifact(middle, "latex").content.decode()
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        r"\begin{equation}\label{key}\missing{x}\end{equation}",
+        r"\begin{equation}\label{key}\tag{\ref{other}}x\end{equation}",
+        r"\begin{align}x&=1\label{a}\\y&=2\label{b}\end{align}",
+        r"\begin{equation}x\label{\name}\end{equation}",
+        r"\begin{equation}x_{\label{key}y}\end{equation}",
+        r"\begin{equation}\label{key}\end{equation}",
+        "\\begin{equation}x%\\label{key}\n\\end{equation}",
+    ],
+)
+def test_tex_uncertain_display_is_preserved(source: str) -> None:
+    """未知命令、动态编号、多标签、嵌套标签和注释都不能丢失。"""
+    result = parse(source.encode(), file_suffix="tex")
+    assert result.middle_json.pages[0].blocks[0].content == source
+    assert not result.middle_json.extensions
+
+
+@pytest.mark.parametrize("prefix", [r"\newif\ifdraft", r"\usepackage{ifthen}\ifthenelse{a}{x}{y}"])
+def test_preamble_declarations_after_closed_arguments(prefix: str) -> None:
+    """声明条件开关或读完三组参数后，可继续使用无条件的顶层定义。"""
+    result = parse(_math_document(prefix + r"\newcommand{\X}{\mathcal X}", r"\X"), file_suffix="tex")
+    assert result.middle_json.pages[0].blocks[0].content[0].content == r"\mathcal{X}"
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        r"\newif\ifdraft\ifdraft\newcommand{\X}{y}\fi",
+        r"\usepackage{ifthen}\ifthenelse{flag}{\newcommand{\X}{a}}{\newcommand{\X}{b}}",
+        r"\newcommand{\X}{x}\usepackage{ifthen}\ifthenelse{flag}{}{\renewcommand{\X}{y}}",
+    ],
+)
+def test_preamble_branches_never_choose_a_value(prefix: str) -> None:
+    """条件内定义和可能被条件重绑的名称都不展开。"""
+    result = parse(_math_document(prefix, r"\X"), file_suffix="tex")
+    assert result.middle_json.pages[0].blocks[0].content[0].content == r"\X"
+    assert not result.middle_json.extensions
+
+
+def test_spaced_limit_operator_does_not_create_a_multiplication_sign() -> None:
+    """含窄间距的算子不能把声明用的星号显示为 Word 或 EPUB 中的乘号。"""
+    raw = _math_document(r"\DeclareMathOperator*{\argMin}{arg\,min}", r"\argMin_{x} f(x)")
+    middle = parse(raw, file_suffix="tex").middle_json
+    assert r"\argMin" not in middle.pages[0].blocks[0].content[0].content
+    for target, part, tag in (("docx", "word/document.xml", "oMath"), ("epub", "EPUB/text/content.xhtml", "math")):
+        with ZipFile(BytesIO(render_artifact(middle, target).content)) as archive:
+            node = etree.fromstring(archive.read(part)).find(f".//{{*}}{tag}")
+            assert node is not None
+            text = "".join(node.itertext()).replace(" ", "")
+            assert "argmin" in text and "*" not in text

@@ -772,13 +772,26 @@ originals = paper.middle_json.extensions["docvortex_tex"]["originals"]
 assert originals[0]["latex"] == r"\vx_i"
 ```
 
-Supported cases include simple aliases and fixed arguments in top-level
-`\newcommand` and `\def` declarations, and `\DeclareMathOperator`. An explicit
-`\usepackage` without options enables selected forms from `bm`, `mathtools`
-and `physics`, such as `\bm{x}`, `\coloneqq` and `\dv{f}{x}`. The parser
-uses only declarations visible before the formula. It leaves the whole
-formula intact when a required definition is missing or an argument is
-ambiguous. Rendering then depends on the target viewer.
+The parser uses only declarations visible before the formula. It can expand
+top-level `\newcommand` and `\def` aliases, fixed arguments, an unambiguous
+`\renewcommand` and named operators. A single letter, digit or Greek symbol
+can serve as an argument where the command accepts one token. A command
+inside a conditional branch is never assumed to be active.
+
+An explicit `\usepackage` without options enables selected forms from
+`bm`, `mathtools`, `physics`, `bbm` and `dsfont`. Examples include
+`\bm\alpha`, `\coloneqq`, `\dv{f}{x}` and `\mathds{P}`. Double-struck
+digits are kept as written because a viewer can display them as ordinary
+digits. Missing definitions and ambiguous arguments leave the formula intact.
+Rendering then depends on the target viewer.
+
+Display formulas can separate a simple outer `\label` from the math,
+represent `eqnarray` as a three-column array and center the lines of
+`multline` inside one equation. The LaTeX exporter restores the original
+environment and label position when the recorded formula still matches.
+Multiple labels in one display and dynamic tags stay in place. Text styles,
+spacing and alignment can differ from the source. DocVortex does not resolve
+project-wide numbering or references.
 
 Only changed formulas have [originals in the JSON](JSON_PROTOCOL.md#original-latex-formulas).
 Check `paper.diagnostics` for `tex_math_recursive`, `tex_math_conflict`

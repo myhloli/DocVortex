@@ -11,6 +11,7 @@ from latex2mathml import commands
 from latex2mathml.symbols_parser import convert_symbol
 from pylatexenc.latexwalker import (
     LatexCharsNode,
+    LatexCommentNode,
     LatexEnvironmentNode,
     LatexGroupNode,
     LatexMacroNode,
@@ -19,6 +20,7 @@ from pylatexenc.latexwalker import (
 )
 from pylatexenc.macrospec import LatexContextDb, MacroSpec, SpecialsSpec
 
+from ....content.tex import portable_display
 from .reader import PARSE_ERRORS
 
 _MAX_DEPTH = 16
@@ -28,9 +30,27 @@ _MAX_CALLS = 256
 _COMMAND = re.compile(r"\\([A-Za-z]+|\*)")
 _TRAILING_COMMAND = re.compile(r"\\[A-Za-z]+$")
 # ZiaMath 导入时会向 latex2mathml 动态追加 \arg，解析结果不应依赖先前的导出顺序。
-_FUNCTIONS = frozenset(commands.FUNCTIONS) | {r"\arg"}
+_FUNCTIONS = frozenset(commands.FUNCTIONS) | frozenset(commands.LIMIT) | {r"\arg"}
 _FONTS = {key[1:] for key in commands.LOCAL_FONTS if key.startswith(r"\math")} | {"boldsymbol"}
-_ARGUMENTS = {"frac": "{{", "dfrac": "{{", "tfrac": "{{", "binom": "{{", "sqrt": "[{"}
+_PLAIN_TEXT = {"mbox", "hbox", "textsc"}
+_TEXT = {"text", "textrm", "textnormal", "textup", "textbf", "textit", "textsf"} | _PLAIN_TEXT
+_ARGUMENTS = {
+    **{cmd[1:]: "{{" for cmd in commands.COMMANDS_WITH_TWO_PARAMETERS if cmd != r"\cfrac"},
+    # mathop 生成的嵌套 mo 节点无法转为 Word 原生算子，遇到这种模板保留原式。
+    **{
+        cmd[1:]: "{"
+        for cmd in commands.MATH_NON_FONT_COMMANDS
+        if cmd in commands.COMMANDS_WITH_ONE_PARAMETER and cmd != r"\mathop"
+    },
+    "sqrt": "[{",
+    "substack": "{",
+    "phantom": "{",
+    "boxed": "{",
+    "xrightarrow": "[{",
+    "xleftarrow": "[{",
+    "hspace": "{",
+    "smash": "[{",
+}
 _MATH_ENVS = {name[1:] for name in commands.MATRICES} | {
     "equation",
     "eqnarray",
@@ -79,7 +99,10 @@ def _math_command(name: str) -> bool:
         or token in commands.DIACRITICS
         or token in commands.STYLES
         or token in commands.BIG
-        or name in {"left", "right", "!", ",", ";", " ", "min", "max"}
+        or token in commands.GLOBAL_FONTS
+        or token in {commands.LIMITS, commands.MIDDLE}
+        or (name.endswith(("l", "r", "m")) and token[:-1] in commands.BIG)
+        or name in {"left", "right", "!", ",", ";", " ", "quad", "qquad", "det"}
     )
 
 
@@ -94,14 +117,12 @@ class MathMacros:
         self.remaining = _MAX_WORK
         self._collect(preamble + body)
         self.context = LatexContextDb()
-        if not self.definitions:
-            return
         self.context.add_context_category(
             "local-math",
             macros=[
-                MacroSpec("text", "{"),
-                MacroSpec("textrm", "{"),
+                *(MacroSpec(name, "{") for name in _TEXT),
                 MacroSpec("operatorname", "*{"),
+                MacroSpec("label", "{"),
                 MacroSpec("ensuremath", "{"),
                 *(MacroSpec(name, "{") for name in _FONTS),
                 *(MacroSpec(name, spec) for name, spec in _ARGUMENTS.items()),
@@ -114,9 +135,14 @@ class MathMacros:
         """同名声明出现后不猜测覆盖关系，保留此前明确生效的调用。"""
         if name in self.definitions:
             item = self.definitions[name]
+            if body and (item.count, item.body) == (count, body):
+                return
             if item.conflict is None:
                 item.conflict = node.pos
         else:
+            # 指向字体命令本身的别名仍要从调用位置读取一个参数。
+            if count == 0 and body.startswith("\\") and body[1:] in _FONTS:
+                count, body = 1, body + "{#1}"
             self.definitions[name] = _Definition(node.pos + node.len, count, body)
 
     def _package(self, node: LatexMacroNode) -> None:
@@ -125,7 +151,7 @@ class MathMacros:
         if not isinstance(names, LatexGroupNode) or names.len > 1024:
             return
         packages = {p.strip() for p in names.latex_verbatim()[1:-1].split(",")}
-        self.packages.update(packages & {"physics", "siunitx"})
+        self.packages.update(packages & {"physics", "siunitx", "ifthen"})
         if packages & {"physics", "siunitx"} and {"physics", "siunitx"} <= self.packages:
             # 两个包对 qty 的参数含义不同，不能仅凭调用外形判断。
             self.definitions["qty"] = _Definition(node.pos, 0, "", node.pos)
@@ -133,6 +159,10 @@ class MathMacros:
             return
         if "bm" in packages:
             self._define("bm", node, 1, r"\boldsymbol{#1}")
+        if "bbm" in packages:
+            self._define("mathbbm", node, 1, r"\mathbb{#1}")
+        if "dsfont" in packages:
+            self._define("mathds", node, 1, r"\mathbb{#1}")
         if "mathtools" in packages:
             self.packages.add("mathtools")
             self._define("coloneqq", node, 0, ":=")
@@ -175,7 +205,15 @@ class MathMacros:
                 continue
             kind = node.macroname
             args = node.nodeargd.argnlist
-            if kind.startswith("if") or kind in {"begingroup", "catcode"}:
+            # ifthen 的三个分组由库完整读取。仍按非顶层扫描两个分支，不求值、不启用分支中的定义。
+            closed = (
+                kind == "ifthenelse"
+                and "ifthen" in self.packages
+                and kind not in self.definitions
+                and len(args) == 3
+                and all(isinstance(g, LatexGroupNode) for g in args)
+            )
+            if (kind.startswith("if") and not closed) or kind in {"begingroup", "catcode"}:
                 # 不模拟条件与显式分组的执行，后续声明只能使同名定义失效。
                 direct = False
             elif kind in {"newcommand", "renewcommand", "providecommand"}:
@@ -186,7 +224,7 @@ class MathMacros:
                 count = arity.latex_verbatim()[1:-1] if arity else "0"
                 if (
                     not direct
-                    or kind != "newcommand"
+                    or kind == "providecommand"
                     or default
                     or not re.fullmatch("[0-9]", count)
                     or not isinstance(replacement, LatexGroupNode)
@@ -200,6 +238,13 @@ class MathMacros:
                 if name:
                     operator = r"\operatorname" + ("*" if star else "") + text.latex_verbatim()
                     self._define(name, node, 0, operator if direct and isinstance(text, LatexGroupNode) else "")
+            elif kind == "DeclareMathAlphabet" and len(args) == 5:
+                name = _macro_name(args[0])
+                if name and name not in _FONTS:
+                    # 只认 LaTeX 标准 mathcal 的完整编码、字体族、字重和形状，不能由别名猜字体。
+                    font = tuple(g.latex_verbatim() for g in args[1:])
+                    body = r"\mathcal" if direct and font == ("{OMS}", "{cmsy}", "{m}", "{n}") else ""
+                    self._define(name, node, 0, body)
             elif kind == "DeclarePairedDelimiter" and "mathtools" in self.packages:
                 target, left, right = args
                 name = _macro_name(target)
@@ -215,20 +260,24 @@ class MathMacros:
                 if isinstance(group, LatexGroupNode):
                     self._collect(group.nodelist, direct=False)
 
-    def normalize(self, latex: str, pos: int) -> str:
-        """仅重新读取确实命中声明的公式，任一步不确定就整体保持原式。"""
-        if not self.definitions or not any(m[1] in self.definitions for m in _COMMAND.finditer(latex)):
-            return latex
+    def normalize(self, latex: str, pos: int, *, display: bool) -> tuple[str, str | None]:
+        """返回兼容式和需要恢复的展示环境，任一步不确定就整体保持原式。"""
+        project = display and (r"\label" in latex or latex.startswith((r"\begin{eqnarray", r"\begin{multline")))
+        if not project and not any(m[1] in self.definitions or m[1] in _PLAIN_TEXT for m in _COMMAND.finditer(latex)):
+            return latex, None
         self.position = pos
         self.steps = 0
         try:
             result = self._render(self._parse(latex), (), ()).strip()
-            return result if result and self.steps > 1 else latex
+            if project:
+                portable = portable_display(result)
+                return (portable, result) if portable else (latex, None)
+            return result or latex, None
         except (_Preserve, *PARSE_ERRORS):
-            return latex
+            return latex, None
         except (_Limit, RecursionError):
             self.warn("tex_math_limit", "Math expansion limit reached; the original formula was retained.")
-            return latex
+            return latex, None
 
     def _parse(self, source: str) -> list[Any]:
         """在分配语法树之前扣除文档预算，禁止短模板的指数级调用。"""
@@ -244,6 +293,18 @@ class MathMacros:
             raise _Preserve
         return nodes
 
+    def _argument(self, node: Any, stack: tuple[str, ...], args: tuple[str, ...]) -> str:
+        """只接受库已分好的分组、单个字母数字或未被重定义的希腊字母，不跨节点猜参数。"""
+        if isinstance(node, LatexGroupNode):
+            return self._render(node.nodelist, stack, args)
+        if isinstance(node, LatexCharsNode) and re.fullmatch(r"[a-zA-Z0-9]", node.chars):
+            return node.chars
+        if isinstance(node, LatexMacroNode) and node.macroname not in self.definitions:
+            symbol = convert_symbol("\\" + node.macroname)
+            if symbol and 0x370 <= int(symbol, 16) <= 0x3FF:
+                return "\\" + node.macroname
+        raise _Preserve
+
     def _command(self, node: LatexMacroNode, stack: tuple[str, ...], args: tuple[str, ...], accent: bool) -> str:
         """保留数学命令的参数边界；仅在明确的数学分组内继续转换。"""
         name = node.macroname
@@ -254,27 +315,48 @@ class MathMacros:
             if not isinstance(group, LatexGroupNode):
                 raise _Preserve
             return self._render(group.nodelist, stack, args)
-        elif name in _FONTS or name in _ARGUMENTS:
+        elif name == "operatorname" and node.nodeargd.argnlist[0] is not None:
+            # MathML 转换器只对纯文本算子消费星号，否则会把星号排成乘号。
+            group = node.nodeargd.argnlist[-1]
+            if not isinstance(group, LatexGroupNode):
+                raise _Preserve
+            text = group.latex_verbatim()[1:-1].replace(r"\,", " ")
+            if not re.fullmatch(r"[A-Za-z\s]+", text) or not text.strip():
+                raise _Preserve
+            value = rf"\operatorname*{{{text}}}"
+        elif name in _FONTS or name in _ARGUMENTS or name == "operatorname":
             # 只替换各组内部，保留原来的括号、空格和 \frac12 等单字符参数。
             value = node.latex_verbatim()
-            for group in reversed(node.nodeargd.argnlist):
+            # operatorname 的星号控制上下标位置，只处理最后的算子名。
+            groups = node.nodeargd.argnlist
+            for group in reversed(groups[-1:] if name == "operatorname" else groups):
                 if group is None or (isinstance(group, LatexCharsNode) and group.chars != "#" and name in _ARGUMENTS):
                     continue
-                if not isinstance(group, LatexGroupNode):
-                    raise _Preserve
-                inner = self._render(group.nodelist, stack, args)
                 start = group.pos - node.pos
-                value = value[: start + 1] + inner + value[start + group.len - 1 :]
-        elif name in {"text", "textrm", "operatorname"}:
-            # 文本和算子名只接受边界明确的字面分组，避免展开后下标只修饰最后一个字母。
+                if isinstance(group, LatexGroupNode):
+                    inner = self._render(group.nodelist, stack, args)
+                    value = value[: start + 1] + inner + value[start + group.len - 1 :]
+                elif name in _FONTS:
+                    # 无分组的字体模板只消费一个令牌，禁止将多个字符一起套用字体。
+                    if isinstance(group, LatexSpecialsNode):
+                        inner = self._render([group], stack, args)
+                        if not re.fullmatch(r"[a-zA-Z0-9]", inner):
+                            raise _Preserve
+                    else:
+                        inner = self._argument(group, stack, args)
+                    value = "\\" + name + "{" + inner + "}"
+                else:
+                    raise _Preserve
+        elif name in _TEXT:
+            # 文本只接受边界明确的字面分组，不把文本中的同名数学宏当作变量。
             group = node.nodeargd.argnlist[-1]
             if not isinstance(group, LatexGroupNode) or not all(
-                isinstance(n, LatexCharsNode) or (isinstance(n, LatexMacroNode) and n.macroname in {",", "quad", " "})
+                isinstance(n, LatexCharsNode) or (isinstance(n, LatexMacroNode) and n.macroname in {",", "quad", " ", "rm"})
                 for n in group.nodelist
             ):
                 raise _Preserve
-            return node.latex_verbatim()
-        elif _math_command(name) or (not stack and name == "\\"):
+            return r"\text" + group.latex_verbatim() if name in _PLAIN_TEXT else node.latex_verbatim()
+        elif _math_command(name) or (not stack and name in {"\\", "label", "nonumber", "notag"}):
             return node.latex_verbatim()
         else:
             raise _Preserve
@@ -285,11 +367,17 @@ class MathMacros:
         """逐节点拼接并限制输出，避免模板形参和相邻字母拼成另一个控制词。"""
         parts = []
         size = 0
-        for i, node in enumerate(nodes):
-            previous = nodes[i - 1] if i else None
-            accent = isinstance(previous, LatexMacroNode) and "\\" + previous.macroname in commands.DIACRITICS
+        previous_macro = None
+        for node in nodes:
+            accent = previous_macro is not None and "\\" + previous_macro in commands.DIACRITICS
             if isinstance(node, LatexMacroNode):
+                # 展开自定义算子后，部分导出器无法再识别紧随其后的显式 limits。
+                if node.macroname == "limits" and previous_macro in self.definitions:
+                    raise _Preserve
                 value = self._command(node, stack, args, accent)
+            # 重音与参数间的注释可能被渲染成正文，遇到这种写法保留整式。
+            elif isinstance(node, LatexCommentNode) and not stack and not accent:
+                value = node.latex_verbatim()
             elif isinstance(node, LatexSpecialsNode):
                 # \hat#1 的实参可能展开成多个令牌，无法确认重音范围。
                 if accent:
@@ -310,6 +398,9 @@ class MathMacros:
                 value = node.chars
             else:
                 raise _Preserve
+            # 普通注释不能隔断算子与 limits 的关系。
+            if not isinstance(node, LatexCommentNode):
+                previous_macro = getattr(node, "macroname", None)
             if not value:
                 continue
             if value[:1].isalpha() and parts and _TRAILING_COMMAND.search(parts[-1]):
@@ -336,14 +427,19 @@ class MathMacros:
             raise _Preserve
         if len(stack) >= _MAX_DEPTH:
             raise _Limit
+        groups = node.nodeargd.argnlist
+        if not item.body or len(groups) != item.count:
+            raise _Preserve
         if "physics" in self.packages and name in {"dv", "pdv"}:
-            # 混合偏导和括号长式还会继续取参数，不能只转换前两个分组。
+            # 第二个分组是可选的，不能把单参数导数后相乘的变量读成分母。
+            if not all(isinstance(g, LatexGroupNode) for g in groups):
+                raise _Preserve
             if node.parsing_state.s[node.pos + node.len :].lstrip().startswith(("{", "(")):
                 raise _Preserve
-        groups = node.nodeargd.argnlist
-        if not item.body or len(groups) != item.count or not all(isinstance(g, LatexGroupNode) for g in groups):
+        values = tuple(self._argument(g, stack, args) for g in groups)
+        # 部分浏览器会把双线体数字 1 显示成普通 1，不能抹去指示函数的区别。
+        if name in {"mathbbm", "mathds"} and item.body == r"\mathbb{#1}" and not re.fullmatch("[A-Z]", values[0]):
             raise _Preserve
-        values = tuple(self._render(g.nodelist, stack, args) for g in groups)
         template = self._parse(item.body)
         if accent and not (
             len(template) == 1 and (isinstance(template[0], LatexGroupNode) or getattr(template[0], "macroname", "") in _FONTS)

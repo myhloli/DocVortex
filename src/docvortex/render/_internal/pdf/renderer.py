@@ -337,12 +337,26 @@ class _PdfRenderer:
                     # 普通编号采用正体；编号中的显式数学命令仍由原 LaTeX 处理。
                     tag_latex = rf"\mathrm{{({tag})}}" if re.fullmatch(r"[\w .,:+\-/]+", tag) else f"({tag})"
                     tag_vector = self.inline_context.formulas.render(tag_latex, inline=True, font_size=font_size)
-                flowable = DisplayFormulaFlowable(
-                    vector, tag_vector, font_size=font_size, location=self._location(page_idx, block), page_index=page_idx
-                )
-                flowable.spaceBefore = 5
-                flowable.spaceAfter = 7
-                return [flowable]
+                height = self.available_height if self.middle_json.metadata.file_suffix == "tex" else None
+                vectors = [vector]
+                if height and not tag and vector.height * min(1.0, self.available_width / vector.width) > height:
+                    vectors = self.inline_context.formulas.display_rows(
+                        formula, vector, font_size=font_size, page_height=height
+                    )
+                flows = []
+                for part in vectors:
+                    flowable = DisplayFormulaFlowable(
+                        part,
+                        tag_vector,
+                        font_size=font_size,
+                        location=self._location(page_idx, block),
+                        page_index=page_idx,
+                        page_height=height,
+                    )
+                    flowable.spaceBefore = 5
+                    flowable.spaceAfter = 7
+                    flows.append(flowable)
+                return flows
             except PdfFormulaError as exc:
                 self._diagnostic("pdf_formula_fallback", str(exc), page_idx, block)
         if _has_image_payload(block):

@@ -226,10 +226,14 @@ def _finish_blocks(blocks: list[dict[str, Any]], macros: MathMacros, extensions:
     for index, block in enumerate(blocks):
         for slot, item in enumerate(formulas([block])):
             original = item["content"]
-            latex = macros.normalize(original, item.pop("_tex_pos"))
+            latex, export = macros.normalize(original, item.pop("_tex_pos"), display=item["type"] == BlockType.EQUATION)
             if latex != original:
                 item["content"] = latex
-                originals.append({"page_idx": 0, "block_index": index, "formula_index": slot, "latex": original})
+                entry = {"page_idx": 0, "block_index": index, "formula_index": slot, "latex": original}
+                if export is not None and export != original:
+                    # 只有同时展开宏和分离展示结构时，LaTeX 导出才需要第三种表达。
+                    entry["display_latex"] = export
+                originals.append(entry)
         if block["type"] == BlockType.TABLE:
             block["content"] = table_html(block["content"])
     if originals:

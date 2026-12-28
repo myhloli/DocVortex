@@ -130,6 +130,14 @@ The indices refer to the original parsed document and start at zero.
   Count table `<eq>` elements in cell order. A display equation has index `0`.
 - `latex` is the parsed formula before rewriting, with paired math delimiters
   stripped. Named equation environments retain their wrappers.
+- `display_latex` is optional. When a display needs both macro expansion and
+  a layout change, it contains the expanded math in the source environment
+  with its label still in place. A layout-only change uses `latex` directly.
+  For example, a labeled equation that uses a local vector macro can have
+  `\mathbf{x}` in its portable content and `\label{eq:v}\mathbf{x}` inside
+  the recorded display environment. The LaTeX exporter uses this record only
+  when projecting it produces the current formula. Read the formula content
+  itself for an independent math viewer.
 
 The record survives Bundle reload with or without Model JSON. Structured
 Content copies the extension, but the indices still refer to the source

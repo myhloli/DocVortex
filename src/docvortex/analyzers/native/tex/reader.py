@@ -100,6 +100,13 @@ _CONTEXT.add_context_category(
         EnvironmentSpec("thebibliography", "{"),
     ],
 )
+# 仅导言区需要区分开关声明、完整的条件参数和真正的条件起点，正文仍逐字保留这些构造。
+_PREAMBLE_CONTEXT = _CONTEXT.filter_context()
+_PREAMBLE_CONTEXT.add_context_category(
+    "preamble",
+    prepend=True,
+    macros=[MacroSpec("newif", "{"), MacroSpec("ifthenelse", "{{{"), MacroSpec("DeclareMathAlphabet", "{{{{{")],
+)
 
 
 class SourceWalker(LatexWalker):
@@ -131,6 +138,7 @@ class SourceWalker(LatexWalker):
         declarations = []
         body_start = None
         in_preamble = False
+        preamble_state = self.make_parsing_state(latex_context=_PREAMBLE_CONTEXT)
         pos = 0
         while pos < len(self.s):
             try:
@@ -159,7 +167,9 @@ class SourceWalker(LatexWalker):
             # 导言区的自定义宏可能分别定义环境开头和结尾，无须展开宏体。
             if token.tok in {"macro", "brace_open"}:
                 try:
-                    nodes, _, size = self.get_latex_nodes(pos=token.pos, read_max_nodes=1)
+                    nodes, _, size = self.get_latex_nodes(
+                        pos=token.pos, read_max_nodes=1, parsing_state=preamble_state if in_preamble else None
+                    )
                     if body_start is None:
                         self.preamble.extend(nodes)
                     pos = token.pos + size
