@@ -1,20 +1,18 @@
-"""OFD 数值表格内核的冻结差分、预算位置、动态钩子和完整公开输出回归。"""
+"""OFD 数值表格内核的冻结差分、预算位置和完整公开输出回归。"""
 
 from __future__ import annotations
 
-from dataclasses import asdict, replace
 import math
 from pathlib import Path
 import random
-from unittest.mock import Mock
 
 import pytest
 
-import _ofd_table_oracle as oracle
+from _native_nonpdf_golden import case_key, nonpdf_golden, public_evidence
 from _ofd_test_utils import build_ofd_package, page_xml, path_object, text_object
 from docvortex import parse
 from docvortex._compute_backend import get_native
-from docvortex.analyzers.native.ofd import reading_order, table
+from docvortex.analyzers.native.ofd import table
 from docvortex.analyzers.native.ofd.errors import OfdResourceLimitError
 from docvortex.analyzers.native.ofd.models import AxisLine, TextLine
 
@@ -28,32 +26,20 @@ def _axis(horizontal: bool, coordinate: float, start: float, end: float) -> Axis
 
 
 def _snapshot(lines: list[AxisLine]) -> list[tuple]:
-    """用冻结助手打包数值预期，不复用候选的快路保护或坐标解释。"""
-    return [(line.orientation == "horizontal", oracle._line_coord(line), *oracle._line_interval(line)) for line in lines]
+    """按序传入几何字段，核对线段的原始索引。"""
+    return table._native_axis_snapshot(lines)
 
 
 def _components_expected(lines: list[AxisLine], count: int, limit: int) -> tuple:
-    """执行原两两比较，保留首个失败的计数和完整错误消息。"""
-    oracle.MAX_TABLE_INTERSECTION_CHECKS = limit
-    budget = oracle.OfdTableBudget(count)
-    try:
-        groups = oracle._components(lines, budget)
-        identities = {id(line): index for index, line in enumerate(lines)}
-        return [[identities[id(line)] for line in group] for group in groups], budget.intersection_check_count, False
-    except OfdResourceLimitError:
-        return [], budget.intersection_check_count, True
+    """读取旧两两比较的成员、累计计数和预算失败状态。"""
+    key = case_key(_snapshot(lines), count, limit)
+    return tuple(nonpdf_golden()["components"][key])
 
 
 def _cells_expected(xs: list[float], ys: list[float], lines: list[AxisLine], count: int, limit: int) -> tuple:
-    """执行原逐格全线扫描，区分拒绝候选和预算异常。"""
-    oracle.MAX_TABLE_INTERSECTION_CHECKS = limit
-    budget = oracle.OfdTableBudget(count)
-    try:
-        cells = oracle._logical_cells(xs, ys, lines, budget)
-        value = None if cells is None else [[cell.row, cell.column, cell.end_row, cell.end_column] for cell in cells]
-        return value, budget.intersection_check_count, False
-    except OfdResourceLimitError:
-        return None, budget.intersection_check_count, True
+    """读取旧逐格扫描的合并范围、拒绝和预算失败位置。"""
+    key = case_key(xs, ys, _snapshot(lines), count, limit)
+    return tuple(nonpdf_golden()["cells"][key])
 
 
 def _grid(xs: list[float], ys: list[float]) -> list[AxisLine]:
@@ -90,8 +76,8 @@ def test_native_cells_match_frozen_grid_scan(seed: int) -> None:
     for _ in range(rng.randrange(8)):
         line = lines.pop(rng.randrange(len(lines)))
         if rng.randrange(2):
-            start, end = oracle._line_interval(line)
-            lines.append(_axis(line.orientation == "horizontal", oracle._line_coord(line), start + (end - start) / 2, end))
+            start, end = table._line_interval(line)
+            lines.append(_axis(line.orientation == "horizontal", table._line_coord(line), start + (end - start) / 2, end))
         if not lines:
             break
     rng.shuffle(lines)
@@ -129,7 +115,7 @@ def test_native_index_preserves_tolerance_cancellation(sign: float, tiny: float)
     assert get_native().ofd_table_logical_cells(xs, ys, _snapshot(vertical), 0, 100) == _cells_expected(
         xs, ys, vertical, 0, 100
     )
-    normalized = oracle._normalize_axis_lines(
+    normalized = table._normalize_axis_lines(
         [
             _axis(True, -0.7, 0.0, 2.0),
             _axis(True, -0.5, 0.0, 2.0),
@@ -167,95 +153,6 @@ def test_python_budget_is_preserved_on_shared_and_partial_failures(monkeypatch: 
     assert budget.intersection_check_count == 6
 
 
-@pytest.mark.parametrize(
-    "override",
-    [
-        "touches",
-        "coordinate",
-        "interval",
-        "covers",
-        "coord-tolerance",
-        "intersection-tolerance",
-        "budget-class",
-        "budget-alias",
-        "budget-method",
-        "float-budget",
-        "negative-budget",
-        "cell-type",
-        "unknown-orientation",
-        "large-int",
-        "nonfinite",
-        "reversed",
-    ],
-)
-def test_native_adapter_preserves_custom_contracts(monkeypatch: pytest.MonkeyPatch, override: str) -> None:
-    """自定义方法、容差、对象或非默认数字类型仍执行原扫描，不跳过可观察的钩子。"""
-    lines = _grid([0.0, 5.0, 10.0], [0.0, 5.0, 10.0])
-    budget = table.OfdTableBudget()
-    if override in {"touches", "coordinate", "interval", "covers"}:
-        name = {"touches": "_touches", "coordinate": "_line_coord", "interval": "_line_interval", "covers": "_covers_interval"}[
-            override
-        ]
-        monkeypatch.setattr(table, name, Mock(wraps=getattr(table, name)))
-    elif override == "coord-tolerance":
-        monkeypatch.setattr(table, "_COORD_TOLERANCE", 0.7)
-    elif override == "intersection-tolerance":
-        monkeypatch.setattr(table, "_INTERSECTION_TOLERANCE", 0.9)
-    elif override == "budget-class":
-
-        class CustomBudget(table.OfdTableBudget):
-            """模拟用户预算子类，仍由逐项方法负责计费。"""
-
-        budget = CustomBudget()
-    elif override == "budget-alias":
-        monkeypatch.setattr(table, "OfdTableBudget", Mock())
-    elif override == "budget-method":
-        original = table.OfdTableBudget.charge_intersection_check
-
-        def charge(self):
-            """保留计费结果，标记动态替换的方法不能被批量计费绕过。"""
-            original(self)
-
-        monkeypatch.setattr(table.OfdTableBudget, "charge_intersection_check", charge)
-    elif override == "float-budget":
-        budget.intersection_check_count = 0.0
-    elif override == "negative-budget":
-        budget.intersection_check_count = -1
-    elif override == "cell-type":
-        monkeypatch.setattr(table, "OfdTableCell", oracle.OfdTableCell)
-    elif override == "unknown-orientation":
-        lines[0] = replace(lines[0], orientation="diagonal")
-    elif override == "large-int":
-        lines[0] = replace(lines[0], bbox=(0, 0, 2**70, 0))
-    elif override == "nonfinite":
-        lines[0] = replace(lines[0], bbox=(0.0, math.nan, 10.0, math.nan))
-    elif override == "reversed":
-        lines[0] = replace(lines[0], bbox=(10.0, 0.0, 0.0, 0.0))
-    native = get_native()
-    if override not in {"covers", "cell-type"}:
-        spy = Mock(side_effect=AssertionError("unexpected native components"))
-        monkeypatch.setattr(native, "ofd_table_components", spy)
-        table._components(lines, budget)
-        spy.assert_not_called()
-    if override != "touches":
-        if override == "negative-budget":
-            budget.intersection_check_count = -1
-        spy = Mock(side_effect=AssertionError("unexpected native topology"))
-        monkeypatch.setattr(native, "ofd_table_logical_cells", spy)
-        table._logical_cells([0.0, 5.0, 10.0], [0.0, 5.0, 10.0], lines, budget)
-        spy.assert_not_called()
-
-
-def _public_output(result) -> tuple:
-    """保留完整两层结构、原始素材字节和诊断，不能只比较识别到的表格数量。"""
-    return (
-        result.model_json.model_dump(mode="json"),
-        result.middle_json.model_dump(mode="json"),
-        dict(result.assets),
-        [asdict(item) for item in result.diagnostics],
-    )
-
-
 def _public_fixture() -> bytes:
     """通过原生路径与真实文字构造两行两列，覆盖公开解析的表格恢复入口。"""
     paths = "".join(
@@ -272,7 +169,7 @@ def _public_fixture() -> bytes:
 
 
 @pytest.mark.parametrize("kind", ["fixture", "real"])
-def test_public_ofd_entry_uses_native_and_matches_frozen_tables(monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+def test_public_ofd_entry_uses_native_and_matches_frozen_tables(kind: str) -> None:
     """真实和合成 OFD 的公开入口命中两个原生阶段，并与冻结表格恢复完整对照。"""
     source = _public_fixture() if kind == "fixture" else (ROOT / "demo/ofd/ofd_01.ofd").read_bytes()
     native = get_native()
@@ -280,10 +177,7 @@ def test_public_ofd_entry_uses_native_and_matches_frozen_tables(monkeypatch: pyt
     actual = parse(source, file_suffix="ofd", keep_model_json=True)
     after = native.ofd_table_stats()
     assert after[0] > before[0] and after[1] > before[1] and after[4] == before[4]
-    oracle.MAX_TABLE_INTERSECTION_CHECKS = 2_000_000
-    monkeypatch.setattr(reading_order, "recover_tables", oracle.recover_tables)
-    expected = parse(source, file_suffix="ofd", keep_model_json=True)
-    assert _public_output(actual) == _public_output(expected)
+    assert public_evidence(actual) == nonpdf_golden()["public"]["table-" + kind]
 
 
 def test_normalization_and_recovery_keep_original_float_coordinates() -> None:
@@ -295,12 +189,13 @@ def test_normalization_and_recovery_keep_original_float_coordinates() -> None:
         TextLine("A", (1.0, 1.0, 2.0, 2.0), [], 0, 1, 0, 1, "Body", None),
         TextLine("B", (6.0, 6.0, 7.0, 7.0), [], 0, 1, 1, 2, "Body", None),
     ]
-    actual_budget, expected_budget = table.OfdTableBudget(), oracle.OfdTableBudget()
-    oracle.MAX_TABLE_INTERSECTION_CHECKS = 2_000_000
-    actual = table.recover_tables(lines, text, actual_budget)
-    expected = oracle.recover_tables(lines, text, expected_budget)
-    assert [asdict(item) for item in actual] == [asdict(item) for item in expected]
-    assert actual_budget.intersection_check_count == expected_budget.intersection_check_count
+    budget = table.OfdTableBudget()
+    (recovered,) = table.recover_tables(lines, text, budget)
+    assert recovered.xs == tuple(xs) and recovered.ys == tuple(ys)
+    assert recovered.bbox == (0.0, 0.0, 10.0, 10.0)
+    assert recovered.html == "<table><tr><td>A</td><td></td></tr><tr><td></td><td>B</td></tr></table>"
+    assert recovered.consumed_line_ids == frozenset(map(id, text))
+    assert budget.intersection_check_count == 39
 
 
 def test_large_grid_preserves_default_document_budget_failure() -> None:
@@ -311,8 +206,7 @@ def test_large_grid_preserves_default_document_budget_failure() -> None:
         TextLine("A", (0.5, 0.5, 1.0, 1.0), [], 0, 1, 0, 1, "Body", None),
         TextLine("B", (2.5, 2.5, 3.0, 3.0), [], 0, 1, 1, 2, "Body", None),
     ]
-    oracle.MAX_TABLE_INTERSECTION_CHECKS = 2_000_000
-    for recover, budget in [(table.recover_tables, table.OfdTableBudget()), (oracle.recover_tables, oracle.OfdTableBudget())]:
-        with pytest.raises(OfdResourceLimitError, match="max_table_intersection_checks=2000000"):
-            recover(lines, text, budget)
-        assert budget.intersection_check_count == 2_000_001
+    budget = table.OfdTableBudget()
+    with pytest.raises(OfdResourceLimitError, match="max_table_intersection_checks=2000000"):
+        table.recover_tables(lines, text, budget)
+    assert budget.intersection_check_count == 2_000_001

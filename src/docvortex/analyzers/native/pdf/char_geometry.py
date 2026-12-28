@@ -18,24 +18,15 @@ from ....schema import BBox
 from .geometry import (
     _bbox_union_many,
     _clip_bbox,
-    _clip_validated_bbox,
-    _coerce_bbox,
     _rotate_bbox_from_upright,
     _rotate_bbox_to_upright,
 )
 from .models import _LineItem
 
 X_RELIABLE_PAIR_MIN = 30
-X_STRONG_MEDIAN_RATIO = 1.30
 X_STRONG_RATIO_THRESHOLD = 1.35
-X_STRONG_RATIO_SHARE = 0.30
-X_STRONG_NEXT_TIGHT_OVERLAP_SHARE = 0.30
 X_SIBLING_PAIR_MIN = 10
-X_SIBLING_MEDIAN_RATIO = 1.15
-X_SIBLING_NEXT_TIGHT_OVERLAP_SHARE = 0.50
-X_SIBLING_P90_RATIO = 1.50
 
-ANCHOR_MIN_TIGHT_HEIGHT_RATIO = 0.38
 Y_MIN_ANCHOR_COUNT = 4
 Y_MIN_GEOMETRY_COVERAGE = 0.80
 Y_DOMINANT_ROW_SHARE = 0.80
@@ -43,13 +34,8 @@ Y_NEIGHBOR_CORE_INTRUSION = 0.25
 Y_MIN_REPEATED_LINES = 3
 Y_MIN_REPEATED_SHARE = 0.50
 Y_HEALTHY_LOOSE_SAMPLE_MIN = 20
-Y_DOCUMENT_RISK_P95_RATIO = 2.20
 STYLE_INFLATION_LOOSE_FONT_RATIO = 1.50
 STYLE_INFLATION_LOOSE_TIGHT_RATIO = 1.80
-STYLE_INFLATION_MIN_LINE_COUNT = 3
-STYLE_INFLATION_MIN_LINE_SHARE = 0.50
-STYLE_INFLATION_MIN_PAGE_COUNT = 2
-STYLE_INFLATION_MIN_SCALE = 4.0
 STYLE_TIER_MIN_MEMBER_COUNT = 2
 STYLE_TIER_MIN_MEMBER_SHARE = 0.15
 STYLE_TIER_GAP_RATIO = 1.35
@@ -294,16 +280,6 @@ def _line_loose_tier_offsets(
     )
 
 
-def _coerce_origin(value: Any) -> tuple[float, float] | None:
-    """把 side map 中的 origin 收敛为有限二维坐标。"""
-
-    try:
-        origin = (float(value[0]), float(value[1]))
-    except (IndexError, TypeError, ValueError):
-        return None
-    return origin if all(math.isfinite(item) for item in origin) else None
-
-
 @lru_cache(maxsize=512)
 def _normalized_font_family(name: str) -> str:
     """移除 PDF 子集前缀并归一化字体族名称。"""
@@ -337,7 +313,7 @@ def _script_group(text: str) -> str:
 
 
 def _font_run_metadata(font):
-    """按既有顺序转换字体字段，特殊 Python 值保留原异常行为。"""
+    """规范字体名称、字号、标志及字重，供原生字体编码使用。"""
     font_name = str(font.get("name") or "<unknown>")
     try:
         font_size = float(font.get("size") or 0.0)
@@ -352,71 +328,6 @@ def _font_run_metadata(font):
     except (TypeError, ValueError):
         weight = 0
     return font_name, font_size, flags, weight
-
-
-class _NativeFontUnsupported(Exception):
-    """表示字体含自定义转换，原生文档必须在转换之前选择参考路径。"""
-
-
-class _ReadOnlyFontCache:
-    """Rust 几何已准备完成后的单行只读字体缓存，不跨行保留可变字典。"""
-
-    def __init__(self, *, native_only=False):
-        """每行建立有界身份表；原生文档只在首次见到字体时校验转换类型。"""
-        self.values = {}
-        self.native_only = native_only
-
-    def metadata(self, font):
-        """普通字体首见时校验字段，特殊转换前清空身份表以保留回调行为。"""
-        cached = self.values.get(id(font))
-        if cached is not None and cached[0] is font:
-            return cached[1]
-        if type(font) is not dict or any(
-            type(font.get(name)) not in (str, int, float, bool, type(None)) for name in ("name", "size", "flags", "weight")
-        ):
-            self.values.clear()
-            if self.native_only:
-                raise _NativeFontUnsupported
-            return _font_run_metadata(font)
-        result = _font_run_metadata(font)
-        if len(self.values) >= 4096:
-            self.values.pop(next(iter(self.values)))
-        self.values[id(font)] = (font, result)
-        return result
-
-
-def _font_run_key(char: dict[str, Any], angle: int, text: str, metadata_cache=None) -> tuple[RunKey, float]:
-    """构造 run key；调用内缓存以字段值作键，字体发生变化时不会复用旧元数据。"""
-    font = char.get("font")
-    if type(metadata_cache) is _ReadOnlyFontCache and (type(char) is not dict or type(font) not in (dict, type(None))):
-        metadata_cache.values.clear()
-    font = font or {}
-    if type(metadata_cache) is _ReadOnlyFontCache:
-        if type(char) is not dict:
-            metadata_cache.values.clear()
-        font_name, font_size, flags, weight = metadata_cache.metadata(font)
-        return _cached_run_key(font_name, font_size, flags, weight, angle, _script_group(text)), font_size
-    key = None
-    if metadata_cache is not None and type(font) is dict:
-        values = tuple(font.get(name) for name in ("name", "size", "flags", "weight"))
-        if type(values[0]) in (str, type(None)) and all(
-            type(value) in (str, int, float, bool, type(None)) for value in values[1:]
-        ):
-            key = values
-    metadata = metadata_cache.get(key) if key is not None else None
-    if metadata is None:
-        metadata = _font_run_metadata(font)
-        if key is not None:
-            metadata_cache[key] = metadata
-    font_name, font_size, flags, weight = metadata
-    return _cached_run_key(
-        font_name,
-        font_size,
-        flags,
-        weight,
-        angle,
-        _script_group(text),
-    ), font_size
 
 
 @lru_cache(maxsize=4096)
@@ -449,50 +360,12 @@ def _is_anchor_text(text: str) -> bool:
     return category.startswith("L") or category.startswith("N")
 
 
-def _source_bbox(
-    char: dict[str, Any],
-    geometry: PDFPageTextGeometry,
-    char_idx: int,
-) -> BBox | None:
-    """按提取契约读取 loose：零旋转使用 char bbox，旋转字符才接受 side-map。"""
-
-    raw_bbox = _coerce_bbox(char.get("bbox"))
-    try:
-        rotation = float(char.get("rotation") or 0.0)
-    except (TypeError, ValueError):
-        rotation = math.nan
-    if math.isfinite(rotation) and abs(rotation) <= 1e-9:
-        return raw_bbox
-    side_bbox = _coerce_bbox(geometry.loose_bboxes.get(char_idx))
-    if side_bbox is None or raw_bbox is None:
-        return side_bbox or raw_bbox
-    tight_bbox = _coerce_bbox(geometry.tight_bboxes.get(char_idx))
-    stable_width = max(
-        raw_bbox[2] - raw_bbox[0],
-        (tight_bbox[2] - tight_bbox[0]) if tight_bbox is not None else 0.0,
-        0.1,
-    )
-    if side_bbox[2] - side_bbox[0] > 1.6 * stable_width:
-        return raw_bbox
-    return side_bbox
-
-
 def _plain_source_records(line, geometry, anchors_only):
-    """普通行只按源顺序打包一次，坐标验证交给 Rust，特殊读取保留旧路径。"""
-    from ._native_geometry import raw_bbox
-
-    if (
-        type(line) is not _LineItem
-        or type(geometry) is not PDFPageTextGeometry
-        or type(line.chars) is not list
-        or any(type(values) is not dict for values in (geometry.tight_bboxes, geometry.loose_bboxes, geometry.origins))
-    ):
-        return None
+    """按当前字符和侧表一次提取几何记录，字符筛选与坐标选择只在 Rust 中执行。"""
     from ...._compute_backend import get_native
     from ....document.pdf.text._contracts import Bbox
 
-    native = get_native()
-    records = native.plain_source_records_owned(
+    records = get_native().plain_source_records_owned(
         line.chars,
         geometry.tight_bboxes,
         geometry.loose_bboxes,
@@ -501,118 +374,43 @@ def _plain_source_records(line, geometry, anchors_only):
         _is_anchor_text,
         Bbox,
     )
-    if records is not None:
-        return records
-    records = []
-    for position, char in enumerate(line.chars):
-        if type(char) is not dict or type(char.get("char")) is not str or type(char.get("char_idx")) is not int:
-            return None
-        text = char["char"]
-        if not _is_anchor_text(text) if anchors_only else not text or not text.isprintable() or text.isspace():
-            continue
-        rotation = char.get("rotation")
-        if type(rotation) not in (float, type(None)):
-            return None
-        rotation = rotation or 0.0
-        index = char["char_idx"]
-        records.append(
-            (
-                position,
-                raw_bbox(char.get("bbox")),
-                raw_bbox(geometry.loose_bboxes.get(index)) if abs(rotation) > 1e-9 or not math.isfinite(rotation) else None,
-                raw_bbox(geometry.tight_bboxes.get(index)),
-                geometry.origins.get(index),
-                rotation,
-            )
-        )
+    if records is None:
+        raise ValueError("native geometry rejected character records")
     return records
 
 
 def _prepared_line_geometry(line, geometry, page_size, *, anchors_only):
-    """一次筛选并打包原生字符几何，保持风险与 canonical 样本的源顺序。"""
+    """把原生行几何与源字符重新关联，保留来源顺序及原始字典。"""
     from ...._compute_backend import get_native
-    from ._native_geometry import raw_bbox
 
-    native = get_native()
-    if (
-        type(page_size) in (tuple, list)
-        and len(page_size) == 2
-        and all(
-            type(value) is float and math.isfinite(value) or type(value) is int and -(2**53) <= value <= 2**53
-            for value in page_size
-        )
-        and type(line) is _LineItem
-        and type(line.angle) is int
-        and -(2**31) <= line.angle < 2**31
-    ):
-        records = _plain_source_records(line, geometry, anchors_only)
-        if records is not None:
-            prepared = native.source_rows_plain(records, page_size, line.angle)
-            if prepared is not None:
-                for position, values in prepared:
-                    char = line.chars[position]
-                    yield position, char["char"], char["char_idx"], char, values
-                return
-    plain = (
-        type(line) is _LineItem
-        and type(line.chars) is list
-        and type(geometry.tight_bboxes) is dict
-        and type(geometry.origins) is dict
-        and type(geometry.loose_bboxes) is dict
-        and all(
-            type(char) is dict
-            and type(char.get("char")) is str
-            and type(char.get("char_idx")) is int
-            and type(char.get("rotation")) in (float, type(None))
-            and (
-                (origin := geometry.origins.get(char["char_idx"])) is None
-                or type(origin) in (tuple, list)
-                and len(origin) == 2
-                and all(type(value) is float for value in origin)
-            )
-            for char in line.chars
-        )
+    records = _plain_source_records(line, geometry, anchors_only)
+    prepared = get_native().source_rows_plain(records, page_size, line.angle)
+    if prepared is None:
+        raise ValueError("native geometry rejected line coordinates")
+    for position, values in prepared:
+        char = line.chars[position]
+        yield position, char["char"], char["char_idx"], char, values
+
+
+def _line_run_metadata(line, positions, run_ids, run_keys, layout):
+    """风险预判与完整布局共享同一处字体编码和字符分类。"""
+    from ...._compute_backend import get_native
+
+    metadata = get_native().owned_font_run_metadata(
+        line.chars,
+        positions,
+        line.angle,
+        run_ids,
+        run_keys,
+        _font_run_metadata,
+        _script_group,
+        _cached_run_key,
+        _is_anchor_text,
+        layout,
     )
-    selected = []
-    sources, sides, tights, origins, rotations = [], [], [], [], []
-    for position, char in enumerate(line.chars):
-        text = str(char.get("char") or "")
-        index = char.get("char_idx")
-        if not _is_anchor_text(text) if anchors_only else not text or not text.isprintable() or text.isspace():
-            continue
-        if isinstance(index, bool) or not isinstance(index, int):
-            continue
-        selected.append((position, text, index, char))
-        if plain:
-            try:
-                rotation = float(char.get("rotation") or 0.0)
-            except (TypeError, ValueError):
-                rotation = math.nan
-            sources.append(raw_bbox(char.get("bbox")))
-            sides.append(
-                raw_bbox(geometry.loose_bboxes.get(index)) if not math.isfinite(rotation) or abs(rotation) > 1e-9 else None
-            )
-            tights.append(raw_bbox(geometry.tight_bboxes.get(index)))
-            origins.append(_coerce_origin(geometry.origins.get(index)))
-            rotations.append(rotation)
-    if not plain:
-        for _position, _text, index, char in selected:
-            try:
-                rotation = float(char.get("rotation") or 0.0)
-            except (TypeError, ValueError):
-                rotation = math.nan
-            sources.append(raw_bbox(char.get("bbox")))
-            sides.append(
-                raw_bbox(geometry.loose_bboxes.get(index)) if not math.isfinite(rotation) or abs(rotation) > 1e-9 else None
-            )
-            tights.append(raw_bbox(geometry.tight_bboxes.get(index)))
-            origins.append(_coerce_origin(geometry.origins.get(index)))
-            rotations.append(rotation)
-    prepared = native.source_rows(sources, sides, tights, origins, rotations, page_size, line.angle, _coerce_bbox)
-    for (position, text, index, char), values in zip(selected, prepared, strict=True):
-        if values is not None:
-            source, tight, origin, local_source, local_tight, local_origin = values
-            yield position, text, index, char, (source, tight, tuple(origin), local_source, local_tight, tuple(local_origin))
+    if metadata is None:
+        raise ValueError("native geometry rejected font metadata")
+    return metadata
 
 
 def _anchor_pair_statistics(rows, positive_source=False):
@@ -630,7 +428,7 @@ def _anchor_pair_statistics(rows, positive_source=False):
 
 
 def _document_requires_full_geometry(lines_by_page, geometries, page_sizes, *, owned_geometry_inputs=None):
-    """标准数值路径连续累积全文风险，自定义规则明确使用 Python 参考实现。"""
+    """快照和物化字符共享原生风险计算，整本文档使用同一组字体编号。"""
     from ...._compute_backend import get_native
 
     native = get_native()
@@ -640,23 +438,17 @@ def _document_requires_full_geometry(lines_by_page, geometries, page_sizes, *, o
         owned_geometry_inputs = None
     state = native.NativeGeometryRisk()
     run_table = native.NativeGeometryRuns()
-    run_ids = {}
+    run_ids, run_keys = {}, []
     for page_index, (lines, geometry, page_size) in enumerate(zip(lines_by_page, geometries, page_sizes, strict=True)):
         for line in lines:
             skip_y = bool(
                 line.angle != 0 or line.formula_candidate_only or line.restored_inline_cluster or line.compact_formula_cluster
             )
             owned = owned_geometry_inputs[page_index] if owned_geometry_inputs is not None else None
-            owned_indices = None
-            if owned is not None and run_table is not None:
-                identities = owned[1]
-                if type(line.chars) is not list:
-                    owned_indices = False
-                else:
-                    owned_indices = [identities.get(id(char)) for char in line.chars]
-                    if any(index is None for index in owned_indices):
-                        owned_indices = False
-            if owned_indices is not False and owned is not None and run_table is not None:
+            if owned is not None:
+                owned_indices = [owned[1].get(id(char)) for char in line.chars]
+                if any(index is None for index in owned_indices):
+                    return _document_requires_full_geometry(lines_by_page, geometries, page_sizes)
                 early = owned[0].add_line(
                     state,
                     run_table,
@@ -672,13 +464,12 @@ def _document_requires_full_geometry(lines_by_page, geometries, page_sizes, *, o
                 # 批次无法复用时从头统一采用物化后的原生通道，避免 run 身份空间混用。
                 return _document_requires_full_geometry(lines_by_page, geometries, page_sizes)
             else:
-                font_metadata = _ReadOnlyFontCache()
-                entries = []
-                for _position, text, _char_idx, char, prepared in _prepared_line_geometry(
-                    line, geometry, page_size, anchors_only=True
-                ):
-                    key, size = _font_run_key(char, line.angle, text, font_metadata)
-                    entries.append((run_ids.setdefault(key, len(run_ids)), prepared[3], prepared[4], prepared[5], size))
+                rows = list(_prepared_line_geometry(line, geometry, page_size, anchors_only=True))
+                metadata = _line_run_metadata(line, [row[0] for row in rows], run_ids, run_keys, False)
+                entries = [
+                    (run_id, values[3], values[4], values[5], size)
+                    for (*_, values), (run_id, size, _) in zip(rows, metadata, strict=True)
+                ]
                 early = state.add_line(
                     page_index,
                     line.source_index,
@@ -692,72 +483,6 @@ def _document_requires_full_geometry(lines_by_page, geometries, page_sizes, *, o
                 return _DocumentGeometryRisk(layout=True)
     layout, style = state.finish()
     return _DocumentGeometryRisk(layout=layout, style=style)
-
-
-def _collect_samples(
-    lines_by_page: list[list[_LineItem]],
-    geometries: list[PDFPageTextGeometry],
-    page_sizes: list[tuple[float, float]],
-) -> tuple[list[_CharSample], dict[LineKey, list[_CharSample]]]:
-    """收集具有合法 loose/tight/origin 的可见字符样本。"""
-
-    samples: list[_CharSample] = []
-    by_line: dict[LineKey, list[_CharSample]] = defaultdict(list)
-    font_metadata = {}
-
-    native_fonts = True
-    for page_index, (lines, geometry, page_size) in enumerate(zip(lines_by_page, geometries, page_sizes, strict=True)):
-        for line in lines:
-            if native_fonts:
-                font_metadata = _ReadOnlyFontCache()
-            for position, text, char_idx, char, prepared in _prepared_line_geometry(
-                line, geometry, page_size, anchors_only=False
-            ):
-                source_bbox, tight_bbox, origin, local_source, local_tight, local_origin = prepared
-                run_key, font_size = _font_run_key(char, line.angle, text, font_metadata)
-                sample = _CharSample(
-                    page_index=page_index,
-                    line=line,
-                    position=position,
-                    char_idx=char_idx,
-                    text=text,
-                    source_bbox=source_bbox,
-                    tight_bbox=tight_bbox,
-                    origin=origin,
-                    local_source_bbox=local_source,
-                    local_tight_bbox=local_tight,
-                    local_origin=local_origin,
-                    run_key=run_key,
-                    font_size=font_size,
-                )
-                samples.append(sample)
-                by_line[(page_index, line.source_index)].append(sample)
-        # canonical sample 已持有所需 source bbox；后续表格、脚本和字符回填只读取
-        # tight/origin，逐页释放 loose side-map 可限制长文档峰值内存。
-        geometry.loose_bboxes.clear()
-
-    for line_samples in by_line.values():
-        anchor_heights = [
-            sample.local_tight_bbox[3] - sample.local_tight_bbox[1] for sample in line_samples if _is_anchor_text(sample.text)
-        ]
-        height_q75 = _quantile(anchor_heights, 0.75)
-        for sample in line_samples:
-            tight_height = sample.local_tight_bbox[3] - sample.local_tight_bbox[1]
-            sample.is_anchor = (
-                _is_anchor_text(sample.text) and height_q75 > 0 and tight_height >= ANCHOR_MIN_TIGHT_HEIGHT_RATIO * height_q75
-            )
-    return samples, by_line
-
-
-def _build_run_stats(samples, by_line):
-    """由原生内核连续生成完整字体 run 统计和同族传播结论。"""
-    from ...._compute_backend import get_native
-
-    keys = list({sample.run_key for sample in samples})
-    result = get_native().build_geometry_runs(samples, by_line, keys, _CharSample, _RunStats)
-    if result is None:
-        raise ValueError("native run statistics rejected normalized samples")
-    return result
 
 
 def _line_uses_repaired_style_scale(
@@ -775,29 +500,6 @@ def _line_uses_repaired_style_scale(
         family == run_key[0] and abs(style_size - run_key[1]) <= 0.25 and flags == run_key[2] and line.angle == run_key[4]
         for run_key in style_inflated_runs
     )
-
-
-def _restore_stable_legacy_source_bboxes(
-    by_line: dict[LineKey, list[_CharSample]],
-    page_sizes: list[tuple[float, float]],
-) -> None:
-    """全文异常成立后改用原始字符 bbox，隔离仅存在于 loose side-map 的扰动。"""
-
-    for (page_index, _source_index), line_samples in by_line.items():
-        page_size = page_sizes[page_index]
-        for sample in line_samples:
-            raw_bbox = _clip_validated_bbox(
-                _coerce_bbox(sample.line.chars[sample.position].get("bbox")),
-                page_size,
-            )
-            if raw_bbox is None:
-                continue
-            sample.source_bbox = raw_bbox
-            sample.local_source_bbox = _rotate_bbox_to_upright(
-                raw_bbox,
-                page_size,
-                sample.line.angle,
-            )
 
 
 def _next_compatible_sample(
@@ -1090,37 +792,6 @@ def _baseline_clusters(samples: list[_CharSample]) -> tuple[list[list[_CharSampl
     return clusters, tolerance
 
 
-def _record_line_canonical_metrics(
-    plan: DocumentGeometryPlan,
-    by_line: dict[LineKey, list[_CharSample]],
-) -> None:
-    """为无需改写 bbox 的普通行保存 tight 字形并集和 dominant origin 基线。"""
-
-    for line_key, line_samples in by_line.items():
-        if not line_samples:
-            continue
-        line = line_samples[0].line
-        plan.line_ink_bboxes[line_key] = _bbox_union_many(
-            [sample.tight_bbox for sample in line_samples],
-        )
-        if line.formula_candidate_only or line.compact_formula_cluster:
-            continue
-        anchors = [sample for sample in line_samples if sample.is_anchor]
-        if len(anchors) < 2:
-            continue
-        clusters, _tolerance = _baseline_clusters(anchors)
-        dominant = max(
-            clusters,
-            key=lambda cluster: (
-                sum(sample.local_tight_bbox[2] - sample.local_tight_bbox[0] for sample in cluster),
-                len(cluster),
-            ),
-        )
-        if len(dominant) / len(anchors) < 0.5:
-            continue
-        plan.line_baselines[line_key] = statistics.median(sample.local_origin[1] for sample in dominant)
-
-
 def _analyze_lines(
     lines_by_page: list[list[_LineItem]],
     by_line: dict[LineKey, list[_CharSample]],
@@ -1177,47 +848,6 @@ def _analyze_lines(
                 split_y_candidate=len(supported_clusters) >= 2,
             )
     return analyses
-
-
-def _has_document_y_risk(by_line: dict[LineKey, list[_CharSample]]) -> bool:
-    """用稳定单基线行的尾部分布实现正常文档 Y 分析快速否决。"""
-
-    ratios: list[float] = []
-    extreme_by_run: Counter[RunKey] = Counter()
-    for line_samples in by_line.values():
-        line = line_samples[0].line if line_samples else None
-        if (
-            line is None
-            or line.angle != 0
-            or line.formula_candidate_only
-            or line.restored_inline_cluster
-            or line.compact_formula_cluster
-        ):
-            continue
-        anchors = [sample for sample in line_samples if sample.is_anchor]
-        if len(anchors) < Y_MIN_ANCHOR_COUNT:
-            continue
-        clusters, _tolerance = _baseline_clusters(anchors)
-        supported_clusters = [cluster for cluster in clusters if len(cluster) >= 3 and len(cluster) / len(anchors) >= 0.20]
-        if len(supported_clusters) >= 2:
-            return True
-        dominant = max(clusters, key=len)
-        if len(dominant) / len(anchors) < Y_DOMINANT_ROW_SHARE:
-            continue
-        source_union = _bbox_union_many([sample.local_source_bbox for sample in dominant])
-        tight_union = _bbox_union_many([sample.local_tight_bbox for sample in dominant])
-        tight_height = tight_union[3] - tight_union[1]
-        if tight_height <= 0:
-            continue
-        ratio = (source_union[3] - source_union[1]) / tight_height
-        ratios.append(ratio)
-        if ratio >= 3.0:
-            run_key = Counter(sample.run_key for sample in dominant).most_common(1)[0][0]
-            extreme_by_run[run_key] += 1
-    return bool(ratios) and (
-        _quantile(ratios, 0.95) >= Y_DOCUMENT_RISK_P95_RATIO
-        or any(count >= Y_MIN_REPEATED_LINES for count in extreme_by_run.values())
-    )
 
 
 def _assign_neighbors(analyses: dict[LineKey, _LineAnalysis]) -> None:
@@ -1478,49 +1108,6 @@ def _build_line_repairs_from_x(
             )
 
 
-def _run_diagnostics(runs: dict[RunKey, _RunStats]) -> list[dict[str, Any]]:
-    """生成不依赖字符对象的 run 级可序列化诊断。"""
-
-    output = []
-    for run in sorted(runs.values(), key=lambda item: item.key):
-        pair_count = len(run.pair_ratios)
-        output.append(
-            {
-                "run_key": list(run.key),
-                "sample_count": len(run.samples),
-                "reliable_pair_count": pair_count,
-                "median_ratio": statistics.median(run.pair_ratios) if pair_count else None,
-                "p90_ratio": _quantile(run.pair_ratios, 0.9) if pair_count else None,
-                "ratio_gt_1_35_share": (
-                    sum(value > X_STRONG_RATIO_THRESHOLD for value in run.pair_ratios) / pair_count if pair_count else 0.0
-                ),
-                "next_tight_overlap_share": sum(run.pair_overlaps) / pair_count if pair_count else 0.0,
-                "strong_x_bad": run.strong_x_bad,
-                "sibling_x_bad": run.sibling_x_bad,
-                "style_y_bad": run.style_y_bad,
-            }
-        )
-    return output
-
-
-def _prepare_run_style(plan, samples, by_line, *, restore_pages=None):
-    """复用一次原生样本读取，连续计算 run、全文样式与可选字符恢复。"""
-    from ...._compute_backend import get_native
-    from ....document.pdf.text._contracts import Bbox as CharacterBbox
-
-    keys = list({sample.run_key for sample in samples})
-    result = get_native().build_geometry_style(
-        samples, by_line, keys, _CharSample, _RunStats, _LineItem, restore_pages, CharacterBbox
-    )
-    if result is None:
-        raise ValueError("native style analysis rejected normalized samples")
-    runs, inflated, scales, restored = result
-    plan.style_inflated_runs = inflated
-    plan.document_style_anomaly = bool(inflated)
-    plan.line_style_scales.update(scales)
-    return runs, inflated, restored
-
-
 def _prepare_owned_document(lines_by_page, geometries, page_sizes, *, layout=False, with_metrics=False):
     """自有 Rust 文档连续完成样本、锚点、run 和样式，仅为后续布局规则物化一次字符。"""
     from ...._compute_backend import get_native
@@ -1529,54 +1116,12 @@ def _prepare_owned_document(lines_by_page, geometries, page_sizes, *, layout=Fal
     document = native.NativeStyleDocument(layout)
     run_ids, run_keys = {}, []
     for page_index, (lines, geometry, page_size) in enumerate(zip(lines_by_page, geometries, page_sizes, strict=True)):
-        if (
-            type(geometry) is not PDFPageTextGeometry
-            or any(type(values) is not dict for values in (geometry.tight_bboxes, geometry.origins, geometry.loose_bboxes))
-            or type(page_size) not in (tuple, list)
-            or len(page_size) != 2
-            or not all(type(v) is float and math.isfinite(v) or type(v) is int and -(2**53) <= v <= 2**53 for v in page_size)
-        ):
-            return None
         for line in lines:
-            if (
-                type(line) is not _LineItem
-                or (
-                    with_metrics
-                    and any(
-                        type(value) is not bool
-                        for value in (line.formula_candidate_only, line.compact_formula_cluster, line.restored_inline_cluster)
-                    )
-                )
-                or type(line.angle) is not int
-                or not -(2**31) <= line.angle < 2**31
-                or type(line.source_index) is not int
-                or not -(2**63) <= line.source_index < 2**63
-                or not (
-                    type(line.effective_height) is float
-                    and math.isfinite(line.effective_height)
-                    or type(line.effective_height) is int
-                    and -(2**53) <= line.effective_height <= 2**53
-                )
-            ):
-                return None
             records = _plain_source_records(line, geometry, anchors_only=False)
-            if records is None:
-                return None
 
             def metadata(positions):
-                """只为坐标合法的字符编码字体和 Unicode 类别，与原样本准入顺序一致。"""
-                return native.owned_font_run_metadata(
-                    line.chars,
-                    positions,
-                    line.angle,
-                    run_ids,
-                    run_keys,
-                    _font_run_metadata,
-                    _script_group,
-                    _cached_run_key,
-                    _is_anchor_text,
-                    layout,
-                )
+                """只为坐标合法的字符编码字体和 Unicode 类别。"""
+                return _line_run_metadata(line, positions, run_ids, run_keys, layout)
 
             if not document.add_line(
                 records,
@@ -1588,7 +1133,7 @@ def _prepare_owned_document(lines_by_page, geometries, page_sizes, *, layout=Fal
                 metadata,
                 line if layout else None,
             ):
-                return None
+                raise ValueError("native geometry rejected line records")
     family_ids = {}
     families = [family_ids.setdefault(key[0], len(family_ids)) for key in run_keys]
     if layout:
@@ -1602,7 +1147,7 @@ def _prepare_owned_document(lines_by_page, geometries, page_sizes, *, layout=Fal
             families, run_keys, _CharSample, _RunStats, release_side_maps, with_metrics, sys.version_info >= (3, 12)
         )
         if result is None:
-            return None
+            raise ValueError("native geometry rejected layout metrics")
         samples, by_line, runs, inflated, scales = result[:5]
         # 保留旧 set comprehension 的 run 顺序，避免同族 donor 并列时改变选择。
         runs = {key: runs[key] for key in {key for key in run_keys} if key in runs}
@@ -1612,7 +1157,7 @@ def _prepare_owned_document(lines_by_page, geometries, page_sizes, *, layout=Fal
         return samples, by_line, runs, inflated, scales
     result = document.finish(families)
     if result is None:
-        return None
+        raise ValueError("native geometry rejected style metrics")
     inflated, scales, rows = result
     plan = DocumentGeometryPlan(
         style_inflated_runs={run_keys[index] for index in inflated},
@@ -1620,7 +1165,7 @@ def _prepare_owned_document(lines_by_page, geometries, page_sizes, *, layout=Fal
         line_style_scales=dict(scales),
     )
     plan.run_diagnostics = _native_run_diagnostics(run_keys, rows)
-    # 只有整本文档成功消费后才清理侧表，拒绝输入时仍能完整执行参考路径。
+    # 只有整本文档成功消费后才清理侧表。
     for geometry in geometries:
         geometry.loose_bboxes.clear()
     return plan
@@ -1785,55 +1330,28 @@ def build_document_geometry_plan(
     plan = DocumentGeometryPlan()
     if not any(geometry.tight_bboxes and geometry.origins for geometry in geometries):
         return plan
-    if owned_geometry_inputs is None:
-        # 保持既有单页/测试替身签名；只有主链路显式提供页面级 evidence 才传私有参数。
-        risk = _document_requires_full_geometry(lines_by_page, geometries, page_sizes)
-    else:
-        risk = _document_requires_full_geometry(
-            lines_by_page,
-            geometries,
-            page_sizes,
-            owned_geometry_inputs=owned_geometry_inputs,
-        )
+    risk = _document_requires_full_geometry(lines_by_page, geometries, page_sizes, owned_geometry_inputs=owned_geometry_inputs)
     if not risk.any:
         for geometry in geometries:
             geometry.loose_bboxes.clear()
         return plan
     if not risk.layout:
-        native_plan = _prepare_style_only_document(lines_by_page, geometries, page_sizes)
-        if native_plan is not None:
-            return native_plan
-    prepared = _prepare_layout_document(lines_by_page, geometries, page_sizes, with_metrics=True) if risk.layout else None
-    native_y_risk = None
-    if prepared is not None:
-        samples, by_line, runs, inflated, scales, (metrics, diagnostics) = prepared
-        plan.style_inflated_runs = inflated
-        plan.document_style_anomaly = bool(inflated)
-        plan.line_style_scales.update(scales)
-        inks, baselines, native_y_risk = metrics
-        plan.line_ink_bboxes.update((key, tuple(box)) for key, box in inks)
-        plan.line_baselines.update(baselines)
-        plan.run_diagnostics = diagnostics
-    else:
-        samples, by_line = _collect_samples(lines_by_page, geometries, page_sizes)
-        if risk.layout:
-            # 只有布局风险才记录公开输出候选；仅样式异常时只校准内部字号。
-            _record_line_canonical_metrics(plan, by_line)
-        runs, style_inflated_runs, restored = _prepare_run_style(
-            plan,
-            samples,
-            by_line,
-            restore_pages=page_sizes if risk.layout else None,
-        )
-    if prepared is None:
-        plan.run_diagnostics = _run_diagnostics(runs)
-    if not risk.layout:
-        return plan
+        return _prepare_style_only_document(lines_by_page, geometries, page_sizes)
+    _, by_line, runs, inflated, scales, (metrics, diagnostics) = _prepare_layout_document(
+        lines_by_page, geometries, page_sizes, with_metrics=True
+    )
+    plan.style_inflated_runs = inflated
+    plan.document_style_anomaly = bool(inflated)
+    plan.line_style_scales.update(scales)
+    inks, baselines, y_risk = metrics
+    plan.line_ink_bboxes.update((key, tuple(box)) for key, box in inks)
+    plan.line_baselines.update(baselines)
+    plan.run_diagnostics = diagnostics
     x_bad_runs = {run.key for run in runs.values() if run.strong_x_bad or run.sibling_x_bad}
     if x_bad_runs:
         _repair_x_chars(plan, runs, by_line, page_sizes)
         _build_line_repairs_from_x(plan, lines_by_page, by_line, page_sizes)
-    if not (native_y_risk if native_y_risk is not None else _has_document_y_risk(by_line)):
+    if not y_risk:
         return plan
     analyses = _analyze_lines(lines_by_page, by_line, page_sizes)
     confirmed_runs = _mark_y_candidates(analyses)

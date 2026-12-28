@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import statistics
-import math
 import re
 import unicodedata
 from dataclasses import dataclass, replace
 from typing import TypeVar
 
-from .....document.pdf.text._contracts import Bbox as _CharacterBbox
-from .. import table_geometry as _pending_geometry
+from ....._compute_backend import get_native
 from .....foundation._text import resolve_text_line_boundary
 from .....schema import BBox
 from ..spatial_text import _normalize_table_text
@@ -21,7 +19,6 @@ from .geometry import (
     bbox_union,
     normalize_angle,
     normalize_bbox,
-    page_bbox_to_table_local,
     rotate_local_bbox,
 )
 
@@ -43,39 +40,9 @@ class _PendingGlyph:
 
 def _rotate_origin(origin: tuple[float, float], angle: int) -> tuple[float, float]:
     """旋转局部基线原点，平移量不参与单元格内的相对几何判定。"""
-    x, y = origin
-    return {0: (x, y), 90: (y, -x), 180: (-x, -y), 270: (-y, x)}[angle]
+    from ..geometry import _rotate_origin_to_upright
 
-
-def _local_origin(value: object, table_bbox: BBox, angle: int) -> tuple[float, float] | None:
-    """读取有限基线原点并转换到与物理字形相同的整表坐标。"""
-    if not isinstance(value, (tuple, list)) or len(value) != 2:
-        return None
-    try:
-        x, y = float(value[0]), float(value[1])
-    except (TypeError, ValueError, OverflowError):
-        return None
-    if not (math.isfinite(x) and math.isfinite(y)):
-        return None
-    x, y = _rotate_origin((x - table_bbox[0], y - table_bbox[1]), angle)
-    width, height = table_bbox[2] - table_bbox[0], table_bbox[3] - table_bbox[1]
-    dx, dy = {0: (0, 0), 90: (0, width), 180: (width, height), 270: (height, 0)}[angle]
-    return x + dx, y + dy
-
-
-def _relative_writing_angle(value: object, table_angle: int) -> int | None:
-    """把已校正的页面书写弧度转换到整表坐标；缺失方向沿用整表语义。"""
-    if value is None:
-        return 0
-    try:
-        degrees = math.degrees(float(value))
-    except (TypeError, ValueError, OverflowError):
-        return None
-    if not math.isfinite(degrees):
-        return None
-    relative = (degrees % 360 - table_angle) % 360
-    cardinal = round(relative / 90) * 90 % 360
-    return cardinal if abs((relative - cardinal + 180) % 360 - 180) <= 0.1 else None
+    return _rotate_origin_to_upright(origin, (0, 0), angle)
 
 
 def _baseline_writing_angle(glyph: _PendingGlyph) -> int | None:
@@ -96,117 +63,19 @@ def _baseline_writing_angle(glyph: _PendingGlyph) -> int | None:
     return angle
 
 
-_PENDING_REFERENCES = (
-    normalize_bbox,
-    normalize_angle,
-    _normalize_table_text,
-    _CharacterBbox.__getattribute__,
-    NativeTableInput.__getattribute__,
-    _PendingGlyph.__init__,
-    _PendingGlyph.__new__,
-    object.__new__,
-)
-_PENDING_FIELDS = _PendingGlyph.__slots__
-_PENDING_SLOTS = tuple(getattr(_PendingGlyph, name) for name in _PENDING_FIELDS)
-
-
-def _select_pending_glyphs(table_input):
-    """一次传输完整普通表格输入，不缓存字符或成员；定制对象完整使用原适配路径。"""
-    from ....._compute_backend import get_native
-
-    native = get_native()
-    if (
-        type(table_input) is NativeTableInput
-        and (
-            normalize_bbox,
-            normalize_angle,
-            _normalize_table_text,
-            _CharacterBbox.__getattribute__,
-            NativeTableInput.__getattribute__,
-            _PendingGlyph.__init__,
-            _PendingGlyph.__new__,
-            object.__new__,
-        )
-        == _PENDING_REFERENCES
-        and _pending_geometry.normalize_bbox is _PENDING_REFERENCES[0]
-        and tuple(getattr(_PendingGlyph, name, None) for name in _PENDING_FIELDS) == _PENDING_SLOTS
-        and type(table_input.angle) is int
-    ):
-        table_bbox = normalize_bbox(table_input.table_bbox)
-        if table_bbox is None:
-            return []
-        values = native.table_pending_glyphs_owned(
-            table_input.chars,
-            table_bbox,
-            normalize_angle(table_input.angle),
-            _CharacterBbox,
-            _normalize_table_text,
-            _PendingGlyph,
-            _PENDING_REFERENCES[-1],
-        )
-        if values is not None:
-            return values
-    return _select_pending_glyphs_adapter(table_input)
-
-
-def _select_pending_glyphs_adapter(table_input: NativeTableInput) -> list[_PendingGlyph]:
-    """批量筛选区域字符，保留 Python 的源索引排序、空白及文本规范化。"""
-    from ....._compute_backend import get_native
-    from .._native_geometry import raw_bbox
-
-    native = get_native()
+def _select_pending_glyphs(table_input: NativeTableInput) -> list[_PendingGlyph]:
+    """统一由 Rust 按物理框选字、裁剪排版框并保留原始空白状态。"""
     table_bbox = normalize_bbox(table_input.table_bbox)
     if table_bbox is None:
         return []
-    prepared = native.table_boxes(
-        [raw_bbox(char.get("bbox")) for char in table_input.chars],
+    return get_native().table_pending_glyphs_owned(
+        table_input.chars,
         table_bbox,
         normalize_angle(table_input.angle),
-        normalize_bbox,
+        _normalize_table_text,
+        _PendingGlyph,
+        object.__new__,
     )
-    selected = []
-    for index, _absolute, local in prepared:
-        char = table_input.chars[index]
-        try:
-            source_index = int(char.get("char_idx", index))
-        except (TypeError, ValueError):
-            source_index = index
-        selected.append((source_index, index, char, local))
-    selected.sort(key=lambda item: (item[0], item[1]))
-    output = []
-    pending_space = pending_break = False
-    for source_index, _index, char, local in selected:
-        raw_text = str(char.get("char") or "")
-        if not raw_text:
-            continue
-        if raw_text in {"\r", "\n"}:
-            pending_break, pending_space = True, False
-            continue
-        if raw_text.isspace():
-            if not pending_break:
-                pending_space = True
-            continue
-        text = _normalize_table_text(raw_text)
-        if not text or text.isspace() or local is None or (local[3] - local[1] < 0.5 and not _contains_cjk(text)):
-            continue
-        direction = _relative_writing_angle(char.get("writing_angle"), normalize_angle(table_input.angle))
-        loose = normalize_bbox(char.get("loose_bbox")) if direction else None
-        advance = page_bbox_to_table_local(loose, table_bbox, normalize_angle(table_input.angle)) if loose else None
-        output.append(
-            _PendingGlyph(
-                len(output),
-                source_index,
-                text,
-                local,
-                pending_space,
-                pending_break,
-                direction,
-                advance,
-                _local_origin(char.get("origin"), table_bbox, normalize_angle(table_input.angle)),
-            )
-        )
-        pending_space = pending_break = False
-    return output
 
 
 _Glyph = TypeVar("_Glyph", _PendingGlyph, NativeTableGlyph)
@@ -214,22 +83,10 @@ _Glyph = TypeVar("_Glyph", _PendingGlyph, NativeTableGlyph)
 
 def _assign_visual_rows(pending: list[_Glyph], median_height: float) -> list[list[_Glyph]]:
     """由原生组行返回成员索引，保留原字形对象以及特殊坐标的解释器语义。"""
-    from ....._compute_backend import get_native
-
     rows = get_native().table_visual_rows(
         [glyph.bbox for glyph in pending], [glyph.glyph_id for glyph in pending], median_height
     )
     return [[pending[index] for index in row] for row in rows]
-
-
-def _contains_cjk(text: str) -> bool:
-    """判断文本是否包含常见中日韩统一表意字符。"""
-
-    # 组行热路径通常只传入相邻两个字符，直接遍历避免逐次创建生成器。
-    for char in text:
-        if "\u3400" <= char <= "\u9fff":
-            return True
-    return False
 
 
 def _join_glyph_line(
@@ -308,7 +165,7 @@ def _glyph_line_parts(
     median_height: float,
     *,
     presorted: bool = False,
-    use_advance: bool = False,
+    cell_angle: int | None = None,
 ) -> list[tuple[str, int | None]]:
     """重建单行文本片段，并保留每个可见片段的原字符索引。"""
 
@@ -318,15 +175,26 @@ def _glyph_line_parts(
     parts: list[tuple[str, int | None]] = [(ordered[0].text, ordered[0].source_index)]
     previous = ordered[0]
     for glyph in ordered[1:]:
-        current_box = (glyph.advance_bbox if use_advance else None) or glyph.bbox
-        previous_box = (previous.advance_bbox if use_advance else None) or previous.bbox
-        gap = current_box[0] - previous_box[2]
+        gap = glyph.bbox[0] - previous.bbox[2]
+        spacing_height = median_height
+        if cell_angle:
+            gap = (glyph.advance_bbox or glyph.bbox)[0] - (previous.advance_bbox or previous.bbox)[2]
+        elif cell_angle == 0 and previous.advance_bbox and glyph.advance_bbox:
+            # 只在单元格内用成对排版框判断词界，避免窄字形的墨迹留白拆开数字。
+            left, right = previous.advance_bbox, glyph.advance_bbox
+            if right[0] >= left[0]:
+                advance_gap = right[0] - left[2]
+                spacing_height = min(left[3] - left[1], right[3] - right[1])
+                # 排版框未缩小间距时，不让大字号表头抬高原有词界阈值。
+                if advance_gap >= gap:
+                    spacing_height = min(spacing_height, median_height)
+                gap = advance_gap
         previous_tail = previous.text[-1:] or ""
         current_head = glyph.text[:1] or ""
         needs_space = glyph.explicit_space_before or (
             not glyph.explicit_break_before
-            and gap > max(0.6, median_height * 0.20)
-            and not _contains_cjk(previous_tail + current_head)
+            and gap > max(0.6, spacing_height * 0.20)
+            and not get_native().table_contains_cjk(previous_tail + current_head)
             and previous_tail.isprintable()
             and current_head.isprintable()
         )
@@ -437,9 +305,7 @@ def build_cell_text(
 
 def _native_cell_visual_groups(glyphs, median_height):
     """原生读取当前字形并细分视觉行，结果继续引用调用方的完整字形对象。"""
-    from ....._compute_backend import get_native
-
-    indices = get_native().cell_visual_groups_owned(glyphs, median_height, NativeTableGlyph)
+    indices = get_native().cell_visual_groups_owned(glyphs, median_height)
     return [[glyphs[index] for index in row] for row in indices]
 
 
@@ -587,8 +453,6 @@ def cell_text_rows(
         groups = _native_cell_visual_groups(_connector_reading_glyphs(glyphs), median_height)
         rows = [line for group in groups for line in _split_bridged_cell_row(group, median_height, cell_bbox)]
         return rows, median_height
-    from ....._compute_backend import get_native
-
     upright = [
         replace(
             glyph,
@@ -625,7 +489,7 @@ def build_cell_text_parts(
     previous_line = ""
     previous_row: list[NativeTableGlyph] = []
     for row in refined:
-        row_parts = _glyph_line_parts(row, median_height, use_advance=bool(angle))
+        row_parts = _glyph_line_parts(row, median_height, cell_angle=angle)
         row_text = "".join(text for text, _source_index in row_parts)
         if not row_text:
             continue

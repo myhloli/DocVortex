@@ -1,7 +1,7 @@
 //! 自有 PDF 文本快照；所有字符、字体和来源均为 Rust 数据，不持有 Python 或 PDFium 对象。
 use crate::{
     dedup,
-    geometry::{Box4, Size},
+    geometry::{intersection, nonempty, Box4, Size},
 };
 use std::collections::{HashMap, HashSet};
 
@@ -74,35 +74,6 @@ pub fn is_space(text: &str, properties: &HashMap<String, Properties>) -> bool {
         && text
             .chars()
             .all(|ch| properties.get(&ch.to_string()).is_some_and(|p| p.space))
-}
-/// 严格比较保持 Python min/max 对有符号零的首值语义。
-fn min(a: f64, b: f64) -> f64 {
-    if b < a {
-        b
-    } else {
-        a
-    }
-}
-/// 严格比较保持 Python max 的首值语义。
-fn max(a: f64, b: f64) -> f64 {
-    if b > a {
-        b
-    } else {
-        a
-    }
-}
-/// 计算可见交集，不重新计算字符原点或来源编号。
-fn intersection(a: Box4, b: Box4) -> Box4 {
-    [
-        max(a[0], b[0]),
-        max(a[1], b[1]),
-        min(a[2], b[2]),
-        min(a[3], b[3]),
-    ]
-}
-/// 判断矩形是否具有正面积。
-fn nonempty(b: Box4) -> bool {
-    b[2] > b[0] && b[3] > b[1]
 }
 /// 仅裁剪实际被截断的字形，损坏 loose 框继续使用有效墨迹范围。
 fn clip_character(
@@ -562,7 +533,7 @@ pub fn suppress_hidden(
     pairs: HiddenPairs,
     normalized: &HashMap<String, String>,
     properties: &HashMap<String, Properties>,
-) -> Vec<Character> {
+) -> Vec<Glyph> {
     let mut removed = HashSet::new();
     for (run, matches) in pairs {
         let a: String = run.iter().map(|&i| glyphs[i].text.as_str()).collect();
@@ -609,7 +580,4 @@ pub fn suppress_hidden(
         }
     }
     retained(glyphs, &removed, properties)
-        .into_iter()
-        .flat_map(|g| g.chars)
-        .collect()
 }

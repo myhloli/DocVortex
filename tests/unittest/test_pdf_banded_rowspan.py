@@ -100,6 +100,22 @@ def _paired_input(cols=5, angle=0, scale=1.0):
     return NativeTableInput(bbox, (bbox[2] + 10, bbox[3] + 10), angle, chars, rules)
 
 
+def test_numeric_regroup_reuses_only_unchanged_glyphs():
+    """跨行名称拆分时只更新行号变化的字形，原始视觉行仍可供其他候选使用。"""
+    text = build_native_table_text(_paired_input())
+    original = tuple(g.visual_row for g in text.glyphs)
+    regrouped = regroup_numeric_text(text)
+    unchanged = 0
+    for old, new in zip(text.glyphs, regrouped.glyphs, strict=True):
+        if old.visual_row == new.visual_row:
+            assert new is old
+            unchanged += 1
+        else:
+            assert new == replace(old, visual_row=new.visual_row)
+    assert 0 < unchanged < len(text.glyphs)
+    assert tuple(g.visual_row for g in text.glyphs) == original
+
+
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
 @pytest.mark.parametrize("cols,scale", [(4, 0.75), (5, 1.0), (6, 1.8)])
 def test_centered_rowspan_is_independent_of_words_columns_rotation_and_scale(cols, scale, angle):

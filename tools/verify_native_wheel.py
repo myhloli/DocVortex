@@ -89,8 +89,6 @@ def capture(pdf: Path, output: Path, version: str) -> None:
     assert actual["pdfium_object_bridge_unavailable_reason"] is None, actual
     assert actual["native_text_snapshot_calls"] > 0, actual
     assert actual["native_text_snapshot_unavailable_reason"] is None, actual
-    if actual["pdfium_bridge_calls"] > 0:
-        assert actual["pdfium_record_batch_size"] == 1024, actual
     assert result.middle_json.metadata.producer.version == version, result.middle_json.metadata.producer
     assert result.model_json.metadata.producer.version == version, result.model_json.metadata.producer
     data = {

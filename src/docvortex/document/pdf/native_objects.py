@@ -13,13 +13,11 @@ from typing import Any, Iterator
 import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 
+from ..._compute_backend import get_native
 from ...schema import BBox
 from .native_contracts import (
     DRAWING_FORM_MAX_DEPTH,
-    DRAWING_LINE_AXIS_ABSOLUTE_TOLERANCE,
-    DRAWING_LINE_AXIS_RATIO_TOLERANCE,
     DRAWING_LINE_MERGE_TOLERANCE,
-    DRAWING_LINE_MIN_LENGTH,
     PDF_IMAGE_FINGERPRINT_MAX_RAW_BYTES,
     PDFDrawingLine,
     PDFImageInfo,
@@ -30,7 +28,6 @@ from .native_coordinates import (
     _apply_pdf_matrix,
     _drawing_page_size,
     _get_raw_object_matrix,
-    _multiply_pdf_matrices,
     _transform_drawing_point,
 )
 from .native_lifecycle import _closing_foreign_bitmap
@@ -77,15 +74,8 @@ def _object_clip_bbox(raw: Any, parent_matrix: tuple, inherited: BBox | None) ->
                 segment = pdfium_c.FPDFClipPath_GetPathSegment(clip, path_index, index)
                 x, y = ctypes.c_float(), ctypes.c_float()
                 if pdfium_c.FPDFPathSegment_GetPoint(segment, ctypes.byref(x), ctypes.byref(y)):
-                    points.append(_apply_pdf_matrix((x.value, y.value), parent_matrix))
-            if points and all(math.isfinite(v) for p in points for v in p):
-                bounds = (
-                    min(p[0] for p in points),
-                    min(p[1] for p in points),
-                    max(p[0] for p in points),
-                    max(p[1] for p in points),
-                )
-                result = _intersect_object_bbox(bounds, result)
+                    points.append((x.value, y.value))
+            result = get_native().pdf_clip_path(points, parent_matrix, result)
     except Exception:
         # 缺失或损坏的局部 clip 不能抹掉已经确认的父级裁剪。
         pass
@@ -111,13 +101,7 @@ def _walk_clipped_objects(
 
 def _clip_object_visual_bbox(bbox: BBox, clip: BBox | None, page_bbox: BBox, rotation: int) -> BBox | None:
     """在统一页面视觉坐标中应用累积裁剪。"""
-    if clip is not None and (clip[2] <= clip[0] or clip[3] <= clip[1]):
-        return None
-    if clip is not None:
-        bbox = _intersect_object_bbox(
-            bbox, _transform_object_bbox(clip, lambda point: _transform_drawing_point(point, page_bbox, rotation))
-        )
-    return bbox if bbox[2] > bbox[0] and bbox[3] > bbox[1] else None
+    return get_native().pdf_clip_object(bbox, clip, page_bbox, rotation)
 
 
 def _clipped_form_extent(raw: Any, page_bbox: BBox, rotation: int) -> BBox | None:
@@ -179,153 +163,16 @@ def _text_object_visibility(
     from ._object_bridge import read_text_visibility
 
     records = read_text_visibility(page, page_bbox, rotation, DRAWING_FORM_MAX_DEPTH, with_roots=paint_page_reader is not None)
-    roots = None
     if paint_page_reader is not None:
         records, roots, paint = records
     output = {address: (visible, clip) for address, visible, clip in records}
     if paint_page_reader is not None:
         from .text_occlusion import exclude_fully_overpainted_text
 
-        if len(output) != len(records):
-            # 非标准重复对象地址需要使用最终映射重新读框，保持原有合并可见性的语义。
-            roots, paint = None, None
         output = exclude_fully_overpainted_text(
-            page,
-            page_bbox,
-            rotation,
-            output,
-            paint_page_reader,
-            roots=roots,
-            paint=paint,
-            **({"uncertain_coverage": uncertain_coverage} if uncertain_coverage is not None else {}),
+            page_bbox, rotation, output, paint_page_reader, roots, paint, uncertain_coverage=uncertain_coverage
         )
     return output
-
-
-def _walk_raw_page_objects_with_depth(
-    container: Any,
-    *,
-    is_form: bool,
-    parent_matrix: tuple[float, float, float, float, float, float],
-    depth: int,
-    target_type: int,
-) -> Iterator[tuple[Any, tuple[float, float, float, float, float, float], int]]:
-    """递归遍历目标对象，并携带累积矩阵及所在 Form 深度。"""
-    if depth >= DRAWING_FORM_MAX_DEPTH:
-        return
-
-    count_objects = pdfium_c.FPDFFormObj_CountObjects if is_form else pdfium_c.FPDFPage_CountObjects
-    get_object = pdfium_c.FPDFFormObj_GetObject if is_form else pdfium_c.FPDFPage_GetObject
-    try:
-        object_count = int(count_objects(container))
-    except Exception:
-        return
-    if object_count < 0:
-        return
-
-    for object_index in range(object_count):
-        try:
-            raw_obj = get_object(container, object_index)
-            if not raw_obj:
-                continue
-            object_type = int(pdfium_c.FPDFPageObj_GetType(raw_obj))
-            object_matrix = _get_raw_object_matrix(raw_obj)
-            if object_matrix is None:
-                continue
-            combined_matrix = _multiply_pdf_matrices(object_matrix, parent_matrix)
-        except Exception:
-            # 单个损坏页面对象不能中断同页其他目标对象遍历。
-            continue
-
-        if object_type == target_type:
-            yield raw_obj, combined_matrix, depth
-        if object_type == pdfium_c.FPDF_PAGEOBJ_FORM:
-            yield from _walk_raw_page_objects_with_depth(
-                raw_obj,
-                is_form=True,
-                parent_matrix=combined_matrix,
-                depth=depth + 1,
-                target_type=target_type,
-            )
-
-
-def _walk_raw_page_objects(
-    container: Any,
-    *,
-    is_form: bool,
-    parent_matrix: tuple[float, float, float, float, float, float],
-    depth: int,
-    target_type: int,
-) -> Iterator[tuple[Any, tuple[float, float, float, float, float, float]]]:
-    """兼容既有调用，仅返回目标对象及累积到页面坐标的矩阵。"""
-
-    for raw_obj, matrix, _form_depth in _walk_raw_page_objects_with_depth(
-        container,
-        is_form=is_form,
-        parent_matrix=parent_matrix,
-        depth=depth,
-        target_type=target_type,
-    ):
-        yield raw_obj, matrix
-
-
-def _walk_raw_path_objects(
-    container: Any,
-    *,
-    is_form: bool,
-    parent_matrix: tuple[float, float, float, float, float, float],
-    depth: int,
-) -> Iterator[tuple[Any, tuple[float, float, float, float, float, float]]]:
-    """递归遍历页面或 Form 中的 Path，并携带累积到页面坐标的矩阵。"""
-    yield from _walk_raw_page_objects(
-        container,
-        is_form=is_form,
-        parent_matrix=parent_matrix,
-        depth=depth,
-        target_type=pdfium_c.FPDF_PAGEOBJ_PATH,
-    )
-
-
-def _iter_raw_path_objects(
-    page: pdfium.PdfPage,
-) -> Iterator[tuple[Any, tuple[float, float, float, float, float, float]]]:
-    """从页面根对象开始遍历全部 Path，包括嵌套 Form 中的 Path。"""
-    identity = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-    yield from _walk_raw_path_objects(
-        page,
-        is_form=False,
-        parent_matrix=identity,
-        depth=0,
-    )
-
-
-def _iter_raw_path_objects_with_depth(
-    page: pdfium.PdfPage,
-) -> Iterator[tuple[Any, tuple[float, float, float, float, float, float], int]]:
-    """遍历全部 Path，并保留其所在 Form 深度供上层过滤图标。"""
-
-    identity = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-    yield from _walk_raw_page_objects_with_depth(
-        page,
-        is_form=False,
-        parent_matrix=identity,
-        depth=0,
-        target_type=pdfium_c.FPDF_PAGEOBJ_PATH,
-    )
-
-
-def _iter_raw_image_objects(
-    page: pdfium.PdfPage,
-) -> Iterator[tuple[Any, tuple[float, float, float, float, float, float]]]:
-    """从页面根对象开始遍历全部点阵图，包括嵌套 Form 中的图片。"""
-    identity = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
-    yield from _walk_raw_page_objects(
-        page,
-        is_form=False,
-        parent_matrix=identity,
-        depth=0,
-        target_type=pdfium_c.FPDF_PAGEOBJ_IMAGE,
-    )
 
 
 def _iter_raw_root_form_objects(page: pdfium.PdfPage) -> Iterator[Any]:
@@ -346,43 +193,6 @@ def _iter_raw_root_form_objects(page: pdfium.PdfPage) -> Iterator[Any]:
         except Exception:
             # 单个损坏对象不能阻断同页其他顶层 Form 的提取。
             continue
-
-
-def _get_raw_object_rgba(
-    raw_obj: Any,
-    color_getter: Any,
-) -> tuple[int, int, int, int] | None:
-    """读取对象 RGBA；旧 PDFium、不支持的对象或读取失败时返回 None。"""
-
-    red = ctypes.c_uint()
-    green = ctypes.c_uint()
-    blue = ctypes.c_uint()
-    alpha = ctypes.c_uint()
-    try:
-        ok = color_getter(
-            raw_obj,
-            ctypes.byref(red),
-            ctypes.byref(green),
-            ctypes.byref(blue),
-            ctypes.byref(alpha),
-        )
-    except Exception:
-        return None
-    if not ok:
-        return None
-    return (
-        int(red.value),
-        int(green.value),
-        int(blue.value),
-        int(alpha.value),
-    )
-
-
-def _get_raw_object_alpha(raw_obj: Any, color_getter: Any) -> int:
-    """读取对象颜色 alpha；旧 PDFium 或读取失败时按不透明处理。"""
-
-    rgba = _get_raw_object_rgba(raw_obj, color_getter)
-    return rgba[3] if rgba is not None else 255
 
 
 def _read_raw_path_subpaths(raw_obj: Any) -> list[_PathSubpath]:
@@ -414,36 +224,9 @@ def _transform_path_subpath(
     )
 
 
-_FILLED_RECTANGLE_ROUND = round
-
-
 def _filled_rectangle_bbox(subpath: _PathSubpath) -> BBox | None:
-    """仅把四角与直边均轴对齐的填充子路径记录为矩形，曲线和字形轮廓不能借外框冒充柱体。"""
-    points = subpath.points
-    if len(points) not in (4, 5) or len(subpath.straight_segments) not in (3, 4):
-        return None
-    if not all(math.isfinite(value) for point in points for value in point):
-        return None
-    x0, x1 = min(p[0] for p in points), max(p[0] for p in points)
-    y0, y1 = min(p[1] for p in points), max(p[1] for p in points)
-    if x1 <= x0 or y1 <= y0:
-        return None
-    # 已含完整四角时，相同 round 映射后的集合必然相同；近似矩形仍完整执行原容差判定。
-    exact_corners = (
-        round is _FILLED_RECTANGLE_ROUND
-        and type(points) in (list, tuple)
-        and all(
-            type(point) is tuple and len(point) == 2 and type(point[0]) is float and type(point[1]) is float for point in points
-        )
-        and set(points) == {(x0, y0), (x0, y1), (x1, y0), (x1, y1)}
-    )
-    if not exact_corners:
-        corners = {(round(x, 3), round(y, 3)) for x, y in points}
-        if corners != {(round(x, 3), round(y, 3)) for x in (x0, x1) for y in (y0, y1)}:
-            return None
-    if any(abs(a[0] - b[0]) > 0.001 and abs(a[1] - b[1]) > 0.001 for a, b in subpath.straight_segments):
-        return None
-    return (x0, y0, x1, y1)
+    """文字遮挡和路径摘要共用 Rust 四角取整与直边容差判定。"""
+    return get_native().pdf_filled_rectangle(subpath.points, subpath.straight_segments)
 
 
 def _make_axis_drawing_line(
@@ -453,68 +236,11 @@ def _make_axis_drawing_line(
     page_size: tuple[float, float],
 ) -> PDFDrawingLine | None:
     """将近水平或近竖直线段吸附到坐标轴、裁剪到页面并生成公开结果。"""
-    page_width, page_height = page_size
-    x0, y0 = start
-    x1, y1 = end
-    if not all(math.isfinite(value) for value in (x0, y0, x1, y1, width)):
+    record = get_native().pdf_axis_line(start, end, width, page_size)
+    if record is None:
         return None
-    delta_x = abs(x1 - x0)
-    delta_y = abs(y1 - y0)
-
-    if delta_x >= delta_y and delta_y <= max(
-        DRAWING_LINE_AXIS_ABSOLUTE_TOLERANCE,
-        delta_x * DRAWING_LINE_AXIS_RATIO_TOLERANCE,
-    ):
-        coordinate = (y0 + y1) / 2
-        if coordinate < 0 or coordinate > page_height:
-            return None
-        main_start = max(0.0, min(x0, x1))
-        main_end = min(page_width, max(x0, x1))
-        if main_end - main_start < DRAWING_LINE_MIN_LENGTH:
-            return None
-        line_width = max(0.0, width, delta_y)
-        half_width = line_width / 2
-        bbox = (
-            main_start,
-            max(0.0, coordinate - half_width),
-            main_end,
-            min(page_height, coordinate + half_width),
-        )
-        return PDFDrawingLine(
-            start=(main_start, coordinate),
-            end=(main_end, coordinate),
-            bbox=bbox,
-            width=line_width,
-            orientation="horizontal",
-        )
-
-    if delta_y > delta_x and delta_x <= max(
-        DRAWING_LINE_AXIS_ABSOLUTE_TOLERANCE,
-        delta_y * DRAWING_LINE_AXIS_RATIO_TOLERANCE,
-    ):
-        coordinate = (x0 + x1) / 2
-        if coordinate < 0 or coordinate > page_width:
-            return None
-        main_start = max(0.0, min(y0, y1))
-        main_end = min(page_height, max(y0, y1))
-        if main_end - main_start < DRAWING_LINE_MIN_LENGTH:
-            return None
-        line_width = max(0.0, width, delta_x)
-        half_width = line_width / 2
-        bbox = (
-            max(0.0, coordinate - half_width),
-            main_start,
-            min(page_width, coordinate + half_width),
-            main_end,
-        )
-        return PDFDrawingLine(
-            start=(coordinate, main_start),
-            end=(coordinate, main_end),
-            bbox=bbox,
-            width=line_width,
-            orientation="vertical",
-        )
-    return None
+    start, end, bbox, width, orientation = record
+    return PDFDrawingLine(start, end, bbox, width, "horizontal" if orientation == 0 else "vertical")
 
 
 def _line_axis_coordinate(line: PDFDrawingLine) -> float:
@@ -792,90 +518,33 @@ def _extract_page_image_infos(
 def _blank_image_top_fraction(image) -> float:
     """按原生阈值识别全宽近白顶边，Pillow 只负责透明像素白底合成。"""
     from PIL import Image
-    from ..._compute_backend import get_native
 
-    if image.width * image.height > 4_000_000:
-        return 0.0
     native = get_native()
-    if "transparency" not in image.info:
-        if image.mode == "RGB":
-            return native.blank_top_rgb(image.tobytes(), image.width, image.height)
-        if image.mode == "L":
-            return native.blank_top_gray(image.tobytes(), image.width, image.height)
+    if image.width * image.height > native.BLANK_TOP_MAX_PIXELS:
+        return 0.0
+    if "transparency" not in image.info and image.mode in ("RGB", "L", "RGBX"):
+        return native.blank_top_bitmap(
+            image.tobytes(), image.width, image.height, image.width * len(image.getbands()), image.mode
+        )
     with (
         image.convert("RGBA") as rgba,
         Image.new("RGBA", rgba.size, "white") as background,
         Image.alpha_composite(background, rgba) as flat,
         flat.convert("RGB") as rgb,
     ):
-        return native.blank_top_rgb(rgb.tobytes(), rgb.width, rgb.height)
-
-
-_BITMAP_BLANK_REFERENCES = (_blank_image_top_fraction, pdfium.PdfBitmap.to_pil, pdfium.PdfBitmap.__getattribute__)
+        return native.blank_top_bitmap(rgb.tobytes(), rgb.width, rgb.height, rgb.width * 3, "RGB")
 
 
 def _bitmap_blank_top_fraction(bitmap):
-    """锁内复制普通无透明位图的独立缓冲，保留 Pillow 通道与白边阈值，透明格式完整回退。"""
-    from ..._compute_backend import get_native
+    """普通位图按步长直接扫描，透明位图合成白底后进入同一原生白边判定。"""
 
     native = get_native()
-    if (
-        type(bitmap) is pdfium.PdfBitmap
-        and (_blank_image_top_fraction, pdfium.PdfBitmap.to_pil, pdfium.PdfBitmap.__getattribute__) == _BITMAP_BLANK_REFERENCES
-        and bitmap.mode in ("RGB", "BGR", "RGBX", "BGRX", "L")
-    ):
+    if bitmap.mode in ("RGB", "BGR", "RGBX", "BGRX", "L"):
         value = native.blank_top_bitmap(bytes(bitmap.buffer), bitmap.width, bitmap.height, bitmap.stride, bitmap.mode)
         if value is not None:
             return value
     with closing(bitmap.to_pil()) as original:
         return _blank_image_top_fraction(original)
-
-
-def _native_image_blank_top_bbox(raw_obj, page, matrix, image_bbox, page_bbox, page_rotation):
-    """正向轴对齐且未裁切顶部的原图才能提供白边证据，损坏或旋转对象均保守保留。"""
-    if page_rotation != 0 or matrix[0] <= 0 or matrix[3] <= 0 or abs(matrix[1]) + abs(matrix[2]) > 1e-6:
-        return None
-    full = _image_bbox_from_matrix(matrix, page_bbox, page_rotation)
-    if full is None or abs(full[1] - image_bbox[1]) > 0.5:
-        return None
-    try:
-        metadata = pdfium_c.FPDF_IMAGEOBJ_METADATA()
-        if (
-            not pdfium_c.FPDFImageObj_GetImageMetadata(raw_obj, page, ctypes.byref(metadata))
-            or not 0 < metadata.width * metadata.height <= 4_000_000
-        ):
-            return None
-        raw_bitmap = pdfium_c.FPDFImageObj_GetBitmap(raw_obj)
-        if not raw_bitmap:
-            return None
-        with _closing_foreign_bitmap(raw_bitmap) as bitmap:
-            fraction = _bitmap_blank_top_fraction(bitmap)
-        top = full[1] + fraction * (full[3] - full[1])
-        return (image_bbox[0], top, image_bbox[2], image_bbox[3]) if fraction and top < image_bbox[3] else None
-    except Exception:
-        return None
-
-
-def _is_smooth_page_background(raw_obj: Any, page: pdfium.PdfPage, image_bbox: BBox, page_bbox: BBox) -> bool:
-    """仅为近整页图提取低分辨率色差证据，区分渐变背景与包含文字或图形的内容图。"""
-    page_area = max(0.0, page_bbox[2] - page_bbox[0]) * max(0.0, page_bbox[3] - page_bbox[1])
-    if page_area <= 0 or (image_bbox[2] - image_bbox[0]) * (image_bbox[3] - image_bbox[1]) < 0.95 * page_area:
-        return False
-    try:
-        metadata = pdfium_c.FPDF_IMAGEOBJ_METADATA()
-        if (
-            not pdfium_c.FPDFImageObj_GetImageMetadata(raw_obj, page, ctypes.byref(metadata))
-            or metadata.width * metadata.height > 16_000_000
-        ):
-            return False
-        raw_bitmap = pdfium_c.FPDFImageObj_GetBitmap(raw_obj)
-        if not raw_bitmap:
-            return False
-        with _closing_foreign_bitmap(raw_bitmap) as bitmap, closing(bitmap.to_pil()) as original:
-            return _smooth_image_background_pixels(original)
-    except Exception:
-        # 证据读取失败保留图像，不能因损坏对象或不支持的编码删除内容。
-        return False
 
 
 def _smooth_image_background_pixels(original):
@@ -891,61 +560,47 @@ def _smooth_image_background_pixels(original):
     return sum(value > 12 for value in differences) / len(differences) <= 0.015
 
 
-_IMAGE_VISUAL_REFERENCE_FUNCTIONS = (_is_smooth_page_background, _native_image_blank_top_bbox)
-
-
 def _image_visual_evidence(raw_obj, page, matrix, image_bbox, page_bbox, page_rotation):
-    """同时符合两种像素检查条件时只解码一次，所有转换缓冲独立并在页面锁内释放。"""
-    shared = _shared_image_visual_evidence(raw_obj, page, matrix, image_bbox, page_bbox, page_rotation)
-    if shared is not None:
-        return shared
-    return (
-        _is_smooth_page_background(raw_obj, page, image_bbox, page_bbox),
-        _native_image_blank_top_bbox(raw_obj, page, matrix, image_bbox, page_bbox, page_rotation),
-    )
-
-
-def _shared_image_visual_evidence(raw_obj, page, matrix, image_bbox, page_bbox, page_rotation):
-    """只复用成功解码的只读原图；不支持、损坏或替换参考函数时各自执行旧路径。"""
-    if (_is_smooth_page_background, _native_image_blank_top_bbox) != _IMAGE_VISUAL_REFERENCE_FUNCTIONS:
-        return None
-    area = max(0.0, page_bbox[2] - page_bbox[0]) * max(0.0, page_bbox[3] - page_bbox[1])
-    if (
-        area <= 0
-        or (image_bbox[2] - image_bbox[0]) * (image_bbox[3] - image_bbox[1]) < 0.95 * area
-        or page_rotation != 0
-        or matrix[0] <= 0
-        or matrix[3] <= 0
-        or abs(matrix[1]) + abs(matrix[2]) > 1e-6
-    ):
-        return None
-    full = _image_bbox_from_matrix(matrix, page_bbox, page_rotation)
-    if full is None or abs(full[1] - image_bbox[1]) > 0.5:
-        return None
+    """使用一次图像解码分别收集背景与白边证据，任一证据缺失都保守保留图片。"""
+    area = get_native().box_area(page_bbox)
+    check_smooth = area > 0 and (image_bbox[2] - image_bbox[0]) * (image_bbox[3] - image_bbox[1]) >= 0.95 * area
+    full = None
+    if page_rotation == 0 and matrix[0] > 0 and matrix[3] > 0 and abs(matrix[1]) + abs(matrix[2]) <= 1e-6:
+        full = _image_bbox_from_matrix(matrix, page_bbox, page_rotation)
+        if full is not None and abs(full[1] - image_bbox[1]) > 0.5:
+            full = None
+    if not check_smooth and full is None:
+        return False, None
+    smooth = False
+    blank_top = None
     try:
         metadata = pdfium_c.FPDF_IMAGEOBJ_METADATA()
-        if (
-            not pdfium_c.FPDFImageObj_GetImageMetadata(raw_obj, page, ctypes.byref(metadata))
-            or not 0 < metadata.width * metadata.height <= 4_000_000
-        ):
-            return None
+        if not pdfium_c.FPDFImageObj_GetImageMetadata(raw_obj, page, ctypes.byref(metadata)):
+            return False, None
+        pixels = metadata.width * metadata.height
+        check_smooth = check_smooth and pixels <= 16_000_000
+        check_blank = full is not None and 0 < pixels <= get_native().BLANK_TOP_MAX_PIXELS
+        if not check_smooth and not check_blank:
+            return False, None
         raw_bitmap = pdfium_c.FPDFImageObj_GetBitmap(raw_obj)
         if not raw_bitmap:
-            return None
-        with _closing_foreign_bitmap(raw_bitmap) as bitmap, closing(bitmap.to_pil()) as original:
-            try:
-                smooth = _smooth_image_background_pixels(original)
-            except Exception:
-                smooth = False
-            try:
-                fraction = _blank_image_top_fraction(original)
+            return False, None
+        with _closing_foreign_bitmap(raw_bitmap) as bitmap:
+            if check_smooth:
+                try:
+                    with closing(bitmap.to_pil()) as original:
+                        smooth = _smooth_image_background_pixels(original)
+                except Exception:
+                    smooth = False
+            if check_blank:
+                fraction = _bitmap_blank_top_fraction(bitmap)
                 top = full[1] + fraction * (full[3] - full[1])
-                blank_top = (image_bbox[0], top, image_bbox[2], image_bbox[3]) if fraction and top < image_bbox[3] else None
-            except Exception:
-                blank_top = None
-        return smooth, blank_top
+                if fraction and top < image_bbox[3]:
+                    blank_top = (image_bbox[0], top, image_bbox[2], image_bbox[3])
     except Exception:
-        return None
+        # 素材损坏时仅保留已取得的证据，不尝试另一套判定。
+        pass
+    return smooth, blank_top
 
 
 def _extract_page_form_bboxes(

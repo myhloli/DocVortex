@@ -1,7 +1,8 @@
 """Office 和 PDF 共用的旧式符号字体单字节解码。"""
 
-import re
 import unicodedata
+
+from .._compute_backend import get_native
 
 # Unicode Consortium 的 Adobe symbol.txt；连续区段从左侧槽位开始，跳过所有私用字形。
 # 对有多个 Unicode 表示的希腊字母统一采用字母码位。
@@ -52,20 +53,12 @@ _MT_EXTRA = {
     0x6F: "∘",
     0x70: "≺",
 }
-_SYMBOL_NAMES = {"symbol", "symbolmt", "symbolps", "standardsymbolsl", "standardsymbolsps"}
 _DINGBAT_NAMES = {"wingdings": "Wingdings", "wingdings2": "Wingdings 2", "wingdings3": "Wingdings 3", "webdings": "Webdings"}
-_STYLE = re.compile(r"[,-]\s*(?ai:regular|bold|italic|oblique|bolditalic|boldoblique|medium|roman)$")
-
-
-def normalize_symbol_font_name(font_name: str) -> str:
-    """剥离 PDF 子集前缀和已知样式后缀，统一字体名的大小写和分隔符。"""
-    name = re.sub(r"^[A-Z]{6}\+", "", font_name.strip()).strip()
-    return _STYLE.sub("", name).strip().lower().replace(" ", "").replace("-", "")
 
 
 def is_canonical_symbol_font(font_name: str) -> bool:
     """仅识别使用标准 Adobe Symbol 槽位的字体族。"""
-    return normalize_symbol_font_name(font_name) in _SYMBOL_NAMES
+    return get_native().symbol_font_info(font_name)[1]
 
 
 def decode_canonical_symbol_byte(slot: int) -> int | None:
@@ -82,9 +75,9 @@ def decode_canonical_symbol_pua(font_name: str, code: int) -> int | None:
 
 def decode_office_symbol(font_name: str, code: int, *, allow_unicode_font: bool = False) -> str | None:
     """按显式字体解码符号；DOC 可另外接受普通字体的有效 BMP 字符。"""
-    name = normalize_symbol_font_name(font_name)
+    name, canonical = get_native().symbol_font_info(font_name)
     slot = code & 0xFF if 0xF020 <= code <= 0xF0FF else code
-    if name in _SYMBOL_NAMES:
+    if canonical:
         cp = decode_canonical_symbol_byte(slot)
         return chr(cp) if cp is not None else None
     if name == "mtextra":

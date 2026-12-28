@@ -4,6 +4,7 @@
 
 use pyo3::prelude::*;
 
+mod characters;
 mod classification;
 mod column_cache;
 mod conversion;
@@ -14,7 +15,6 @@ mod fraction_rules;
 mod geometry;
 mod geometry_document;
 mod geometry_risk;
-mod geometry_runs;
 mod glyph_patch;
 mod graphic_numeric;
 mod image_numeric;
@@ -44,7 +44,6 @@ mod table_rows;
 mod tables;
 mod text_pipeline;
 mod text_projection;
-mod tight_text;
 mod typography_owned;
 mod unmapped_ink;
 
@@ -62,11 +61,16 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?)?;
     module.add_function(wrap_pyfunction!(ofd_tables::ofd_table_components, module)?)?;
     module.add_function(wrap_pyfunction!(
+        ofd_tables::ofd_table_closed_frame,
+        module
+    )?)?;
+    module.add_function(wrap_pyfunction!(
         ofd_tables::ofd_table_logical_cells,
         module
     )?)?;
     module.add_function(wrap_pyfunction!(ofd_tables::ofd_table_stats, module)?)?;
     module.add_function(wrap_pyfunction!(rtf_groups::rtf_group_spans, module)?)?;
+    module.add_function(wrap_pyfunction!(rtf_groups::rtf_token_batch, module)?)?;
     module.add_function(wrap_pyfunction!(rtf_groups::rtf_group_stats, module)?)?;
     module.add_function(wrap_pyfunction!(
         spreadsheet_regions::spreadsheet_select_regions,
@@ -110,7 +114,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(image_numeric::image_solve, module)?)?;
     module.add_class::<column_cache::NativeColumnCache>()?;
     module.add_class::<fill_bands::NativeFillBands>()?;
-    module.add_function(wrap_pyfunction!(fill_bands::prepare_fill_bands, module)?)?;
     module.add_function(wrap_pyfunction!(
         graphic_numeric::graphic_numeric_lines,
         module
@@ -119,10 +122,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         unmapped_ink::unmapped_formula_ink,
         module
     )?)?;
-    module.add_function(wrap_pyfunction!(
-        tight_text::tight_space_candidates,
-        module
-    )?)?;
+    module.add_function(wrap_pyfunction!(characters::text_spacing, module)?)?;
     module.add_function(wrap_pyfunction!(
         marker_geometry::marker_sources_owned,
         module
@@ -138,6 +138,10 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?)?;
     module.add_function(wrap_pyfunction!(rule_graphics::year_header_groups, module)?)?;
     module.add_function(wrap_pyfunction!(pixels::blank_top_bitmap, module)?)?;
+    module.add(
+        "BLANK_TOP_MAX_PIXELS",
+        docvortex_core::pixels::BLANK_TOP_MAX_PIXELS,
+    )?;
     module.add_function(wrap_pyfunction!(
         table_pending::table_pending_glyphs_owned,
         module
@@ -160,6 +164,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         profile_context::lane_profile_context_owned,
         module
     )?)?;
+    module.add_function(wrap_pyfunction!(profile_context::line_style_scale, module)?)?;
     module.add_function(wrap_pyfunction!(table_rows::fragment_rows_owned, module)?)?;
     module.add_function(wrap_pyfunction!(
         rule_graphics::prose_rule_eligible,
@@ -185,10 +190,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(rule_graphics::form_state_program, module)?)?;
     module.add_function(wrap_pyfunction!(
         rule_graphics::detached_formula_component,
-        module
-    )?)?;
-    module.add_function(wrap_pyfunction!(
-        rule_graphics::fragment_row_groups,
         module
     )?)?;
     module.add_function(wrap_pyfunction!(
@@ -223,25 +224,19 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         rule_graphics::short_tail_destinations,
         module
     )?)?;
+    module.add_function(wrap_pyfunction!(glyph_patch::glyph_font_groups, module)?)?;
+    module.add_function(wrap_pyfunction!(inline_styles::inline_style_lines, module)?)?;
     module.add_function(wrap_pyfunction!(inline_styles::inline_style_stats, module)?)?;
     module.add_function(wrap_pyfunction!(pixels::crop_bitmap_bgr, module)?)?;
     module.add_function(wrap_pyfunction!(pixels::glyph_masks, module)?)?;
-    module.add_function(wrap_pyfunction!(pixels::blank_top_rgb, module)?)?;
-    module.add_function(wrap_pyfunction!(pixels::blank_top_gray, module)?)?;
     module.add_class::<table_merge::OwnedRuleCore>()?;
     module.add_class::<table_merge::NativeTableGrid>()?;
     module.add_class::<table_merge::NativeTableMerger>()?;
     module.add_class::<geometry_risk::NativeGeometryRisk>()?;
     module.add_class::<geometry_risk::NativeGeometryRuns>()?;
     module.add_class::<geometry_document::NativeStyleDocument>()?;
-    module.add_function(wrap_pyfunction!(
-        geometry_runs::build_geometry_style,
-        module
-    )?)?;
-    module.add_function(wrap_pyfunction!(
-        geometry_runs::build_geometry_runs,
-        module
-    )?)?;
+    module.add_function(wrap_pyfunction!(dedup::deduplicated_glyphs, module)?)?;
+    module.add_function(wrap_pyfunction!(snapshot::unicode_map_errors, module)?)?;
     module.add_class::<snapshot::NativeTextSnapshot>()?;
     module.add_class::<snapshot::NativeGeometryEvidence>()?;
     module.add_class::<classification::NativeClassificationSnapshot>()?;
@@ -279,6 +274,16 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?)?;
     module.add_class::<fonts::NativeFontProvider>()?;
     module.add_class::<table_candidates::PreparedRuleCandidates>()?;
+    module.add_function(wrap_pyfunction!(text_pipeline::clean_pdf_text, module)?)?;
+    module.add_function(wrap_pyfunction!(
+        text_pipeline::pdf_typographic_scale,
+        module
+    )?)?;
+    module.add_function(wrap_pyfunction!(
+        text_pipeline::pdf_sentence_terminal,
+        module
+    )?)?;
+    module.add_function(wrap_pyfunction!(pdfium::symbol_font_info, module)?)?;
     module.add_function(wrap_pyfunction!(text_pipeline::group_text_lines, module)?)?;
     module.add_function(wrap_pyfunction!(
         text_pipeline::prepare_visual_lines,
@@ -287,21 +292,14 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(geometry::anchor_pairs, module)?)?;
     module.add_function(wrap_pyfunction!(spatial::title_gaps, module)?)?;
     module.add_function(wrap_pyfunction!(spatial::line_neighbors, module)?)?;
-    module.add_function(wrap_pyfunction!(dedup::mapping_runs, module)?)?;
-    module.add_function(wrap_pyfunction!(dedup::mapping_glyph_rows, module)?)?;
-    module.add_function(wrap_pyfunction!(pdfium::read_pdfium_chars, module)?)?;
     module.add_function(wrap_pyfunction!(
         pdfium::read_pdfium_char_form_owners,
         module
     )?)?;
-    module.add_function(wrap_pyfunction!(pdfium::read_pdfium_char_batches, module)?)?;
-    module.add_class::<pdfium::PdfiumCharacterBatches>()?;
-    module.add_class::<pdfium::PdfiumVisualCharacterBatches>()?;
     module.add_class::<pdfium::PdfiumObjectBatches>()?;
     module.add_class::<pdfium::PdfiumDrawingLineBatches>()?;
     module.add_function(wrap_pyfunction!(pdfium::read_pdfium_subpaths, module)?)?;
     module.add_function(wrap_pyfunction!(pdfium::read_pdfium_objects, module)?)?;
-    module.add_function(wrap_pyfunction!(pdfium::restore_surrogate_chars, module)?)?;
     module.add_function(wrap_pyfunction!(
         pdfium::read_pdfium_text_visibility,
         module
@@ -318,10 +316,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<pdfium::PdfiumPathLineBatches>()?;
     module.add_class::<pdfium::PdfiumPathInfoBatches>()?;
     module.add_function(wrap_pyfunction!(pdfium::read_pdfium_path_evidence, module)?)?;
-    module.add_function(wrap_pyfunction!(
-        pdfium::read_pdfium_visual_batches,
-        module
-    )?)?;
     module.add("PDFIUM_RECORD_BATCH_SIZE", pdfium::RECORD_BATCH_SIZE)?;
     module.add(
         "PdfiumReadError",
@@ -335,7 +329,6 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<spatial::AnnotationGeometry>()?;
     module.add_function(wrap_pyfunction!(scripts::inline_script_matches, module)?)?;
     module.add_function(wrap_pyfunction!(statistics::ordered_clusters, module)?)?;
-    module.add_function(wrap_pyfunction!(statistics::typography_metrics, module)?)?;
     module.add_function(wrap_pyfunction!(statistics::lane_gap, module)?)?;
     module.add_function(wrap_pyfunction!(tables::table_visual_rows, module)?)?;
     module.add_function(wrap_pyfunction!(tables::cell_visual_groups_owned, module)?)?;
@@ -345,27 +338,44 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module
     )?)?;
     module.add("PROTOCOL_VERSION", docvortex_core::PROTOCOL_VERSION)?;
-    module.add_function(wrap_pyfunction!(scripts::script_roles, module)?)?;
     module.add_function(wrap_pyfunction!(scripts::numeric_script_indices, module)?)?;
     module.add_function(wrap_pyfunction!(geometry::normalize_boxes, module)?)?;
     module.add_function(wrap_pyfunction!(geometry::visual_runs, module)?)?;
-    module.add_function(wrap_pyfunction!(geometry::local_boxes, module)?)?;
-    module.add_function(wrap_pyfunction!(geometry::source_rows, module)?)?;
     module.add_function(wrap_pyfunction!(geometry::source_rows_plain, module)?)?;
-    module.add_function(wrap_pyfunction!(dedup::paint_pairs, module)?)?;
-    module.add_function(wrap_pyfunction!(dedup::dedup_components, module)?)?;
-    module.add_function(wrap_pyfunction!(dedup::hidden_candidates, module)?)?;
-    module.add_function(wrap_pyfunction!(dedup::confirmed_offsets, module)?)?;
+    module.add_function(wrap_pyfunction!(tables::table_local_box, module)?)?;
     module.add_function(wrap_pyfunction!(tables::table_boxes, module)?)?;
+    module.add_function(wrap_pyfunction!(table_pending::table_source_chars, module)?)?;
+    module.add_function(wrap_pyfunction!(table_pending::table_contains_cjk, module)?)?;
     module.add_function(wrap_pyfunction!(tables::coverage_batch, module)?)?;
     module.add_function(wrap_pyfunction!(tables::merge_rules, module)?)?;
     module.add_function(wrap_pyfunction!(tables::table_cluster_positions, module)?)?;
     module.add_function(wrap_pyfunction!(tables::assign_cells, module)?)?;
     module.add_function(wrap_pyfunction!(tables::grid_parents, module)?)?;
     module.add_function(wrap_pyfunction!(tables::component_specs, module)?)?;
-    module.add_function(wrap_pyfunction!(geometry::materialize_geometry, module)?)?;
-    module.add_function(wrap_pyfunction!(scripts::script_roles_raw, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_page_size, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_compose, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_apply_matrix, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_clip_path, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_clip_object, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_axis_line, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_filled_rectangle, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_union_area, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_point, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::pdf_visual_box, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::rotate_box, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::rotate_origin, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::normalize_box, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::clip_box, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::box_bounds, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::box_area, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::box_intersection_area, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::box_intersects, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::box_overlap, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::box_axis_overlap, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::box_center, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::box_contains, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::unrotate_box, module)?)?;
+    module.add_function(wrap_pyfunction!(geometry::rotate_character_box, module)?)?;
     module.add_function(wrap_pyfunction!(scripts::script_roles_raw_batch, module)?)?;
-    module.add_function(wrap_pyfunction!(scripts::script_roles_plain_batch, module)?)?;
     Ok(())
 }

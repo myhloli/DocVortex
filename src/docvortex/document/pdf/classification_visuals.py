@@ -7,6 +7,7 @@ from ctypes import byref, c_float
 
 import pypdfium2.raw as raw
 
+from ..._compute_backend import get_native
 from .native_coordinates import _apply_pdf_matrix, _drawing_page_size, _transform_drawing_point
 from .native_objects import (
     _clipped_objects_of_type,
@@ -23,21 +24,6 @@ _PROBE_MAX_SIDE = 1024
 def _area(box: tuple) -> float:
     """计算有效矩形面积，空裁剪按零处理。"""
     return max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
-
-
-def _union_area(boxes: list[tuple]) -> float:
-    """沿横轴切片合并纵向区间，避免重叠图片重复计入覆盖率。"""
-    boxes = [box for box in boxes if _area(box) > 0]
-    edges = sorted({box[index] for box in boxes for index in (0, 2)})
-    total = 0.0
-    for left, right in zip(edges, edges[1:]):
-        intervals = sorted((box[1], box[3]) for box in boxes if box[0] < right and box[2] > left)
-        top, height = float("-inf"), 0.0
-        for bottom, end in intervals:
-            height += max(0.0, end - max(bottom, top))
-            top = max(top, end)
-        total += (right - left) * height
-    return total
 
 
 def _image_rectangles(page) -> list[tuple]:
@@ -60,7 +46,11 @@ def _image_rectangles(page) -> list[tuple]:
 def page_image_coverage(page, images=None) -> float:
     """按页面内图片矩形并集计算覆盖率，图片白边和透明像素仅作为保守外框。"""
     page_area = _area(page.get_bbox())
-    return min(_union_area(_image_rectangles(page) if images is None else images) / page_area, 1.0) if page_area else 0.0
+    return (
+        min(get_native().pdf_union_area(_image_rectangles(page) if images is None else images) / page_area, 1.0)
+        if page_area
+        else 0.0
+    )
 
 
 def _render_rgb(page, scale: float):

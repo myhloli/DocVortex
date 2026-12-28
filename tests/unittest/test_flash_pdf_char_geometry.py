@@ -756,44 +756,18 @@ def test_native_document_risk_randomized_reference_parity() -> None:
         assert rules._document_requires_full_geometry(pages, geometries, sizes) == (
             native_analyzer_golden("_document_requires_full_geometry_python:759")
         )
-        from copy import deepcopy
-
-        owned = rules._prepare_layout_document(*deepcopy((pages, geometries, sizes)))
-        samples, by_line = rules._collect_samples(pages, geometries, sizes)
-        actual_runs = rules._build_run_stats(samples, by_line)
-        expected_runs = native_analyzer_golden("_build_run_stats_python:766")
-        assert set(actual_runs) == set(expected_runs)
-        assert list(actual_runs) == list({sample.run_key for sample in samples})
-        if owned is not None:
-            owned_samples, owned_lines, owned_runs, owned_inflated, owned_scales = owned
-            reference_samples, reference_lines = deepcopy((samples, by_line))
-            reference_runs = native_analyzer_golden("_build_run_stats_python:771")
-            reference_inflated, reference_runs = native_analyzer_golden("_mark_style_inflated_runs:772")
-            reference_plan = rules.DocumentGeometryPlan()
-            reference_plan = native_analyzer_golden("_apply_style_scale_repairs:774")
-            if reference_inflated:
-                rules._restore_stable_legacy_source_bboxes(reference_lines, sizes)
-                reference_runs = native_analyzer_golden("_build_run_stats_python:777")
-                for run in reference_runs.values():
-                    run.style_y_bad = run.key in reference_inflated
-            assert owned_samples == reference_samples
-            assert owned_lines == reference_lines
-            assert set(owned_runs) == set(reference_runs)
-            assert owned_runs == reference_runs
-            assert owned_inflated == reference_inflated
-            assert owned_scales == reference_plan.line_style_scales
-        for key, run in actual_runs.items():
-            assert run == expected_runs[key]
-        plan = rules.DocumentGeometryPlan()
-        styled_runs, inflated, restored = rules._prepare_run_style(plan, samples, by_line)
-        expected_inflated, expected_runs = native_analyzer_golden("_mark_style_inflated_runs:790")
-        expected_plan = rules.DocumentGeometryPlan(
-            style_inflated_runs=expected_inflated, document_style_anomaly=bool(expected_inflated)
-        )
-        expected_plan = native_analyzer_golden("_apply_style_scale_repairs:794")
-        assert styled_runs == expected_runs
+        samples, by_line, runs, inflated, scales = rules._prepare_layout_document(pages, geometries, sizes)
+        expected_inflated, expected_runs = native_analyzer_golden("_mark_style_inflated_runs:772")
+        expected_plan = native_analyzer_golden("_apply_style_scale_repairs:774")
+        if expected_inflated:
+            expected_runs = native_analyzer_golden("_build_run_stats_python:777")
+            for run in expected_runs.values():
+                run.style_y_bad = run.key in expected_inflated
+        assert runs == expected_runs
+        assert set(runs) == {sample.run_key for sample in samples}
+        assert [sample for row in by_line.values() for sample in row] == samples
         assert inflated == expected_inflated
-        assert plan == expected_plan
+        assert scales == expected_plan.line_style_scales
 
 
 def test_native_document_risk_empty_input_uses_native() -> None:
@@ -804,7 +778,7 @@ def test_native_document_risk_empty_input_uses_native() -> None:
 
 
 def test_native_document_risk_failure_is_not_silently_retried(monkeypatch) -> None:
-    """原生计算异常直接传播；只有明确不支持的输入允许参考计算。"""
+    """原生计算异常直接传播，不重试。"""
     import pytest
     from docvortex import _compute_backend
     from docvortex.analyzers.native.pdf import char_geometry as rules
@@ -822,162 +796,36 @@ def test_native_document_risk_failure_is_not_silently_retried(monkeypatch) -> No
         rules._document_requires_full_geometry([], [], [])
 
 
-def test_native_run_statistics_consumes_standard_samples(monkeypatch) -> None:
-    """确认标准几何实际进入原生批次，并保持所有成员对象身份。"""
+def test_native_run_statistics_consumes_standard_samples() -> None:
+    """原生文档统计必须复用行内样本并保留全部成员身份。"""
     from docvortex.analyzers.native.pdf import char_geometry as rules
 
     line, geometry = _line_fixture(source_index=0, baseline=30.0, loose_width=14.0)
-    samples, by_line = rules._collect_samples([[line]], [geometry], [(600.0, 100.0)])
-    expected = native_analyzer_golden("_build_run_stats_python:839")
-
-    def rejected_reference(*args):
-        """标准样本若回退则测试失败，避免差分只覆盖同一参考实现。"""
-        raise AssertionError("unexpected reference fallback")
-
-    actual = rules._build_run_stats(samples, by_line)
-    assert actual == expected
-    assert next(iter(actual.values())).strong_x_bad
-    assert all(a is b for a, b in zip(next(iter(actual.values())).samples, samples, strict=True))
+    samples, by_line, runs, _, _ = rules._prepare_layout_document([[line]], [geometry], [(600.0, 100.0)])
+    assert runs == native_analyzer_golden("_build_run_stats_python:839")
+    run = next(iter(runs.values()))
+    assert run.strong_x_bad
+    assert all(a is b is c for a, b, c in zip(run.samples, samples, by_line[(0, 0)], strict=True))
 
 
-def test_native_run_statistics_duplicate_members_use_reference() -> None:
-    """别名样本不能按唯一索引表达时保留原成员重复次数与统计结果。"""
-    from docvortex.analyzers.native.pdf import char_geometry as rules
-
-    line, geometry = _line_fixture(source_index=0, baseline=30.0)
-    samples, by_line = rules._collect_samples([[line]], [geometry], [(600.0, 100.0)])
-    samples.append(samples[0])
-    assert rules._build_run_stats(samples, by_line) == native_analyzer_golden("_build_run_stats_python:859")
-
-
-def _cross_page_style_samples():
-    """构造跨页异常字体、健康行以及并列主字体，用于验证全文校准的传播。"""
-    from collections import defaultdict
-    from docvortex.analyzers.native.pdf import char_geometry as rules
-
-    samples, by_line = [], defaultdict(list)
-    for page in range(2):
-        for source in range(2):
-            line, geometry = _line_fixture(source_index=source, baseline=30.0, loose_top=1.0, loose_bottom=42.0, count=8)
-            part, _ = rules._collect_samples([[line]], [geometry], [(600.0, 100.0)])
-            for sample in part:
-                sample.page_index = page
-            samples.extend(part)
-            by_line[(page, source)].extend(part)
-    line, geometry = _line_fixture(source_index=9, baseline=30.0, count=4)
-    for index, char in enumerate(line.chars):
-        char["font"] = dict(char["font"], name="TieA" if index in (0, 3) else "TieB", size=10.0 if index in (0, 3) else 20.0)
-    part, _ = rules._collect_samples([[line]], [geometry], [(600.0, 100.0)])
-    samples.extend(part)
-    by_line[(0, 9)].extend(part)
-    return samples, by_line
-
-
-def test_native_style_propagates_globally_and_preserves_ties(monkeypatch) -> None:
+def test_native_style_propagates_globally_and_preserves_ties() -> None:
     """异常字体触发全文校准，健康行也校准，主字体并列仍选择首见者。"""
     from docvortex.analyzers.native.pdf import char_geometry as rules
 
-    samples, by_line = _cross_page_style_samples()
-
-    def rejected_reference(*args):
-        """标准样本不允许退回原 run 统计路径。"""
-        raise AssertionError("unexpected reference fallback")
-
-    plan = rules.DocumentGeometryPlan()
-    runs, inflated, restored = rules._prepare_run_style(plan, samples, by_line)
-    assert plan.document_style_anomaly and len(inflated) == 1
-    assert plan.line_style_scales[(0, 9)] == 10.0
-    assert len(plan.line_style_scales) == 5
+    pages, geometries, sizes = _style_only_document_fixture()
+    line, geometry = _line_fixture(source_index=9, baseline=80.0, count=4, start_char_idx=200)
+    for index, char in enumerate(line.chars):
+        char["font"] = dict(char["font"], name="TieA" if index in (0, 3) else "TieB", size=10.0 if index in (0, 3) else 20.0)
+    pages[0].append(line)
+    geometries[0].chars.extend(geometry.chars)
+    geometries[0].tight_bboxes.update(geometry.tight_bboxes)
+    geometries[0].origins.update(geometry.origins)
+    geometries[0].loose_bboxes.update(geometry.loose_bboxes)
+    _, _, runs, inflated, scales = rules._prepare_layout_document(pages, geometries, sizes)
+    assert len(inflated) == 1
+    assert scales[(0, 9)] == 10.0
+    assert len(scales) == 5
     assert {key for key, run in runs.items() if run.style_y_bad} == inflated
-
-
-def test_native_style_duplicate_sources_and_custom_rule(monkeypatch) -> None:
-    """重复来源行按原集合统计，自定义全文开关仍按原先顺序调用。"""
-    from docvortex.analyzers.native.pdf import char_geometry as rules
-
-    samples, by_line = _cross_page_style_samples()
-    for sample in samples:
-        sample.page_index = 0
-    plan = rules.DocumentGeometryPlan()
-    _, inflated, restored = rules._prepare_run_style(plan, samples, by_line)
-    assert not inflated and not plan.document_style_anomaly
-
-
-def test_native_style_restores_source_before_single_run_statistics() -> None:
-    """全文样式恢复直接使用原始字符框，最终统计和所有回写样本与两遍参考计算相等。"""
-    from copy import deepcopy
-    from docvortex.analyzers.native.pdf import char_geometry as rules
-
-    samples, by_line = _cross_page_style_samples()
-    for sample in samples:
-        box = sample.local_source_bbox
-        sample.local_source_bbox = (box[0], box[1], box[2] + 40.0, box[3])
-    reference_samples, reference_lines = deepcopy((samples, by_line))
-    expected_runs = native_analyzer_golden("_build_run_stats_python:936")
-    expected_inflated, expected_runs = native_analyzer_golden("_mark_style_inflated_runs:937")
-    rules._restore_stable_legacy_source_bboxes(reference_lines, [(600.0, 100.0)] * 2)
-    expected_runs = native_analyzer_golden("_build_run_stats_python:939")
-    for run in expected_runs.values():
-        run.style_y_bad = run.key in expected_inflated
-    plan = rules.DocumentGeometryPlan()
-    actual_runs, inflated, restored = rules._prepare_run_style(plan, samples, by_line, restore_pages=[(600.0, 100.0)] * 2)
-    from docvortex._compute_backend import get_native
-
-    if get_native() is not None:
-        assert restored
-    if not restored:
-        # 无原生扩展的参考任务仍需验证原流程，不能把未恢复的中间态当作最终结果。
-        rules._restore_stable_legacy_source_bboxes(by_line, [(600.0, 100.0)] * 2)
-        actual_runs = native_analyzer_golden("_build_run_stats_python:951")
-        for run in actual_runs.values():
-            run.style_y_bad = run.key in inflated
-    assert inflated == expected_inflated
-    assert actual_runs == expected_runs
-    assert samples == reference_samples
-
-
-def test_native_style_rejection_does_not_partially_restore_samples() -> None:
-    """后部字符包含不支持的来源框时，原生拒绝不得提前修改前部样本。"""
-    from docvortex._compute_backend import get_native
-    from docvortex.analyzers.native.pdf import char_geometry as rules
-
-    native = get_native()
-    samples, by_line = _cross_page_style_samples()
-    for sample in samples:
-        box = sample.local_source_bbox
-        sample.local_source_bbox = (box[0], box[1], box[2] + 40.0, box[3])
-    samples[-1].line.chars[samples[-1].position]["bbox"] = [1.0, 2.0, 3.0]
-    before = [(s.source_bbox, s.local_source_bbox) for s in samples]
-    keys = list({sample.run_key for sample in samples})
-    assert (
-        native.build_geometry_style(
-            samples, by_line, keys, rules._CharSample, rules._RunStats, rules._LineItem, [(600.0, 100.0)] * 2
-        )
-        is None
-    )
-    assert [(s.source_bbox, s.local_source_bbox) for s in samples] == before
-
-
-def test_native_style_restore_respects_repeated_members_and_page_keys() -> None:
-    """同一样本跨来源键重复出现时，依次使用映射页尺寸并保留最后一次恢复结果。"""
-    from copy import deepcopy
-    from docvortex.analyzers.native.pdf import char_geometry as rules
-
-    samples, by_line = _cross_page_style_samples()
-    by_line[(1, 99)] = [samples[0]]
-    pages = [(600.0, 100.0), (15.0, 100.0)]
-    reference_samples, reference_lines = deepcopy((samples, by_line))
-    initial_runs = native_analyzer_golden("_build_run_stats_python:997")
-    inflated, initial_runs = native_analyzer_golden("_mark_style_inflated_runs:998")
-    rules._restore_stable_legacy_source_bboxes(reference_lines, pages)
-    expected_runs = native_analyzer_golden("_build_run_stats_python:1000")
-    for run in expected_runs.values():
-        run.style_y_bad = run.key in inflated
-    plan = rules.DocumentGeometryPlan()
-    actual_runs, actual_inflated, restored = rules._prepare_run_style(plan, samples, by_line, restore_pages=pages)
-    assert restored and actual_inflated == inflated
-    assert samples == reference_samples
-    assert actual_runs == expected_runs
 
 
 def _style_only_document_fixture():
@@ -1046,68 +894,34 @@ def test_native_style_document_consumes_once_and_rejects_partial_line() -> None:
 
 def test_owned_layout_document_preserves_rotations_and_complete_records() -> None:
     """四种页面文字方向均保留完整字符和 run 字段，并只在最终边界物化一次。"""
-    from copy import deepcopy
     from docvortex.analyzers.native.pdf import char_geometry as rules
+    from docvortex.document.pdf.text import Bbox
 
     for angle in (0, 90, 180, 270):
         line, geometry = _line_fixture(source_index=0, baseline=30.0)
         line.angle = angle
-        args = ([[line]], [geometry], [(600.0, 100.0)])
-        reference = deepcopy(args)
-        samples, by_line = rules._collect_samples(*reference)
-        runs = native_analyzer_golden("_build_run_stats_python:1097")
-        actual = rules._prepare_layout_document(*args)
-        assert actual is not None
-        assert actual == (samples, by_line, runs, set(), {})
-        assert set(actual[2]) == set(runs)
+        expected = native_analyzer_golden("_build_run_stats_python:1097")
+        samples, by_line, runs, inflated, scales = rules._prepare_layout_document([[line]], [geometry], [(600.0, 100.0)])
+        assert runs == expected and not inflated and not scales
+        assert samples == by_line[(0, 0)] == next(iter(expected.values())).samples
         assert not geometry.loose_bboxes
 
-
-def test_owned_document_rejects_custom_font_before_conversion() -> None:
-    """拒绝含自定义字体转换的文档时不执行转换、不清理侧表，参考路径仍只执行原次数。"""
-    from docvortex.analyzers.native.pdf import char_geometry as rules
-
-
-    class FontSize:
-        """记录自定义浮点转换是否被原生试探提前执行。"""
-
-        calls = 0
-
-        def __float__(self):
-            """统计实际转换次数。"""
-            self.calls += 1
-            return 10.0
-
-    value = FontSize()
-    line, geometry = _line_fixture(source_index=0, baseline=30.0)
-    for char in line.chars:
-        char["font"]["size"] = value
-    assert rules._prepare_layout_document([[line]], [geometry], [(600.0, 100.0)]) is None
-    assert value.calls == 0 and geometry.loose_bboxes
-    samples, _ = rules._collect_samples([[line]], [geometry], [(600.0, 100.0)])
-    assert value.calls == len(samples)
-
-
-def test_native_style_restoration_accepts_owned_bbox_container() -> None:
-    """真实字符 Bbox 包装不能导致原生恢复半途退回参考路径。"""
-    from docvortex.analyzers.native.pdf import char_geometry as rules
-    from docvortex.document.pdf.text._contracts import Bbox
-
-    samples, by_line = _cross_page_style_samples()
-    for sample in samples:
-        char = sample.line.chars[sample.position]
-        char["bbox"] = Bbox(list(char["bbox"]))
-    plan = rules.DocumentGeometryPlan()
-    _, inflated, restored = rules._prepare_run_style(plan, samples, by_line, restore_pages=[(600.0, 100.0)] * 2)
-    assert inflated and restored
+    pages, geometries, sizes = _style_only_document_fixture()
+    for page in pages:
+        for line in page:
+            for char in line.chars:
+                char["bbox"] = Bbox(list(char["bbox"]))
+    samples, _, _, inflated, _ = rules._prepare_layout_document(pages, geometries, sizes)
+    assert inflated and samples
+    assert all(sample.source_bbox == tuple(sample.line.chars[sample.position]["bbox"]) for sample in samples)
 
 
 def test_owned_line_metrics_match_reference_across_flags_and_baselines() -> None:
     """共享聚类后仍保留宽度/人数的不同主基线规则、旋转与重复来源行语义。"""
     import random
-    from copy import deepcopy
     from docvortex.analyzers.native.pdf import char_geometry as rules
 
+    frozen = json.loads((Path(__file__).parents[1] / "fixtures/native_text_metrics_54.json").read_text(encoding="utf-8"))
     rng = random.Random(1419)
     for case in range(120):
         pages, geometries, sizes = _style_only_document_fixture()
@@ -1134,27 +948,10 @@ def test_owned_line_metrics_match_reference_across_flags_and_baselines() -> None
                     if case % 3 == 0:
                         box = char["bbox"]
                         char["bbox"] = (box[0], box[1] - 12.0, box[2], box[3] + 12.0)
-        reference = deepcopy((pages, geometries, sizes))
-        samples, by_line = rules._collect_samples(*reference)
-        runs = native_analyzer_golden("_build_run_stats_python:1190")
-        plan = rules.DocumentGeometryPlan()
-        rules._record_line_canonical_metrics(plan, by_line)
-        inflated, runs = native_analyzer_golden("_mark_style_inflated_runs:1193")
-        if inflated:
-            rules._restore_stable_legacy_source_bboxes(by_line, sizes)
-            runs = native_analyzer_golden("_build_run_stats_python:1196")
-            for run in runs.values():
-                run.style_y_bad = run.key in inflated
-        risk = rules._has_document_y_risk(by_line)
         result = rules._prepare_layout_document(pages, geometries, sizes, with_metrics=True)
-        assert result is not None
-        metrics, reports = result[5]
-        inks, baselines, actual_risk = metrics
-        assert {key: tuple(box) for key, box in inks} == plan.line_ink_bboxes
-        assert dict(baselines) == plan.line_baselines
-        assert actual_risk == risk
-        assert reports == rules._run_diagnostics(runs)
-        assert bool(result[0]) == bool(risk or any(run.strong_x_bad or run.sibling_x_bad for run in runs.values()))
+        (inks, baselines, risk), reports = result[5]
+        actual = (sorted(inks), sorted(baselines), risk, reports, bool(result[0]))
+        assert json.loads(json.dumps(actual)) == frozen["lines"][case], case
 
 
 def test_owned_layout_without_repairs_avoids_character_materialization(monkeypatch) -> None:
@@ -1165,7 +962,7 @@ def test_owned_layout_without_repairs_avoids_character_materialization(monkeypat
     line, geometry = _line_fixture(source_index=0, baseline=30.0)
     args = ([[line]], [geometry], [(600.0, 100.0)])
 
-    def full_layout(*args):
+    def full_layout(*args, **kwargs):
         """固定准入，以检查二级风险排除后是否消除字符物化。"""
         return rules._DocumentGeometryRisk(layout=True, style=False)
 

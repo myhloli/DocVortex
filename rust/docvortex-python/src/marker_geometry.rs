@@ -1,87 +1,19 @@
 //! 表注来源校验及字形准备批量读取当前行，不跨页面缓存文字、几何或认领结果。
+use docvortex_core::geometry;
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
+use pyo3::types::{PyDict, PyList, PyString};
 use std::collections::HashMap;
 
-/// 严格复用原上下文准入范围，任意精度整数只有原先允许的区间才可进入。
-fn marker_box(
-    value: &Bound<'_, PyAny>,
-    bbox_type: &Bound<'_, PyAny>,
-    floats_only: bool,
-) -> Option<[f64; 4]> {
-    let raw = if value.get_type().is(bbox_type) {
-        value.getattr(pyo3::intern!(value.py(), "bbox")).ok()?
-    } else {
-        value.clone()
-    };
-    if (!raw.is_exact_instance_of::<PyList>() && !raw.is_exact_instance_of::<PyTuple>())
-        || raw.len().ok()? != 4
-    {
-        return None;
-    }
-    let mut out = [0.0; 4];
-    for (i, number) in out.iter_mut().enumerate() {
-        let value = raw.get_item(i).ok()?;
-        if value.is_exact_instance_of::<PyFloat>() {
-            *number = value.extract().ok()?;
-        } else if !floats_only && value.is_exact_instance_of::<PyInt>() {
-            let integer = value.extract::<i64>().ok()?;
-            if integer.unsigned_abs() > 1 << 53 {
-                return None;
-            }
-            *number = integer as f64;
-        } else {
-            return None;
-        }
-        if !number.is_finite() {
-            return None;
-        }
-    }
-    Some(out)
-}
-
-/// 全页一次验证字符形状与有限坐标，按原来源整数及首见顺序返回完整行对象。
+/// 只建立来源到原行的映射，候选触及字形时再读取几何和文字。
 #[pyfunction]
 pub(super) fn marker_sources_owned<'py>(
     py: Python<'py>,
     lines: &Bound<'py, PyAny>,
-    line_type: &Bound<'py, PyAny>,
-    bbox_type: &Bound<'py, PyAny>,
-) -> PyResult<Option<Bound<'py, PyDict>>> {
+) -> PyResult<Bound<'py, PyDict>> {
     let output = PyDict::new(py);
     for line in lines.try_iter()? {
         let line = line?;
-        if !line.get_type().is(line_type)
-            || !line
-                .getattr(pyo3::intern!(py, "text"))?
-                .is_exact_instance_of::<PyString>()
-        {
-            return Ok(None);
-        }
         let source = line.getattr(pyo3::intern!(py, "source_index"))?;
-        if !source.is_exact_instance_of::<PyInt>() {
-            return Ok(None);
-        }
-        let raw_chars = line.getattr(pyo3::intern!(py, "chars"))?;
-        let Ok(chars) = raw_chars.cast_exact::<PyList>() else {
-            return Ok(None);
-        };
-        for char in chars.iter() {
-            let Ok(char) = char.cast_exact::<PyDict>() else {
-                return Ok(None);
-            };
-            if char
-                .get_item(pyo3::intern!(py, "char"))?
-                .is_some_and(|text| !text.is_none() && !text.is_exact_instance_of::<PyString>())
-            {
-                return Ok(None);
-            }
-            if let Some(bbox) = char.get_item(pyo3::intern!(py, "bbox"))? {
-                if !bbox.is_none() && marker_box(&bbox, bbox_type, false).is_none() {
-                    return Ok(None);
-                }
-            }
-        }
         let list = match output.get_item(&source)? {
             Some(list) => list.cast_into::<PyList>()?,
             None => {
@@ -92,79 +24,29 @@ pub(super) fn marker_sources_owned<'py>(
         };
         list.append(line)?;
     }
-    Ok(Some(output))
+    Ok(output)
 }
 
-/// 全量验证之后再使用原 Unicode 规范化与紧凑 token，重复字符只在本次输入状态内处理一次。
+/// 表注统一使用原生坐标归一化与旋转，字符规范化只在本次输入内复用。
 #[pyfunction]
 pub(super) fn marker_glyphs_owned<'py>(
     py: Python<'py>,
     line: &Bound<'py, PyAny>,
-    page: &Bound<'py, PyAny>,
-    angle: &Bound<'py, PyAny>,
-    line_type: &Bound<'py, PyAny>,
-    bbox_type: &Bound<'py, PyAny>,
+    page: [f64; 2],
+    angle: i32,
     normalizer: &Bound<'py, PyAny>,
     compact: &Bound<'py, PyAny>,
-) -> PyResult<Option<(Bound<'py, PyList>, Bound<'py, PyAny>)>> {
-    if !line.get_type().is(line_type)
-        || !angle.is_exact_instance_of::<PyInt>()
-        || (!page.is_exact_instance_of::<PyTuple>() && !page.is_exact_instance_of::<PyList>())
-        || page.len()? != 2
-    {
-        return Ok(None);
-    }
-    // 超出 i32 的整数不可能是四个标准方向，原旋转规则将它视为未旋转。
-    let angle = angle.extract::<i32>().unwrap_or(0);
-    let mut size = [0.0; 2];
-    for (i, number) in size.iter_mut().enumerate() {
-        let value = page.get_item(i)?;
-        if !value.is_exact_instance_of::<PyFloat>() {
-            return Ok(None);
-        }
-        *number = value.extract::<f64>()?;
-        if !number.is_finite() {
-            return Ok(None);
-        }
-    }
+) -> PyResult<(Bound<'py, PyList>, Bound<'py, PyAny>)> {
     let text = line.getattr(pyo3::intern!(py, "text"))?;
-    if !text.is_exact_instance_of::<PyString>() {
-        return Ok(None);
-    }
-    let raw_chars = line.getattr(pyo3::intern!(py, "chars"))?;
-    let Ok(chars) = raw_chars.cast_exact::<PyList>() else {
-        return Ok(None);
-    };
-    let mut inputs = Vec::new();
-    for char in chars.iter() {
-        let Ok(char) = char.cast_exact::<PyDict>() else {
-            return Ok(None);
-        };
-        let value = match char.get_item(pyo3::intern!(py, "char"))? {
-            None => PyString::new(py, ""),
-            Some(value) if value.is_none() => PyString::new(py, ""),
-            Some(value) => {
-                if !value.is_exact_instance_of::<PyString>() {
-                    return Ok(None);
-                }
-                value.cast_into::<PyString>()?
-            }
-        };
-        let bbox = match char.get_item(pyo3::intern!(py, "bbox"))? {
-            None => None,
-            Some(value) if value.is_none() => None,
-            Some(value) => {
-                let Some(bbox) = marker_box(&value, bbox_type, true) else {
-                    return Ok(None);
-                };
-                Some(bbox)
-            }
-        };
-        inputs.push((value, bbox));
-    }
+    let chars = line.getattr(pyo3::intern!(py, "chars"))?;
     let output = PyList::empty(py);
     let mut features: HashMap<String, Option<Bound<'py, PyAny>>> = HashMap::new();
-    for (value, bbox) in inputs {
+    for char in chars.cast::<PyList>()?.iter() {
+        let char = char.cast::<PyDict>()?;
+        let value = match char.get_item(pyo3::intern!(py, "char"))? {
+            Some(value) if !value.is_none() => value.cast_into::<PyString>()?,
+            _ => PyString::new(py, ""),
+        };
         let Ok(raw) = value.to_str() else {
             // 含孤立代理项的字符串不满足 Python isprintable，按原规则跳过。
             continue;
@@ -190,20 +72,17 @@ pub(super) fn marker_glyphs_owned<'py>(
             features.insert(raw.to_owned(), feature.clone());
             feature
         };
-        let (Some(normalized), Some(mut bbox)) = (normalized, bbox) else {
+        let Some(normalized) = normalized else {
             continue;
         };
-        if bbox[2] < bbox[0] {
-            bbox.swap(0, 2);
-        }
-        if bbox[3] < bbox[1] {
-            bbox.swap(1, 3);
-        }
-        if bbox[2] <= bbox[0] || bbox[3] <= bbox[1] {
+        let Some(raw_box) = char.get_item(pyo3::intern!(py, "bbox"))? else {
             continue;
-        }
-        let bbox = docvortex_core::geometry::rotate(bbox, size, angle);
-        output.append((normalized, (bbox[0], bbox[1], bbox[2], bbox[3])))?;
+        };
+        let Some(bbox) = geometry::normalize(super::conversion::read_box(&raw_box), false) else {
+            continue;
+        };
+        let bbox = geometry::rotate(bbox, page, angle);
+        output.append((normalized, super::conversion::box_tuple(bbox)))?;
     }
-    Ok(Some((output, compact.call1((text,))?)))
+    Ok((output, compact.call1((text,))?))
 }

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from ....._compute_backend import get_native
 from .....schema import BBox
-from ..table_geometry import normalize_bbox, rotate_local_bbox
+from ..table_geometry import normalize_angle, normalize_bbox, rotate_local_bbox as rotate_local_bbox
 
 
 def sorted_group_median(group, key):
@@ -15,65 +16,34 @@ def sorted_group_median(group, key):
     return right if len(group) % 2 else (key(group[middle - 1]) + right) / 2
 
 
-def normalize_angle(value: object) -> int:
-    """把输入角度限制为表格流程支持的四个标准方向。"""
-
-    try:
-        angle = int(float(value or 0)) % 360
-    except (TypeError, ValueError):
-        return 0
-    return angle if angle in {0, 90, 180, 270} else 0
-
-
 def bbox_area(bbox: BBox) -> float:
     """返回 bbox 的非负面积。"""
 
-    return max(0.0, float(bbox[2]) - float(bbox[0])) * max(
-        0.0,
-        float(bbox[3]) - float(bbox[1]),
-    )
+    return get_native().box_area(bbox)
 
 
 def bbox_union(bboxes: Iterable[BBox]) -> BBox:
     """返回一组有效 bbox 的最小外接框。"""
 
-    items = list(bboxes)
-    if not items:
-        raise ValueError("bbox union requires at least one bbox")
-    return (
-        min(item[0] for item in items),
-        min(item[1] for item in items),
-        max(item[2] for item in items),
-        max(item[3] for item in items),
-    )
+    return get_native().box_bounds(bboxes, False)
 
 
 def bbox_intersection(first: BBox, second: BBox) -> BBox | None:
     """返回两个 bbox 的有效交集，无交集时返回空。"""
 
-    intersection = (
-        max(first[0], second[0]),
-        max(first[1], second[1]),
-        min(first[2], second[2]),
-        min(first[3], second[3]),
-    )
-    return intersection if intersection[2] > intersection[0] and intersection[3] > intersection[1] else None
+    return get_native().box_bounds((first, second), True)
 
 
 def bbox_overlap_ratio(inner: BBox, outer: BBox) -> float:
     """返回 inner 面积被 outer 覆盖的比例。"""
 
-    area = bbox_area(inner)
-    intersection = bbox_intersection(inner, outer)
-    if area <= 0 or intersection is None:
-        return 0.0
-    return min(1.0, bbox_area(intersection) / area)
+    return min(1.0, get_native().box_overlap(inner, outer, False))
 
 
 def bbox_center(bbox: BBox) -> tuple[float, float]:
     """返回 bbox 的中心坐标。"""
 
-    return (bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0
+    return get_native().box_center(bbox)
 
 
 def page_bbox_to_table_local(
@@ -83,18 +53,7 @@ def page_bbox_to_table_local(
 ) -> BBox | None:
     """裁剪页面 bbox 并转换到正向表格局部坐标。"""
 
-    clipped = bbox_intersection(bbox, table_bbox)
-    if clipped is None:
-        return None
-    width = table_bbox[2] - table_bbox[0]
-    height = table_bbox[3] - table_bbox[1]
-    relative = (
-        clipped[0] - table_bbox[0],
-        clipped[1] - table_bbox[1],
-        clipped[2] - table_bbox[0],
-        clipped[3] - table_bbox[1],
-    )
-    return rotate_local_bbox(relative, width, height, angle)
+    return get_native().table_local_box(bbox, table_bbox, angle)
 
 
 def table_local_size(table_bbox: BBox, angle: int) -> tuple[float, float]:
@@ -114,8 +73,6 @@ def clamp(value: float, minimum: float, maximum: float) -> float:
 def cluster_positions(values: Iterable[float], tolerance: float) -> list[float]:
     """按相邻距离聚类一维坐标，并返回各簇均值。"""
 
-    from ....._compute_backend import get_native
-
     return get_native().table_cluster_positions([float(value) for value in values], tolerance)
 
 
@@ -125,8 +82,6 @@ def covered_interval_ratio(
     end: float,
 ) -> float:
     """返回若干区间在目标区间上的并集覆盖比例。"""
-
-    from ....._compute_backend import get_native
 
     rules = [(0, 0.0, first, second) for first, second in intervals]
     return get_native().coverage_batch(rules, [(0, [0.0], start, end, 0.0)])[0]

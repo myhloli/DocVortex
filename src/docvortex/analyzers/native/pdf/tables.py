@@ -232,9 +232,6 @@ from .table_rules import (
     _connected_rule_grid_components as _connected_rule_grid_components,
 )
 from .table_rules import (
-    _continuous_table_row_segments as _continuous_table_row_segments,
-)
-from .table_rules import (
     _count_aligned_vertical_rules as _count_aligned_vertical_rules,
 )
 from .table_rules import (
@@ -245,9 +242,6 @@ from .table_rules import (
 )
 from .table_rules import (
     _count_stable_columns as _count_stable_columns,
-)
-from .table_rules import (
-    _every_rule_interval_has_multi_cell_row as _every_rule_interval_has_multi_cell_row,
 )
 from .table_rules import (
     _expand_candidates_to_connected_rule_grids as _expand_candidates_to_connected_rule_grids,

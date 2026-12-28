@@ -1,17 +1,10 @@
-"""数字文字批处理对照 Python 的 Unicode 语法及输入状态失效。"""
+"""数字文字批处理覆盖三类数字、Unicode 语义及输入状态失效。"""
 
 import copy
-import re
-from random import Random
 from types import SimpleNamespace
 
-import pytest
-
-from docvortex._compute_backend import get_native
 from docvortex.analyzers.native.pdf import graphics
 from docvortex.analyzers.native.pdf.models import _LineItem
-
-PATTERNS = (r"[+−-]?\d+(?:\.\d+)?", r"\s*[+−-]?\d+(?:[,.]\d+)?%?\s*", r"\s*[-+]?\d+(?:[,.]\d+)*%?\s*")
 
 
 def line(text):
@@ -19,34 +12,44 @@ def line(text):
     return _LineItem(text=text, bbox=(0.0, 0.0, 3.0, 10.0), angle=0, source_index=1, effective_height=10.0)
 
 
-@pytest.fixture
-def native():
-    """必须加载真实扩展，缺失时由加载器明确失败。"""
-    kernel = get_native()
-    return kernel
-
-
-@pytest.mark.parametrize("seed", range(24))
-def test_numeric_grammar_and_stable_sources(native, seed):
-    """随机 ASCII、Unicode 数字、空白和负号逐模式与原正则比较。"""
-    rng = Random(seed)
-    alphabet = "0123456789+−-.,% abc\t\n\x1c\u00a0\u2003０１٢٣中é²"
-    texts = ["", "1", "−1", "１.٢", "\x1c1\x1f", "1,2,3%", "123456789", "\u20031\u2003"]
-    texts += ["".join(rng.choices(alphabet, k=rng.randrange(30))) for _ in range(300)]
-    lines = [line(text) for text in texts]
+def test_numeric_grammar_and_stable_sources():
+    """在不同顺序下核对三类数字的真实成员、重复位置、Unicode 空白和八字符上限。"""
+    values = [
+        "1",
+        "−1",
+        "１.٢",
+        "\x1c1\x1f",
+        "1,2,3%",
+        "123456789",
+        "\u20031\u2003",
+        "+2,3%",
+        "-3.45",
+        "1.",
+        "1,,2",
+        "²",
+        "中",
+        "1 2",
+        "",
+        "−12.5%",
+        "１２３４５６７８",
+        "1,2",
+        "  1 %",
+        "−",
+    ]
+    lines = [line(text) for text in values]
+    lines.append(lines[0])
+    expected = (
+        [0, 1, 2, 3, 6, 8, 16, 20],
+        [0, 1, 2, 3, 5, 6, 7, 8, 15, 16, 17, 20],
+        [0, 2, 3, 4, 5, 6, 7, 8, 16, 17, 20],
+    )
     for mode in (2, 0, 1, 0, 2):
-        expected = [
-            item
-            for item in lines
-            if re.fullmatch(PATTERNS[mode], item.text.strip() if mode == 0 else item.text)
-            and (mode != 0 or len(item.text.strip()) <= 8)
-        ]
-        actual = native.graphic_numeric_lines(lines, mode, _LineItem, re.fullmatch)
-        assert [id(item) for item in actual] == [id(item) for item in expected]
+        actual = graphics._numeric_graphic_lines(lines, mode)
+        assert [id(item) for item in actual] == [id(lines[i]) for i in expected[mode]]
 
 
-def test_numeric_cache_text_mutation_copy_and_unknown(native):
-    """文字变化使缓存失效，语义和几何不写入缓存，非法记录明确失败。"""
+def test_numeric_cache_text_mutation_and_copy():
+    """文字变化使缓存失效，语义和几何不写入缓存。"""
     item = line("12")
     assert graphics._numeric_graphic_lines([item], 0) == [item]
     item.text = "abc"
@@ -59,13 +62,9 @@ def test_numeric_cache_text_mutation_copy_and_unknown(native):
     item.semantic_type = "formula"
     item.effective_height = 0.0
     assert graphics._numeric_graphic_lines([item], 1) == [item]
-    assert native.graphic_numeric_lines([SimpleNamespace(text="1")], 0, _LineItem, re.fullmatch) is None
-    assert native.graphic_numeric_lines([line("\ud800")], 0, _LineItem, re.fullmatch) == []
-    with pytest.raises(TypeError, match="standard line records"):
-        graphics._numeric_graphic_lines([SimpleNamespace(text="1")], 0)
 
 
-def test_numeric_raster_reads_current_geometry(native, monkeypatch):
+def test_numeric_raster_reads_current_geometry(monkeypatch):
     """文字缓存命中时仍重新判断角度、语义、字号及宽度。"""
     item = line("12")
     source = SimpleNamespace(lines=[item], image_bboxes=[])

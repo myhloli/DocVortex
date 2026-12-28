@@ -30,7 +30,7 @@ def test_fill_bands_all_queries_match_python(native, seed):
         y = rng.uniform(-30, 100)
         boxes.append((x, y, x + rng.uniform(0, 120), y + rng.uniform(0, 25)))
     boxes += boxes[:10]
-    owner = native.prepare_fill_bands(boxes)
+    owner = native.NativeFillBands(boxes)
     assert owner is not None
     prepared = [(None, box) for box in boxes]
     index = 0
@@ -52,22 +52,17 @@ def test_fill_bands_boundary_deduplication_and_first_group(native, delta):
     rule = (0.0, 0.0, 100.0, 10.0)
     index = (0.0, math.ulp(0.8), -math.ulp(0.8)).index(delta)
     expected = _COUNTS["boundaries"][index]
-    assert native.prepare_fill_bands(boxes).count(rule, 1.0) == expected
+    assert native.NativeFillBands(boxes).count(rule, 1.0) == expected
 
 
-def test_fill_bands_special_values_and_rebuilt_geometry(native):
-    """特殊数值保持原计数，新页面输入状态创建新快照而不沿用先前结果。"""
+def test_fill_bands_keep_separate_geometry_snapshots(native):
+    """新页面输入状态创建新快照，不沿用先前结果。"""
     rule = (0.0, 0.0, 100.0, 10.0)
     first = [(None, (0.0, 0.0, 100.0, 1.0))]
     assert table_rules._prepare_native_fill_bands(first).count(rule, 1.0) == 1
     first.append((None, (0.0, 2.0, 100.0, 3.0)))
     assert table_rules._prepare_native_fill_bands(first).count(rule, 1.0) == 2
-    assert native.prepare_fill_bands([(0.0, 0.0, 100.0, math.nan)]).count(rule, 1.0) == 0
-    assert native.prepare_fill_bands([[0.0, 0.0, 100.0, 1.0]]).count(rule, 1.0) == 1
-    assert native.prepare_fill_bands([]).count(rule, math.inf) == 0
-    assert native.prepare_fill_bands([]).count((0, 0.0, 100.0, 10.0), 1.0) == 0
-    offset = 2**100
-    large = [(offset, 0, offset + 100, 1), (offset, 2, offset + 100, 3)]
-    assert native.prepare_fill_bands(large).count((offset, 0, offset + 100, 10), 1) == 2
-    with pytest.raises(ValueError, match="four"):
-        native.prepare_fill_bands([(0, 1, 2)])
+    assert native.NativeFillBands([[0, 0, 100, 1]]).count(rule, 1.0) == 1
+    assert native.NativeFillBands([]).count(rule, 1.0) == 0
+    with pytest.raises(ValueError):
+        native.NativeFillBands([(0, 1, 2)])

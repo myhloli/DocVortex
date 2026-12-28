@@ -24,136 +24,177 @@ impl ScanError {
     }
 }
 
-/// 兼容 Python 对两个 ASCII 字符调用 int(value, 16) 的接受范围。
-fn valid_hex_pair(pair: &[u8]) -> bool {
-    let whitespace = |value: u8| matches!(value, b' ' | b'\t'..=b'\r');
-    let digit = |value: u8| value.is_ascii_hexdigit();
-    (digit(pair[0]) && digit(pair[1]))
-        || (digit(pair[1]) && (whitespace(pair[0]) || matches!(pair[0], b'+' | b'-')))
-        || (digit(pair[0]) && whitespace(pair[1]))
+/// 兼容两个 ASCII 字节的十六进制解析，允许单个符号或首尾空白。
+fn hex_pair(pair: &[u8]) -> Option<i32> {
+    let raw = std::str::from_utf8(pair).ok()?;
+    let trimmed = raw.trim_matches(|c| matches!(c, ' ' | '\t'..='\r'));
+    i32::from_str_radix(trimmed, 16).ok()
 }
 
-/// 扫描全部输入后返回子组，保持二进制跳过、单次预算、错误优先序和不平衡根组语义。
+#[derive(Clone, Copy, Debug)]
+pub enum Token {
+    Open,
+    Close,
+    Text,
+    Symbol(u8),
+    Hex(i32),
+    Word(usize, Option<i32>),
+    Binary(usize),
+}
+
+#[derive(Default)]
+pub struct Scanner {
+    pub cursor: usize,
+    pub depth: usize,
+    pub count: usize,
+}
+
+impl Scanner {
+    /// 正文词法与组扫描共用一个游标，保持二进制跳过、参数校验和错误优先级。
+    pub fn next(
+        &mut self,
+        data: &[u8],
+        max_tokens: usize,
+        max_depth: usize,
+    ) -> Result<Option<Token>, ScanError> {
+        let Some(&value) = data.get(self.cursor) else {
+            return Ok(None);
+        };
+        self.cursor += 1;
+        let cursor = &mut self.cursor;
+        let token = match value {
+            b'{' => {
+                if self.depth >= max_depth {
+                    return Err(ScanError::resource(format!(
+                        "RTF group nesting exceeds max_group_depth={max_depth}"
+                    )));
+                }
+                self.depth += 1;
+                Token::Open
+            }
+            b'}' => {
+                self.depth = self.depth.saturating_sub(1);
+                Token::Close
+            }
+            b'\\' if *cursor == data.len() => Token::Symbol(b'\\'),
+            b'\\' => match data[*cursor] {
+                b'\r' | b'\n' => {
+                    *cursor += 1;
+                    if data[*cursor - 1] == b'\r' && data.get(*cursor) == Some(&b'\n') {
+                        *cursor += 1;
+                    }
+                    Token::Symbol(b'\n')
+                }
+                b'\'' => {
+                    *cursor += 1;
+                    if let Some(byte) = data[*cursor..].get(..2).and_then(hex_pair) {
+                        *cursor += 2;
+                        Token::Hex(byte)
+                    } else {
+                        Token::Symbol(b'\'')
+                    }
+                }
+                first if first.is_ascii_alphabetic() => {
+                    let name_start = *cursor;
+                    while data.get(*cursor).is_some_and(u8::is_ascii_alphabetic) {
+                        *cursor += 1;
+                    }
+                    let name_end = *cursor;
+                    let negative = data.get(*cursor) == Some(&b'-');
+                    if negative {
+                        *cursor += 1;
+                    }
+                    let number_start = *cursor;
+                    while data.get(*cursor).is_some_and(u8::is_ascii_digit) {
+                        *cursor += 1;
+                    }
+                    if *cursor - number_start > 10 {
+                        return Err(ScanError::resource(
+                            "RTF control parameter exceeds max_digits=10",
+                        ));
+                    }
+                    let parameter = if *cursor == number_start {
+                        None
+                    } else {
+                        let mut number = 0_i64;
+                        for digit in &data[number_start..*cursor] {
+                            number = number * 10 + i64::from(digit - b'0');
+                        }
+                        if negative {
+                            number = -number;
+                        }
+                        Some(i32::try_from(number).map_err(|_| {
+                            ScanError::resource("RTF control parameter exceeds signed 32-bit range")
+                        })?)
+                    };
+                    if data.get(*cursor) == Some(&b' ') {
+                        *cursor += 1;
+                    }
+                    if data[name_start..name_end].eq_ignore_ascii_case(b"bin") {
+                        let length =
+                            parameter
+                                .and_then(|n| usize::try_from(n).ok())
+                                .ok_or_else(|| {
+                                    ScanError::malformed(
+                                        "RTF bin control requires a non-negative length",
+                                    )
+                                })?;
+                        let available = data.len() - *cursor;
+                        if length > available {
+                            return Err(ScanError::malformed(format!(
+                                "RTF bin payload is truncated: declared={length}, available={available}"
+                            )));
+                        }
+                        let payload = *cursor;
+                        *cursor += length;
+                        Token::Binary(payload)
+                    } else {
+                        Token::Word(name_end, parameter)
+                    }
+                }
+                symbol => {
+                    *cursor += 1;
+                    Token::Symbol(symbol)
+                }
+            },
+            _ => {
+                while *cursor < data.len() && !matches!(data[*cursor], b'{' | b'}' | b'\\') {
+                    *cursor += 1;
+                }
+                Token::Text
+            }
+        };
+        if self.count >= max_tokens {
+            return Err(ScanError::resource(format!(
+                "RTF token count exceeds max_tokens={max_tokens}"
+            )));
+        }
+        self.count += 1;
+        Ok(Some(token))
+    }
+}
+
+/// 只保留闭合的子组偏移，不为前导索引物化整份文档的词法对象。
 pub fn group_spans(
     data: &[u8],
     direct_only: bool,
     max_tokens: usize,
     max_depth: usize,
 ) -> Result<Vec<(usize, usize)>, ScanError> {
-    let mut cursor = 0;
-    let mut token_count = 0;
+    let mut scanner = Scanner::default();
     let mut starts = Vec::new();
     let mut groups = Vec::new();
-    while cursor < data.len() {
-        let start = cursor;
-        let value = data[cursor];
-        cursor += 1;
-        match value {
-            b'{' => {
-                if starts.len() >= max_depth {
-                    return Err(ScanError::resource(format!(
-                        "RTF group nesting exceeds max_group_depth={max_depth}"
-                    )));
+    while let Some(token) = scanner.next(data, max_tokens, max_depth)? {
+        match token {
+            Token::Open => starts.push(scanner.cursor - 1),
+            Token::Close => {
+                if let Some(open) = starts.pop() {
+                    if scanner.depth == 1 || (!direct_only && scanner.depth > 1) {
+                        groups.push((open, scanner.cursor));
+                    }
                 }
             }
-            b'}' => {}
-            b'\\' if cursor == data.len() => {}
-            b'\\' => match data[cursor] {
-                b'\r' => {
-                    cursor += 1;
-                    if data.get(cursor) == Some(&b'\n') {
-                        cursor += 1;
-                    }
-                }
-                b'\n' => cursor += 1,
-                b'\'' => {
-                    cursor += 1;
-                    if data.len() - cursor >= 2 && valid_hex_pair(&data[cursor..cursor + 2]) {
-                        cursor += 2;
-                    }
-                }
-                first if first.is_ascii_alphabetic() => {
-                    let name_start = cursor;
-                    while cursor < data.len() && data[cursor].is_ascii_alphabetic() {
-                        cursor += 1;
-                    }
-                    let binary = data[name_start..cursor].eq_ignore_ascii_case(b"bin");
-                    let negative = data.get(cursor) == Some(&b'-');
-                    if negative {
-                        cursor += 1;
-                    }
-                    let number_start = cursor;
-                    while cursor < data.len() && data[cursor].is_ascii_digit() {
-                        cursor += 1;
-                    }
-                    let digits = cursor - number_start;
-                    if digits > 10 {
-                        return Err(ScanError::resource(
-                            "RTF control parameter exceeds max_digits=10",
-                        ));
-                    }
-                    let parameter = if digits > 0 {
-                        let mut number: i64 = 0;
-                        for digit in &data[number_start..cursor] {
-                            number = number * 10 + i64::from(digit - b'0');
-                        }
-                        if negative {
-                            number = -number;
-                        }
-                        if number < i64::from(i32::MIN) || number > i64::from(i32::MAX) {
-                            return Err(ScanError::resource(
-                                "RTF control parameter exceeds signed 32-bit range",
-                            ));
-                        }
-                        Some(number)
-                    } else {
-                        None
-                    };
-                    if data.get(cursor) == Some(&b' ') {
-                        cursor += 1;
-                    }
-                    if binary {
-                        let length = match parameter {
-                            Some(value) if value >= 0 => value as usize,
-                            _ => {
-                                return Err(ScanError::malformed(
-                                    "RTF bin control requires a non-negative length",
-                                ));
-                            }
-                        };
-                        let available = data.len() - cursor;
-                        if length > available {
-                            return Err(ScanError::malformed(format!(
-                                "RTF bin payload is truncated: declared={length}, available={available}"
-                            )));
-                        }
-                        cursor += length;
-                    }
-                }
-                _ => cursor += 1,
-            },
-            _ => {
-                while cursor < data.len() && !matches!(data[cursor], b'{' | b'}' | b'\\') {
-                    cursor += 1;
-                }
-            }
-        }
-        // 与生成器一致：单个 token 的词法错误先检查，随后才检查计数并交给组收集器。
-        if token_count >= max_tokens {
-            return Err(ScanError::resource(format!(
-                "RTF token count exceeds max_tokens={max_tokens}"
-            )));
-        }
-        token_count += 1;
-        if value == b'{' {
-            starts.push(start);
-        } else if value == b'}' {
-            let depth = starts.len();
-            if let Some(open) = starts.pop() {
-                if (direct_only && depth == 2) || (!direct_only && depth >= 2) {
-                    groups.push((open, cursor));
-                }
-            }
+            _ => {}
         }
     }
     Ok(groups)
@@ -250,13 +291,13 @@ mod tests {
     #[test]
     fn python_hex_pair_acceptance() {
         for pair in [b"ff", b"Af", b"+f", b"-f", b" f", b"f ", b"\tf", b"f\r"] {
-            assert!(valid_hex_pair(pair));
+            assert!(hex_pair(pair).is_some());
             let mut data = br"\'".to_vec();
             data.extend(pair);
             assert!(group_spans(&data, false, 1, 256).is_ok());
         }
         for pair in [b"  ", b"0x", b"_f", b"f_", b"{f", b"\x1cf", b"\xfff"] {
-            assert!(!valid_hex_pair(pair));
+            assert!(hex_pair(pair).is_none());
         }
     }
 }

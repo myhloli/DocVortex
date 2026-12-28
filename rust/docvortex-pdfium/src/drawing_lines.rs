@@ -1,11 +1,12 @@
-//! 在受支持的简单描边页上批量提取轴向线，复杂对象交由 Python 参考实现。
+//! 在受支持的简单描边页上批量提取轴向线，复杂对象由完整原生 Path 入口处理。
 
 use crate::{objects, ReadError};
 use std::ffi::{c_float, c_int, c_uint, c_void};
 use std::sync::Mutex;
 use std::time::Instant;
 
-pub type Line = ((f64, f64), (f64, f64), (f64, f64, f64, f64), f64, i32);
+pub use crate::path_evidence::Line;
+use docvortex_core::extraction::{page_size, visual_point};
 static LAST_STAGE_NS: Mutex<(u64, u64, u64)> = Mutex::new((0, 0, 0));
 
 /// 返回最近一次启用绘图线剖析后的对象读取、线段读取和几何计算纳秒数。
@@ -37,19 +38,7 @@ struct Api {
     stroke_width: StrokeWidthFn,
 }
 
-/// 按 Python 页面视觉坐标规则变换点，运算顺序与参考路径一致。
-fn visual_point(point: (f64, f64), bbox: [f64; 4], rotation: i32) -> (f64, f64) {
-    let (x, y) = point;
-    let [left, bottom, right, top] = bbox;
-    match rotation {
-        90 => (y - bottom, x - left),
-        180 => (right - x, y - bottom),
-        270 => (top - y, right - x),
-        _ => (x - left, top - y),
-    }
-}
-
-/// 对单个线段应用与 Python `_make_axis_drawing_line` 相同的轴线和页面裁剪判断。
+/// 简单描边也共用完整路径的轴线判定及页面裁剪。
 fn axis_line(
     raw_start: (f64, f64),
     raw_end: (f64, f64),
@@ -59,69 +48,7 @@ fn axis_line(
 ) -> Option<Line> {
     let start = visual_point(raw_start, bbox, rotation);
     let end = visual_point(raw_end, bbox, rotation);
-    let (page_width, page_height) = if rotation == 90 || rotation == 270 {
-        (bbox[3] - bbox[1], bbox[2] - bbox[0])
-    } else {
-        (bbox[2] - bbox[0], bbox[3] - bbox[1])
-    };
-    let (x0, y0) = start;
-    let (x1, y1) = end;
-    if ![x0, y0, x1, y1, stroke_width].iter().all(|v| v.is_finite()) {
-        return None;
-    }
-    let delta_x = (x1 - x0).abs();
-    let delta_y = (y1 - y0).abs();
-    if delta_x >= delta_y && delta_y <= 1.0_f64.max(delta_x * 0.02) {
-        let coordinate = (y0 + y1) / 2.0;
-        if coordinate < 0.0 || coordinate > page_height {
-            return None;
-        }
-        let main_start = 0.0_f64.max(x0.min(x1));
-        let main_end = page_width.min(x0.max(x1));
-        if main_end - main_start < 1.0 {
-            return None;
-        }
-        let width = 0.0_f64.max(stroke_width).max(delta_y);
-        let half_width = width / 2.0;
-        return Some((
-            (main_start, coordinate),
-            (main_end, coordinate),
-            (
-                main_start,
-                0.0_f64.max(coordinate - half_width),
-                main_end,
-                page_height.min(coordinate + half_width),
-            ),
-            width,
-            0,
-        ));
-    }
-    if delta_y > delta_x && delta_x <= 1.0_f64.max(delta_y * 0.02) {
-        let coordinate = (x0 + x1) / 2.0;
-        if coordinate < 0.0 || coordinate > page_width {
-            return None;
-        }
-        let main_start = 0.0_f64.max(y0.min(y1));
-        let main_end = page_height.min(y0.max(y1));
-        if main_end - main_start < 1.0 {
-            return None;
-        }
-        let width = 0.0_f64.max(stroke_width).max(delta_x);
-        let half_width = width / 2.0;
-        return Some((
-            (coordinate, main_start),
-            (coordinate, main_end),
-            (
-                0.0_f64.max(coordinate - half_width),
-                main_start,
-                page_width.min(coordinate + half_width),
-                main_end,
-            ),
-            width,
-            1,
-        ));
-    }
-    None
+    crate::path_evidence::axis_line(start, end, stroke_width, page_size(bbox, rotation))
 }
 
 /// 仅在显式剖析时测量轴线判定，常规路径不增加计时器开销。

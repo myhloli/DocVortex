@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from docvortex.analyzers.pdf import PDFTablePage, recover_table_region
-from docvortex.analyzers.native.pdf._table_recovery import engine, text as table_text
+from docvortex.analyzers.native.pdf._table_recovery import engine
 from docvortex.analyzers.native.pdf._table_recovery.contracts import (
     NativeTableCandidate,
     NativeTableInput,
@@ -85,11 +85,8 @@ def test_region_members_exclude_generated_and_outside_chars(angle: int) -> None:
     assert source == original
 
 
-@pytest.mark.parametrize("adapter", [False, True])
-def test_real_garbled_table_rejects_before_candidate_generation(monkeypatch: pytest.MonkeyPatch, adapter: bool) -> None:
+def test_real_garbled_table_rejects_before_candidate_generation(monkeypatch: pytest.MonkeyPatch) -> None:
     """真实错映射表必须在结构恢复前拒绝，公开接口返回 None 且不改写输入。"""
-    if adapter:
-        monkeypatch.setattr(table_text, "_select_pending_glyphs", table_text._select_pending_glyphs_adapter)
     source = _real_input()
     original = deepcopy(source)
 
@@ -111,14 +108,12 @@ def test_real_garbled_table_rejects_before_candidate_generation(monkeypatch: pyt
     assert source == original
 
 
-def test_clean_table_keeps_native_html_and_score(monkeypatch: pytest.MonkeyPatch) -> None:
-    """同几何干净文本继续以原置信度接受，原生快路径与适配路径结果一致。"""
+def test_clean_table_keeps_native_html_and_score() -> None:
+    """同几何干净文本继续以原置信度接受，保留完整行列。"""
     source = _real_input(clean=True)
     result = engine.recover_native_pdf_table(source)
     assert result is not None and result.confidence == 1.0
     assert result.source == "sparse_hybrid" and (result.rows, result.cols) == (4, 7)
-    monkeypatch.setattr(table_text, "_select_pending_glyphs", table_text._select_pending_glyphs_adapter)
-    assert engine.recover_native_pdf_table(source) == result
 
 
 def test_output_quality_rejects_corrupted_high_confidence_cells(monkeypatch: pytest.MonkeyPatch) -> None:

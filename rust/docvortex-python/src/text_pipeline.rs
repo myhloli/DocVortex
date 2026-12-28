@@ -1,8 +1,8 @@
 //! 将原字符对象读入自有数据，连续组行后一次性构造兼容 Python 输出。
 use docvortex_core::text_pipeline::{self, TextChar, UnicodeProperties};
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
-use std::collections::{HashMap, HashSet};
+use pyo3::types::{PyDict, PyList, PyString};
+use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 static UNICODE_CACHE: OnceLock<Mutex<HashMap<char, u8>>> = OnceLock::new();
@@ -12,14 +12,22 @@ pub(crate) fn unicode_properties(
     py: Python<'_>,
     chars: &[TextChar],
 ) -> PyResult<UnicodeProperties> {
+    text_properties(py, chars.iter().map(|record| record.text.as_str()))
+}
+
+/// 为页面批次或单条修复文本提供同一个 Unicode 属性表。
+pub(super) fn text_properties<'a>(
+    py: Python<'_>,
+    texts: impl Iterator<Item = &'a str>,
+) -> PyResult<UnicodeProperties> {
     let mut properties = UnicodeProperties::default();
     let cache = UNICODE_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let mut missing = Vec::new();
     {
         // 仅缓存有界的码点属性，绝不持有 Python 或页面对象。
         let cached = cache.lock().unwrap_or_else(|error| error.into_inner());
-        for record in chars {
-            for ch in record.text.chars().filter(|ch| !ch.is_ascii()) {
+        for text in texts {
+            for ch in text.chars().filter(|ch| !ch.is_ascii()) {
                 if let std::collections::hash_map::Entry::Vacant(entry) = properties.0.entry(ch) {
                     if let Some(flags) = cached.get(&ch) {
                         entry.insert(*flags);
@@ -54,72 +62,32 @@ pub(crate) fn unicode_properties(
     Ok(properties)
 }
 
-/// 仅接收自有普通记录；自定义映射、几何或数值在执行算法前返回参考路径。
-fn read_chars(py: Python<'_>, chars: &Bound<'_, PyList>) -> PyResult<Option<Vec<TextChar>>> {
-    if !chars.is_exact_instance_of::<PyList>() {
-        return Ok(None);
-    }
-    let bbox_type = py
-        .import("docvortex.document.pdf.text._contracts")?
-        .getattr("Bbox")?;
+/// 把当前字符和字体转换为组行所需的数值记录，字典身份留给最终物化。
+fn read_chars(py: Python<'_>, chars: &Bound<'_, PyList>) -> PyResult<Vec<TextChar>> {
     let mut records = Vec::with_capacity(chars.len());
     let mut previous_font: Option<Bound<'_, PyAny>> = None;
     let mut font_id = 0;
-    let mut checked_fonts = HashSet::new();
     for value in chars.iter() {
-        if !value.is_exact_instance_of::<PyDict>() {
-            return Ok(None);
+        let font = value.get_item(pyo3::intern!(py, "font"))?;
+        let bbox = value.get_item(pyo3::intern!(py, "bbox"))?;
+        let raw_text = value
+            .get_item(pyo3::intern!(py, "char"))?
+            .extract::<String>()?;
+        let raw_rotation = value
+            .get_item(pyo3::intern!(py, "rotation"))?
+            .extract::<f64>()?;
+        let raw_bbox = super::conversion::read_box(&bbox)
+            .filter(|b| b.iter().all(|coordinate| coordinate.is_finite()))
+            .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("invalid text box"))?;
+        if !raw_rotation.is_finite() {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "invalid text rotation",
+            ));
         }
-        let font = value.get_item("font")?;
-        let bbox = value.get_item("bbox")?;
-        let text = value.get_item("char")?;
-        let rotation = value.get_item("rotation")?;
-        if !font.is_exact_instance_of::<PyDict>()
-            || !bbox.get_type().is(&bbox_type)
-            || !text.is_exact_instance_of::<PyString>()
-            || !plain_number(&rotation)
-        {
-            return Ok(None);
-        }
-        if checked_fonts.insert(font.as_ptr() as usize) && !plain_font_value(&font, 0)? {
-            return Ok(None);
-        }
-        let coordinates = bbox.getattr("bbox")?;
-        if !coordinates.is_exact_instance_of::<PyList>()
-            && !coordinates.is_exact_instance_of::<PyTuple>()
-        {
-            return Ok(None);
-        }
-        if coordinates.len()? != 4 {
-            return Ok(None);
-        }
-        for i in 0..4 {
-            // 原参考实现保留框坐标的 int/bool 类型；只让原生 PDF 的 float 坐标进入计算。
-            if !coordinates.get_item(i)?.is_exact_instance_of::<PyFloat>() {
-                return Ok(None);
-            }
-        }
-        let Ok(raw_text) = text.extract::<String>() else {
-            return Ok(None);
-        };
-        let Ok(raw_bbox) = coordinates.extract::<[f64; 4]>() else {
-            return Ok(None);
-        };
-        // 小整数可精确进入双精度计算，大整数在任何转换前交回参考路径。
-        if !rotation.is_exact_instance_of::<PyFloat>() && rotation.extract::<i32>().is_err() {
-            return Ok(None);
-        }
-        let Ok(raw_rotation) = rotation.extract::<f64>() else {
-            return Ok(None);
-        };
-        if raw_bbox.iter().any(|v| !v.is_finite()) || !raw_rotation.is_finite() {
-            return Ok(None);
-        }
-        let size = font.get_item("size").ok();
-        let font_size = match size {
-            Some(value) if plain_number(&value) => value.extract::<f64>().ok(),
-            _ => None,
-        };
+        let font_size = font
+            .get_item(pyo3::intern!(py, "size"))
+            .ok()
+            .and_then(|v| v.extract::<f64>().ok());
         if let Some(previous) = &previous_font {
             if !font.eq(previous)? {
                 font_id += 1;
@@ -138,41 +106,57 @@ fn read_chars(py: Python<'_>, chars: &Bound<'_, PyList>) -> PyResult<Option<Vec<
             font_weight: None,
         });
     }
-    Ok(Some(records))
+    Ok(records)
 }
 
-/// 检查字体嵌套值，避免提前比较用户自定义对象引入额外副作用。
-fn plain_font_value(value: &Bound<'_, PyAny>, depth: usize) -> PyResult<bool> {
-    if value.is_none() || plain_number(value) || value.is_exact_instance_of::<PyString>() {
-        return Ok(true);
-    }
-    if depth >= 8 {
-        return Ok(false);
-    }
-    if value.is_exact_instance_of::<PyDict>() {
-        for (key, item) in value.cast::<PyDict>()?.iter() {
-            if !plain_font_value(&key, depth + 1)? || !plain_font_value(&item, depth + 1)? {
-                return Ok(false);
-            }
-        }
-        return Ok(true);
-    }
-    if value.is_exact_instance_of::<PyList>() || value.is_exact_instance_of::<PyTuple>() {
-        for item in value.try_iter()? {
-            if !plain_font_value(&item?, depth + 1)? {
-                return Ok(false);
-            }
-        }
-        return Ok(true);
-    }
-    Ok(false)
+/// 正文、公式、代码块与再次分段的视觉行共用核心文本清理顺序。
+#[pyfunction]
+pub(super) fn clean_pdf_text(text: &str, preserve_newlines: bool, compact: bool) -> String {
+    text_pipeline::clean_pdf_text(text, preserve_newlines, compact)
 }
 
-/// 区分原生数值与用户定义的转换、比较行为。
-fn plain_number(value: &Bound<'_, PyAny>) -> bool {
-    value.is_exact_instance_of::<PyFloat>()
-        || value.is_exact_instance_of::<PyInt>()
-        || value.is_exact_instance_of::<PyBool>()
+/// 行重组后按当前有效字号重新估计文字尺度。
+#[pyfunction]
+pub(super) fn pdf_typographic_scale(sizes: Vec<f64>) -> Option<f64> {
+    text_pipeline::typographic_scale(sizes.into_iter())
+}
+
+/// 合并或修复的行只在句号后跟数字引用时读取字形高度，使用与首次组行相同的规则。
+#[pyfunction]
+pub(super) fn pdf_sentence_terminal(
+    py: Python<'_>,
+    text: &str,
+    angle: i32,
+    chars: &Bound<'_, PyList>,
+) -> PyResult<bool> {
+    let unicode = text_properties(py, std::iter::once(text))?;
+    let references = match text_pipeline::terminal_references(text, &unicode) {
+        Some(0) => return Ok(true),
+        Some(count) => count,
+        None => return Ok(false),
+    };
+    let axis = if matches!(angle, 90 | 270) { 0 } else { 1 };
+    let mut sizes = Vec::with_capacity(chars.len());
+    for ch in chars.iter() {
+        let ch = ch.cast::<PyDict>()?;
+        let Some(value) = ch.get_item(pyo3::intern!(py, "char"))? else {
+            continue;
+        };
+        if value.is_none()
+            || !value
+                .call_method0(pyo3::intern!(py, "strip"))?
+                .is_truthy()?
+        {
+            continue;
+        }
+        let bbox = ch
+            .get_item(pyo3::intern!(py, "bbox"))?
+            .ok_or_else(|| pyo3::exceptions::PyValueError::new_err("missing glyph box"))?;
+        sizes.push(
+            bbox.get_item(axis + 2)?.extract::<f64>()? - bbox.get_item(axis)?.extract::<f64>()?,
+        );
+    }
+    Ok(text_pipeline::small_references(&sizes, references))
 }
 
 /// 直接消费原字符列表，保留字符、字体引用和所有可选来源字段。
@@ -183,9 +167,7 @@ pub fn group_text_lines<'py>(
     height_threshold: f64,
     distance: f64,
 ) -> PyResult<Option<Bound<'py, PyList>>> {
-    let Some(records) = read_chars(py, chars)? else {
-        return Ok(None);
-    };
+    let records = read_chars(py, chars)?;
     let unicode = unicode_properties(py, &records)?;
     let lines = py
         .detach(|| text_pipeline::group_text_lines(&records, height_threshold, distance, &unicode));
@@ -240,9 +222,7 @@ pub fn prepare_visual_lines<'py>(
     page_rotation: i32,
     supported_angles: Vec<f64>,
 ) -> PyResult<Option<Bound<'py, PyList>>> {
-    let Some(mut records) = read_chars(py, chars)? else {
-        return Ok(None);
-    };
+    let mut records = read_chars(py, chars)?;
     let Some((signatures, families)) = prepare_fonts(py, chars, &mut records)? else {
         return Ok(None);
     };
@@ -343,20 +323,7 @@ fn prepare_fonts(
         let mut identifier = None;
         let mut weight = None;
         if !name.is_empty() {
-            let flags = match font.get_item("flags").ok() {
-                None => 0,
-                Some(flags) if flags.is_none() => 0,
-                Some(flags)
-                    if flags.is_exact_instance_of::<PyInt>()
-                        || flags.is_exact_instance_of::<PyBool>() =>
-                {
-                    let Ok(flags) = flags.extract::<i64>() else {
-                        return Ok(None);
-                    };
-                    flags
-                }
-                _ => return Ok(None),
-            };
+            let flags = super::typography_owned::font_flags(font.get_item("flags").ok());
             let signature = (name, flags);
             let id = if let Some(id) = signature_ids.get(&signature) {
                 *id
@@ -370,16 +337,7 @@ fn prepare_fonts(
                 id
             };
             identifier = Some(id);
-            if let Ok(value) = font.get_item("weight") {
-                if !value.is_none() && !plain_number(&value) {
-                    return Ok(None);
-                }
-                if let Ok(value) = value.extract::<f64>() {
-                    if value.is_finite() && value > 0.0 {
-                        weight = Some(value);
-                    }
-                }
-            }
+            weight = super::typography_owned::font_weight(font.get_item("weight").ok());
         }
         cache.insert(pointer, (identifier, weight));
         record.signature_id = identifier;

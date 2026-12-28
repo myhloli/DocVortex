@@ -7,18 +7,15 @@ from ._native_table_merge import _NativeCoreLineSet
 from collections import OrderedDict
 from dataclasses import dataclass, field
 import statistics
-import math
 import unicodedata
 from itertools import islice
 from typing import Any, Literal
 from ....schema import BBox
-from ....document.pdf.text._contracts import Bbox as CharBbox
 from ...._compute_backend import get_native
 from .models import _LineItem, _TableAnnotation, _VisualRow
 from .geometry import (
     _bbox_axis_overlap_ratio,
     _bbox_center_y,
-    _coerce_bbox,
     _rotate_bbox_to_upright,
 )
 from .line_layout import _line_effective_height
@@ -40,15 +37,6 @@ class _PreparedTableNoteRow:
 
 
 @dataclass(slots=True)
-class _PreparedTableNoteBodyMetrics:
-    """保存同一文本方向的正文高度样本，供候选按纵向排除区间精确筛选。"""
-
-    items: tuple[tuple[int, float, float], ...]
-    centers: tuple[float, ...]
-    native: Any = None
-
-
-@dataclass(slots=True)
 class _PreparedMarkerCache:
     """在同一横线候选构建过程复用字形，只保留有界来源行。"""
 
@@ -66,7 +54,7 @@ class _PreparedMarkerCache:
             self.values.move_to_end(key)
             return cached[1], cached[2]
         prepared = _prepare_marker_line(line, page_size, angle)
-        if prepared is None or len(prepared[0]) > 16384:
+        if len(prepared[0]) > 16384:
             return prepared
         self.values[key] = (line, *prepared)
         self.values.move_to_end(key)
@@ -86,7 +74,6 @@ class _PreparedTableCoreRows:
     source_rows: dict[int, list[int]]
     native: Any
     marker_states: OrderedDict[str, tuple[int, int]] = field(default_factory=OrderedDict)
-    marker_safe: bool = False
     geometry: Any = None
     source_lines: dict[int, list[_LineItem]] = field(default_factory=dict)
     marker_prepared: _PreparedMarkerCache = field(default_factory=_PreparedMarkerCache)
@@ -160,9 +147,8 @@ class _PreparedTableCoreRows:
 
 
 def _prepare_marker_line_context(lines):
-    """由原生层一次验证来源行并保留完整对象，特殊字段仅禁用该上下文缓存。"""
-    sources = get_native().marker_sources_owned(lines, _LineItem, CharBbox)
-    return (False, {}) if sources is None else (True, sources)
+    """建立来源到完整行的只读映射，候选之间共享原行对象。"""
+    return get_native().marker_sources_owned(lines)
 
 
 def _prepare_table_core_rows(
@@ -171,11 +157,10 @@ def _prepare_table_core_rows(
     metrics,
     marker_prepared: _PreparedMarkerCache | None = None,
     *,
-    marker_safe: bool | None = None,
     source_lines: dict[int, list[_LineItem]] | None = None,
 ):
-    """一次校验并打包走廊成员；特殊来源和对象仍交给原集合路径。"""
-    if metrics.native is None or len({id(row) for row in rows}) != len(rows):
+    """按原行顺序打包走廊成员，重复行引用无法唯一定位连续切片。"""
+    if len({id(row) for row in rows}) != len(rows):
         return None
     members = []
     source_rows = {}
@@ -183,28 +168,17 @@ def _prepare_table_core_rows(
         indices = []
         for fragment in row.fragments:
             index = fragment.line_index
-            if type(index) is not int or not -(2**63) <= index < 2**63:
-                return None
             indices.append(index)
             source_rows.setdefault(index, []).append(position)
         members.append(indices)
-    if marker_safe is None or source_lines is None:
-        marker_safe, source_lines = _prepare_marker_line_context(lines)
-    geometry = None
-    if all(
-        type(row.bbox) in (tuple, list)
-        and len(row.bbox) == 4
-        and all(type(value) is float and math.isfinite(value) for value in row.bbox)
-        for row in rows
-    ):
-        geometry = get_native().TableRowGeometry([row.bbox for row in rows])
+    if source_lines is None:
+        source_lines = _prepare_marker_line_context(lines)
     return _PreparedTableCoreRows(
         rows,
         {id(row): index for index, row in enumerate(rows)},
         source_rows,
-        metrics.native.prepare_rows(members),
-        marker_safe=marker_safe,
-        geometry=geometry,
+        metrics.prepare_rows(members),
+        geometry=get_native().TableRowGeometry([row.bbox for row in rows]),
         source_lines=source_lines,
         marker_prepared=marker_prepared or _PreparedMarkerCache(),
     )
@@ -214,24 +188,12 @@ class _PreparedTableNoteRows(list):
     """保留列表协议并附加本次表注走廊的保序下边界索引。"""
 
     def __init__(self, rows):
-        """只为普通有限行框建立索引，特殊几何保持原遍历行为。"""
+        """所有有效表注行使用同一原生边界索引。"""
         super().__init__(rows)
-        from ...._compute_backend import get_native
-
-        native = get_native()
-        self.geometry = None
-        if all(
-            type(row.row.bbox) in (tuple, list)
-            and len(row.row.bbox) == 4
-            and all(type(value) is float and math.isfinite(value) for value in row.row.bbox)
-            for row in rows
-        ):
-            self.geometry = native.TableRowGeometry([row.row.bbox for row in rows])
+        self.geometry = get_native().TableRowGeometry([row.row.bbox for row in rows])
 
     def first_after(self, bottom):
         """查找可以跳过的前缀，非有限表底仍从原始首行开始。"""
-        if self.geometry is None or type(bottom) is not float:
-            return 0
         result = self.geometry.first_after(bottom)
         return 0 if result is None else result
 
@@ -273,27 +235,20 @@ class _PreparedAnnotationGeometry:
         self.positions = {}
         self.sources = {}
         records = []
-        ordinary = True
         for row in rows:
             for fragment in row.fragments:
                 if id(fragment) in self.positions:
                     continue
-                ordinary = ordinary and all(
-                    type(box) in (tuple, list)
-                    and len(box) == 4
-                    and all(type(value) is float and math.isfinite(value) and abs(value) <= 1e100 for value in box)
-                    for box in (fragment.bbox, fragment.local_bbox)
-                )
                 self.positions[id(fragment)] = len(self.fragments)
                 self.fragments.append(fragment)
                 source = self.sources.setdefault(fragment.line_index, len(self.sources))
                 records.append((source, fragment.bbox, fragment.local_bbox))
         self.source_values = list(self.sources)
         self.backend = native
-        self.native = native.AnnotationGeometry(records) if ordinary else None
+        self.native = native.AnnotationGeometry(records)
 
     def build(self, kind, rows, excluded, local):
-        """按原顺序调用原生聚合；新片段建立新索引，任意数值保留原对象及解释器算术。"""
+        """按原顺序调用原生聚合；新片段建立新索引，按原始下标取回坐标对象。"""
         if not rows:
             return None
         row_key = tuple(id(row) for row in rows)
@@ -325,16 +280,7 @@ class _PreparedAnnotationGeometry:
             self.results.move_to_end(key)
             return self._clone(cached[1])
         excluded_ids = [self.sources[value] for value in relevant_excluded]
-        ordinary_local = local is None or (
-            type(local) in (tuple, list)
-            and len(local) == 4
-            and all(type(value) is float and math.isfinite(value) and abs(value) <= 1e100 for value in local)
-        )
-        if self.native is not None and ordinary_local:
-            lines, union = self.native.aggregate(selected, excluded_ids, local)
-        else:
-            records = [(self.sources[fragment.line_index], fragment.bbox, fragment.local_bbox) for fragment in self.fragments]
-            lines, union = self.backend.AnnotationGeometry.aggregate_generic(records, selected, excluded_ids, local)
+        lines, union = self.native.aggregate(selected, excluded_ids, local)
         if union is None:
             self._remember(key, selection[0], None)
             return None
@@ -487,7 +433,7 @@ def _prepare_table_note_body_metrics(
     lines: list[_LineItem],
     page_size: tuple[float, float],
     angle: int,
-) -> _PreparedTableNoteBodyMetrics:
+) -> Any:
     """预先计算同方向文本行的局部中心和有效高度，避免候选重复旋转与测量。"""
 
     items: list[tuple[int, float, float]] = []
@@ -502,27 +448,7 @@ def _prepare_table_note_body_metrics(
                 _line_effective_height(line, local_bbox),
             )
         )
-    items.sort(key=lambda item: item[1])
-    frozen_items = tuple(items)
-    from ...._compute_backend import get_native
-
-    native = get_native()
-    prepared_native = None
-    if all(
-        type(index) is int
-        and -(2**63) <= index < 2**63
-        and type(center) is float
-        and type(height) is float
-        and math.isfinite(center)
-        and math.isfinite(height)
-        for index, center, height in frozen_items
-    ):
-        prepared_native = native.TableNoteMetrics(frozen_items)
-    return _PreparedTableNoteBodyMetrics(
-        items=frozen_items,
-        centers=tuple(item[1] for item in frozen_items),
-        native=prepared_native,
-    )
+    return get_native().TableNoteMetrics(items)
 
 
 def _collect_footnote_rows(
@@ -535,7 +461,7 @@ def _collect_footnote_rows(
     angle: int,
     marker_cache: dict[tuple[int, str], bool] | None = None,
     prepared_rows: list[_PreparedTableNoteRow] | None = None,
-    prepared_body_metrics: _PreparedTableNoteBodyMetrics | None = None,
+    prepared_body_metrics: Any = None,
     prepared_core: tuple[_PreparedTableCoreRows, int, int] | None = None,
 ) -> list[_VisualRow]:
     """从表格下边界吸收具有表内引用和版面证据的表注连续行。"""
@@ -545,11 +471,7 @@ def _collect_footnote_rows(
     note_chain_started = False
     owned_selection = isinstance(core_line_indices, _NativeCoreLineSet)
     selected_line_indices = core_line_indices.copy() if owned_selection else set(core_line_indices)
-    core_lines = (
-        None
-        if prepared_core is not None and prepared_core[0].marker_safe
-        else [line for line in lines if line.source_index in core_line_indices]
-    )
+    core_lines = None
     body_reference_height: float | None = None
     note_left: float | None = None
     note_height: float | None = None
@@ -582,7 +504,7 @@ def _collect_footnote_rows(
         auxiliary_marker = prepared_row.auxiliary_marker
         auxiliary_note = False
         if auxiliary_marker is not None:
-            if prepared_core is not None and prepared_core[0].marker_safe:
+            if prepared_core is not None:
                 context, start, end = prepared_core
                 auxiliary_note = context.references(auxiliary_marker, start, end, lines, page_size, angle, marker_cache)
             else:
@@ -656,9 +578,7 @@ def _extract_auxiliary_table_note_marker(text: str) -> str | None:
 
 def _prepare_marker_line(line, page_size, angle):
     """原生准备当前字形与局部坐标，Unicode及token使用宿主解释器的规范化规则。"""
-    return get_native().marker_glyphs_owned(
-        line, page_size, angle, _LineItem, CharBbox, unicodedata.normalize, _compact_marker_data
-    )
+    return get_native().marker_glyphs_owned(line, page_size, angle, unicodedata.normalize, _compact_marker_data)
 
 
 def _table_core_references_marker(
@@ -677,10 +597,14 @@ def _table_core_references_marker(
             if marker_cache[key]:
                 return True
             continue
-        prepared = prepared_core.prepared_marker_line(line, page_size, angle) if prepared_core is not None else None
+        glyphs, tokens = (
+            prepared_core.prepared_marker_line(line, page_size, angle)
+            if prepared_core is not None
+            else _prepare_marker_line(line, page_size, angle)
+        )
         result = _line_has_superscript_marker(
-            line, marker, page_size, angle, prepared_glyphs=prepared[0] if prepared is not None else None
-        ) or _line_has_compact_marker_token(line.text, marker, prepared=prepared[1] if prepared is not None else None)
+            line, marker, page_size, angle, prepared_glyphs=glyphs
+        ) or _line_has_compact_marker_token(line.text, marker, prepared=tokens)
         if marker_cache is not None:
             marker_cache[key] = result
         if result:
@@ -724,19 +648,7 @@ def _line_has_superscript_marker(
 ) -> bool:
     """在正向局部坐标中检查标记字形是否同时更小并明显上移。"""
 
-    glyphs: list[tuple[str, BBox]] = []
-    if prepared_glyphs is None:
-        for char in line.chars:
-            raw_char = str(char.get("char") or "")
-            if not raw_char.isprintable() or raw_char.isspace():
-                continue
-            bbox = _coerce_bbox(char.get("bbox"))
-            if bbox is None:
-                continue
-            local_bbox = _rotate_bbox_to_upright(bbox, page_size, angle)
-            glyphs.append((unicodedata.normalize("NFKC", raw_char).casefold(), local_bbox))
-    else:
-        glyphs = prepared_glyphs
+    glyphs = prepared_glyphs if prepared_glyphs is not None else _prepare_marker_line(line, page_size, angle)[0]
     if len(glyphs) < 2:
         return False
 
@@ -772,50 +684,22 @@ def _table_note_body_reference_height(
     core_line_indices: set[int],
     page_size: tuple[float, float],
     angle: int,
-    prepared_metrics: _PreparedTableNoteBodyMetrics | None = None,
+    prepared_metrics: Any = None,
     prepared_core: tuple[_PreparedTableCoreRows, int, int] | None = None,
 ) -> float:
     """以同方向非表格行的最高四分位估计正文高度，样本不足时稳健回退。"""
 
     exclusion_top = rule_bbox[1] - 3.0 * median_height
     exclusion_bottom = rule_bbox[3] + 10.0 * median_height
-    if prepared_core is not None and prepared_metrics is not None and prepared_metrics.native is not None:
+    metrics = prepared_metrics if prepared_metrics is not None else _prepare_table_note_body_metrics(lines, page_size, angle)
+    fallback = 1.25 * median_height
+    if prepared_core is not None:
         context, start, end = prepared_core
-        result = prepared_metrics.native.height_for_rows(
-            context.native,
-            start,
-            end,
-            exclusion_top,
-            exclusion_bottom,
-            1.25 * median_height,
-        )
+        result = metrics.height_for_rows(context.native, start, end, exclusion_top, exclusion_bottom, fallback)
         if result is not None:
             return result
-    if (
-        prepared_metrics is not None
-        and prepared_metrics.native is not None
-        and all(type(index) is int and -(2**63) <= index < 2**63 for index in core_line_indices)
-    ):
-        result = prepared_metrics.native.height(exclusion_top, exclusion_bottom, list(core_line_indices), 1.25 * median_height)
-        if result is not None:
-            return result
-    if prepared_metrics is None:
-        items = []
-        for line in lines:
-            if line.angle != angle:
-                continue
-            local_bbox = _rotate_bbox_to_upright(line.bbox, page_size, angle)
-            items.append((line.source_index, _bbox_center_y(local_bbox), _line_effective_height(line, local_bbox)))
-    else:
-        items = prepared_metrics.items
-    return get_native().TableNoteMetrics.height_generic(
-        items,
-        exclusion_top,
-        exclusion_bottom,
-        list(core_line_indices),
-        1.25 * median_height,
-        prepared_metrics is not None,
-    )
+    result = metrics.height(exclusion_top, exclusion_bottom, list(core_line_indices), fallback)
+    return fallback if result is None else result
 
 
 def _visual_row_text(row: _VisualRow) -> str:

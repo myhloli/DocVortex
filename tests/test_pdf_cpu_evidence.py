@@ -16,8 +16,8 @@ from reportlab.pdfgen.canvas import Canvas
 from docvortex.analyzers import pdf as analysis
 from docvortex.analyzers.native.pdf import line_merging as merging
 from docvortex.analyzers.native.pdf.models import _LineItem
-from docvortex.analyzers.native.pdf.native_text import _build_native_line_items
-from docvortex.document.pdf import Bbox, PDFDocument, PDFPageVectorGeometry, get_lines_from_chars
+from docvortex.analyzers.native.pdf.native_text import _build_native_line_items_from_chars
+from docvortex.document.pdf import Bbox, PDFDocument, PDFPageVectorGeometry
 from docvortex.document.pdf import _document
 
 
@@ -174,7 +174,7 @@ def test_merged_output_matches_exhaustive_order(monkeypatch: pytest.MonkeyPatch,
     """比较完整行对象，确认筛选不会改变并查集认领、字符或结果排序。"""
     with PDFDocument(_pdf()) as document:
         page = document[0]
-        lines = _build_native_line_items(get_lines_from_chars(page.get_chars_with_geometry().chars), page.size)
+        lines = _build_native_line_items_from_chars(page.get_chars_with_geometry().chars, page.size)
         for line in lines:
             line.angle = angle
         actual = merging.merge_text_line_clusters(deepcopy(lines), page.size, tables)

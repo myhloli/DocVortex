@@ -18,10 +18,40 @@ impl UnicodeProperties {
             self.0.get(&ch).copied().unwrap_or(0)
         }
     }
+    /// 使用宿主版本的十进制数字分类，排除上标数字等非十进制字符。
+    fn is_decimal(&self, ch: char) -> bool {
+        self.flags(ch) & 32 != 0
+    }
+
     /// 保持 Python str.strip 的空白定义。
     fn is_space(&self, ch: char) -> bool {
         self.flags(ch) & 8 != 0
     }
+}
+
+/// 一次标记短刻度、带百分号的轴值和多分隔符图表数字，三类共用十进制数字与分隔符判定。
+pub fn graphic_numeric_flags(text: &str, unicode: &UnicodeProperties) -> u8 {
+    let text = text.trim_matches(|ch| unicode.is_space(ch));
+    let unsigned = text.strip_prefix(['+', '-', '−']).unwrap_or(text);
+    let value = unsigned.strip_suffix('%').unwrap_or(unsigned);
+    let mut separators = 0;
+    let mut digit = false;
+    for ch in value.chars() {
+        if unicode.is_decimal(ch) {
+            digit = true;
+        } else if digit && matches!(ch, '.' | ',') {
+            separators += 1;
+            digit = false;
+        } else {
+            return 0;
+        }
+    }
+    if !digit {
+        return 0;
+    }
+    let axis = separators <= 1;
+    let tick = axis && !text.contains([',', '%']) && text.chars().take(9).count() <= 8;
+    u8::from(tick) | (u8::from(axis) << 1) | (u8::from(!text.starts_with('−')) << 2)
 }
 
 #[derive(Clone, Debug)]
@@ -244,11 +274,9 @@ pub struct VisualTextRun {
     pub typographic_scale: Option<f64>,
 }
 
-/// 按 Python 规则缓存正数字体尺寸中位数，缺失时留给调用方使用行高回退。
-fn typographic_scale(indices: &[usize], chars: &[TextChar]) -> Option<f64> {
-    let sizes: Vec<_> = indices
-        .iter()
-        .filter_map(|&index| chars[index].font_size)
+/// 初次组行与合并后重算都取正数字号中位数，缺少字号时由调用方使用行高。
+pub fn typographic_scale(values: impl Iterator<Item = f64>) -> Option<f64> {
+    let sizes: Vec<_> = values
         .filter(|size| size.is_finite() && *size > 0.0)
         .collect();
     (!sizes.is_empty()).then(|| 0.1_f64.max(crate::median(sizes)))
@@ -585,7 +613,7 @@ pub fn prepare_visual_lines(
         }
     }
     for run in &mut output {
-        run.text = normalize_run_text(&run.text, unicode);
+        run.text = clean_pdf_text(&run.text, false, true);
         if run.coarse_fallback || run.text.is_empty() {
             continue;
         }
@@ -610,14 +638,18 @@ pub fn prepare_visual_lines(
             families,
             0.1_f64.max(local[3] - local[1]),
         );
-        run.typographic_scale = typographic_scale(&run.indices, chars);
+        run.typographic_scale = typographic_scale(
+            run.indices
+                .iter()
+                .filter_map(|&index| chars[index].font_size),
+        );
     }
     output.retain(|run| !run.text.is_empty());
     output
 }
 
-/// 按 Python 原规则顺序清洗 run 文本，不改变字符成员或视觉分段编号。
-fn normalize_run_text(text: &str, unicode: &UnicodeProperties) -> String {
+/// 统一清理 PDF 控制字符、软连字符和空白，只有视觉行才合并空格并去除首尾空格。
+pub fn clean_pdf_text(text: &str, preserve_newlines: bool, compact: bool) -> String {
     let mut translated = Vec::with_capacity(text.len());
     let mut source = text.chars().peekable();
     while let Some(ch) = source.next() {
@@ -657,14 +689,15 @@ fn normalize_run_text(text: &str, unicode: &UnicodeProperties) -> String {
                 ch = '-';
             }
         }
-        if matches!(ch, '\u{ad}' | '\n' | '\u{0}'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{7f}'..='\u{9f}')
+        if (!preserve_newlines && ch == '\n')
+            || matches!(ch, '\u{ad}' | '\u{0}'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{7f}'..='\u{9f}')
         {
             continue;
         }
         if ch == '\t' {
             ch = ' ';
         }
-        if ch == ' ' {
+        if compact && ch == ' ' {
             if previous_space {
                 continue;
             }
@@ -674,14 +707,18 @@ fn normalize_run_text(text: &str, unicode: &UnicodeProperties) -> String {
         }
         normalized.push(ch);
     }
+    if compact {
+        // 经过上面的转换后，视觉行只剩 ASCII 空格。
+        normalized.truncate(normalized.trim_end_matches(' ').len());
+        let leading = normalized.len() - normalized.trim_start_matches(' ').len();
+        normalized.drain(..leading);
+    }
     normalized
-        .trim_matches(|ch| unicode.is_space(ch))
-        .to_owned()
 }
 
-/// 基于规范化文本和原字符记录判断句尾，保留引用长度按记录切片的既有语义。
-fn sentence_terminal(run: &VisualTextRun, chars: &[TextChar], unicode: &UnicodeProperties) -> bool {
-    let text = run.text.trim_end_matches(|ch| unicode.is_space(ch));
+/// 返回句末需要核实字号的引用字符数，普通句末为零，无候选时为空。
+pub fn terminal_references(text: &str, unicode: &UnicodeProperties) -> Option<usize> {
+    let text = text.trim_end_matches(|ch| unicode.is_space(ch));
     let mut ending = text.chars().rev();
     let last_body = ending.find(|&ch| {
         !matches!(
@@ -690,13 +727,13 @@ fn sentence_terminal(run: &VisualTextRun, chars: &[TextChar], unicode: &UnicodeP
         )
     });
     if last_body.is_some_and(|ch| matches!(ch, '.' | '!' | '?' | '。' | '！' | '？')) {
-        return true;
+        return Some(0);
     }
     let mut references = 0;
     let mut first_is_decimal = false;
     let mut punctuation = false;
     for ch in text.chars().rev() {
-        let decimal = unicode.flags(ch) & 32 != 0;
+        let decimal = unicode.is_decimal(ch);
         if decimal || matches!(ch, ',' | '–' | '—' | '-') {
             references += 1;
             first_is_decimal = decimal;
@@ -705,9 +742,16 @@ fn sentence_terminal(run: &VisualTextRun, chars: &[TextChar], unicode: &UnicodeP
             break;
         }
     }
-    if references == 0 || !first_is_decimal || !punctuation {
-        return false;
-    }
+    (references != 0 && first_is_decimal && punctuation).then_some(references)
+}
+
+/// 使用原字符记录核验句末，避免按多码点字符串长度拆分字形。
+fn sentence_terminal(run: &VisualTextRun, chars: &[TextChar], unicode: &UnicodeProperties) -> bool {
+    let references = match terminal_references(&run.text, unicode) {
+        Some(0) => return true,
+        Some(count) => count,
+        None => return false,
+    };
     let axis = if matches!(run.angle, 90 | 270) { 0 } else { 1 };
     let sizes: Vec<_> = run
         .indices
@@ -724,6 +768,11 @@ fn sentence_terminal(run: &VisualTextRun, chars: &[TextChar], unicode: &UnicodeP
             Some(ch.bbox[axis + 2] - ch.bbox[axis])
         })
         .collect();
+    small_references(&sizes, references)
+}
+
+/// 判断引用字形是否明显小于正文，横排与竖排共用同一高度比例。
+pub fn small_references(sizes: &[f64], references: usize) -> bool {
     if sizes.len() <= references {
         return false;
     }

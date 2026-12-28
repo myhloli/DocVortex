@@ -1,10 +1,10 @@
 //! 短尾几何的只读对象快照，避免适配层多次遍历相同字段。
 // 高频字段名按解释器复用不可变字符串，仍由原 Python 属性和字典操作读取当前状态。
 use pyo3::prelude::*;
-use pyo3::types::{PyBool, PyFloat, PyInt, PyList, PyString, PyTuple};
+use pyo3::types::{PyFloat, PyInt, PyList, PyString, PyTuple};
 use std::collections::HashMap;
 
-/// 只接受内置有限数值，特殊对象在转换回调发生之前交回 Python。
+/// 只接受内置有限数值，无效输入不参与几何排序。
 fn number(value: &Bound<'_, PyAny>) -> Option<f64> {
     if !value.is_exact_instance_of::<PyFloat>() && !value.is_exact_instance_of::<PyInt>() {
         return None;
@@ -36,7 +36,7 @@ fn pack_lines(pending: &Bound<'_, PyAny>) -> Option<Vec<docvortex_core::rule_tex
         for (i, v) in bbox.iter_mut().enumerate() {
             *v = number(&box_obj.get_item(i).ok()?)?;
         }
-        records.push(pack_line(&line, bbox, source, &mut fonts)?);
+        records.push(pack_line(&line, &box_obj, bbox, source, &mut fonts)?);
     }
     Some(records)
 }
@@ -44,32 +44,15 @@ fn pack_lines(pending: &Bound<'_, PyAny>) -> Option<Vec<docvortex_core::rule_tex
 /// 在已核验的普通槽对象上读取数值，直接复用所有入口的尺度与字体语义。
 fn pack_line(
     line: &Bound<'_, PyAny>,
+    box_obj: &Bound<'_, PyAny>,
     bbox: [f64; 4],
     source: usize,
     fonts: &mut HashMap<(String, i64), usize>,
 ) -> Option<docvortex_core::rule_text::TailLine> {
-    let em = number(&line.getattr(pyo3::intern!(line.py(), "em_height")).ok()?)?;
-    let height = number(
-        &line
-            .getattr(pyo3::intern!(line.py(), "effective_height"))
-            .ok()?,
-    )?;
-    let repaired = line
-        .getattr(pyo3::intern!(line.py(), "style_scale_repaired"))
-        .ok()?;
     let restored = line
         .getattr(pyo3::intern!(line.py(), "restored_inline_cluster"))
         .ok()?;
-    if !repaired.is_exact_instance_of::<PyBool>() || !restored.is_exact_instance_of::<PyBool>() {
-        return None;
-    }
-    let scale = if repaired.extract::<bool>().ok()? && em > 0.0 {
-        em
-    } else if height != 0.0 {
-        height
-    } else {
-        bbox[3] - bbox[1]
-    };
+    let scale = number(&super::profile_context::line_style_scale(line, box_obj, false).ok()?)?;
     let signature = line
         .getattr(pyo3::intern!(line.py(), "font_signature"))
         .ok()?;
@@ -117,7 +100,7 @@ fn pack_line(
         .ok()?;
     Some((
         bbox,
-        scale.max(0.1),
+        scale,
         font,
         coverage,
         weight,
@@ -194,7 +177,7 @@ pub(super) fn short_tail_lane_events(
                 }
                 continue;
             }
-            records.push(pack_line(&line, bbox, source, &mut fonts)?);
+            records.push(pack_line(&line, &bbox_obj, bbox, source, &mut fonts)?);
             references.push((source, row.unbind()));
         }
     }
@@ -276,25 +259,7 @@ fn lane_geometry(
             semantic.extract::<String>().ok()?
         };
         let scale = if need_scale {
-            let repaired = line
-                .getattr(pyo3::intern!(line.py(), "style_scale_repaired"))
-                .ok()?;
-            if !repaired.is_exact_instance_of::<PyBool>() {
-                return None;
-            }
-            let em = number(&line.getattr(pyo3::intern!(line.py(), "em_height")).ok()?)?;
-            let height = number(
-                &line
-                    .getattr(pyo3::intern!(line.py(), "effective_height"))
-                    .ok()?,
-            )?;
-            if repaired.extract::<bool>().ok()? && em > 0.0 {
-                em
-            } else if height != 0.0 {
-                height
-            } else {
-                bbox[3] - bbox[1]
-            }
+            number(&super::profile_context::line_style_scale(&line, &box_obj, false).ok()?)?
         } else {
             0.1
         };
@@ -304,7 +269,7 @@ fn lane_geometry(
         );
         output.push((
             bbox,
-            scale.max(0.1),
+            scale,
             !excluded,
             excluded || semantic == "page_footnote",
         ));

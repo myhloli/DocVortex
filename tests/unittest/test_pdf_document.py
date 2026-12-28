@@ -23,7 +23,6 @@ from reportlab.pdfgen.canvas import Canvas
 
 from docvortex.document.pdf import _document as pdf_document
 from docvortex.document.pdf import native_annotations, native_objects, native_text_geometry
-from docvortex.document.pdf.text._contracts import Bbox
 
 
 def test_pdf_document_does_not_expose_span_bbox_visualization() -> None:
@@ -437,28 +436,15 @@ def test_pdf_document_methods_keep_page_access_inside_pdfium_lock(monkeypatch: p
         def close(self) -> None:
             events.append(f"doc.close:{lock.depth}")
 
-    def fake_get_chars(
-        textpage: _FakeTextPage,
-        page_bbox: list[float],
-        page_rotation: int,
-        *,
-        include_geometry: bool = False,
-        unicode_fallback: Callable[[list[int]], dict[int, int]] | None = None,
-    ) -> list[dict[str, Any]]:
-        """记录文本抽取时的锁深度，避免依赖旧模块级 get_page_chars 钩子。"""
+    def fake_read_snapshot(textpage, page_bbox, page_rotation, extended, visibility, *, unicode_fallback):
+        """仅替换持锁读取入口，验证原 textpage 在读取完毕后被释放。"""
+        from unittest.mock import Mock
+
         assert callable(unicode_fallback)
         events.append(f"get_chars:{lock.depth}:{page_bbox}:{page_rotation}")
-        return [
-            {
-                "char": "A",
-                "bbox": Bbox([0.0, 0.0, 1.0, 1.0]),
-                "rotation": 0,
-                "font": {"name": "Helvetica", "flags": 0, "size": 10, "weight": 400},
-                "char_idx": 0,
-                "raw_code": 65,
-                "source_indices": (0,),
-            }
-        ]
+        snapshot = Mock()
+        snapshot.materialize_geometry.return_value = pdf_document.PDFPageTextGeometry([{"char": "A"}], {}, {})
+        return snapshot
 
     def fake_extract_page_drawing_lines(
         page: _FakePage,
@@ -532,7 +518,7 @@ def test_pdf_document_methods_keep_page_access_inside_pdfium_lock(monkeypatch: p
         return []
 
     monkeypatch.setattr(pdf_document.pdfium, "PdfDocument", _FakeDoc)
-    monkeypatch.setattr(native_text_geometry, "get_chars", fake_get_chars, raising=False)
+    monkeypatch.setattr(native_text_geometry.snapshot_bridge, "read_text_snapshot", fake_read_snapshot)
     monkeypatch.setattr(pdf_document, "_extract_page_drawing_lines", fake_extract_page_drawing_lines)
     monkeypatch.setattr(pdf_document, "_extract_page_path_infos", fake_extract_page_path_infos)
     monkeypatch.setattr(pdf_document, "_extract_page_image_bboxes", fake_extract_page_image_bboxes)
@@ -596,88 +582,9 @@ def test_char_visual_bbox_from_pdfium_applies_page_rotation(
     expected: tuple[float, float, float, float],
 ) -> None:
     """验证 tight char box 按非零 CropBox 和四种页面旋转转换。"""
-    assert (
-        pdf_document._char_visual_bbox_from_pdfium(
-            20.0,
-            40.0,
-            50.0,
-            70.0,
-            (10.0, 20.0, 110.0, 220.0),
-            rotation,
-        )
-        == expected
-    )
+    from docvortex.document.pdf.text.extract import visual_bbox
 
-
-def test_extract_page_char_extended_geometry_isolates_single_char_failures(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """验证 tight/origin 单字符失败或非法值不会影响同页其余字符。"""
-
-    class _FakeTextPage:
-        raw = object()
-
-    chars = [
-        {
-            "char": text,
-            "bbox": Bbox([float(index), 0.0, float(index + 1), 1.0]),
-            "rotation": 0.1 if index == 0 else 0.0,
-            "font": {},
-            "char_idx": index,
-        }
-        for index, text in enumerate("AB")
-    ]
-
-    def fake_get_char_box(
-        _textpage: object,
-        index: int,
-        left: Any,
-        right: Any,
-        bottom: Any,
-        top: Any,
-    ) -> bool:
-        """只为第一个字符返回合法 tight bbox。"""
-        if index != 0:
-            return False
-        left.value, right.value, bottom.value, top.value = 10.0, 15.0, 180.0, 190.0
-        return True
-
-    def fake_get_loose_char_box(
-        _textpage: object,
-        index: int,
-        rect: Any,
-    ) -> bool:
-        """只为第一个字符返回合法 loose bbox。"""
-        if index != 0:
-            return False
-        rect.left, rect.right, rect.bottom, rect.top = 9.0, 16.0, 179.0, 191.0
-        return True
-
-    def fake_get_char_origin(
-        _textpage: object,
-        index: int,
-        origin_x: Any,
-        origin_y: Any,
-    ) -> bool:
-        """第二个字符返回非有限 origin，验证其被单独丢弃。"""
-        origin_x.value = 10.0 + index
-        origin_y.value = 180.0 if index == 0 else float("nan")
-        return True
-
-    monkeypatch.setattr(pdf_document.pdfium_c, "FPDFText_GetLooseCharBox", fake_get_loose_char_box)
-    monkeypatch.setattr(pdf_document.pdfium_c, "FPDFText_GetCharBox", fake_get_char_box)
-    monkeypatch.setattr(pdf_document.pdfium_c, "FPDFText_GetCharOrigin", fake_get_char_origin)
-
-    loose_bboxes, tight_bboxes, origins = pdf_document._extract_page_char_extended_geometry(
-        _FakeTextPage(),  # type: ignore[arg-type]
-        chars,  # type: ignore[arg-type]
-        (0.0, 0.0, 100.0, 200.0),
-        0,
-    )
-
-    assert loose_bboxes == {0: (9.0, 9.0, 16.0, 21.0)}
-    assert tight_bboxes == {0: (10.0, 10.0, 15.0, 20.0)}
-    assert origins == {0: (10.0, 20.0)}
+    assert visual_bbox((20.0, 50.0, 40.0, 70.0), (10.0, 20.0, 110.0, 220.0), rotation) == expected
 
 
 def test_get_page_chars_with_geometry_preserves_legacy_char_output() -> None:
@@ -707,41 +614,6 @@ def test_get_page_chars_with_geometry_preserves_legacy_char_output() -> None:
     assert geometry.loose_bboxes == {}
     assert visible_indices <= geometry.tight_bboxes.keys()
     assert visible_indices <= geometry.origins.keys()
-
-
-def test_restore_pdfium_surrogate_pairs_recovers_supplementary_unicode(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """验证合法 surrogate pair 可恢复，真实替换符与孤立 surrogate 不被误判。"""
-
-    raw_codes = [ord("A"), 0xD835, 0xDF03, 0xFFFD, 0xD835, ord("B")]
-
-    class _FakeTextPage:
-        raw = object()
-
-        def count_chars(self) -> int:
-            return len(raw_codes)
-
-    monkeypatch.setattr(
-        pdf_document.pdfium_c,
-        "FPDFText_GetUnicode",
-        lambda _textpage, char_idx: raw_codes[char_idx],
-    )
-    chars = [
-        {
-            "char": text,
-            "bbox": Bbox([float(char_idx), 0.0, float(char_idx + 1), 1.0]),
-            "rotation": 0,
-            "font": {},
-            "char_idx": char_idx,
-        }
-        for char_idx, text in enumerate(["A", "\ufffd", "\ufffd", "\ufffd", "\ud835", "B"])
-    ]
-
-    restored = pdf_document._restore_pdfium_surrogate_pairs(chars, _FakeTextPage())
-
-    assert [char["char"] for char in restored] == ["A", "𝜃", "\ufffd", "\ufffd", "B"]
-    assert [char["char_idx"] for char in restored] == [0, 1, 3, 4, 5]
 
 
 def test_get_page_drawing_lines_extracts_forms_filled_rectangles_and_merges_segments() -> None:
@@ -797,17 +669,6 @@ def test_get_page_path_infos_exposes_fill_rgba_and_transparency() -> None:
     transparent = next(item for item in path_infos if not item.fill_visible)
     assert visible.fill_rgba == (242, 255, 242, 255)
     assert transparent.fill_rgba is None
-
-
-def test_raw_object_rgba_failure_returns_none() -> None:
-    """验证旧 PDFium 或损坏对象读取颜色失败时返回 None。"""
-
-    def broken_getter(*_args: Any) -> bool:
-        """模拟底层颜色接口异常。"""
-
-        raise RuntimeError("broken color")
-
-    assert pdf_document._get_raw_object_rgba(object(), broken_getter) is None
 
 
 def test_get_page_drawing_lines_applies_crop_box_and_page_rotation() -> None:
@@ -1174,9 +1035,7 @@ def test_native_page_snapshot_opens_once_and_closes_after_failure(monkeypatch: p
         assert len(opened) == 1
         assert opened[0].raw is None
 
-        def fail_text(
-            page: pdf_document.pdfium.PdfPage, *, include_extended_geometry: bool, visible_only: bool = False
-        ) -> pdf_document.PDFPageTextGeometry:
+        def fail_text(page: pdf_document.pdfium.PdfPage, **kwargs) -> pdf_document.PDFPageTextGeometry:
             """模拟字符提取失败，验证页面生命周期仍由外层上下文管理。"""
 
             raise RuntimeError("broken text")
@@ -1191,6 +1050,8 @@ def test_native_page_snapshot_opens_once_and_closes_after_failure(monkeypatch: p
 def test_native_page_snapshot_decodes_each_path_once(monkeypatch: pytest.MonkeyPatch) -> None:
     """通过真实 ABI 统计段读取，联合原生快照避免单独查询的重复解码。"""
     import ctypes
+
+    from docvortex.document.pdf.native_objects import _clipped_objects_of_type
 
     counts = []
     original = pdf_document.pdfium_c.FPDFPath_GetPathSegment
@@ -1213,8 +1074,8 @@ def test_native_page_snapshot_decodes_each_path_once(monkeypatch: pytest.MonkeyP
         shared_count = len(counts)
         with document._open_page(0) as page:
             expected_count = sum(
-                pdf_document.pdfium_c.FPDFPath_CountSegments(item[0])
-                for item in pdf_document._iter_raw_path_objects_with_depth(page)
+                pdf_document.pdfium_c.FPDFPath_CountSegments(item.raw)
+                for item in _clipped_objects_of_type(page, pdf_document.pdfium_c.FPDF_PAGEOBJ_PATH)
             )
         assert shared_count == expected_count
         assert shared_count < separate_count

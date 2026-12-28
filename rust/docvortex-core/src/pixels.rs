@@ -41,31 +41,8 @@ pub fn glyph_masks(
         .collect()
 }
 
-/// 白色合成后的 RGB 图仅需首个有墨迹行，等价于差分掩码的完整 getbbox。
-pub fn blank_top_rgb(data: &[u8], width: usize, height: usize) -> f64 {
-    blank_top_channels(data, width, height, 3)
-}
-
-/// 无透明元数据的灰度图与 RGB 图使用相同近白阈值，不必先扩展三通道或合成白底。
-pub fn blank_top_gray(data: &[u8], width: usize, height: usize) -> f64 {
-    blank_top_channels(data, width, height, 1)
-}
-
-/// 已验证的独立像素缓冲逐行读取，保留全宽、面积限制和百分比边界。
-fn blank_top_channels(data: &[u8], width: usize, height: usize, channels: usize) -> f64 {
-    if width == 0 || height == 0 || width.saturating_mul(height) > 4_000_000 {
-        return 0.0;
-    }
-    let top = data
-        .chunks_exact(width * channels)
-        .position(|row| row.iter().any(|v| *v < 250));
-    let fraction = top.unwrap_or(0) as f64 / height as f64;
-    if (0.03..=0.12).contains(&fraction) {
-        fraction
-    } else {
-        0.0
-    }
-}
+/// 解码前和进入扫描前共享白边判定的像素预算。
+pub const BLANK_TOP_MAX_PIXELS: usize = 4_000_000;
 
 /// 校验步长和边界，按原方向分类语义返回连续 BGR 像素，颜色编码由调用方完成。
 pub fn crop_bgr(
@@ -157,15 +134,20 @@ pub fn blank_top_bitmap(
     {
         return None;
     }
-    if width == 0 || height == 0 || width.saturating_mul(height) > 4_000_000 {
+    if width == 0 || height == 0 || width.saturating_mul(height) > BLANK_TOP_MAX_PIXELS {
         return Some(0.0);
     }
-    let top = (0..height).find(|&y| {
-        (0..width).any(|x| {
-            data[y * stride + x * channels..y * stride + x * channels + colors]
-                .iter()
-                .any(|&v| v < 250)
-        })
+    // 连续与含行尾填充的像素共享扫描边界，第四个填充通道不提供墨迹证据。
+    let top = data.chunks_exact(stride).take(height).position(|row| {
+        let pixels = &row[..width * channels];
+        let has_ink = |samples: &[u8]| samples.iter().any(|&sample| sample < 250);
+        if channels == colors {
+            has_ink(pixels)
+        } else {
+            pixels
+                .chunks_exact(channels)
+                .any(|pixel| has_ink(&pixel[..colors]))
+        }
     });
     let fraction = top.unwrap_or(0) as f64 / height as f64;
     Some(if (0.03..=0.12).contains(&fraction) {

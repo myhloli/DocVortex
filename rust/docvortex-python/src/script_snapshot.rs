@@ -1,5 +1,5 @@
 //! 页面级自有上下标输入：绑定层只接收字符索引，不重复读取 Python 字符字典。
-use docvortex_core::{geometry, scripts, text_snapshot::TextSnapshot};
+use docvortex_core::{scripts, text_snapshot::TextSnapshot};
 use pyo3::{exceptions::PyValueError, prelude::*};
 use std::{
     collections::HashMap,
@@ -37,16 +37,7 @@ pub fn prepare(
     for ch in &data.chars {
         let t = tight.get(&ch.index).copied();
         let o = origins.get(&ch.index).copied();
-        if ch
-            .bbox
-            .iter()
-            .chain(t.iter().flatten())
-            .chain(o.iter().flatten())
-            .any(|v| !v.is_finite())
-        {
-            return Ok(None);
-        }
-        let mut flag = match properties.get(&ch.text) {
+        let flag = match properties.get(&ch.text) {
             Some(&value) => value,
             None => {
                 let value: u32 = flags.call1((&ch.text,))?.extract()?;
@@ -70,17 +61,7 @@ pub fn prepare(
             prepared_fonts[ch.font] = Some(id);
             id
         };
-        let t = geometry::normalize(t, true);
-        if flag & 3 == 0 && t.is_some() && o.is_some() {
-            flag |= 256;
-        }
-        records.push((
-            geometry::normalize(Some(ch.bbox), true).unwrap_or([0.0; 4]),
-            t,
-            o,
-            flag,
-            font_id,
-        ));
+        records.push(scripts::record(Some(ch.bbox), t, o, flag, font_id));
     }
     Ok(Some(NativeScriptEvidence { records }))
 }

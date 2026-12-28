@@ -1,8 +1,10 @@
 //! 批量生成 Path 的绘图线与摘要证据，保持 Python 参考实现的对象级隔离语义。
 
 use crate::{objects, paths, ReadError};
+use docvortex_core::extraction::{apply_matrix, page_size, visual_box, visual_point};
 use std::ffi::{c_float, c_int, c_uint, c_void};
 
+pub type Segment = ((f64, f64), (f64, f64));
 pub type Line = ((f64, f64), (f64, f64), (f64, f64, f64, f64), f64, i32);
 pub type Rgba = (c_uint, c_uint, c_uint, c_uint);
 pub type PathInfo = (
@@ -40,7 +42,7 @@ struct StateApi {
 struct PreparedSubpath {
     raw: paths::Subpath,
     points: Vec<(f64, f64)>,
-    lines: Vec<((f64, f64), (f64, f64))>,
+    lines: Vec<Segment>,
     closed: bool,
 }
 
@@ -70,17 +72,6 @@ fn maximum(a: f64, b: f64) -> f64 {
     }
 }
 
-/// 按页面旋转角转换 PDF 底左坐标为页面左上坐标。
-fn visual_point(point: (f64, f64), frame: [f64; 4], rotation: i32) -> (f64, f64) {
-    let (x, y) = point;
-    match rotation {
-        90 => (y - frame[1], x - frame[0]),
-        180 => (frame[2] - x, y - frame[1]),
-        270 => (frame[3] - y, frame[2] - x),
-        _ => (x - frame[0], frame[3] - y),
-    }
-}
-
 /// 对象坐标先乘对象/Form 矩阵，再转换为页面视觉坐标。
 fn transformed_point(
     point: (f64, f64),
@@ -88,19 +79,7 @@ fn transformed_point(
     frame: [f64; 4],
     rotation: i32,
 ) -> (f64, f64) {
-    let x = matrix[0] * point.0 + matrix[2] * point.1 + matrix[4];
-    let y = matrix[1] * point.0 + matrix[3] * point.1 + matrix[5];
-    visual_point((x, y), frame, rotation)
-}
-
-/// 取页面视觉页尺寸；旋转 90/270 时交换宽高。
-fn page_size(frame: [f64; 4], rotation: i32) -> (f64, f64) {
-    let size = (frame[2] - frame[0], frame[3] - frame[1]);
-    if rotation == 90 || rotation == 270 {
-        (size.1, size.0)
-    } else {
-        size
-    }
+    visual_point(apply_matrix(point, matrix), frame, rotation)
 }
 
 /// 读取一次 Path 绘制状态，颜色失败按不透明处理。
@@ -214,7 +193,7 @@ where
 }
 
 /// 将近水平或近竖直线段吸附为页面内绘图线。
-fn axis_line(start: (f64, f64), end: (f64, f64), width: f64, page: (f64, f64)) -> Option<Line> {
+pub fn axis_line(start: (f64, f64), end: (f64, f64), width: f64, page: (f64, f64)) -> Option<Line> {
     let (x0, y0) = start;
     let (x1, y1) = end;
     if ![x0, y0, x1, y1, width]
@@ -469,7 +448,7 @@ where
             if state.fill_visible {
                 prepared
                     .iter()
-                    .filter_map(|path| filled_rectangle_bbox(path, round3))
+                    .filter_map(|path| filled_rectangle_bbox(&path.points, &path.lines, round3))
                     .collect()
             } else {
                 Vec::new()
@@ -481,35 +460,31 @@ where
 }
 
 /// 记录真实四角直边填充矩形，曲线控制点和复杂文字轮廓不能仅凭外框成为柱体。
-fn filled_rectangle_bbox<R: Fn(f64) -> f64>(
-    path: &PreparedSubpath,
+pub fn filled_rectangle_bbox<R: Fn(f64) -> f64>(
+    points: &[(f64, f64)],
+    lines: &[Segment],
     round3: &R,
 ) -> Option<(f64, f64, f64, f64)> {
-    if !(4..=5).contains(&path.points.len()) || !(3..=4).contains(&path.lines.len()) {
+    if !(4..=5).contains(&points.len()) || !(3..=4).contains(&lines.len()) {
         return None;
     }
-    if path
-        .points
-        .iter()
-        .any(|p| !p.0.is_finite() || !p.1.is_finite())
-    {
+    if points.iter().any(|p| !p.0.is_finite() || !p.1.is_finite()) {
         return None;
     }
-    let x0 = path.points.iter().map(|p| p.0).reduce(minimum)?;
-    let x1 = path.points.iter().map(|p| p.0).reduce(maximum)?;
-    let y0 = path.points.iter().map(|p| p.1).reduce(minimum)?;
-    let y1 = path.points.iter().map(|p| p.1).reduce(maximum)?;
+    let x0 = points.iter().map(|p| p.0).reduce(minimum)?;
+    let x1 = points.iter().map(|p| p.0).reduce(maximum)?;
+    let y0 = points.iter().map(|p| p.1).reduce(minimum)?;
+    let y1 = points.iter().map(|p| p.1).reduce(maximum)?;
     if x1 <= x0
         || y1 <= y0
-        || path
-            .lines
+        || lines
             .iter()
             .any(|(a, b)| (a.0 - b.0).abs() > 0.001 && (a.1 - b.1).abs() > 0.001)
     {
         return None;
     }
     let mut corners = Vec::new();
-    for p in &path.points {
+    for p in points {
         let point = (round3(p.0), round3(p.1));
         if !corners.contains(&point) {
             corners.push(point);
@@ -528,7 +503,7 @@ fn filled_rectangle_bbox<R: Fn(f64) -> f64>(
 }
 
 /// 将父坐标裁剪转换为视觉外框并与对象边界求交。
-fn clipped_bbox(
+pub fn clipped_bbox(
     bbox: (f64, f64, f64, f64),
     clip: Option<[f64; 4]>,
     frame: [f64; 4],
@@ -542,26 +517,11 @@ fn clipped_bbox(
     if clip[2] <= clip[0] || clip[3] <= clip[1] {
         return None;
     }
-    let corners = [
-        visual_point((clip[0], clip[1]), frame, rotation),
-        visual_point((clip[0], clip[3]), frame, rotation),
-        visual_point((clip[2], clip[1]), frame, rotation),
-        visual_point((clip[2], clip[3]), frame, rotation),
-    ];
-    if corners
-        .iter()
-        .any(|&(x, y)| !x.is_finite() || !y.is_finite())
-    {
+    if clip.iter().any(|v| !v.is_finite()) {
         return None;
     }
-    let xs = [corners[0].0, corners[1].0, corners[2].0, corners[3].0];
-    let ys = [corners[0].1, corners[1].1, corners[2].1, corners[3].1];
-    let visual = (
-        xs.iter().copied().reduce(minimum).unwrap(),
-        ys.iter().copied().reduce(minimum).unwrap(),
-        xs.iter().copied().reduce(maximum).unwrap(),
-        ys.iter().copied().reduce(maximum).unwrap(),
-    );
+    let [x0, y0, x1, y1] = visual_box(clip, frame, rotation);
+    let visual = (x0, y0, x1, y1);
     let result = (
         maximum(bbox.0, visual.0),
         maximum(bbox.1, visual.1),

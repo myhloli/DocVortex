@@ -17,7 +17,7 @@ from docvortex.analyzers.native.pdf.models import _LineItem
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
 @pytest.mark.parametrize("seed", range(16))
-def test_script_batch_keeps_python_roles_and_sources(angle, seed, monkeypatch, native_golden):
+def test_script_batch_keeps_python_roles_and_sources(angle, seed, native_golden):
     """对分段、字号及旋转字符比较原始来源与完整脚本角色。"""
 
     rng = random.Random(seed)
@@ -46,7 +46,7 @@ def test_script_batch_keeps_python_roles_and_sources(angle, seed, monkeypatch, n
 
 
 @pytest.mark.parametrize("seed", range(24))
-def test_fraction_index_matches_exhaustive(seed, monkeypatch, native_golden):
+def test_fraction_index_matches_exhaustive(seed, native_golden):
     """用原全字符扫描比较分式成员，覆盖远处横线、边界和退化框。"""
 
     rng = random.Random(seed)
@@ -74,23 +74,16 @@ def test_fraction_rules_are_reused_without_changing_cell_scale():
         ) == scripts._fraction_member_indices((100.0, 100.0), chars, tight, rules, 90)
 
 
-@pytest.mark.parametrize("invalid", [0, math.nan, math.inf, 10**400])
-def test_plain_script_batch_rejects_non_float_geometry(invalid):
-    """整数、非有限值与超大整数不能静默改变原 Python 几何准入。"""
-
+def test_script_batch_handles_mixed_numeric_coordinates():
+    """同一批次可直接使用整数和浮点坐标，空边界必须报错。"""
     native = get_native()
-    assert native.script_roles_plain_batch(
-        [(0.0, 0.0, 5.0, 10.0)], [(0.0, 1.0, 5.0, 9.0)], [(0.0, 9.0)], [4], [0], [0, 1], lambda value: value
-    ) == [b"\x00"]
-    assert (
-        native.script_roles_plain_batch(
-            [(0.0, 0.0, 5.0, invalid)], [(0.0, 1.0, 5.0, 9.0)], [(0.0, 9.0)], [4], [0], [0, 1], lambda value: value
-        )
-        is None
-    )
+    args = ([(0, 0, 5, 10.0)], [(0, 1, 5, 9.0)], [(0, 9.0)], [4], [0])
+    assert native.script_roles_raw_batch(*args, [0, 1]) == [b"\x00"]
+    with pytest.raises(ValueError, match="offsets"):
+        native.script_roles_raw_batch(*args, [0, 0, 1])
 
 
-def test_script_batches_preserve_line_order_across_chunk_boundary(monkeypatch, native_golden):
+def test_script_batches_preserve_line_order_across_chunk_boundary(native_golden):
     """超过 64 行时仍按原来源顺序返回全部 sidecar，含公式段。"""
 
     lines, tight, origins = [], {}, {}
@@ -146,21 +139,15 @@ def test_post_semantic_special_geometry_uses_reference_pairs():
     assert line_merging._post_semantic_candidate_pairs(lines, boxes) is None
 
 
-def test_rule_interval_prefix_keeps_duplicate_boundary_assignment():
-    """递增横线复用前缀；重复边界、交换行顺序仍与原二分分配一致。"""
+def test_rule_interval_keeps_duplicate_boundary_assignment():
+    """重复横线从不同起点切片时，仍以切片自身的最左边界分配压线行。"""
+    from test_native_table_candidates import _rows
 
-    rows = [SimpleNamespace(center_y=value) for value in (10.0, 15.0, 20.0, 20.0, 25.0, 30.0)]
-    rules = [SimpleNamespace(bbox=(0.0, value, 10.0, value)) for value in (10.0, 20.0, 30.0, 40.0)]
-    previous = None
-    for count in range(2, len(rules) + 1):
-        groups, previous = table_rules._partition_rows_by_rule_intervals_cached(rows, rules[:count], previous)
-        assert groups == table_rules._partition_rows_by_rule_intervals(rows, rules[:count])
-    duplicate = [*rules, SimpleNamespace(bbox=(0.0, 40.0, 10.0, 40.0))]
-    groups, previous = table_rules._partition_rows_by_rule_intervals_cached(rows, duplicate, previous)
-    assert groups == table_rules._partition_rows_by_rule_intervals(rows, duplicate)
-    reordered = rows[::-1]
-    groups, _state = table_rules._partition_rows_by_rule_intervals_cached(reordered, duplicate, previous)
-    assert groups == table_rules._partition_rows_by_rule_intervals(reordered, duplicate)
+    rows = _rows([10.0, 15.0, 20.0, 20.0, 25.0, 30.0], [1] * 6)
+    rules = [SimpleNamespace(bbox=(0.0, value, 10.0, value)) for value in (10.0, 20.0, 20.0, 30.0)]
+    index = table_rules._prepare_rule_band_index(rows, rules)
+    assert table_rules._partition_rows_by_prepared_bands(rows, rules, 0, index) == [rows[:4], rows[2:4], rows[4:]]
+    assert table_rules._partition_rows_by_prepared_bands(rows, rules[2:], 2, index) == [rows[2:]]
 
 
 def test_prepared_rule_bands_match_every_contiguous_interval():
@@ -216,8 +203,8 @@ def test_prepared_marker_glyphs_match_reference(angle):
         ) == table_annotations._line_has_compact_marker_token(line.text, marker)
 
 
-def test_marker_preparation_cache_is_bounded_and_rejects_special_values():
-    """超过容量只淘汰只读结果，异常整数坐标留给原标记规则。"""
+def test_marker_preparation_cache_is_bounded_and_accepts_integer_coordinates():
+    """超过容量只淘汰只读结果，整数和浮点坐标共用字形计算。"""
 
     context = table_annotations._PreparedTableCoreRows([], {}, {}, None)
     for index in range(9000):
@@ -228,5 +215,5 @@ def test_marker_preparation_cache_is_bounded_and_rejects_special_values():
             assert context.prepared_marker_line(line, (100.0, 100.0), 0)[0] is result[0]
     assert len(context.marker_prepared.values) == 8192
     assert context.marker_prepared.glyph_count == 8192
-    special = _LineItem("a", (0.0, 0.0, 1.0, 1.0), 0, 10000, chars=[{"char": "a", "bbox": (0, 0.0, 1.0, 1.0)}])
-    assert context.prepared_marker_line(special, (100.0, 100.0), 0) is None
+    integer_box = _LineItem("a", (0.0, 0.0, 1.0, 1.0), 0, 10000, chars=[{"char": "a", "bbox": (0, 0.0, 1.0, 1.0)}])
+    assert context.prepared_marker_line(integer_box, (100, 100), 0) == result

@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-import hashlib
+from dataclasses import dataclass
 from io import BytesIO
-from pathlib import Path
 import random
 from zipfile import ZipFile
 
 import pytest
 
-import _spreadsheet_regions_oracle as oracle
+from _native_nonpdf_golden import nonpdf_golden, public_evidence
 from docvortex._compute_backend import get_native
 
 
@@ -29,35 +27,6 @@ class _Case:
     max_col: int = 5
 
 
-def _callbacks(case: _Case):
-    """只把输入事实适配成旧算法的三个回调，不自行实现连接或评分逻辑。"""
-    points = set(case.points)
-    semantic = set(case.semantic)
-    spans = {(row, col): (row_span, col_span) for row, col, row_span, col_span in case.spans}
-
-    def has_content(row: int, col: int) -> bool:
-        """查询离散连接格或闭区间矩形，不把语义位置自动加入连接集合。"""
-        return (row, col) in points or any(
-            row_start <= row <= row_end and col_start <= col <= col_end
-            for row_start, row_end, col_start, col_end in case.rectangles
-        )
-
-    def has_semantic_content(row: int, col: int) -> bool:
-        """独立查询真实语义原点，合并覆盖格不会自行成为语义原点。"""
-        return (row, col) in semantic
-
-    def span_at(row: int, col: int) -> tuple[int, int]:
-        """返回包括无语义合并原点在内的跨度，其余坐标保持默认单格。"""
-        return spans.get((row, col), (1, 1))
-
-    return has_content, has_semantic_content, span_at
-
-
-def _oracle_regions(regions) -> list[tuple[list[tuple[int, int]], tuple[int, int, int, int]]]:
-    """把冻结算法结果变成可比较证据，仅规范无序 cells，不重排区域。"""
-    return [(sorted(region.cells), (region.row_start, region.row_end, region.col_start, region.col_end)) for region in regions]
-
-
 def _native_regions(regions) -> list[tuple[list[tuple[int, int]], tuple[int, int, int, int]]]:
     """保留 Rust 区域顺序并拒绝重复 cells，仅消除集合内部无意义的次序差异。"""
     result = []
@@ -67,27 +36,6 @@ def _native_regions(regions) -> list[tuple[list[tuple[int, int]], tuple[int, int
         assert len(bounds) == 4
         result.append((sorted(normalized), tuple(bounds)))
     return result
-
-
-def _oracle_trace(case: _Case) -> tuple:
-    """独立运行冻结的 BFS、逐候选汇总、选择和严格子集筛选，返回各阶段证据。"""
-    has_content, has_semantic_content, span_at = _callbacks(case)
-    by_gap = {}
-    candidates = []
-    for gap in oracle.AUTO_GAP_TOLERANCE_CANDIDATES:
-        regions = oracle.discover_connected_regions(has_content, case.starts, case.max_row, case.max_col, gap)
-        by_gap[gap] = regions
-        summary = oracle.summarize_connected_regions(regions, has_semantic_content, span_at)
-        candidates.append((gap, oracle.gap_candidate_penalty(summary), _oracle_regions(regions), summary))
-
-    def discover(gap: int):
-        """复用本次旧算法已生成的候选，选择过程仍执行原始评分和阈值规则。"""
-        return by_gap[gap]
-
-    gap, penalty, regions = oracle.select_best_gap_candidate(discover, has_semantic_content, span_at)
-    semantic_sets = [oracle.region_semantic_positions(region, has_semantic_content) for region in regions]
-    kept = oracle.keep_maximal_by_semantic_sets(semantic_sets)
-    return gap, penalty, _oracle_regions(regions), kept, candidates
 
 
 def _assert_float_exact(actual: float, expected: float) -> None:
@@ -102,7 +50,7 @@ def _assert_trace_exact(actual: tuple, expected: tuple) -> None:
     expected_gap, expected_penalty, expected_regions, expected_kept, expected_candidates = expected
     assert gap == expected_gap
     _assert_float_exact(penalty, expected_penalty)
-    assert _native_regions(regions) == expected_regions
+    assert _native_regions(regions) == _native_regions(expected_regions)
     assert list(kept) == expected_kept
     assert len(candidates) == len(expected_candidates) == 3
     for candidate, expected_candidate in zip(candidates, expected_candidates, strict=True):
@@ -110,7 +58,7 @@ def _assert_trace_exact(actual: tuple, expected: tuple) -> None:
         reference_gap, reference_penalty, reference_regions, reference_summary = expected_candidate
         assert current_gap == reference_gap
         _assert_float_exact(current_penalty, reference_penalty)
-        assert _native_regions(current_regions) == reference_regions
+        assert _native_regions(current_regions) == _native_regions(reference_regions)
         assert summary.keys() == reference_summary.keys()
         for field, value in reference_summary.items():
             if isinstance(value, float):
@@ -267,34 +215,24 @@ def _random_cases() -> list[_Case]:
 _CASES = _named_cases() + _random_cases()
 
 
-def test_frozen_python_oracle_body_keeps_its_original_source_digest() -> None:
-    """防止随 Rust 实现同步改写 oracle，从而让相同错误在两侧互相掩盖。"""
-    lines = Path(oracle.__file__).read_bytes().splitlines(keepends=True)
-    assert (
-        lines[2].decode().strip() == "# Frozen-source-sha256: 6ac2cc9e797226cfde1d8b4839f41c349cfc357b2b9c18a45dbaf9247172a421"
-    )
-    assert hashlib.sha256(b"".join(lines[4:])).hexdigest() == "6ac2cc9e797226cfde1d8b4839f41c349cfc357b2b9c18a45dbaf9247172a421"
-
-
 @pytest.mark.parametrize("case", _CASES, ids=[case.name for case in _CASES])
 def test_native_candidate_trace_matches_frozen_python_exactly(case: _Case) -> None:
     """逐阶段对照每档连接集合、bbox、全部评分指标、精确浮点及最终筛选。"""
     actual = get_native().spreadsheet_select_regions(
         case.starts, case.points, case.rectangles, case.semantic, case.spans, case.max_row, case.max_col, diagnostics=True
     )
-    _assert_trace_exact(actual, _oracle_trace(case))
+    _assert_trace_exact(actual, nonpdf_golden()["regions"][case.name][0])
 
 
 @pytest.mark.parametrize("case", _CASES, ids=[case.name for case in _CASES])
 @pytest.mark.parametrize("gap", [-3, -1, 0, 1, 2, 5])
 def test_native_fixed_gap_preserves_seed_order_cells_and_bounds(case: _Case, gap: int) -> None:
     """固定 gap 独立核对 BFS，包含负 gap、重复起点、越界起点和非内容起点。"""
-    has_content, _, _ = _callbacks(case)
-    expected = oracle.discover_connected_regions(has_content, case.starts, case.max_row, case.max_col, gap)
+    expected = nonpdf_golden()["regions"][case.name][1][str(gap)]
     actual = get_native().spreadsheet_discover_regions(
         case.starts, case.points, case.rectangles, case.max_row, case.max_col, gap
     )
-    assert _native_regions(actual) == _oracle_regions(expected)
+    assert _native_regions(actual) == _native_regions(expected)
 
 
 @pytest.mark.parametrize(
@@ -310,7 +248,8 @@ def test_native_fixed_gap_preserves_seed_order_cells_and_bounds(case: _Case, gap
 )
 def test_native_strict_semantic_subset_keeps_equal_sets_and_order(semantic_sets) -> None:
     """空集合与相等集合只按严格包含判定，重复坐标不改变语义集合及保留顺序。"""
-    expected = oracle.keep_maximal_by_semantic_sets([set(points) for points in semantic_sets])
+    sets = list(map(set, semantic_sets))
+    expected = [index for index, points in enumerate(sets) if not any(points < other for other in sets)]
     assert get_native().spreadsheet_keep_maximal_semantic_sets(semantic_sets) == expected
 
 
@@ -322,12 +261,13 @@ def test_native_strict_semantic_subset_matches_fixed_seed_set_families() -> None
         families = [rng.sample(coordinates, rng.randint(0, 12)) for _ in range(rng.randint(0, 12))]
         if families:
             families.append(list(rng.choice(families)))
-        expected = oracle.keep_maximal_by_semantic_sets([set(points) for points in families])
+        sets = list(map(set, families))
+        expected = [index for index, points in enumerate(sets) if not any(points < other for other in sets)]
         assert get_native().spreadsheet_keep_maximal_semantic_sets(families) == expected
 
 
 def test_native_large_sparse_bbox_scores_without_materializing_dense_mask() -> None:
-    """用一万余连接格包围六千余万槽位，按解析公式检查评分而不运行密集 Python oracle。"""
+    """用一万余连接格包围六千余万槽位，按冻结的空白比例与惩罚值检查评分。"""
     size = 8192
     points = [(row, row) for row in range(size)] + [(row, row + 1) for row in range(size - 1)]
     semantic = [(0, 0), (size - 1, size - 1)]
@@ -342,7 +282,7 @@ def test_native_large_sparse_bbox_scores_without_materializing_dense_mask() -> N
         "severe_separator_count": 1,
         "row_overlap_excess_ratio": 0.0,
     }
-    expected_penalty = oracle.gap_candidate_penalty(expected_summary)
+    expected_penalty = 10.499999985098839
     assert gap == 1
     assert list(kept) == [0]
     _assert_float_exact(penalty, expected_penalty)
@@ -402,48 +342,14 @@ def _ods_source() -> bytes:
     return output.getvalue()
 
 
-def _full_public_output(result) -> tuple:
-    """保留所有模型字段、原始素材字节和诊断，端到端对照不忽略任何结果字段。"""
-    return (
-        result.model_json.model_dump(mode="json"),
-        result.middle_json.model_dump(mode="json"),
-        dict(result.assets),
-        [asdict(item) for item in result.diagnostics],
-    )
-
-
 @pytest.mark.parametrize("suffix", ["xlsx", "ods"])
-def test_public_nonpdf_entry_uses_native_and_matches_original_callbacks(monkeypatch: pytest.MonkeyPatch, suffix: str) -> None:
-    """验证真实非 PDF parse 命中新扩展，再与冻结 Python 回调路径比较完整公开输出。"""
+def test_public_nonpdf_entry_uses_native_and_matches_frozen_output(suffix: str) -> None:
+    """两种表格格式都应命中 Rust 选区并保持冻结的模型、素材及诊断。"""
     from docvortex import parse
-    from docvortex.analyzers.native.office.odf import table as odf_table
-    from docvortex.analyzers.native.office.spreadsheet import projector
 
     payload = _xlsx_source() if suffix == "xlsx" else _ods_source()
     native = get_native()
-    original = native.spreadsheet_select_regions
-    observed = []
-
-    def tracked_select(*args, **kwargs):
-        """记录真实 Rust 选择调用并返回其原结果，不以模拟结果替代原生计算。"""
-        observed.append((args, kwargs))
-        return original(*args, **kwargs)
-
-    with monkeypatch.context() as patch:
-        patch.setattr(native, "spreadsheet_select_regions", tracked_select)
-        actual = parse(payload, file_suffix=suffix, keep_model_json=True)
-    assert observed
-
-    def unexpected_native(*_args, **_kwargs):
-        """强制冻结回调路径不得悄悄回到同一 Rust 实现而形成自比较。"""
-        pytest.fail("frozen callback reference reached the native spreadsheet implementation")
-
-    with monkeypatch.context() as patch:
-        for module in (projector, odf_table):
-            patch.setattr(module, "discover_connected_regions", oracle.discover_connected_regions)
-            patch.setattr(module, "select_best_gap_candidate", oracle.select_best_gap_candidate)
-            patch.setattr(module, "keep_maximal_by_semantic_sets", oracle.keep_maximal_by_semantic_sets)
-        for name in ("spreadsheet_select_regions", "spreadsheet_discover_regions", "spreadsheet_keep_maximal_semantic_sets"):
-            patch.setattr(native, name, unexpected_native)
-        expected = parse(payload, file_suffix=suffix, keep_model_json=True)
-    assert _full_public_output(actual) == _full_public_output(expected)
+    before = native.spreadsheet_region_stats()
+    actual = parse(payload, file_suffix=suffix, keep_model_json=True)
+    assert native.spreadsheet_region_stats()[0] > before[0]
+    assert public_evidence(actual) == nonpdf_golden()["public"][suffix]

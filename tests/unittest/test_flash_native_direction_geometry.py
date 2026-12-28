@@ -1,7 +1,6 @@
 """用空间变换与内容替换验证整行斜向过滤，不为某种文字设置保护分支。"""
 
 from copy import deepcopy
-from dataclasses import fields
 import math
 
 import pytest
@@ -9,7 +8,6 @@ import pytest
 from docvortex._compute_backend import get_native
 
 from docvortex.analyzers.native.pdf import native_text
-from docvortex.document.pdf.text import get_lines_from_chars
 from docvortex.document.pdf.text._contracts import Bbox
 
 
@@ -120,21 +118,11 @@ def test_mixed_coarse_line_removes_only_diagonal_members_and_rebuilds_bounds():
     diagonal = _row(315, offset=(10, 150), text="w")
     for index, char in enumerate([*body, *diagonal]):
         char["char_idx"] = index
-    spans = [
-        {
-            "text": "".join(char["char"] for char in group),
-            "chars": group,
-            "rotation": group[0]["rotation"],
-            "bbox": (0, 0, 300, 300),
-        }
-        for group in (body, diagonal)
-    ]
-    original = {"rotation": 0, "bbox": (0, 0, 300, 300), "spans": spans}
-    (rebuilt,) = native_text._filter_native_direction_pdf_lines([original], 0)
-    assert rebuilt["bbox"] == (30, 32, 107, 42)
-    assert [char for span in rebuilt["spans"] for char in span["chars"]] == body
-    assert original["spans"] is spans
-    assert original["bbox"] == (0, 0, 300, 300)
+    chars = [*body, *diagonal]
+    (rebuilt,) = native_text._build_native_line_items_from_chars(chars, (300, 300))
+    assert rebuilt.bbox == (30, 32, 107, 42)
+    assert [id(char) for char in rebuilt.chars] == [id(char) for char in body]
+    assert chars == [*body, *diagonal]
 
 
 def test_superscript_and_separate_baselines_do_not_form_a_diagonal_line():
@@ -149,8 +137,8 @@ def test_superscript_and_separate_baselines_do_not_form_a_diagonal_line():
 
 
 @pytest.mark.parametrize("rotation", (0, 90, 180, 270))
-def test_python_and_native_visual_builders_share_geometry_filter(rotation):
-    """原始字列表经 Python 与 Rust 视觉组行后得到相同剩余成员和行字段。"""
+def test_native_visual_builder_preserves_filtered_members(rotation):
+    """原始字经方向过滤和视觉组行后仅保留正文，不改写源字符。"""
     get_native()
     chars = [
         *_row(0, offset=(20, 30), page_rotation=rotation, text="b"),
@@ -160,12 +148,8 @@ def test_python_and_native_visual_builders_share_geometry_filter(rotation):
         char["char_idx"] = index
     before = deepcopy([(char["char_idx"], char["origin"], char["tight_bbox"]) for char in chars])
     angles = (0, 90, 180, 270)
-    expected = native_text._build_native_line_items(
-        get_lines_from_chars(chars), (400, 400), page_rotation=rotation, supported_angles=angles
-    )
     actual = native_text._build_native_line_items_from_chars(chars, (400, 400), page_rotation=rotation, supported_angles=angles)
     assert {char["char_idx"] for line in actual for char in line.chars} == set(range(8))
-    assert [{field.name: getattr(line, field.name) for field in fields(line) if field.compare} for line in actual] == [
-        {field.name: getattr(line, field.name) for field in fields(line) if field.compare} for line in expected
-    ]
+    assert "".join(line.text for line in actual) == "b" * 8
+    assert all(not line.formula_candidate_only for line in actual)
     assert [(char["char_idx"], char["origin"], char["tight_bbox"]) for char in chars] == before

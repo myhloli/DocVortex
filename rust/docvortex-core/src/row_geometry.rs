@@ -34,11 +34,12 @@ impl RowGeometry {
             if a[k] == usize::MAX {
                 output[k] = b[k];
             } else if b[k] != usize::MAX {
-                let better = if k < 2 {
-                    self.boxes[b[k]][k] < self.boxes[a[k]][k]
-                } else {
-                    self.boxes[b[k]][k] > self.boxes[a[k]][k]
-                };
+                let better = crate::geometry::prefer_coordinate(
+                    k,
+                    self.boxes[a[k]][k],
+                    self.boxes[b[k]][k],
+                    false,
+                );
                 if better {
                     output[k] = b[k];
                 }

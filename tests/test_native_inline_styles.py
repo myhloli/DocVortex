@@ -1,4 +1,4 @@
-"""自有快照样式阶段与 Python 参考逐字段差分，覆盖排序、装饰线及能力边界。"""
+"""快照索引和当前字符共用样式内核，覆盖排序、装饰线及字体采样。"""
 
 from io import BytesIO
 import random
@@ -27,45 +27,30 @@ def owned_page():
     return owner, geometry.chars, {id(char): i for i, char in enumerate(geometry.chars)}
 
 
-@pytest.mark.parametrize("seed", range(30))
-def test_glyph_font_groups_match_fresh_character_reference(owned_page, seed):
-    """不同字号、重复和乱序成员、粗斜体与方向过滤保持字体键、计数和前三份样本顺序。"""
-    from types import SimpleNamespace
-    from docvortex.analyzers.native.pdf.inline.glyph_weight import _glyph_font_groups_owned, _prepare_glyph_font_groups
+def test_glyph_samples_follow_current_font_and_geometry(owned_page):
+    """只取水平正体的前三份同字墨迹，计数包含重复成员，字体与侧表修改立即生效。"""
+    from docvortex.analyzers.native.pdf.inline.glyph_weight import _glyph_font_groups
 
-    owner, chars, identities = owned_page
-    geometry = SimpleNamespace(tight_bboxes={c["char_idx"]: c.get("tight_bbox") for c in chars})
-    rng = random.Random(seed)
-    lines = [
-        _LineItem(
-            "unused", (0.0, 0.0, 300.0, 20.0), rng.choice([0, 0, 90, 180]), i, chars=[rng.choice(chars) for _ in range(100)]
-        )
-        for i in range(3)
-    ]
-    result = _glyph_font_groups_owned(lines, geometry, owner, identities)
-    assert result is not None
-    expected = _prepare_glyph_font_groups(lines, geometry)
-    assert list(result[0].items()) == list(expected[0].items())
-    assert list(result[1].items()) == list(expected[1].items())
-
-
-@pytest.mark.parametrize("field", ["char", "font", "geometry", "char_idx"])
-def test_owned_glyph_fields_changed_after_snapshot_use_reference(owned_page, monkeypatch, field):
-    """快照建立后修改实际文字、字体、来源或侧表坐标，旧快照不能继续参与字形认领。"""
-    from types import SimpleNamespace
-    from docvortex.analyzers.native.pdf.inline.glyph_weight import _glyph_font_groups_owned
-
-    owner, chars, identities = owned_page
-    char = next(c for c in chars if c["char"].isascii() and c["char"].isalpha())
-    geometry = SimpleNamespace(tight_bboxes={c["char_idx"]: c.get("tight_bbox") for c in chars})
-    line = _LineItem("unused", (0.0, 0.0, 300.0, 20.0), 0, 0, chars=[char])
-    if field == "geometry":
-        geometry.tight_bboxes[char["char_idx"]] = (1.0, 2.0, 3.0, 4.0)
-    elif field == "font":
-        monkeypatch.setitem(char, "font", dict(char["font"], weight=700))
-    else:
-        monkeypatch.setitem(char, field, "Z" if field == "char" else 999)
-    assert _glyph_font_groups_owned([line], geometry, owner, identities) is None
+    owner, _, _ = owned_page
+    geometry = owner.materialize_geometry()
+    chars = [dict(c, char="A", font={"name": "ABCDEF+Body", "weight": 0}) for c in geometry.chars[:6]]
+    chars[1]["font"]["flags"] = 64
+    chars[2]["font"]["weight"] = 700
+    line = _LineItem("AAAAAA", (0.0, 0.0, 100.0, 20.0), 0, 0, chars=chars)
+    rotated = _LineItem("A", line.bbox, 90, 1, chars=[chars[0]])
+    key = ("Body", 0, None)
+    for i, char in enumerate(chars):
+        geometry.tight_bboxes[char["char_idx"]] = (i, 1, i + 1, 5)
+    samples, counts = _glyph_font_groups([rotated, line], geometry)
+    assert counts == {key: 4}
+    assert [tuple(box) for box in samples[key]["A"]] == [(0, 1, 1, 5), (3, 1, 4, 5), (4, 1, 5, 5)]
+    chars[0]["font"]["weight"] = 700
+    chars[3]["char"] = "Z"
+    geometry.tight_bboxes[chars[3]["char_idx"]] = (7, 1, 8, 5)
+    samples, counts = _glyph_font_groups([line], geometry)
+    assert counts == {key: 3}
+    assert list(samples[key]) == ["Z", "A"]
+    assert tuple(samples[key]["Z"][0]) == (7, 1, 8, 5)
 
 
 @pytest.mark.parametrize("seed", range(100))
@@ -99,7 +84,7 @@ def test_owned_style_geometry_matches_reference(owned_page, seed):
     assert result == detection.detect_pdf_text_style_lines(lines, drawings)
 
 
-def test_owned_style_missing_identity_uses_reference(owned_page):
+def test_owned_style_requires_original_members(owned_page):
     """调用方复制或替换字符时不能继续使用原快照的几何与字体。"""
     owner, chars, identities = owned_page
     line = _LineItem("A", (0.0, 0.0, 100.0, 30.0), 0, 0, chars=[dict(chars[0])])
@@ -114,12 +99,13 @@ def test_owned_style_invalid_index_propagates(owned_page):
         owned_styles.detect_owned_style_lines(owner, [line], [], {id(chars[0]): len(chars)})
 
 
-def test_owned_style_extreme_grid_uses_reference(owned_page):
-    """超出有界网格的有限坐标明确返回能力不适用，不截断候选覆盖。"""
+def test_owned_style_rejects_extreme_grid(owned_page):
+    """超出有界网格的坐标明确拒绝，不能截断候选覆盖。"""
     owner, chars, identities = owned_page
     line = _LineItem("A", (0.0, 1e90, 100.0, 2e90), 0, 0, chars=chars[:3])
     rule = _AxisLine((0.0, 0.0, 100.0, 0.1), 0.1, "horizontal")
-    assert owned_styles.detect_owned_style_lines(owner, [line], [rule], identities) is None
+    with pytest.raises(ValueError, match="supported range"):
+        owned_styles.detect_owned_style_lines(owner, [line], [rule], identities)
 
 
 @pytest.mark.parametrize("text", ["ﬃ", "\x02", "\u200b", "\u00ad", "\u00a0", "😀", "•", "汉字", "\u0378", "A\tB"])
@@ -129,7 +115,7 @@ def test_snapshot_style_unicode_properties_match_host(text):
     assert fragment == detection._normalize_match_fragment(text)
     assert visible == (text.isprintable() and not text.isspace())
     assert space == text.isspace()
-    assert marker == (bool(fragment) and all(c in detection._PDF_LIST_MARKER_CHARS for c in fragment))
+    assert marker == (bool(fragment) and all(c in owned_styles.types._PDF_LIST_MARKER_CHARS for c in fragment))
 
 
 def test_public_style_input_mutation_does_not_change_snapshot(owned_page):

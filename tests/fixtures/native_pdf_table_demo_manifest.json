@@ -16753,7 +16753,7 @@
       "angle": 270,
       "expected_output": "html",
       "review_status": "target_verified",
-      "content_sha256": "b38bfc9d0c1367e2e4910038b177b7ad952f621d321c79975ec9130ae4232fbf",
+      "content_sha256": "beb9b68f90e0542d832f506e413a581689bbcdf946eba9bcb65a17570ed2ef45",
       "expected_source": "sparse_multiline",
       "rows": 11,
       "cols": 11,
@@ -16862,7 +16862,7 @@
           "col": 3,
           "rowspan": 1,
           "colspan": 1,
-          "text": "w 70"
+          "text": "w70"
         },
         {
           "row": 1,
@@ -16890,7 +16890,7 @@
           "col": 7,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 9"
+          "text": "19"
         },
         {
           "row": 1,
@@ -16925,7 +16925,7 @@
           "col": 1,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 95"
+          "text": "195"
         },
         {
           "row": 2,
@@ -16974,7 +16974,7 @@
           "col": 8,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 .0"
+          "text": "1.0"
         },
         {
           "row": 2,
@@ -16988,7 +16988,7 @@
           "col": 10,
           "rowspan": 1,
           "colspan": 1,
-          "text": "Hickel, 200 1"
+          "text": "Hickel, 2001"
         },
         {
           "row": 3,
@@ -17044,14 +17044,14 @@
           "col": 7,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 1"
+          "text": "11"
         },
         {
           "row": 3,
           "col": 8,
           "rowspan": 1,
           "colspan": 1,
-          "text": "! 1 .0"
+          "text": "!1.0"
         },
         {
           "row": 3,
@@ -17079,7 +17079,7 @@
           "col": 1,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 8"
+          "text": "18"
         },
         {
           "row": 4,
@@ -17100,7 +17100,7 @@
           "col": 4,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 1 56"
+          "text": "1156"
         },
         {
           "row": 4,
@@ -17128,7 +17128,7 @@
           "col": 8,
           "rowspan": 1,
           "colspan": 1,
-          "text": "! 1 .0"
+          "text": "!1.0"
         },
         {
           "row": 4,
@@ -17142,7 +17142,7 @@
           "col": 10,
           "rowspan": 1,
           "colspan": 1,
-          "text": "Nandakumar and Mein, 1 993"
+          "text": "Nandakumar and Mein, 1993"
         },
         {
           "row": 5,
@@ -17156,7 +17156,7 @@
           "col": 1,
           "rowspan": 1,
           "colspan": 1,
-          "text": "3 10"
+          "text": "310"
         },
         {
           "row": 5,
@@ -17177,7 +17177,7 @@
           "col": 4,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 282"
+          "text": "1282"
         },
         {
           "row": 5,
@@ -17205,7 +17205,7 @@
           "col": 8,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 .0"
+          "text": "1.0"
         },
         {
           "row": 5,
@@ -17219,7 +17219,7 @@
           "col": 10,
           "rowspan": 1,
           "colspan": 1,
-          "text": "Fahey and Jackson, 1 997"
+          "text": "Fahey and Jackson, 1997"
         },
         {
           "row": 6,
@@ -17233,7 +17233,7 @@
           "col": 1,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 90"
+          "text": "190"
         },
         {
           "row": 6,
@@ -17282,7 +17282,7 @@
           "col": 8,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 .5 2.0"
+          "text": "1.5 2.0"
         },
         {
           "row": 6,
@@ -17310,7 +17310,7 @@
           "col": 1,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 39"
+          "text": "139"
         },
         {
           "row": 7,
@@ -17331,7 +17331,7 @@
           "col": 4,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 504"
+          "text": "1504"
         },
         {
           "row": 7,
@@ -17359,7 +17359,7 @@
           "col": 8,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 .5 2.0"
+          "text": "1.5 2.0"
         },
         {
           "row": 7,
@@ -17387,7 +17387,7 @@
           "col": 1,
           "rowspan": 1,
           "colspan": 1,
-          "text": "3 1"
+          "text": "31"
         },
         {
           "row": 8,
@@ -17408,7 +17408,7 @@
           "col": 4,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 1 34"
+          "text": "1134"
         },
         {
           "row": 8,
@@ -17429,14 +17429,14 @@
           "col": 7,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 9"
+          "text": "19"
         },
         {
           "row": 8,
           "col": 8,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 .5 2.0"
+          "text": "1.5 2.0"
         },
         {
           "row": 8,
@@ -17513,7 +17513,7 @@
           "col": 8,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 .5 2.0"
+          "text": "1.5 2.0"
         },
         {
           "row": 9,
@@ -17562,7 +17562,7 @@
           "col": 4,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 332"
+          "text": "1332"
         },
         {
           "row": 10,
@@ -17590,7 +17590,7 @@
           "col": 8,
           "rowspan": 1,
           "colspan": 1,
-          "text": "1 .5 2.0"
+          "text": "1.5 2.0"
         },
         {
           "row": 10,

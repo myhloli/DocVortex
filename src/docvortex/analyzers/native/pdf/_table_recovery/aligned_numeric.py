@@ -29,7 +29,8 @@ def regroup_numeric_text(text):
             groups[-1].append(glyph)
     glyphs, rows = [], []
     for index, group in enumerate(groups):
-        members = sorted([replace(g, visual_row=index) for g in group], key=lambda g: g.bbox[0])
+        # 字形不可变，只有重新分行的成员需要独立副本。
+        members = sorted((g if g.visual_row == index else replace(g, visual_row=index) for g in group), key=lambda g: g.bbox[0])
         glyphs.extend(members)
         rows.append(
             NativeTableTextRow(

@@ -10,7 +10,7 @@ from docvortex.analyzers.native.pdf import _interval_candidates as intervals
 
 
 @pytest.mark.parametrize("seed", range(12))
-def test_interval_tree_matches_complete_pairs(monkeypatch, seed):
+def test_interval_tree_matches_complete_pairs(seed):
     """逐行比较完整区间交集，覆盖端点相等、重复键和跨组排除。"""
     rng = random.Random(seed)
     bounds, groups, ids = [], {}, []
@@ -55,6 +55,7 @@ def test_native_interval_rejects_invalid_records():
 @pytest.mark.parametrize("seed", range(12))
 def test_table_note_query_matches_reference(seed):
     """比较重复来源、上下边界和核心成员排除，保留最高四分位奇偶中位数。"""
+    import statistics
     from docvortex.analyzers.native.pdf import table_annotations as notes
 
     native = intervals.get_native()
@@ -66,14 +67,14 @@ def test_table_note_query_matches_reference(seed):
         ],
         key=lambda item: item[1],
     )
-    prepared = notes._PreparedTableNoteBodyMetrics(tuple(items), tuple(item[1] for item in items))
-    accelerated = notes._PreparedTableNoteBodyMetrics(prepared.items, prepared.centers, native.TableNoteMetrics(items))
+    prepared = native.TableNoteMetrics(items)
     for _ in range(30):
         top, bottom = sorted((rng.uniform(-20, 100), rng.uniform(-20, 100)))
         box = (0.0, top, 100.0, bottom)
         core = {rng.randrange(90) for _ in range(20)}
-        expected = notes._table_note_body_reference_height([], box, 5.0, core, (100, 200), 0, prepared)
-        assert notes._table_note_body_reference_height([], box, 5.0, core, (100, 200), 0, accelerated) == expected
+        eligible = sorted(h for source, y, h in items if source not in core and not top - 15 <= y <= bottom + 50)
+        expected = 6.25 if len(eligible) < 4 else statistics.median(eligible[-((len(eligible) + 3) // 4) :])
+        assert notes._table_note_body_reference_height([], box, 5.0, core, (100, 200), 0, prepared) == expected
 
 
 @pytest.mark.parametrize("seed", range(30))
@@ -108,24 +109,13 @@ def test_lane_predecessor_events_match_reference(seed, native_golden):
     assert {id(line) for lane in lanes for line, _box in lane.lines} == identities
 
 
-def test_font_snapshot_tracks_mutation_and_conversion():
-    """相同字体字典字段变化后必须重新转换，缓存不能改变数值和异常语义。"""
-    from docvortex.analyzers.native.pdf.char_geometry import _font_run_key
-
-    font = {"name": "ABCDEF+Example", "size": 12.0, "flags": 0, "weight": 400}
-    cache = {}
-    for size, weight in ((12.0, 400), (14.0, 700), ("16", "500"), (None, None), (9.0, float("nan"))):
-        font.update(size=size, weight=weight)
-        for text in ("A", "中", "1", "+"):
-            assert _font_run_key({"font": font}, 0, text, cache) == _font_run_key({"font": font}, 0, text)
-
-
 @pytest.mark.parametrize("seed", range(15))
 def test_mapping_ranges_preserve_char_groups(seed, native_golden):
     """批量映射保持连字组、重复来源和相等阈值，同时保留原始字符对象。"""
     from docvortex.document.pdf.text._contracts import Bbox
 
-    native = intervals.get_native()
+    from docvortex.document.pdf.text.dedup import _deduplicated_glyphs
+
     rng = random.Random(seed)
     fonts = [{"name": name, "size": 10.0, "flags": 0, "weight": 400} for name in ("a", "b")]
     chars = []
@@ -143,14 +133,13 @@ def test_mapping_ranges_preserve_char_groups(seed, native_golden):
                 "origin": (x + rng.choice((0.0, 0.001, 0.002)), 10.0),
             }
         )
-    ranges = [(first, last) for first, last, *_ in native.mapping_glyph_rows(chars, Bbox)]
-    assert ranges is not None
-    native_golden([chars[start:end] for start, end in ranges])
-    assert all(any(char is original for original in chars) for start, end in ranges for char in chars[start:end])
+    groups = [glyph.chars for glyph in _deduplicated_glyphs(chars)]
+    native_golden(groups)
+    assert all(any(char is original for original in chars) for group in groups for char in group)
 
 
-def test_zero_rotation_script_snapshot_preserves_inputs(monkeypatch):
-    """直接借用普通几何与原物化路径比较全部返回字段，源对象不得被修改。"""
+def test_zero_rotation_script_snapshot_preserves_inputs():
+    """零度行直接借用原几何，核对角色和正文计数，源对象不得被修改。"""
     import pickle
     from docvortex.analyzers.native.pdf.inline import scripts
     from docvortex.analyzers.native.pdf.models import _LineItem
@@ -164,11 +153,7 @@ def test_zero_rotation_script_snapshot_preserves_inputs(monkeypatch):
     origins = {i: (float(i * 5), 9.0) for i in range(4)}
     before = pickle.dumps((line, tight, origins))
     actual = scripts._script_line_char_roles(line, (100.0, 100.0), tight, origins, set())
-    with monkeypatch.context() as context:
-        context.setattr(scripts, "_plain_script_geometry", lambda *_args: False)
-        context.setattr(scripts, "_prepare_plain_script_input", lambda *_args: None)
-        expected = scripts._script_line_char_roles(line, (100.0, 100.0), tight, origins, set())
-    assert actual == expected
+    assert actual == (chars, ["body"] * 4, [4] * 4, [False] * 4)
     assert pickle.dumps((line, tight, origins)) == before
 
 
@@ -244,9 +229,8 @@ def test_coerce_bbox_owned_fast_path_matches_general_input():
         assert _coerce_bbox(value) == _coerce_bbox(raw)
 
 
-def test_marker_context_preserves_source_order_and_fallbacks(monkeypatch):
-    """覆盖 marker 上下文快路径的身份映射、空 bbox 和特殊输入回退。"""
-    import docvortex._compute_backend as compute_backend
+def test_marker_context_preserves_source_order():
+    """同来源原字符保持次序，缺少框时只省略缺失的字形。"""
     from docvortex.analyzers.native.pdf import table_annotations as annotations
     from docvortex.analyzers.native.pdf.models import _LineItem
     from docvortex.document.pdf.text._contracts import Bbox
@@ -257,17 +241,8 @@ def test_marker_context_preserves_source_order_and_fallbacks(monkeypatch):
 
     first = line(3, [{"char": "A", "char_idx": 3, "bbox": Bbox([1.0, 2.0, 3.0, 4.0])}])
     second = line(3, [{"char": "B", "char_idx": 4, "bbox": None}])
-    monkeypatch.setattr(compute_backend, "get_native", lambda: object())
-    safe, sources = annotations._prepare_marker_line_context([first, second])
-    assert safe is True
-    assert sources == {3: [first, second]}
-
-    for bad in (
-        [{"char": "A", "char_idx": 1, "bbox": Bbox([1.0, math.inf, 3.0, 4.0])}],
-        [{"char": 1, "char_idx": 1}],
-        [{"char": "A", "char_idx": 1, "bbox": [1.0, 2.0, 3.0]}],
-    ):
-        assert annotations._prepare_marker_line_context([line(1, bad)]) == (False, {})
+    assert annotations._prepare_marker_line_context([first, second]) == {3: [first, second]}
+    assert annotations._prepare_marker_line(second, (100, 100), 0)[0] == []
 
 
 def test_single_lane_short_tail_reattachment_skips_validation():

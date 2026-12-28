@@ -18,7 +18,8 @@ from openpyxl.worksheet.worksheet import Worksheet
 from PIL import Image
 
 from docvortex.analyzers.native import XlsxModel
-from docvortex.analyzers.native.office.spreadsheet import region_discovery
+from _native_nonpdf_golden import nonpdf_golden
+from docvortex._compute_backend import get_native
 from docvortex.analyzers.native.office.spreadsheet.html import render_spreadsheet_table
 from docvortex.analyzers.native.office.spreadsheet.models import AnchoredBlock, ExcelCell, ExcelTable, SheetImage
 from docvortex.analyzers.native.office.spreadsheet.projector import SpreadsheetProjector
@@ -595,107 +596,6 @@ def test_out_of_grid_xlsx_drawing_emits_standalone_image_and_equation(
     assert any(b["type"] == BlockType.EQUATION and b["content"] == "z" for b in page)
 
 
-def test_sparse_summary_matches_dense_with_overlaps_and_disconnected_assets(monkeypatch: pytest.MonkeyPatch) -> None:
-    """覆盖重叠、裁边、非成员素材与连续空行的评分应逐字段匹配稠密掩码。"""
-    sheet = Workbook().active
-    sheet["D6"] = "first"
-    sheet["F8"] = "overlap"
-    sheet["IZ270"] = "clipped"
-    projector = SpreadsheetProjector()
-    projector.math_map[(151, 153)] = ["x"]
-    semantic, _ = projector._sheet_semantic_predicates(sheet)
-    spans = {(5, 3): (18, 11), (7, 5): (26, 42), (269, 259): (31, 22)}
-    region = region_discovery.ConnectedRegion(frozenset(spans), 5, 270, 3, 261)
-
-    def span_at(row, col):
-        """只给三个锚点提供跨度，独立素材占一格。"""
-        return spans.get((row, col), (1, 1))
-
-    sparse = region_discovery._summarize_single_region(region, semantic, span_at)
-    monkeypatch.setattr(region_discovery, "_MAX_DENSE_SUMMARY_AREA", region.num_rows * region.num_cols)
-    assert sparse == region_discovery._summarize_single_region(region, semantic, span_at)
-    assert sparse["content_area"] == 18 * 11 + 26 * 42 - 16 * 9 + 2 * 3 + 1
-
-
-@pytest.mark.parametrize("dense", [False, True])
-@pytest.mark.parametrize("merged", [False, True])
-def test_sparse_coverage_only_sweeps_merges(dense: bool, merged: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    """固定种子混排行内空隙、普通格和合并格；扫描线只处理合并跨度。"""
-    rng = random.Random(42)
-    region = region_discovery.ConnectedRegion(frozenset(), 0, 256, 0, 255)
-    spans = {}
-    for row in range(region.num_rows):
-        for col in range(region.num_cols):
-            if dense or rng.random() < 0.08:
-                spans[row, col] = (rng.randint(1, 4), rng.randint(1, 5)) if merged and rng.random() < 0.05 else (1, 1)
-
-    def has_content(row: int, col: int) -> bool:
-        """返回该位置是否有生成的语义锚点。"""
-        return (row, col) in spans
-
-    def span_at(row: int, col: int) -> tuple[int, int]:
-        """查询生成的锚点跨度。"""
-        return spans[row, col]
-
-    union_area = region_discovery._rectangle_union_area
-
-    def check_rectangles(rectangles):
-        """检查扫描线矩形数与实际合并跨度数一致。"""
-        assert len(rectangles) == sum(span != (1, 1) for span in spans.values())
-        return union_area(rectangles)
-
-    monkeypatch.setattr(region_discovery, "_rectangle_union_area", check_rectangles)
-    assert region_discovery._sparse_coverage(region, has_content, span_at) == region_discovery._dense_coverage(
-        region, has_content, span_at
-    )
-
-
-def test_sparse_coverage_accepts_unordered_positions_and_integer_like_spans() -> None:
-    """迟到的合并能覆盖先到的单格，重复坐标只计一次，超大跨度按区域裁剪。"""
-
-    class HugeSpan:
-        def __index__(self) -> int:
-            """给出超过机器整数上限的合法行跨度。"""
-            return 10**100
-
-    points = [(0, 2), (0, 3), (0, 0), (0, 1), (0, 3)]
-    semantic = region_discovery.IndexedSemanticContent(lambda row, col: True, lambda *bounds: iter(points))
-    region = region_discovery.ConnectedRegion(frozenset(points), 0, 256, 0, 256)
-    assert region_discovery._sparse_coverage(region, semantic, lambda row, col: (HugeSpan(), 3) if col == 0 else (1, 1)) == (
-        772,
-        0,
-        252,
-        252,
-    )
-
-
-def test_sparse_coverage_many_horizontal_merges(monkeypatch: pytest.MonkeyPatch) -> None:
-    """每行一千个双列合并后跟普通格，验证四项指标一致且普通单格不进入矩形扫描。"""
-    region = region_discovery.ConnectedRegion(frozenset(), 0, 11, 0, 5499)
-
-    def has_content(row, col):
-        """跳过每个双列合并的第二格。"""
-        return col >= 2000 or col % 2 == 0
-
-    def span_at(row, col):
-        """为行首的锚点提供双列跨度。"""
-        return (1, 2) if col < 2000 else (1, 1)
-
-    expected = region_discovery._dense_coverage(region, has_content, span_at)
-    assert expected == (66_000, 0, 0, 0)
-
-    seen_rect_counts: list[int] = []
-    original_union_area = region_discovery._rectangle_union_area
-
-    def observed_union_area(rects: list[tuple[int, int, int, int]]) -> int:
-        seen_rect_counts.append(len(rects))
-        return original_union_area(rects)
-
-    monkeypatch.setattr(region_discovery, "_rectangle_union_area", observed_union_area)
-    assert region_discovery._sparse_coverage(region, has_content, span_at) == expected
-    assert seen_rect_counts == [12_000]
-
-
 def test_blank_merge_completing_short_table_edge_is_independent_of_distant_cells() -> None:
     """位于短合并覆盖范围内的空白输入合并格应被保留，不受远端无关格影响。"""
     outputs = []
@@ -715,81 +615,33 @@ def test_blank_merge_completing_short_table_edge_is_independent_of_distant_cells
     assert 'colspan="2"' in outputs[0][2]
 
 
-def test_sparse_coverage_normalizes_unordered_and_duplicate_custom_index() -> None:
-    """无序或含重复坐标的自定义索引按行主序去重后调用语义回调，与稠密路径一致。"""
-    region = region_discovery.ConnectedRegion(frozenset(), 0, 256, 0, 256)
-    seen: list[tuple[int, int]] = []
-
-    def predicate(row: int, col: int) -> bool:
-        seen.append((row, col))
-        return (row, col) == (1, 1)
-
-    semantic = region_discovery.IndexedSemanticContent(
-        predicate,
-        lambda *_: [(1, 1), (0, 0), (1, 1)],
-        row_major=False,
-    )
-    result = region_discovery._sparse_coverage(region, semantic, lambda *_: (1, 1))
-    assert seen == [(0, 0), (1, 1)]
-    assert result == (1, 254, 254, 254)
-
-
 def test_sparse_coverage_matches_dense_for_500_seeds() -> None:
     """随机区域混入重叠合并、隐藏语义格和裁边，逐项核对面积与空行列。"""
     for seed in range(500):
         rng = random.Random(seed)
         top, left = rng.randrange(5), rng.randrange(5)
         bottom, right = top + rng.randint(2, 18), left + rng.randint(2, 18)
-        region = region_discovery.ConnectedRegion(frozenset(), top, bottom, left, right)
         spans = {(top, left): (3, 3), (top, left + 1): (1, 1), (top + 1, left): (3, 2)}
         for _ in range(rng.randrange(40)):
             pos = rng.randint(top, bottom), rng.randint(left, right)
             spans.setdefault(pos, (rng.randint(1, 6), rng.randint(1, 6)) if rng.random() < 0.3 else (1, 1))
-        semantic = region_discovery.IndexedSemanticContent(lambda r, c: (r, c) in spans, lambda *_: sorted(spans))
-
-        def span_at(row, col):
-            """读取本轮生成的语义跨度。"""
-            return spans[row, col]
-
-        assert region_discovery._sparse_coverage(region, semantic, span_at) == region_discovery._dense_coverage(
-            region, semantic, span_at
-        ), seed
-
-
-@pytest.mark.parametrize("size", [256, 257])
-def test_separator_hook_receives_interior_blank_lines(size: int, monkeypatch: pytest.MonkeyPatch) -> None:
-    """评分阈值两侧均将实际内部空行、空列交给替换后的连续空段回调。"""
-    region = region_discovery.ConnectedRegion(frozenset(), 0, size - 1, 0, size - 1)
-    seen = []
-
-    def ignore_separators(flags):
-        """记录回调收到的布尔序列并忽略所有分隔线。"""
-        seen.append(list(flags))
-        return 0
-
-    monkeypatch.setattr(region_discovery, "count_max_consecutive_true", ignore_separators)
-    summary = region_discovery.summarize_connected_regions([region], lambda r, c: (r, c) == (1, 2), lambda r, c: (2, 1))
-    assert seen == [[i not in (1, 2) for i in range(1, size - 1)], [i != 2 for i in range(1, size - 1)]]
-    assert summary["severe_separator_count"] == 0
-
-
-def test_large_region_uses_replaced_content_mask(monkeypatch: pytest.MonkeyPatch) -> None:
-    """超过默认稠密阈值后，替换的掩码仍决定实际覆盖面积和间隔。"""
-    region = region_discovery.ConnectedRegion(frozenset(), 0, 256, 0, 255)
-
-    def full_mask(region, *_):
-        """将所有位置标记为有内容，用于区分掩码和原始语义回调。"""
-        return [[True] * region.num_cols for _ in range(region.num_rows)]
-
-    monkeypatch.setattr(region_discovery, "_build_region_content_mask", full_mask)
-    summary = region_discovery._summarize_single_region(region, lambda *_: False, lambda *_: (1, 1))
-    assert summary["content_area"] == 257 * 256
-    assert summary["blank_ratio"] == summary["max_consecutive_interior_blank_lines"] == 0
+        _, _, _, _, candidates = get_native().spreadsheet_select_regions(
+            [(top, left)],
+            [],
+            [(top, bottom, left, right)],
+            list(spans),
+            [(r, c, h, w) for (r, c), (h, w) in spans.items()],
+            bottom,
+            right,
+            diagnostics=True,
+        )
+        for _, _, _, summary in candidates:
+            assert summary == nonpdf_golden()["coverage"][str(seed)], seed
 
 
 @pytest.mark.parametrize("connected", [False, True])
-def test_large_dispimg_candidate_only_charges_winning_grid(connected: bool, monkeypatch: pytest.MonkeyPatch) -> None:
-    """强制走回调评分；超限包围盒落选时成功，胜出时才触发网格限额。"""
+def test_large_dispimg_candidate_only_charges_winning_grid(connected: bool) -> None:
+    """带图片函数的超限包围盒落选时成功，胜出时才触发网格限额。"""
     sheet = Workbook().active
     if connected:
         for index in range(1, 1002):
@@ -801,14 +653,6 @@ def test_large_dispimg_candidate_only_charges_winning_grid(connected: bool, monk
                 sheet.cell(1 + 2 * index, 1 + 3 * index + offset, "row")
     sheet["A1"] = 'DISPIMG("missing")'
     projector = SpreadsheetProjector()
-    original = region_discovery._dense_coverage
-
-    def bounded_dense_coverage(region, *args):
-        """在可能发生大分配前验证稠密掩码的上限。"""
-        assert region.num_rows * region.num_cols <= 65_536
-        return original(region, *args)
-
-    monkeypatch.setattr(region_discovery, "_dense_coverage", bounded_dense_coverage)
     if connected:
         with pytest.raises(ResourceLimitError, match="max_materialized_grid_slots"):
             projector._select_best_gap_candidate(sheet)

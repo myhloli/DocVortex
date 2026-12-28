@@ -50,10 +50,7 @@ _MIN_RASTER_IMAGE_PAGE_AREA_RATIO = 0.0038
 
 def _numeric_graphic_lines(lines: list[_LineItem], mode: int) -> list[_LineItem]:
     """原生批量复用当前文字的数字语法，几何和语义条件仍由每次规则调用裁决。"""
-    values = get_native().graphic_numeric_lines(lines, mode, _LineItem, re.fullmatch)
-    if values is None:
-        raise TypeError("Numeric graphic matching requires standard line records")
-    return values
+    return get_native().graphic_numeric_lines(lines, mode)
 
 
 _SIGNATURE_IMAGE_BBOX_DEDUP_TOLERANCE = 0.5
@@ -1438,7 +1435,7 @@ def _graphic_caption_line_indices_to_preserve(
                 above
                 and candidate_line.bbox[0] >= seed.bbox[0] - 0.25 * median_height
                 and candidate_line.bbox[2] <= seed.bbox[2] + 0.25 * median_height
-                and not re.fullmatch(r"\s*[+−-]?\d+(?:[,.]\d+)?%?\s*", candidate_line.text)
+                and not _numeric_graphic_lines([candidate_line], 1)
                 and not _FIGURE_CAPTION_LINE_RE.match(candidate_line.text)
                 and not re.match(r"^\s*(?:sources?|notes?)\s*:", candidate_line.text, re.I)
                 and candidate_line.bbox[3] <= min(candidate.core_bbox[1] for candidate in matching_candidates)
@@ -1976,15 +1973,10 @@ def _detect_native_bar_graphics(source: _PageSource, em: float) -> list[BBox]:
         boxes = path.rectangle_bboxes
         if len(boxes) <= 1:
             return True
-        flags = baseline_flags.get(id(boxes))
-        if flags is not None:
-            return flags[0] or flags[1] if horizontal is None else flags[0] if horizontal else flags[1]
-        return any(
-            sum(min(abs(box[edge] - baseline) for edge in edges) <= 0.35 * em for box in boxes) >= 0.75 * len(boxes)
-            for edges in (((0, 2), (1, 3)) if horizontal is None else ((0, 2),) if horizontal else ((1, 3),))
-            for box in boxes
-            for baseline in (box[edges[0]], box[edges[1]])
-        )
+        x_aligned, y_aligned = baseline_flags[id(boxes)]
+        if horizontal is None:
+            return x_aligned or y_aligned
+        return x_aligned if horizontal else y_aligned
 
     paths = [
         replace(path, bbox=box, segment_count=4)

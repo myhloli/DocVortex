@@ -607,8 +607,6 @@ def test_owned_bitmap_survives_pdfium_close_without_pil(session_pdf, monkeypatch
     from docvortex.document.pdf.visuals import _attach_owned_bitmap_crops
 
     native = get_native()
-    if native is None:
-        pytest.skip("Python reference backend")
 
     def forbidden_pil(*args, **kwargs):
         """新直裁路径若物化整页 PIL，立即使测试失败。"""

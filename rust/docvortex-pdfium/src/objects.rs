@@ -1,5 +1,8 @@
 //! 同库对象树与裁剪遍历；借用地址只允许在原页面作用域内消费。
 use crate::ReadError;
+use docvortex_core::extraction::{
+    self, apply_matrix, mapped_box, multiply, visual_box, visual_point,
+};
 use std::ffi::{c_float, c_int, c_uint, c_ulong, c_void};
 pub type Matrix = [f64; 6];
 pub type Bounds = [f64; 4];
@@ -20,7 +23,7 @@ type ColorGetter = unsafe extern "system" fn(
     *mut c_uint,
     *mut c_uint,
 ) -> c_int;
-/// 顶层覆盖的必要条件；完整矩形、裁剪和资源安全裁决仍沿用 Python。
+/// 顶层覆盖的必要条件，矩形与裁剪另行核验。
 struct CoverFilter {
     count: unsafe extern "system" fn(*mut c_void) -> c_int,
     draw_mode: unsafe extern "system" fn(*mut c_void, *mut c_int, *mut c_int) -> c_int,
@@ -59,33 +62,6 @@ struct Api {
     segment: unsafe extern "system" fn(*mut c_void, c_int, c_int) -> *mut c_void,
     point: unsafe extern "system" fn(*mut c_void, *mut c_float, *mut c_float) -> c_int,
 }
-/// 保留 Python min 对相同值与有符号零的首项选择。
-fn minimum(a: f64, b: f64) -> f64 {
-    if b < a {
-        b
-    } else {
-        a
-    }
-}
-/// 保留 Python max 对相同值与有符号零的首项选择。
-fn maximum(a: f64, b: f64) -> f64 {
-    if b > a {
-        b
-    } else {
-        a
-    }
-}
-/// 使用与参考实现相同的运算顺序合成对象和父级矩阵。
-fn multiply(a: Matrix, b: Matrix) -> Matrix {
-    [
-        a[0] * b[0] + a[1] * b[2],
-        a[0] * b[1] + a[1] * b[3],
-        a[2] * b[0] + a[3] * b[2],
-        a[2] * b[1] + a[3] * b[3],
-        a[4] * b[0] + a[5] * b[2] + b[4],
-        a[4] * b[1] + a[5] * b[3] + b[5],
-    ]
-}
 impl Api {
     /// 裁剪路径在父坐标中变换；损坏的局部路径不抹掉继承裁剪。
     unsafe fn clip_bounds(
@@ -100,39 +76,12 @@ impl Api {
         }
         let mut result = inherited;
         for path in 0..(self.paths)(clip).max(0) {
-            let mut bounds: Option<Bounds> = None;
-            let mut finite = true;
-            for index in 0..(self.segments)(clip, path).max(0) {
+            let points = (0..(self.segments)(clip, path).max(0)).filter_map(|index| {
                 let segment = (self.segment)(clip, path, index);
                 let (mut x, mut y) = (0.0, 0.0);
-                if (self.point)(segment, &mut x, &mut y) != 0 {
-                    let px = parent[0] * x as f64 + parent[2] * y as f64 + parent[4];
-                    let py = parent[1] * x as f64 + parent[3] * y as f64 + parent[5];
-                    finite &= px.is_finite() && py.is_finite();
-                    bounds = Some(match bounds {
-                        None => [px, py, px, py],
-                        Some(b) => [
-                            minimum(b[0], px),
-                            minimum(b[1], py),
-                            maximum(b[2], px),
-                            maximum(b[3], py),
-                        ],
-                    });
-                }
-            }
-            if finite {
-                if let Some(b) = bounds {
-                    result = Some(match result {
-                        None => b,
-                        Some(old) => [
-                            maximum(b[0], old[0]),
-                            maximum(b[1], old[1]),
-                            minimum(b[2], old[2]),
-                            minimum(b[3], old[3]),
-                        ],
-                    });
-                }
-            }
+                ((self.point)(segment, &mut x, &mut y) != 0).then_some((x as f64, y as f64))
+            });
+            result = extraction::clip_path(points, parent, result);
         }
         result
     }
@@ -194,12 +143,11 @@ impl Api {
                 output.push((*order, (raw as usize, combined, parent, depth, clip)));
             } else if depth == 0
                 && object_kind == 2
-                // 只在启用遮挡预筛选时提前排除先于全部 TEXT 的路径；旧完整证据模式仍返回原集合。
-                && (self.cover_filter.is_none() || !output.is_empty())
+                && !output.is_empty()
                 && self
                     .cover_filter
                     .as_ref()
-                    .is_none_or(|filter| filter.eligible(raw))
+                    .is_some_and(|filter| filter.eligible(raw))
             {
                 if let Some(paths) = roots.as_deref_mut() {
                     paths.push((
@@ -228,30 +176,6 @@ pub type OrderedObject = (usize, Object);
 pub type TextPaint = (usize, usize, Bounds);
 /// 可见性和遮挡证据的单次遍历结果。
 pub type PaintVisibility = (Vec<TextVisibility>, Vec<OrderedObject>, Vec<TextPaint>);
-
-/// 按 Python 页面坐标变换裁剪框，四个角点独立取保守外框。
-fn visual_bounds(bounds: Bounds, frame: [f64; 4], rotation: i32) -> Bounds {
-    let point = |x: f64, y: f64| match rotation {
-        90 => (y - frame[1], x - frame[0]),
-        180 => (frame[2] - x, y - frame[1]),
-        270 => (frame[3] - y, frame[2] - x),
-        _ => (x - frame[0], frame[3] - y),
-    };
-    let points = [
-        point(bounds[0], bounds[1]),
-        point(bounds[0], bounds[3]),
-        point(bounds[2], bounds[1]),
-        point(bounds[2], bounds[3]),
-    ];
-    let xs = [points[0].0, points[1].0, points[2].0, points[3].0];
-    let ys = [points[0].1, points[1].1, points[2].1, points[3].1];
-    [
-        xs.iter().copied().reduce(minimum).unwrap(),
-        ys.iter().copied().reduce(minimum).unwrap(),
-        xs.iter().copied().reduce(maximum).unwrap(),
-        ys.iter().copied().reduce(maximum).unwrap(),
-    ]
-}
 
 /// 一次 TEXT 对象遍历同时计算绘制状态和有效裁剪；不跨调用保存 PDFium 地址。
 ///
@@ -291,7 +215,7 @@ unsafe fn read_paint_visibility(
     collect_roots: bool,
 ) -> Result<PaintVisibility, ReadError> {
     if !(if collect_roots {
-        [15, 17].contains(&addresses.len())
+        addresses.len() == 17
     } else {
         addresses.len() == 14
     }) || addresses.contains(&0)
@@ -310,7 +234,7 @@ unsafe fn read_paint_visibility(
             "invalid PDFium text visibility geometry",
         ));
     }
-    let filter = if collect_roots && addresses.len() == 17 {
+    let filter = if collect_roots {
         Some(CoverFilter {
             count: std::mem::transmute::<usize, unsafe extern "system" fn(*mut c_void) -> c_int>(
                 addresses[15],
@@ -324,8 +248,7 @@ unsafe fn read_paint_visibility(
     } else {
         None
     };
-    let filtered = filter.is_some();
-    let (objects, mut roots) = read_objects_and_roots(
+    let (objects, roots) = read_objects_and_roots(
         addresses[..11].to_vec(),
         handle,
         1,
@@ -334,11 +257,6 @@ unsafe fn read_paint_visibility(
         filter,
         None,
     )?;
-    if filtered {
-        // 早于全部文字绘制的路径不能覆盖任何文字；保持后绘制候选的完整顺序和覆盖。
-        let earliest = objects.iter().map(|record| record.0).min();
-        roots.retain(|record| earliest.is_some_and(|order| order < record.0));
-    }
     let last_cover = roots.iter().map(|record| record.0).max();
     let render_mode: unsafe extern "system" fn(*mut c_void) -> c_int =
         std::mem::transmute(addresses[11]);
@@ -371,77 +289,59 @@ unsafe fn read_paint_visibility(
         }
         alpha
     };
-    let bounds_getter: Option<
-        unsafe extern "system" fn(
-            *mut c_void,
-            *mut c_float,
-            *mut c_float,
-            *mut c_float,
-            *mut c_float,
-        ) -> c_int,
-    > = if collect_roots && (!filtered || last_cover.is_some()) {
-        Some(std::mem::transmute::<usize, BoundsGetter>(addresses[14]))
-    } else {
-        None
-    };
+    let visibility: Vec<_> = objects
+        .iter()
+        .map(|&(_, (address, _, _, _, clip))| {
+            let raw = address as *mut c_void;
+            let mode = render_mode(raw);
+            let mut visible = mode != 3 && mode != 7;
+            if (0..=2).contains(&mode) || (4..=6).contains(&mode) {
+                visible = ((mode == 0 || mode == 2 || mode == 4 || mode == 6)
+                    && alpha(raw, color) > 0)
+                    || ((mode == 1 || mode == 2 || mode == 5 || mode == 6)
+                        && alpha(raw, stroke_color) > 0);
+            }
+            let clip = clip.map(|value| {
+                if value[2] <= value[0] || value[3] <= value[1] {
+                    visible = false;
+                    value
+                } else {
+                    visual_box(value, frame, rotation)
+                }
+            });
+            (address, visible, clip)
+        })
+        .collect();
     let mut paint = Vec::new();
-    Ok((
-        objects
-            .into_iter()
-            .map(|(order, (address, _, parent, _, clip))| {
-                let raw = address as *mut c_void;
-                let mode = render_mode(raw);
-                let mut visible = mode != 3 && mode != 7;
-                if (0..=2).contains(&mode) || (4..=6).contains(&mode) {
-                    visible = ((mode == 0 || mode == 2 || mode == 4 || mode == 6)
-                        && alpha(raw, color) > 0)
-                        || ((mode == 1 || mode == 2 || mode == 5 || mode == 6)
-                            && alpha(raw, stroke_color) > 0);
-                }
-                let clip = clip.map(|value| {
-                    if value[2] <= value[0] || value[3] <= value[1] {
-                        visible = false;
-                        value
-                    } else {
-                        visual_bounds(value, frame, rotation)
-                    }
+    if let Some(last) = last_cover {
+        // 同一 Form 可能多次引用相同对象，所有位置按最终可见性映射取证。
+        let visible: std::collections::HashMap<_, _> = visibility
+            .iter()
+            .map(|&(address, visible, _)| (address, visible))
+            .collect();
+        let getter: BoundsGetter = std::mem::transmute(addresses[14]);
+        for (order, (address, _, parent, _, _)) in objects {
+            if order >= last || !visible[&address] {
+                continue;
+            }
+            let mut values = [0.0f32; 4];
+            let ptr = values.as_mut_ptr();
+            if getter(
+                address as *mut c_void,
+                ptr,
+                ptr.add(1),
+                ptr.add(2),
+                ptr.add(3),
+            ) != 0
+            {
+                let bounds = mapped_box(values.map(f64::from), |point| {
+                    visual_point(apply_matrix(point, parent), frame, rotation)
                 });
-                if visible && (!filtered || last_cover.is_some_and(|last| order < last)) {
-                    if let Some(getter) = bounds_getter {
-                        let mut values = [0.0f32; 4];
-                        let ptr = values.as_mut_ptr();
-                        if getter(raw, ptr, ptr.add(1), ptr.add(2), ptr.add(3)) != 0 {
-                            let b = values.map(f64::from);
-                            let points = [(b[0], b[1]), (b[0], b[3]), (b[2], b[1]), (b[2], b[3])]
-                                .map(|(x, y)| {
-                                    let px = parent[0] * x + parent[2] * y + parent[4];
-                                    let py = parent[1] * x + parent[3] * y + parent[5];
-                                    match rotation {
-                                        90 => (py - frame[1], px - frame[0]),
-                                        180 => (frame[2] - px, py - frame[1]),
-                                        270 => (frame[3] - py, frame[2] - px),
-                                        _ => (px - frame[0], frame[3] - py),
-                                    }
-                                });
-                            paint.push((
-                                order,
-                                address,
-                                [
-                                    points.iter().map(|p| p.0).reduce(minimum).unwrap(),
-                                    points.iter().map(|p| p.1).reduce(minimum).unwrap(),
-                                    points.iter().map(|p| p.0).reduce(maximum).unwrap(),
-                                    points.iter().map(|p| p.1).reduce(maximum).unwrap(),
-                                ],
-                            ));
-                        }
-                    }
-                }
-                (address, visible, clip)
-            })
-            .collect(),
-        roots,
-        paint,
-    ))
+                paint.push((order, address, bounds));
+            }
+        }
+    }
+    Ok((visibility, roots, paint))
 }
 
 /// 借用有效页面同步读取指定类型叶子，不跨调用缓存原生地址。

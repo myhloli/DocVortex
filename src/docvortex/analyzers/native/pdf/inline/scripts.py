@@ -3,24 +3,21 @@
 from __future__ import annotations
 
 import statistics
-import math
 import unicodedata
 from functools import lru_cache
 from typing import Any, Literal, Sequence
 
 from .....schema import BBox
-from .....document.pdf.text._contracts import Bbox as CharBox
 from .._script_geometry import (
     ScriptRole,
     _native_text_flags,
     _numeric_superscript_indices,
-    _script_font_key,
-    _coerce_finite_bbox,
+    _native_script_inputs,
     build_script_features,
     classify_char_script_roles,
     paired_script_roles,
 )
-from ..geometry import _rotate_bbox_to_upright
+from ..geometry import _rotate_bbox_to_upright, _rotate_origin_to_upright
 from .common import _coerce_bbox, _normalize_match_fragment, _ordered_line_chars
 from .types import (
     _PDF_SCRIPT_AUTHOR_MARKS,
@@ -34,23 +31,6 @@ from .types import (
     PDFTextScriptLine,
     PDFTextScriptRange,
 )
-
-
-def _rotate_origin_to_upright(
-    origin: tuple[float, float],
-    page_size: tuple[float, float],
-    angle: int,
-) -> tuple[float, float]:
-    """把页面字符 origin 旋到当前 Flash 行的局部正向坐标。"""
-    x, y = origin
-    page_width, page_height = page_size
-    if angle == 270:
-        return page_height - y, x
-    if angle == 90:
-        return y, page_width - x
-    if angle == 180:
-        return page_width - x, page_height - y
-    return origin
 
 
 def _bbox_center_inside_region(bbox: BBox, region: BBox) -> bool:
@@ -742,24 +722,25 @@ def _classify_script_runs(
     local_tight_bboxes: dict[int, BBox],
     local_origins: dict[int, tuple[float, float]],
     memberships: list[int | None],
-    prepared_native: tuple | None = None,
     preclassified_native: list[bytes | None] | None = None,
 ) -> tuple[list[str], list[int], list[bool]]:
     """按公式区域边界分段分类，并要求公式段内部存在稳定 body。"""
     roles: list[ScriptRole] = ["body"] * len(chars)
     body_counts = [0] * len(chars)
     formula_flags = [False] * len(chars)
+    if not chars:
+        return roles, body_counts, formula_flags
     native_roles = preclassified_native
-    if native_roles is None and prepared_native is not None:
+    if native_roles is None:
         from ....._compute_backend import get_native
 
-        native = get_native()
         offsets = [0]
         for index in range(1, len(chars)):
             if memberships[index] != memberships[index - 1]:
                 offsets.append(index)
         offsets.append(len(chars))
-        native_roles = native.script_roles_raw_batch(*prepared_native, offsets, _coerce_finite_bbox)
+        packed = _native_script_inputs(chars, local_tight_bboxes, local_origins)
+        native_roles = get_native().script_roles_raw_batch(*packed, offsets)
     start = 0
     native_index = 0
     while start < len(chars):
@@ -768,42 +749,25 @@ def _classify_script_runs(
         while end < len(chars) and memberships[end] == membership:
             end += 1
         run_chars = chars[start:end]
-        ordinary_maps = (
-            type(local_tight_bboxes) is dict
-            and type(local_origins) is dict
-            and all(type(char) is dict and type(char.get("char_idx")) is int for char in run_chars)
-        )
-        run_indices = (
-            set() if ordinary_maps else {int(char["char_idx"]) for char in run_chars if isinstance(char.get("char_idx"), int)}
-        )
-        classified = native_roles[native_index] if native_roles is not None else None
+        classified = native_roles[native_index]
         native_index += 1
         if classified is None:
-            run_roles = classify_char_script_roles(
-                run_chars,
-                tight_bboxes=local_tight_bboxes
-                if ordinary_maps
-                else {index: local_tight_bboxes[index] for index in run_indices if index in local_tight_bboxes},
-                origins=local_origins
-                if ordinary_maps
-                else {index: local_origins[index] for index in run_indices if index in local_origins},
-            )
-        else:
-            names = ("body", "sup", "sub")
-            run_roles = [names[role] for role in classified]
+            raise ValueError("native script classification rejected normalized characters")
+        names = ("body", "sup", "sub")
+        run_roles = [names[role] for role in classified]
         run_roles = _refine_math_script_tokens(
             run_chars,
             run_roles,
             local_tight_bboxes,
             local_origins,
             formula_region=membership is not None,
-            ordinary_native_roles=classified is not None and (prepared_native is not None or preclassified_native is not None),
+            ordinary_native_roles=True,
         )
         if membership is None and any(role != "body" for role in run_roles):
-            # 公式成员保持原脚本角色；正文下沉首字母需在计数前一起恢复，Python和native路径共用。
+            # 公式成员保持原脚本角色；正文下沉首字母需在计数前一起恢复，再计算剩余正文字数。
             for index in _drop_cap_body_indices(run_chars, local_tight_bboxes, local_origins):
                 run_roles[index] = "body"
-        if classified is not None and all(role == "body" for role in run_roles):
+        if all(role == "body" for role in run_roles):
             body_count = 0
             for char in run_chars:
                 text = _script_char_text(char)
@@ -851,95 +815,6 @@ def _classify_script_runs(
     return roles, body_counts, formula_flags
 
 
-def _plain_script_geometry(chars, tight_bboxes, origins):
-    """只有无自定义读取行为的普通几何才能直接借用，特殊值保留原逐字符物化。"""
-    if type(tight_bboxes) is not dict or type(origins) is not dict:
-        return False
-    for char in chars:
-        if type(char) is not dict or type(char.get("char")) is not str or type(char.get("char_idx")) is not int:
-            return False
-        box = char.get("bbox")
-        raw = box.bbox if type(box) is CharBox else box
-        for value, size in ((raw, 4), (tight_bboxes.get(char["char_idx"]), 4), (origins.get(char["char_idx"]), 2)):
-            if value is not None and (
-                type(value) not in (tuple, list)
-                or len(value) != size
-                or any(type(v) is not float or not math.isfinite(v) for v in value)
-            ):
-                return False
-    return True
-
-
-def _prepare_plain_script_input(chars, tight_bboxes, origins):
-    """在验证普通字符的同时打包一行只读脚本输入；特殊对象返回参考路径。"""
-
-    if type(tight_bboxes) is not dict or type(origins) is not dict:
-        return None
-    loose, tight, points, flags, font_ids = [], [], [], [], []
-    fonts = {}
-    for char in chars:
-        if type(char) is not dict or type(char.get("char")) is not str or type(char.get("char_idx")) is not int:
-            return None
-        index = char["char_idx"]
-        box = char.get("bbox")
-        raw = box.bbox if type(box) is CharBox else box
-        tight_box = tight_bboxes.get(index)
-        point = origins.get(index)
-        for value, size in ((raw, 4), (tight_box, 4), (point, 2)):
-            if value is not None and (
-                type(value) not in (tuple, list)
-                or len(value) != size
-                or any(type(item) is not float or not math.isfinite(item) for item in value)
-            ):
-                return None
-        font = char.get("font")
-        if font is not None and (
-            type(font) is not dict
-            or any(type(font.get(key)) not in (str, int, float, bool, type(None)) for key in ("name", "flags", "weight"))
-        ):
-            return None
-        font_key = _script_font_key(char)
-        loose.append(raw)
-        tight.append(tight_box)
-        points.append(point)
-        flags.append(_native_text_flags(char["char"]))
-        font_ids.append(-1 if font_key is None else fonts.setdefault(font_key, len(fonts)))
-    return loose, tight, points, flags, font_ids
-
-
-def _pack_plain_script_input(chars, tight_bboxes, origins):
-    """仅检查普通容器形状，坐标内置浮点验证交由批量 Rust 入口执行。"""
-
-    if type(tight_bboxes) is not dict or type(origins) is not dict:
-        return None
-    loose, tight, points, flags, font_ids = [], [], [], [], []
-    fonts = {}
-    for char in chars:
-        if type(char) is not dict or type(char.get("char")) is not str or type(char.get("char_idx")) is not int:
-            return None
-        box = char.get("bbox")
-        if type(box) is CharBox:
-            if type(box.bbox) is not list:
-                return None
-            box = box.bbox
-        elif box is not None and type(box) not in (tuple, list):
-            return None
-        font = char.get("font")
-        if font is not None and (
-            type(font) is not dict
-            or any(type(font.get(key)) not in (str, int, float, bool, type(None)) for key in ("name", "flags", "weight"))
-        ):
-            return None
-        key = _script_font_key(char)
-        index = char["char_idx"]
-        loose.append(box)
-        tight.append(tight_bboxes.get(index))
-        points.append(origins.get(index))
-        flags.append(_native_text_flags(char["char"]))
-        font_ids.append(-1 if key is None else fonts.setdefault(key, len(fonts)))
-    return loose, tight, points, flags, font_ids
-
-
 def _script_line_char_roles(
     line: Any,
     page_size: tuple[float, float],
@@ -960,20 +835,13 @@ def _script_line_char_roles(
     from ....._compute_backend import get_native
 
     native = get_native()
-    packed = _prepare_plain_script_input(chars, tight_bboxes, origins) if angle == 0 and prepared is None else None
-    reuse_geometry = angle == 0 and (
-        prepared is not None or packed is not None or _plain_script_geometry(chars, tight_bboxes, origins)
-    )
-    normalized_boxes = (
-        native.normalize_boxes([getattr(char.get("bbox"), "bbox", char.get("bbox")) for char in chars], True, _coerce_bbox)
-        if not reuse_geometry
-        else None
-    )
+    reuse_geometry = angle == 0
+    normalized_boxes = native.normalize_boxes([char.get("bbox") for char in chars], True) if not reuse_geometry else []
     if reuse_geometry:
         local_chars, local_tight_bboxes, local_origins = chars, tight_bboxes, origins
     for position, char in enumerate(() if reuse_geometry else chars):
         local_char = dict(char)
-        bbox = normalized_boxes[position] if normalized_boxes is not None else _coerce_bbox(char.get("bbox"))
+        bbox = normalized_boxes[position]
         if bbox is not None:
             local_char["bbox"] = _rotate_bbox_to_upright(bbox, page_size, angle)
         local_chars.append(local_char)
@@ -1001,7 +869,6 @@ def _script_line_char_roles(
         local_tight_bboxes,
         local_origins,
         memberships,
-        packed,
         prepared[2] if prepared is not None else None,
     )
     if bool(getattr(line, "compact_formula_cluster", False)) or (
@@ -1197,14 +1064,8 @@ def detect_pdf_text_script_lines(
         roles = (
             _owned_inputs[0].classify_indices(loose, offsets)
             if owned
-            else native.script_roles_plain_batch(loose, tight, points, flags, font_ids, offsets, _coerce_finite_bbox)
+            else native.script_roles_raw_batch(loose, tight, points, flags, font_ids, offsets)
         )
-        if roles is None:
-            for line, _chars, _memberships, _first, _last in records:
-                append_line(line)
-            pending.clear()
-            pending_chars = 0
-            return
         for line, chars, memberships, first, last in records:
             classified = roles[first:last]
             if (
@@ -1230,7 +1091,7 @@ def detect_pdf_text_script_lines(
                 if all(index is not None for index in indices):
                     packed = indices
             if packed is None:
-                packed = _pack_plain_script_input(chars, tight_bboxes, origins) if chars else None
+                packed = _native_script_inputs(chars, tight_bboxes, origins) if chars else None
             if packed is not None:
                 regions = [
                     bbox for value in getattr(line, "inline_math_regions", []) if (bbox := _coerce_bbox(value)) is not None

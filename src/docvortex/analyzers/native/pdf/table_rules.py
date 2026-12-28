@@ -6,7 +6,6 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 import re
 import statistics
-import math
 import sys
 import unicodedata
 from collections import OrderedDict
@@ -37,7 +36,6 @@ from .models import (
     _VisualRow,
 )
 from .table_annotations import (
-    _PreparedTableNoteBodyMetrics,
     _PreparedTableCoreRows,
     _PreparedMarkerCache,
     _PreparedTableNoteRow,
@@ -61,15 +59,6 @@ class _RuleCorridorRow:
     source_bbox: BBox
     gate_center_y: float
     row: _VisualRow
-
-
-@dataclass(slots=True)
-class _RuleIntervalPrefix:
-    """仅保留当前横线起点下的一份精确行序列和相邻区间分配。"""
-
-    rows: tuple[_VisualRow, ...]
-    rules: tuple[_LocalAxisLine, ...]
-    groups: list[list[_VisualRow]]
 
 
 @dataclass(slots=True)
@@ -98,34 +87,19 @@ class _RuleBandIndex:
 class _RuleIntervalGroups(list):
     """保留普通分组列表行为，并携带同一次原生扫描产生的区间文本证据。"""
 
-    def __init__(self, groups, rows, rules, height, accepted, segments=None, short_intervals=False):
-        """证据仅供原输入列表和同一行高查询复用，不缓存外部可变对象的跨调用状态。"""
+    def __init__(self, groups, accepted, segments, minimum_rows):
+        """一次保留横线分组、表头证据、连续分段和各区间的最少行数。"""
         super().__init__(groups)
-        self.source_rows = rows
-        self.source_rules = rules
-        self.height = height
         self.accepted = accepted
         self.segments = segments
-        self.short_intervals = short_intervals
+        self.minimum_rows = minimum_rows
 
 
-@dataclass(slots=True)
-class _StableColumnPrefixState:
-    """保存稳定列聚类的完整前缀状态，供严格前缀输入继续计算。"""
+def _new_stable_column_cache():
+    """每次候选构建独立持有列缓存，按解释器版本选择求和模式。"""
+    from ...._compute_backend import get_native
 
-    row_ids: tuple[int, ...]
-    clusters_by_alignment: Any
-
-
-@dataclass(slots=True)
-class _StableColumnCache:
-    """保存稳定列精确结果与当前起点下可安全续算的前缀状态。"""
-
-    results: dict[tuple[float, tuple[int, ...]], tuple[int, float]] = field(default_factory=dict)
-    prefixes: dict[tuple[float, int], _StableColumnPrefixState] = field(default_factory=dict)
-    prepared_rows: dict[int, tuple[_VisualRow, Any]] = field(default_factory=dict)
-    owned_geometry: bool = False
-    native_geometry: Any = None
+    return get_native().NativeColumnCache(sys.version_info >= (3, 12))
 
 
 @dataclass(slots=True)
@@ -140,13 +114,13 @@ class _RuleCandidateContext:
     axis_lines: list
     excluded_bboxes: list
     marker_cache: dict
-    body_metrics: _PreparedTableNoteBodyMetrics
+    body_metrics: Any
     marker_prepared: _PreparedMarkerCache = field(default_factory=_PreparedMarkerCache)
     grids: list | None = None
     grid_components: list | None = None
     grid_members: dict = field(default_factory=dict)
     core_indexes: dict = field(default_factory=dict)
-    marker_line_context: tuple[bool, dict] | None = None
+    marker_line_context: dict | None = None
     row_bounds: dict = field(default_factory=dict)
     annotation_geometry: Any = None
 
@@ -245,7 +219,7 @@ def _cluster_fragment_rows(fragments, median_height):
     """原生读取片段、稳定分组并物化行，保留当前解释器fmean/sum及原框对象。"""
     from ...._compute_backend import get_native
 
-    return get_native().fragment_rows_owned(fragments, median_height, _Fragment, _VisualRow, statistics.fmean, sum)
+    return get_native().fragment_rows_owned(fragments, median_height, _VisualRow, statistics.fmean, sum)
 
 
 def _build_rule_table_candidates(
@@ -267,7 +241,7 @@ def _build_rule_table_candidates(
     candidates: list[_TableCandidate] = []
     path_infos = path_infos or []
     excluded_bboxes = excluded_bboxes or []
-    stable_column_cache = _StableColumnCache(owned_geometry=True)
+    stable_column_cache = _new_stable_column_cache()
     prepared_path_infos = _prepare_fill_band_infos(path_infos, page_size, angle)
     native_fill_bands = _prepare_native_fill_bands(prepared_path_infos)
     vertical_axis_lines = [line for line in axis_lines if line.orientation == "vertical"]
@@ -299,15 +273,11 @@ def _build_rule_table_candidates(
         )
     for rule_group in rule_groups:
         active_first_index = -1
-        interval_prefix: _RuleIntervalPrefix | None = None
-        band_indexes: OrderedDict[tuple[float, float], _RuleBandIndex | None] = OrderedDict()
+        band_indexes: OrderedDict[tuple[float, float], _RuleBandIndex] = OrderedDict()
         # 保留历史算法的候选集合与枚举顺序；性能优化只复用候选内部的纯计算结果。
         for first_index, bottom_index in _iter_rule_spans(len(rule_group)):
             if first_index != active_first_index:
-                stable_column_cache.prefixes.clear()
-                if stable_column_cache.native_geometry is not None:
-                    stable_column_cache.native_geometry.clear_prefixes()
-                interval_prefix = None
+                stable_column_cache.clear_prefixes()
                 active_first_index = first_index
             top_rule = rule_group[first_index]
             bottom_rule = rule_group[bottom_index]
@@ -336,11 +306,7 @@ def _build_rule_table_candidates(
             corridor_key = (rule_bbox[0], rule_bbox[2])
             if corridor_key not in band_indexes:
                 corridor_rows = [item.row for item in corridor_cache[corridor_key]]
-                band_indexes[corridor_key] = (
-                    _prepare_rule_band_index(corridor_rows, rule_group)
-                    if len(corridor_rows) >= 8 and len(rule_group) >= 4
-                    else None
-                )
+                band_indexes[corridor_key] = _prepare_rule_band_index(corridor_rows, rule_group)
                 if len(band_indexes) > 16:
                     band_indexes.popitem(last=False)
             else:
@@ -349,18 +315,9 @@ def _build_rule_table_candidates(
                 core_rows, interval_rules, first_index, band_indexes[corridor_key], median_height
             )
             if interval_row_groups is None:
-                interval_row_groups, interval_prefix = _partition_rows_by_rule_intervals_cached(
-                    core_rows, interval_rules, interval_prefix
-                )
-            if (
-                not _every_rule_interval_has_multi_cell_row(
-                    core_rows,
-                    interval_rules,
-                    median_height,
-                    interval_row_groups,
-                )
-                and not caption_anchored_compact_grid
-            ):
+                # 裁剪可能令行引用不再连续，此时仅为当前行重建同一原生索引。
+                interval_row_groups = _partition_rows_by_rule_intervals(core_rows, interval_rules, median_height)
+            if not interval_row_groups.accepted and not caption_anchored_compact_grid:
                 continue
             if (
                 not _rule_intervals_are_column_compatible(
@@ -383,15 +340,7 @@ def _build_rule_table_candidates(
                 vertical_axis_lines,
             )
 
-            row_segments = (
-                interval_row_groups.segments
-                if type(interval_row_groups) is _RuleIntervalGroups
-                and interval_row_groups.source_rows is core_rows
-                and interval_row_groups.height == median_height
-                and interval_row_groups.segments is not None
-                and _continuous_table_row_segments is _CONTINUOUS_SEGMENTS_REFERENCE
-                else _continuous_table_row_segments(core_rows, median_height)
-            )
+            row_segments = interval_row_groups.segments
             accepted: tuple[list[_VisualRow], list[_VisualRow], int, float] | None = None
             for row_segment in row_segments:
                 dense_rows = [row for row in row_segment if len(row.fragments) >= 2]
@@ -497,18 +446,14 @@ def _build_rule_table_candidates(
                 if corridor_key not in context.core_indexes:
                     if context.marker_line_context is None:
                         context.marker_line_context = _prepare_marker_line_context(lines)
-                    marker_safe, marker_source_lines = context.marker_line_context
                     # 构建阶段内部行序列冻结为 tuple，允许两个只读索引安全共享切片校验。
-                    corridor_rows = (
-                        band_index.rows if band_index is not None else tuple(item.row for item in corridor_cache[corridor_key])
-                    )
+                    corridor_rows = band_index.rows
                     context.core_indexes[corridor_key] = _prepare_table_core_rows(
                         corridor_rows,
                         lines,
                         prepared_note_body_metrics,
                         context.marker_prepared,
-                        marker_safe=marker_safe,
-                        source_lines=marker_source_lines,
+                        source_lines=context.marker_line_context,
                     )
                 core_index = context.core_indexes[corridor_key]
                 interval = core_index.interval(accepted_rows) if core_index is not None else None
@@ -1346,69 +1291,21 @@ def _build_row_interval_index(
 def _partition_rows_by_rule_intervals(
     rows: list[_VisualRow],
     rule_group: list[_LocalAxisLine],
-) -> list[list[_VisualRow]]:
-    """由原生层按闭区间分配全部输入行，重复边界和特殊数值沿用宿主 bisect 语义。"""
+    median_height: float = 0.0,
+) -> _RuleIntervalGroups:
+    """未命中连续切片时，为当前候选建立局部索引并执行相同的扫描。"""
+    index = _prepare_rule_band_index(rows, rule_group)
+    return _partition_rule_slice(index, 0, len(rows), 0, len(rule_group), median_height)
+
+
+def _prepare_rule_band_index(rows: list[_VisualRow], rules: list[_LocalAxisLine]) -> _RuleBandIndex:
+    """大小表格共用同一个原生走廊索引，来源编号按原始次序打包。"""
     from ...._compute_backend import get_native
 
-    centers = [_bbox_center_y(rule.bbox) for rule in rule_group]
-    groups = get_native().PreparedRuleCandidates.partition_generic(centers, [row.center_y for row in rows])
-    return [[rows[index] for index in group] for group in groups]
-
-
-def _prepare_rule_band_index(rows: list[_VisualRow], rules: list[_LocalAxisLine]) -> _RuleBandIndex | None:
-    """为精确走廊建立共享原生索引；不适合索引的输入由原生通用入口处理。"""
-
-    if len({id(row) for row in rows}) != len(rows) or any(
-        type(row.center_y) is not float or not math.isfinite(row.center_y) for row in rows
-    ):
-        return None
-    centers = []
-    for rule in rules:
-        box = rule.bbox
-        if (
-            type(box) not in (tuple, list)
-            or len(box) != 4
-            or any(type(value) is not float or not math.isfinite(value) for value in box)
-        ):
-            return None
-        center = _bbox_center_y(box)
-        if not math.isfinite(center) or centers and center <= centers[-1]:
-            return None
-        centers.append(center)
-    native = _prepare_native_rule_candidates(rows, centers, rules)
-    if native is None:
-        return None
+    centers = [_bbox_center_y(rule.bbox) for rule in rules]
+    packed = [(row.center_y, len(row.fragments), row.bbox, [fragment.line_index for fragment in row.fragments]) for row in rows]
+    native = get_native().PreparedRuleCandidates(centers, packed)
     return _RuleBandIndex(tuple(rows), {id(row): index for index, row in enumerate(rows)}, len(centers), native)
-
-
-def _prepare_native_rule_candidates(rows, centers, rules):
-    """为普通有限数据准备共享原生走廊，其他数值继续使用原生通用计算。"""
-    from ...._compute_backend import get_native
-
-    native = get_native()
-    if any(type(rule) is not _LocalAxisLine for rule in rules):
-        return None
-    packed = []
-    for row in rows:
-        if (
-            type(row) is not _VisualRow
-            or type(row.fragments) is not list
-            or type(row.bbox) not in (tuple, list)
-            or len(row.bbox) != 4
-            or any(type(value) is not float or not math.isfinite(value) for value in row.bbox)
-        ):
-            return None
-        members = []
-        for fragment in row.fragments:
-            if (
-                type(fragment) is not _Fragment
-                or type(fragment.line_index) is not int
-                or not -(2**63) <= fragment.line_index < 2**63
-            ):
-                return None
-            members.append(fragment.line_index)
-        packed.append((row.center_y, len(row.fragments), row.bbox, members))
-    return native.PreparedRuleCandidates(centers, packed)
 
 
 def _prepared_rule_candidate_query(index, rows, prepared_core=None):
@@ -1437,13 +1334,6 @@ def _prepared_rule_candidate_core(prepared, rules, *, owned=False):
     if prepared is None or not rules:
         return None
     boxes = [rule.bbox for rule in rules]
-    if any(
-        type(box) not in (tuple, list)
-        or len(box) != 4
-        or any(type(value) is not float or not math.isfinite(value) for value in box)
-        for box in boxes
-    ):
-        return None
     index, start, end = prepared
     members, sources = (index.native.owned_core if owned else index.native.core)(start, end, boxes)
     bbox = tuple(
@@ -1462,8 +1352,8 @@ def _partition_rows_by_prepared_bands(
     rules: list[_LocalAxisLine],
     first_index: int,
     index: _RuleBandIndex | None,
-    median_height: float | None = None,
-) -> list[list[_VisualRow]] | None:
+    median_height: float = 0.0,
+) -> _RuleIntervalGroups | None:
     """仅对连续且保序的走廊行复用首区间，仍让边界行双归属。"""
 
     if index is None or first_index < 0 or first_index + len(rules) > index.rule_count:
@@ -1471,148 +1361,49 @@ def _partition_rows_by_prepared_bands(
     interval = index.interval(rows)
     if interval is None:
         return None
-    start, end = interval
-    evidence_safe = type(median_height) is float and math.isfinite(median_height)
-    packed_groups, accepted, packed_segments, short = index.native.partition_with_segments(
-        start, end, first_index, len(rules), median_height if evidence_safe else 0.0
+    return _partition_rule_slice(index, *interval, first_index, len(rules), median_height)
+
+
+def _partition_rule_slice(index, start, end, first, count, height) -> _RuleIntervalGroups:
+    """按原行引用还原一次扫描产出的闭区间和物理分段。"""
+    packed_groups, accepted, packed_segments, minimum_rows = index.native.partition_with_segments(
+        start, end, first, count, height
     )
     groups = [[index.rows[position] for position in group] for group in packed_groups]
     segments = [[index.rows[position] for position in group] for group in packed_segments]
-    return _RuleIntervalGroups(groups, rows, rules, median_height, accepted, segments, short) if evidence_safe else groups
-
-
-def _partition_rows_by_rule_intervals_cached(
-    rows: list[_VisualRow],
-    rule_group: list[_LocalAxisLine],
-    previous: _RuleIntervalPrefix | None,
-) -> tuple[list[list[_VisualRow]], _RuleIntervalPrefix]:
-    """严格同一行序列与递增横线前缀时只补末区间，其余执行原分配。"""
-
-    reusable = (
-        previous is not None
-        and len(rule_group) == len(previous.rules) + 1
-        and len(rows) == len(previous.rows)
-        and all(row is old for row, old in zip(rows, previous.rows, strict=True))
-        and all(rule is old for rule, old in zip(rule_group[:-1], previous.rules, strict=True))
-        and all(type(row.center_y) is float and math.isfinite(row.center_y) for row in rows)
-        and all(
-            type(rule.bbox) in (tuple, list)
-            and len(rule.bbox) == 4
-            and all(type(value) is float and math.isfinite(value) for value in rule.bbox)
-            for rule in rule_group
-        )
-    )
-    if reusable:
-        centers = [_bbox_center_y(rule.bbox) for rule in rule_group]
-        reusable = all(first < second for first, second in zip(centers, centers[1:]))
-    if reusable:
-        low, high = centers[-2:]
-        from ...._compute_backend import get_native
-
-        selected = get_native().PreparedRuleCandidates.partition_generic([low, high], [row.center_y for row in rows])[0]
-        groups = [*previous.groups, [rows[index] for index in selected]]
-    else:
-        groups = _partition_rows_by_rule_intervals(rows, rule_group)
-    return groups, _RuleIntervalPrefix(tuple(rows), tuple(rule_group), groups)
-
-
-def _every_rule_interval_has_multi_cell_row(
-    rows: list[_VisualRow],
-    rule_group: list[_LocalAxisLine],
-    median_height: float,
-    interval_row_groups: list[list[_VisualRow]] | None = None,
-) -> bool:
-    """要求候选跨过的每个相邻横线区间都存在至少一行多单元文本。"""
-
-    if len(rule_group) < 2:
-        return False
-    if (
-        type(median_height) is float
-        and type(interval_row_groups) is _RuleIntervalGroups
-        and interval_row_groups.source_rows is rows
-        and interval_row_groups.source_rules is rule_group
-        and interval_row_groups.height == median_height
-    ):
-        return interval_row_groups.accepted
-    groups = interval_row_groups
-    if groups is None:
-        groups = _partition_rows_by_rule_intervals(rows, rule_group)
-    for interval_index, ((top_rule, bottom_rule), interval_rows) in enumerate(zip(zip(rule_group, rule_group[1:]), groups)):
-        top = _bbox_center_y(top_rule.bbox)
-        bottom = _bbox_center_y(bottom_rule.bbox)
-        if any(len(row.fragments) >= 2 for row in interval_rows):
-            continue
-        # 紧邻顶边界的合并表头可能由 pdftext 输出为一个短 fragment；
-        # 只放宽高度很小的首区间，避免把远处章节标题接到表格上。
-        if interval_index == 0 and interval_rows and bottom - top <= 2.5 * median_height:
-            continue
-        return False
-    return True
+    return _RuleIntervalGroups(groups, accepted, segments, minimum_rows)
 
 
 def _rule_intervals_are_column_compatible(
     rows: list[_VisualRow],
     rule_group: list[_LocalAxisLine],
     median_height: float,
-    stable_column_cache: _StableColumnCache | None = None,
-    interval_row_groups: list[list[_VisualRow]] | None = None,
+    stable_column_cache: Any = None,
+    interval_row_groups: _RuleIntervalGroups | None = None,
 ) -> bool:
     """拒绝跨过长篇栏式正文、导致稳定列数明显塌缩的多表合并区间。"""
 
-    # 同一次原生闭区间扫描已证明全部间距不超过六倍行高时，不再逐候选重复读取每根横线。
-    if (
-        type(interval_row_groups) is _RuleIntervalGroups
-        and interval_row_groups.source_rows is rows
-        and interval_row_groups.source_rules is rule_group
-        and interval_row_groups.height == median_height
-        and interval_row_groups.short_intervals
-        and _bbox_center_y is _SHORT_INTERVAL_CENTER_REFERENCE
-    ):
-        return True
-
-    interval_heights = [
-        _bbox_center_y(bottom_rule.bbox) - _bbox_center_y(top_rule.bbox)
-        for top_rule, bottom_rule in zip(rule_group, rule_group[1:])
-    ]
-    # 原逻辑对不高于六倍行高的所有区间都会无条件跳过后续兼容性检查；
-    # 因此全部为短区间时可直接返回，避免先计算永远不会参与裁决的列统计。
-    if interval_heights and all(height <= 6.0 * median_height for height in interval_heights):
-        return True
-
     groups = interval_row_groups
     if groups is None:
-        groups = _partition_rows_by_rule_intervals(rows, rule_group)
-    profiles: list[tuple[int, float, int, float]] = []
-    for band_rows, interval_height in zip(groups, interval_heights):
+        groups = _partition_rows_by_rule_intervals(rows, rule_group, median_height)
+    if not groups.minimum_rows:
+        return True
+    profiles: list[tuple[int, int, float]] = []
+    for band_rows in groups:
         interval_rows = [row for row in band_rows if len(row.fragments) >= 2]
         if _is_multiline_description_cell_band(band_rows, median_height):
-            profiles.append((2, interval_height, len(band_rows), 1.0))
+            profiles.append((2, len(band_rows), 1.0))
             continue
         stable_columns, column_coverage = _count_stable_columns(
             interval_rows,
             median_height,
             stable_column_cache,
         )
-        profiles.append(
-            (
-                stable_columns,
-                interval_height,
-                len(interval_rows),
-                column_coverage,
-            )
-        )
-    maximum_columns = max(
-        (columns for columns, _height, _row_count, _coverage in profiles),
-        default=0,
-    )
-    for interval_index, (columns, interval_height, row_count, coverage) in enumerate(profiles):
-        # 紧凑首区间可能只是跨列表头；一旦区间明显高于普通表头，
-        # 也必须具有连续多单元格行，不能无条件跨过正文连接两张表。
-        if interval_index == 0 and interval_height <= 2.5 * median_height:
+        profiles.append((stable_columns, len(interval_rows), column_coverage))
+    maximum_columns = max(columns for columns, _row_count, _coverage in profiles)
+    for (columns, row_count, coverage), minimum_rows in zip(profiles, groups.minimum_rows, strict=True):
+        if not minimum_rows:
             continue
-        if interval_height <= 6.0 * median_height:
-            continue
-        minimum_rows = max(2, int(interval_height / max(8.0 * median_height, 0.1)))
         if row_count < minimum_rows or coverage < 0.5:
             return False
         if columns < max(2, int(0.5 * maximum_columns)):
@@ -1639,24 +1430,6 @@ def _is_multiline_description_cell_band(rows: list[_VisualRow], height: float) -
     return True
 
 
-def _continuous_table_row_segments(
-    rows: list[_VisualRow],
-    median_height: float,
-) -> list[list[_VisualRow]]:
-    """由原生层稳定按行中心排序分段，保留单元格换行及原行身份。"""
-    from ...._compute_backend import get_native
-
-    segments = get_native().PreparedRuleCandidates.segments_generic(
-        [row.center_y for row in rows],
-        [row.bbox for row in rows],
-        median_height,
-    )
-    return [[rows[index] for index in segment] for segment in segments]
-
-
-_CONTINUOUS_SEGMENTS_REFERENCE = _continuous_table_row_segments
-
-
 def _table_segment_reaches_boundaries(
     rows: list[_VisualRow],
     rule_bbox: BBox,
@@ -1676,37 +1449,29 @@ class _RuleRowBounds:
     """保存走廊行框索引，非连续查询仍交给同一原生几何接口。"""
 
     def __init__(self, rows):
-        """任意页面规模可建立有限行框索引，其他数值在查询时走精确原生比较。"""
+        """按当前行顺序建立极值索引。"""
         from ...._compute_backend import get_native
 
         self.rows = rows
         self.positions = {id(row): index for index, row in enumerate(rows)}
-        self.native = None
-        if len(self.positions) == len(rows) and all(
-            type(row.bbox) in (tuple, list)
-            and len(row.bbox) == 4
-            and all(type(value) is float and math.isfinite(value) for value in row.bbox)
-            for row in rows
-        ):
-            self.native = get_native().TableRowGeometry([row.bbox for row in rows])
+        self.native = get_native().TableRowGeometry([row.bbox for row in rows])
 
     def bbox(self, rows):
-        """连续查询复用极值树；重排、重复行与精确整数由原生通用聚合保持原顺序。"""
+        """连续查询复用极值树，重排或重复行按实际顺序查询。"""
         from ...._compute_backend import get_native
 
         if not rows:
             return None
         start = self.positions.get(id(rows[0]))
         if (
-            self.native is not None
-            and start is not None
+            start is not None
             and start + len(rows) <= len(self.rows)
             and all(row is self.rows[start + offset] for offset, row in enumerate(rows))
         ):
             indices = self.native.union_indices(start, start + len(rows))
             sources = self.rows
         else:
-            indices = get_native().TableRowGeometry.union_generic([row.bbox for row in rows])
+            indices = get_native().TableRowGeometry.union_indices_for_boxes([row.bbox for row in rows])
             sources = rows
         return tuple(sources[index].bbox[axis] for axis, index in enumerate(indices))
 
@@ -1719,7 +1484,7 @@ def _native_union_boxes(boxes):
         raise ValueError("bbox sequence must not be empty")
     if len(boxes) == 1:
         return boxes[0]
-    indices = get_native().TableRowGeometry.union_generic(boxes)
+    indices = get_native().TableRowGeometry.union_indices_for_boxes(boxes)
     return tuple(boxes[index][axis] for axis, index in enumerate(indices))
 
 
@@ -1913,7 +1678,7 @@ def _prepare_native_fill_bands(prepared):
     """为当前只读页面准备完整原生框快照，整数及特殊浮点仍由 Rust 计数。"""
     from ...._compute_backend import get_native
 
-    return get_native().prepare_fill_bands([box for _path, box in prepared])
+    return get_native().NativeFillBands([box for _path, box in prepared])
 
 
 def _longest_dense_multi_cell_rows(
@@ -1943,7 +1708,7 @@ def _expand_rule_table_candidate(
     has_possible_table_notes: bool = True,
     marker_cache: dict[tuple[int, str], bool] | None = None,
     prepared_note_rows: list[_PreparedTableNoteRow] | None = None,
-    prepared_note_body_metrics: _PreparedTableNoteBodyMetrics | None = None,
+    prepared_note_body_metrics: Any = None,
     prepared_core: Any = None,
     prepared_annotation_geometry: Any = None,
     prepared_candidate: Any = None,
@@ -1952,21 +1717,11 @@ def _expand_rule_table_candidate(
 ) -> _TableCandidate:
     """合并横线核心与上下注释，并保留注释的独立行身份。"""
 
-    from ...._compute_backend import get_native
-
     rule_boxes = [line.bbox for line in rule_group]
     rule_bbox = _native_union_boxes(rule_boxes)
-    native_core = _prepared_rule_candidate_core(prepared_candidate, rule_group, owned=owned)
-    if owned and native_core is None:
-        raise ValueError("owned candidate requires a prepared core")
-    if native_core is None:
-        members, indices = get_native().PreparedRuleCandidates.core_generic(
-            rule_boxes,
-            [([fragment.line_index for fragment in row.fragments], row.bbox) for row in core_rows],
-        )
-        boxes = [*rule_boxes, *(row.bbox for row in core_rows)]
-        native_core = members, tuple(boxes[index][axis] for axis, index in enumerate(indices))
-    core_line_indices, core_local_bbox = native_core
+    if prepared_candidate is None:
+        prepared_candidate = (_prepare_rule_band_index(core_rows, []), 0, len(core_rows))
+    core_line_indices, core_local_bbox = _prepared_rule_candidate_core(prepared_candidate, rule_group, owned=owned)
     caption_rows = _collect_caption_rows(all_rows, caption_line, rule_bbox, median_height)
     footnote_rows = (
         _collect_footnote_rows(
@@ -1999,6 +1754,18 @@ def _expand_rule_table_candidate(
         prepared_geometry=prepared_annotation_geometry,
     )
     annotations = [annotation for annotation in (caption_annotation, footnote_annotation) if annotation is not None]
+    if owned:
+        # 原生核心已包含横线和全部表体行。仅追加原始注释行框，成员排除由原生合并器处理。
+        local_bbox = core_local_bbox
+        if caption_rows or footnote_rows:
+            local_bbox = _native_union_boxes([core_local_bbox, *(row.bbox for row in (*caption_rows, *footnote_rows))])
+        return (
+            _rotate_bbox_from_upright(local_bbox, page_size, angle),
+            local_bbox,
+            _rotate_bbox_from_upright(core_local_bbox, page_size, angle),
+            core_line_indices,
+            annotations,
+        )
     annotation_line_indices = (
         set().union(
             *(annotation.line_indices for annotation in annotations),
@@ -2008,14 +1775,6 @@ def _expand_rule_table_candidate(
     )
     included_bbox = _native_union_boxes([row.bbox for row in (*caption_rows, *core_rows, *footnote_rows)])
     local_bbox = _native_union_boxes([core_local_bbox, included_bbox])
-    if owned:
-        return (
-            _rotate_bbox_from_upright(local_bbox, page_size, angle),
-            local_bbox,
-            _rotate_bbox_from_upright(core_local_bbox, page_size, angle),
-            core_line_indices,
-            annotations,
-        )
     return _TableCandidate(
         bbox=_rotate_bbox_from_upright(local_bbox, page_size, angle),
         local_bbox=local_bbox,
@@ -2028,90 +1787,17 @@ def _expand_rule_table_candidate(
     )
 
 
-def _count_generic_stable_columns(rows, median_height):
-    """打包特殊坐标交给原生通用聚类，保留 Python 数值对象和当前解释器求和语义。"""
-    from ...._compute_backend import get_native
-
-    anchors = [[(fragment.local_bbox[0], fragment.local_bbox[2]) for fragment in row.fragments] for row in rows]
-    return get_native().StableColumnClusters.count_generic(anchors, max(3.0, median_height * 0.75))
-
-
 def _count_stable_columns(
     rows: list[_VisualRow],
     median_height: float,
-    cache: _StableColumnCache | None = None,
+    cache: Any = None,
     *,
     allow_prefix_reuse: bool = False,
 ) -> tuple[int, float]:
-    """复用原生走廊与严格前缀状态，特殊数值由原生通用聚类保留解释器算术语义。"""
-    from ...._compute_backend import get_native
-
-    native = get_native()
-    if type(median_height) is not float or not math.isfinite(median_height):
-        return _count_generic_stable_columns(rows, median_height)
-    # 只有检测器独占且不写入几何的构建阶段启用；普通缓存调用仍保留原有可检查的 Python 状态。
-    if (
-        cache is not None
-        and cache.owned_geometry
-        and (
-            _VisualRow.__getattribute__,
-            getattr(_VisualRow, "fragments", None),
-            _Fragment.__getattribute__,
-            getattr(_Fragment, "local_bbox", None),
-        )
-        == _COLUMN_GEOMETRY_REFERENCES
-    ):
-        if cache.native_geometry is None:
-            cache.native_geometry = native.NativeColumnCache(sys.version_info >= (3, 12))
-        result = cache.native_geometry.count(rows, median_height, allow_prefix_reuse, _VisualRow, _Fragment)
-        if result is not None:
-            return result
-        # 特殊输入可能执行调用方代码；完整退回后不再复用此前普通字段的准备状态。
-        cache.owned_geometry = False
-        cache.native_geometry = None
-    row_ids = tuple(id(row) for row in rows)
-    key = (median_height, row_ids)
-    if cache is not None and key in cache.results:
-        return cache.results[key]
-    prefix_key = (median_height, row_ids[0]) if row_ids and allow_prefix_reuse else None
-    prefix = cache.prefixes.get(prefix_key) if cache is not None and prefix_key is not None else None
-    reuse = (
-        prefix is not None
-        and isinstance(prefix.clusters_by_alignment, native.StableColumnClusters)
-        and len(prefix.row_ids) < len(row_ids)
-        and row_ids[: len(prefix.row_ids)] == prefix.row_ids
-    )
-    start = len(prefix.row_ids) if reuse else 0
-    packed = []
-    for row in rows[start:]:
-        existing = cache.prepared_rows.get(id(row)) if cache is not None else None
-        if existing is None:
-            values = []
-            for fragment in row.fragments:
-                left, _top, right, _bottom = fragment.local_bbox
-                if type(left) is not float or type(right) is not float or not math.isfinite(left) or not math.isfinite(right):
-                    values = None
-                    break
-                values.append((left, right))
-            if cache is not None:
-                # 强引用限定于本次构建，避免行对象销毁后地址被另一个对象复用。
-                cache.prepared_rows[id(row)] = (row, values)
-        else:
-            values = existing[1]
-        if values is None:
-            return _count_generic_stable_columns(rows, median_height)
-        packed.append(values)
-    state = prefix.clusters_by_alignment if reuse else native.StableColumnClusters(sys.version_info >= (3, 12))
-    result = state.extend(packed, max(3.0, median_height * 0.75))
-    if result is None:
-        if cache is not None and prefix_key is not None:
-            cache.prefixes.pop(prefix_key, None)
-        return _count_generic_stable_columns(rows, median_height)
-    if cache is not None:
-        cache.results[key] = result
-        if prefix_key is not None and (prefix is None or reuse):
-            cache.prefixes[prefix_key] = _StableColumnPrefixState(row_ids, state)
-    return result
+    """列锚点、前缀和结果均由同一个原生缓存维护。"""
+    if cache is None:
+        cache = _new_stable_column_cache()
+    return cache.count(rows, median_height, allow_prefix_reuse)
 
 
 def _merge_table_candidates(candidates: list[_TableCandidate]) -> list[_TableCandidate]:
@@ -2135,12 +1821,3 @@ def _median_fragment_height(fragments: list[_Fragment]) -> float:
 def _merge_owned_table_candidates(candidates):
     """检测器与通用候选入口共用唯一原生合并流。"""
     return _merge_table_candidates(candidates)
-
-
-_SHORT_INTERVAL_CENTER_REFERENCE = _bbox_center_y
-_COLUMN_GEOMETRY_REFERENCES = (
-    _VisualRow.__getattribute__,
-    _VisualRow.fragments,
-    _Fragment.__getattribute__,
-    _Fragment.local_bbox,
-)

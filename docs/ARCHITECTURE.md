@@ -59,8 +59,12 @@ Python document/PDF algorithms
         -> Python-owned objects and parsing decisions
 ```
 
-Python retains the public objects and top-level document pipeline.
-Rust also owns continuous text grouping/visual preparation/typography and prepared table-corridor computations.
+Python owns the public objects, document semantics and pipeline orchestration.
+Keep one Rust implementation for each native computation. Snapshot indices, materialized
+characters and small batches use the same rules for text spacing, glyph selection,
+clipping and table geometry. Input adapters preserve source order and object identity.
+Use semantic assertions or frozen results from verified documents for regression tests.
+Do not keep a second implementation for test doubles or an optional backend.
 Unicode classifications are prepared using the active Python version before detached Rust computation. The core crate does not access Python objects or PDFium.
 Bindings validate transport records and preserve Python error and object-reuse
 semantics. Numeric work releases the GIL only at the existing explicit boundaries.
@@ -74,7 +78,7 @@ The extension is required; missing, unloadable or incompatible binaries fail wit
 installation guidance. The current source ignores the retired `DOCVORTEX_COMPUTE_BACKEND`
 and `DOCVORTEX_BUILD_NATIVE` variables regardless of their values.
 This compatibility fix is not released yet; the published 0.6.0 package still rejects these variables.
-Computation errors propagate. The current private protocol is **54**. Rebuild an
+Computation errors propagate. The current private protocol is **55**. Rebuild an
 editable extension after changing native sources and restart existing processes. Module-only refactors
 preserve the protocol and all Python-visible registrations.
 
@@ -84,6 +88,7 @@ Python extension interface. Rust modules do not become Python submodules:
 | Module | Responsibility |
 | --- | --- |
 | `iwork` | IWA object graphs, document identity, sparse cell values and text style references |
+| `characters` | Conversion of materialized characters to the shared text snapshot records |
 | `geometry` | Character geometry, coordinate conversion, visual runs, anchor pairs and coordinate-object reuse |
 | `statistics` | Ordered clustering, typography and lane-gap statistics |
 | `tables` | Table kernels, column accumulation, row geometry and note-metric state |

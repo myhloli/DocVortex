@@ -32,6 +32,15 @@ def verify_binary(binary: Path) -> None:
     assert native.crop_bitmap_bgr(bytes([1, 2, 3]), 1, 1, 3, "RGB", (0, 0, 1, 1), 0) == (bytes([3, 2, 1]), 1, 1)
     assert native.inline_style_stats() == 0
     assert native.PROTOCOL_VERSION == _expected_protocol_version()
+    # 用可见端点检查私有协议的物理框归属、排版框裁剪与字符记录转换。
+    table = (0.0, 0.0, 100.0, 20.0)
+    glyph = {"char": "1", "char_idx": 0, "bbox": (95.0, 10.0, 99.0, 19.0), "loose_bbox": (95.0, 9.0, 106.0, 20.0)}
+    assert native.table_source_chars([glyph], table)[0] is glyph
+    assert native.table_local_box(glyph["loose_bbox"], table, 0) == (95.0, 9.0, 100.0, 20.0)
+    assert native.table_contains_cjk("一") and not native.table_contains_cjk("1")
+    assert native.box_bounds([glyph["bbox"], table], True) == glyph["bbox"]
+    assert native.text_spacing([glyph]) == ([], [], [])
+    assert native.blank_top_bitmap(b"\xff" * 3 + bytes(97), 1, 100, 1, "L") == 0.03
     # 结构标记桥接在解引用之前拒绝无效地址，同时验证当前解释器的参数转换与异常 ABI。
     try:
         native.read_pdfium_marked_content([0] * 6, [1])
@@ -47,11 +56,7 @@ def verify_binary(binary: Path) -> None:
         [4, 4],
         [0, 0],
         [0, 1, 2],
-        lambda value: value,
     ) == [b"\x00", b"\x00"]
-    assert native.script_roles_plain_batch(
-        [(0.0, 0.0, 5.0, 10.0)], [(0.0, 1.0, 5.0, 9.0)], [(0.0, 9.0)], [4], [0], [0, 1], lambda value: value
-    ) == [b"\x00"]
     baseline = native.BaselineGeometryCandidates(
         [(0, 10), (0, 10)], [0, 0], [(0, 0, 10, 10), (11, 0, 20, 10)], [10, 10], [None, None]
     )
@@ -71,8 +76,9 @@ def verify_binary(binary: Path) -> None:
     assert native.PDFIUM_RECORD_BATCH_SIZE == 1024
     assert native.BaselineCandidates([(0, 1), (1, 2), (3, 4)], [0, 0, 0]).rows(0, 3, 8192) == [[1], [], []]
     assert native.TableNoteMetrics([(0, 0, 1), (1, 1, 2), (2, 2, 3), (3, 3, 4)]).height(100, 200, [], 1.25) == 4.0
-    assert native.mapping_runs([]) == []
-    assert native.mapping_glyph_rows([], list) == []
+    assert native.deduplicated_glyphs([]) == []
+    ideograph = dict(glyph, char="一")
+    assert native.deduplicated_glyphs([ideograph])[0][0][0] is ideograph
     assert native.anchor_pairs([], False) == []
     assert native.NativeStyleDocument().finish([]) == ([], [], [])
     assert native.NativeStyleDocument(True).finish_layout([], [], object, object) == ([], {}, {}, set(), {})
@@ -87,20 +93,18 @@ def verify_binary(binary: Path) -> None:
     risk = native.NativeGeometryRisk()
     assert risk.add_line(0, 0, 10.0, False, []) is False
     assert risk.finish() == (False, False)
-    assert native.build_geometry_runs([], {}, [], object, object) == {}
-    assert native.build_geometry_style([], {}, [], object, object, object) == ({}, set(), {}, False)
     assert native.title_gaps([(0, None, (0, 0, 10, 10), 10, False)]) == [(None, None)]
     assert native.line_neighbors([(0, (0, 0, 10, 10), 10, 10)]) == [(None, None)]
     try:
-        native.read_pdfium_chars([0] * 10, 0, 0, False)
+        native.read_pdfium_text_snapshot([0] * 15, [0, 0], 0, 0, False, [0.0] * 4, 0, None)
     except ValueError:
         pass
     else:
         raise AssertionError("null PDFium bridge arguments were accepted")
-    assert list(native.script_roles([((0, 0, 5, 10), (0, 1, 5, 9), (0, 9), 4 | 256, 0)])) == [0]
     assert native.ordered_clusters([0.0, 0.5, 2.0], 0.5, 0.0, False) == [[0, 1], [2]]
     assert native.table_row_occupancy([[10.0]], [0.0, 10.0, 20.0]) == [[0]]
-    assert native.typography_metrics([(0.0, 0.0, 5.0, 10.0)], [0], [400.0], [0], 1.0)[:5] == (10.0, 5.0, 0, 1.0, 400.0)
+    # ABI 验收只加载解包后的扩展，带页面对象的整行排版由安装包与页面测试验证。
+    assert native.pdf_typographic_scale([10.0, 10.0, 12.0]) == 10.0
     assert native.lane_gap([], [], [], []) == (0.35, 0.0)
     assert native.grid_parents(4, [(0, 1)]) == [0, 0, 2, 3]
     assert native.coverage_batch([(0, 1, 0, 10)], [(0, [1], 0, 10, 0)]) == [1.0]

@@ -9,7 +9,7 @@ from dataclasses import replace
 from typing import Any
 
 from ....document.pdf.text._contracts import Char
-from ....document.pdf.text.spacing import needs_tight_space, _tight_space_candidates, _TIGHT_CANDIDATE_REFERENCES
+from ...._compute_backend import get_native
 from ....schema import BBox
 from ._script_geometry import ScriptRole
 from ._table_recovery.candidate import serialize_native_table_html
@@ -24,8 +24,8 @@ from ._table_recovery.contracts import (
 from ._table_recovery.geometry import page_bbox_to_table_local
 from ._table_recovery.text import build_cell_text_parts, cell_text_rows, cell_writing_angle
 from .geometry import _bbox_union_many, _coerce_bbox
+from .inline.common import _ordered_line_chars
 from .inline.scripts import (
-    _classify_script_runs,
     _fraction_member_indices,
     _prepare_fraction_rules,
     _script_line_char_roles,
@@ -39,8 +39,7 @@ from .native_text import _fill_native_typography
 _OWNED_CELL_BATCH_CHAR_LIMIT = 8192
 _owned_cell_batches = 0
 _owned_cell_lines = 0
-_owned_cell_fallbacks = 0
-_TIGHT_GLYPH_SOURCE_SLOT = NativeTableGlyph.source_index
+_owned_cell_rechecks = 0
 _ITALIC_FONT_NAME_RE = re.compile(r"(?i:italic|oblique|slant)|(?:(?<![a-zA-Z])(?i:ital)|(?<=[a-z])Ital)(?![a-z])")
 
 
@@ -150,8 +149,8 @@ def _style_break_predecessors(
 
 
 def table_script_stats() -> tuple[int, int, int]:
-    """报告表格上下标 owned 批次、命中行数和整批回退数。"""
-    return _owned_cell_batches, _owned_cell_lines, _owned_cell_fallbacks
+    """报告表格上下标快照批次、命中行数和需要语义精炼的行数。"""
+    return _owned_cell_batches, _owned_cell_lines, _owned_cell_rechecks
 
 
 def _table_char_map(chars: tuple[Char, ...]) -> dict[int, Char]:
@@ -298,43 +297,25 @@ def _drop_shifted_word_prefixes(chars: list[dict[str, Any]], roles: list[ScriptR
         start = end
 
 
-def _roles_by_source(chars: list[dict[str, Any]], roles: list[ScriptRole]) -> dict[int, ScriptRole]:
-    """按来源编号聚合角色；同源冲突沿用原实现降级为 body。"""
-    output: dict[int, ScriptRole] = {}
-    for char, role in zip(chars, roles, strict=True):
-        char_idx = char.get("char_idx")
-        if not isinstance(char_idx, int) or role == "body":
-            continue
-        previous = output.get(char_idx)
-        output[char_idx] = role if previous in {None, role} else "body"
-    return {source_index: role for source_index, role in output.items() if role != "body"}
-
-
 def _cell_script_roles(
-    glyphs: list[NativeTableGlyph],
-    chars_by_source: dict[int, Char],
+    lines: list[_LineItem],
     page_size: tuple[float, float],
-    angle: int,
     tight_bboxes: dict[int, BBox],
     origins: dict[int, tuple[float, float]],
     fraction_members: set[int],
-    *,
-    visual_lines: list[_LineItem] | None = None,
+    prepared: dict[int, tuple],
 ) -> dict[int, ScriptRole]:
-    """在 cell 内按正文同款二维公式分段和字符几何返回稳定角色。"""
-
-    lines = _cell_visual_lines(glyphs, chars_by_source, page_size, angle) if visual_lines is None else visual_lines
-    if not lines:
-        return {}
-    segmented_lines = _merge_overlapping_inline_text_clusters(lines, page_size, [])
+    """各类单元格共用行内语义精炼和来源冲突判定，复用已分类的快照行。"""
     roles_by_source: dict[int, ScriptRole] = {}
-    for line in segmented_lines:
+    for line in lines:
+        classified = None
+        if id(line) in prepared:
+            ordered, raw_roles = prepared[id(line)]
+            if not any(raw_roles):
+                continue
+            classified = (ordered, [None] * len(ordered), [raw_roles])
         chars, roles, _body_counts, _formula_flags = _script_line_char_roles(
-            line,
-            page_size,
-            tight_bboxes,
-            origins,
-            fraction_members,
+            line, page_size, tight_bboxes, origins, fraction_members, prepared=classified
         )
         _drop_shifted_word_prefixes(chars, roles)
         for char, role in zip(chars, roles, strict=True):
@@ -346,123 +327,54 @@ def _cell_script_roles(
     return {source_index: role for source_index, role in roles_by_source.items() if role != "body"}
 
 
-def _owned_cell_line_indices(line: _LineItem, identities: dict[int, int]) -> list[int] | None:
-    """仅普通 0 度、同源且无特殊公式标记的行可进入页面级 owned 批次。"""
-    if (
-        type(line) is not _LineItem
-        or type(line.chars) is not list
-        or line.angle != 0
-        or line.inline_math_regions
-        or line.compact_formula_cluster
-        or line.restored_inline_cluster
-    ):
-        return None
-    indices: list[int] = []
-    for char in line.chars:
-        index = identities.get(id(char)) if type(char) is dict else None
-        if index is None:
-            return None
-        indices.append(index)
-    return indices
-
-
-def _owned_cell_classify(
-    pending: list[tuple[tuple[int, int], list[_LineItem], list[dict[str, Any]], list[int]]],
-    owned_inputs: tuple[Any, dict[int, int]],
-    page_size: tuple[float, float],
-    tight_bboxes: dict[int, BBox],
-    origins: dict[int, tuple[float, float]],
-) -> dict[tuple[int, int], dict[int, ScriptRole]]:
-    """把多个同源 cell 的视觉行合并成有界 owned 批次并保留原精炼规则。"""
-    global _owned_cell_batches, _owned_cell_lines, _owned_cell_fallbacks
-    evidence, identities = owned_inputs
-    output: dict[tuple[int, int], dict[int, ScriptRole]] = {}
-    cell_lines = {key: lines for key, lines, _chars, _indices in pending}
-    records = []
-    for key, lines, _chars, cell_indices in pending:
-        offset = 0
-        for line in lines:
-            width = len(line.chars)
-            records.append((key, line, cell_indices[offset : offset + width]))
-            offset += width
-    start = 0
-    while start < len(records):
-        end = start + 1
-        char_count = len(records[start][2])
-        while end < len(records) and (char_count + len(records[end][2]) <= _OWNED_CELL_BATCH_CHAR_LIMIT or char_count == 0):
-            char_count += len(records[end][2])
-            end += 1
-        batch = records[start:end]
-        flat_indices = [index for _key, _line, indices in batch for index in indices]
-        offsets = [0]
-        for _key, _line, indices in batch:
-            offsets.append(offsets[-1] + len(indices))
-        classified = evidence.classify_indices(flat_indices, offsets)
-        if len(classified) != len(batch) or any(
-            item is None or len(item) != len(indices) for item, (_key, _line, indices) in zip(classified, batch, strict=True)
-        ):
-            fallback_keys = {key for key, _line, _indices in batch}
-            _owned_cell_fallbacks += sum(key in cell_lines for key in fallback_keys)
-            for key in fallback_keys:
-                output[key] = _cell_script_roles_from_lines(cell_lines[key], page_size, tight_bboxes, origins)
-            start = end
-            continue
-        _owned_cell_batches += 1
-        _owned_cell_lines += len(batch)
-        # 表格 cell 与正文行的大二维合并语义不同；原生先给出任何非正文角色时，
-        # 整 cell 回到既有参考判定，只有确定全正文的结果直接复用 owned 批次。
-        fallback_keys = {
-            key
-            for (key, _line, _indices), raw_roles in zip(batch, classified, strict=True)
-            if any(role != 0 for role in raw_roles)
-        }
-        for key in fallback_keys:
-            output.pop(key, None)
-            _owned_cell_fallbacks += 1
-            output[key] = _cell_script_roles_from_lines(cell_lines[key], page_size, tight_bboxes, origins)
-        for (key, line, _indices), raw_roles in zip(batch, classified, strict=True):
-            if key in fallback_keys:
-                continue
-            roles_by_source = output.setdefault(key, {})
-            chars = line.chars
-            memberships = [None] * len(chars)
-            roles, _body_counts, _formula_flags = _classify_script_runs(
-                chars,
-                tight_bboxes,
-                origins,
-                memberships,
-                preclassified_native=[raw_roles],
-            )
-            _drop_shifted_word_prefixes(chars, roles)
-            for char, role in zip(chars, roles, strict=True):
-                char_idx = char.get("char_idx")
-                if not isinstance(char_idx, int) or role == "body":
-                    continue
-                previous = roles_by_source.get(char_idx)
-                roles_by_source[char_idx] = role if previous in {None, role} else "body"
-        start = end
-    for key, roles in list(output.items()):
-        output[key] = {source_index: role for source_index, role in roles.items() if role != "body"}
-    return output
-
-
-def _cell_script_roles_from_lines(
+def _prepare_cell_script_roles(
     lines: list[_LineItem],
-    page_size: tuple[float, float],
-    tight_bboxes: dict[int, BBox],
-    origins: dict[int, tuple[float, float]],
-) -> dict[int, ScriptRole]:
-    """以已缓存的 cell 视觉行执行参考路径，避免 owned 不可用时重复组行。"""
-    return _cell_script_roles(
-        [],
-        {},
-        page_size,
-        0,
-        tight_bboxes,
-        origins,
-        set(),
-        visual_lines=lines,
-    )
+    owned_inputs: tuple[Any, dict[int, int]],
+) -> dict[int, tuple]:
+    """按真实字符次序批量读取快照角色，旋转或修复过的行使用当前字符几何。"""
+    evidence, identities = owned_inputs
+    prepared = {}
+    pending = []
+    indices = []
+    offsets = [0]
+
+    def flush() -> None:
+        """一次分类当前批次，保留原行引用和字符次序供统一的语义阶段使用。"""
+        global _owned_cell_batches, _owned_cell_lines, _owned_cell_rechecks
+        if not pending:
+            return
+        classified = evidence.classify_indices(indices, offsets)
+        for (line, chars), roles in zip(pending, classified, strict=True):
+            if roles is None or len(roles) != len(chars):
+                raise ValueError("invalid native table script roles")
+            prepared[id(line)] = (chars, roles)
+            _owned_cell_rechecks += int(any(roles))
+        _owned_cell_batches += 1
+        _owned_cell_lines += len(pending)
+        pending.clear()
+        indices.clear()
+        offsets[:] = [0]
+
+    for line in lines:
+        if (
+            line.angle
+            or line.inline_math_regions
+            or line.compact_formula_cluster
+            or line.restored_inline_cluster
+            or line.interior_scripts
+        ):
+            continue
+        chars = _ordered_line_chars(line)
+        positions = [identities.get(id(char)) for char in chars]
+        if not positions or None in positions:
+            continue
+        if len(indices) + len(positions) > _OWNED_CELL_BATCH_CHAR_LIMIT:
+            flush()
+        pending.append((line, chars))
+        indices.extend(positions)
+        offsets.append(len(indices))
+    flush()
+    return prepared
 
 
 def _period_visible_spaces(glyphs, chars_by_source, origins) -> dict[int, bool]:
@@ -503,6 +415,14 @@ def _period_visible_spaces(glyphs, chars_by_source, origins) -> dict[int, bool]:
     return decisions
 
 
+def _table_word_boundaries(glyphs, chars_by_source, tight_bboxes, origins) -> set[tuple[int, int]]:
+    """按源序一次确认表内相邻词界，单元格渲染只消费实际相邻的来源对。"""
+    indices = sorted({glyph.source_index for glyph in glyphs if glyph.source_index in chars_by_source})
+    chars = [chars_by_source[index] for index in indices]
+    inserted = get_native().text_spacing(chars, tight_bboxes, origins)[0]
+    return {(indices[i - 1], indices[i]) for i in inserted}
+
+
 def _render_styled_cell(
     cell: NativeTableCell,
     glyphs: list[NativeTableGlyph],
@@ -513,7 +433,7 @@ def _render_styled_cell(
     tight_bboxes: dict[int, BBox] | None = None,
     origins: dict[int, tuple[float, float]] | None = None,
     preserve_font_styles: bool = False,
-    _possible_space_indices: set[int] | None = None,
+    _word_boundaries: set[tuple[int, int]] | None = None,
     preserve_printed_spacing: bool = False,
 ) -> str:
     """按原字符来源安全插入上下标及可选的粗斜体，文字不匹配时保持转义回退。"""
@@ -563,6 +483,8 @@ def _render_styled_cell(
             rendered.append(content)
         active_parts = []
 
+    if _word_boundaries is None:
+        _word_boundaries = _table_word_boundaries(glyphs, chars_by_source or {}, tight_bboxes, origins)
     previous_source = None
     for index, (text, source_index) in enumerate(parts):
         if not text:
@@ -592,17 +514,8 @@ def _render_styled_cell(
         styles = active_styles if source_index is None else styles_by_source.get(source_index, (False, False))
         if (previous_source is not None and source_spacing.get(source_index)) or (
             source_index not in source_spacing
-            and chars_by_source is not None
             and role == active_role == "body"
-            and previous_source in chars_by_source
-            and source_index in chars_by_source
-            and (_possible_space_indices is None or source_index in _possible_space_indices)
-            and needs_tight_space(
-                chars_by_source[previous_source],
-                chars_by_source[source_index],
-                tight_bboxes=tight_bboxes,
-                origins=origins,
-            )
+            and (previous_source, source_index) in _word_boundaries
         ):
             if preserve_font_styles and (active_role, active_styles) != (role, styles):
                 flush()
@@ -641,80 +554,29 @@ def render_native_table_html_with_scripts(
     # 一张表只建立一次来源索引；保持原字典推导式的后项覆盖语义。
     glyph_by_source = {glyph.source_index: glyph for glyph in result.text.glyphs}
     cell_glyphs = {(cell.row, cell.col): _cell_glyphs(result, cell, glyph_by_source) for cell in result.cells}
-    cell_lines = {
-        (cell.row, cell.col): _cell_visual_lines(
-            cell_glyphs[(cell.row, cell.col)],
-            chars_by_source,
-            table_input.page_size,
-            table_input.angle,
+    cell_lines = {}
+    fractions = {}
+    for key, glyphs in cell_glyphs.items():
+        lines = _cell_visual_lines(glyphs, chars_by_source, table_input.page_size, table_input.angle)
+        if not lines:
+            continue
+        # 每个单元格仅做一次二维合并，快照和当前字符按相同的分段与来源顺序判定。
+        cell_lines[key] = _merge_overlapping_inline_text_clusters(lines, table_input.page_size, [])
+        cell_chars = [chars_by_source[g.source_index] for g in glyphs if g.source_index in chars_by_source]
+        fractions[key] = _fraction_member_indices(
+            table_input.page_size, cell_chars, tight_bboxes, fraction_rules, table_input.angle, prepared_fraction_rules
         )
-        for cell in result.cells
-    }
-    owned_pending: list[tuple[tuple[int, int], list[_LineItem], list[dict[str, Any]], list[int]]] = []
-    fallback_cells: list[tuple[tuple[int, int], set[int]]] = []
-    for cell in result.cells:
-        key = (cell.row, cell.col)
-        glyphs = cell_glyphs[key]
-        cell_chars = [chars_by_source[glyph.source_index] for glyph in glyphs if glyph.source_index in chars_by_source]
-        fraction_members = _fraction_member_indices(
-            table_input.page_size,
-            cell_chars,
-            tight_bboxes,
-            fraction_rules,
-            table_input.angle,
-            prepared_fraction_rules,
-        )
-        lines = cell_lines[key]
-        indices = None
-        if _owned_script_inputs is not None and table_input.angle == 0 and not fraction_members and lines:
-            # owned 批次必须消费与参考路径完全相同的二维合并后的行。
-            segmented = _merge_overlapping_inline_text_clusters(lines, table_input.page_size, [])
-            packed = [
-                (line, line_indices)
-                for line in segmented
-                if (line_indices := _owned_cell_line_indices(line, _owned_script_inputs[1])) is not None
-            ]
-            if len(packed) == len(segmented):
-                indices = [index for _line, row_indices in packed for index in row_indices]
-                chars = [char for line in segmented for char in line.chars]
-                owned_pending.append((key, segmented, chars, indices))
-        if indices is None:
-            fallback_cells.append((key, fraction_members))
-
-    owned_roles = (
-        _owned_cell_classify(
-            owned_pending,
-            _owned_script_inputs,
-            table_input.page_size,
-            tight_bboxes,
-            origins,
-        )
-        if owned_pending
-        else {}
-    )
-    cell_roles: dict[tuple[int, int], dict[int, ScriptRole]] = dict(owned_roles)
-    for key, fraction_members in fallback_cells:
-        roles = _cell_script_roles(
-            cell_glyphs[key],
-            chars_by_source,
-            table_input.page_size,
-            table_input.angle,
-            tight_bboxes,
-            origins,
-            fraction_members,
-            visual_lines=cell_lines[key],
-        )
+    prepared = {}
+    if _owned_script_inputs is not None and table_input.angle == 0:
+        eligible = [line for key, lines in cell_lines.items() if not fractions[key] for line in lines]
+        prepared = _prepare_cell_script_roles(eligible, _owned_script_inputs)
+    cell_roles = {}
+    for key, lines in cell_lines.items():
+        roles = _cell_script_roles(lines, table_input.page_size, tight_bboxes, origins, fractions[key], prepared)
         if roles:
             cell_roles[key] = roles
 
-    # 仅复用当前表格文字与源索引的必要条件；最终角色、几何和认领仍逐阶段判断。
-    possible_space_indices = (
-        _tight_space_candidates(chars_by_source, result.text.glyphs, NativeTableGlyph)
-        if needs_tight_space is _TIGHT_CANDIDATE_REFERENCES[0]
-        and NativeTableGlyph.__getattribute__ is object.__getattribute__
-        and NativeTableGlyph.source_index is _TIGHT_GLYPH_SOURCE_SLOT
-        else None
-    )
+    word_boundaries = _table_word_boundaries(result.text.glyphs, chars_by_source, tight_bboxes, origins)
     has_missing_space = False
     for cell in result.cells:
         key = (cell.row, cell.col)
@@ -724,15 +586,7 @@ def render_native_table_html_with_scripts(
             has_missing_space = any(
                 left.visual_row == right.visual_row
                 and roles.get(left.source_index, "body") == roles.get(right.source_index, "body") == "body"
-                and left.source_index in chars_by_source
-                and right.source_index in chars_by_source
-                and (possible_space_indices is None or right.source_index in possible_space_indices)
-                and needs_tight_space(
-                    chars_by_source[left.source_index],
-                    chars_by_source[right.source_index],
-                    tight_bboxes=tight_bboxes,
-                    origins=origins,
-                )
+                and (left.source_index, right.source_index) in word_boundaries
                 for left, right in zip(glyphs, glyphs[1:])
             )
     semantic_style_cells = set()
@@ -756,7 +610,7 @@ def render_native_table_html_with_scripts(
             tight_bboxes=tight_bboxes,
             origins=origins,
             preserve_font_styles=preserve_font_styles or (cell.row, cell.col) in semantic_style_cells,
-            _possible_space_indices=possible_space_indices,
+            _word_boundaries=word_boundaries,
             preserve_printed_spacing=preserve_printed_spacing,
         ),
     )

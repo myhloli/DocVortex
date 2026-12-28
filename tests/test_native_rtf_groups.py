@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 import random
-from unittest.mock import Mock
 
 import pytest
 
-import _rtf_groups_oracle as oracle
+from _native_nonpdf_golden import case_key, nonpdf_golden, public_evidence
 from docvortex import parse
 from docvortex._compute_backend import get_native
 from docvortex.analyzers.native.office.errors import LegacyOfficeMalformedError, LegacyOfficeResourceLimitError
@@ -19,13 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _expected(data: bytes, direct: bool, budget: int, depth: int) -> tuple:
-    """独立执行冻结词法合同，同时保留完整异常分类和消息。"""
-    oracle.MAX_RECORDS = budget
-    oracle.MAX_RTF_GROUP_DEPTH = depth
-    try:
-        return oracle.group_spans(data, direct), None
-    except (LegacyOfficeMalformedError, LegacyOfficeResourceLimitError) as error:
-        return [], (isinstance(error, LegacyOfficeResourceLimitError), str(error))
+    """按原字节、选择模式和预算读取旧词法结果，保留异常类型和消息。"""
+    spans, error = nonpdf_golden()["rtf"][case_key(data.hex(), direct, budget, depth)]
+    return [tuple(pair) for pair in spans], tuple(error) if error else None
 
 
 @pytest.mark.parametrize("direct", [False, True])
@@ -104,7 +98,16 @@ def test_native_group_scan_all_two_byte_hex_candidates() -> None:
     for first in range(256):
         for second in range(256):
             source = b"\\'" + bytes([first, second])
-            assert native.rtf_group_spans(source, False, 1, 256) == _expected(source, False, 1, 256), source
+            # 十六进制接受范围由原始 ASCII 解码契约直接给出。
+            try:
+                value = int(source[2:].decode("ascii"), 16)
+            except (UnicodeDecodeError, ValueError):
+                assert native.rtf_group_spans(source, False, 1, 256) == ([], (True, "RTF token count exceeds max_tokens=1")), (
+                    source
+                )
+            else:
+                assert list(lexer.RtfLexer(source)) == [lexer.RtfHexByte(value, 0, 4)]
+                assert native.rtf_group_spans(source, False, 1, 256) == ([], None), source
 
 
 @pytest.mark.parametrize("budget,depth", [(0, 256), (3, 256), (100, 1), (100, 0)])
@@ -120,94 +123,8 @@ def test_python_adapter_preserves_changed_resource_limits(monkeypatch: pytest.Mo
     assert str(caught.value) == expected[1][1]
 
 
-@pytest.mark.parametrize(
-    "override",
-    [
-        "factory",
-        "iterator",
-        "initializer",
-        "letter",
-        "digit",
-        "digits",
-        "minimum",
-        "maximum",
-        "budget-type",
-        "depth-negative",
-        "token-type",
-        "parser-token-type",
-        "bytes-subclass",
-        "direct-type",
-    ],
-)
-def test_python_adapter_retains_dynamic_lexer_contract(monkeypatch: pytest.MonkeyPatch, override: str) -> None:
-    """替换词法工厂、方法、助手或参数合同后继续使用原迭代路径，不静默跳过定制逻辑。"""
-    source = rb"{\rtf1{\info{\title Kept}}body}"
-    direct = False
-    if override == "factory":
-        monkeypatch.setattr(parser, "RtfLexer", Mock(wraps=lexer.RtfLexer))
-    elif override == "iterator":
-        original = lexer.RtfLexer.__iter__
-
-        def iterate(self):
-            """保持 token 结果，标记自定义迭代入口以验证原生快路绕行。"""
-            return original(self)
-
-        monkeypatch.setattr(lexer.RtfLexer, "__iter__", iterate)
-    elif override == "initializer":
-        original_init = lexer.RtfLexer.__init__
-
-        def initialize(self, data):
-            """保持初始化结果，验证定制构造方法仍会执行。"""
-            original_init(self, data)
-
-        monkeypatch.setattr(lexer.RtfLexer, "__init__", initialize)
-    elif override in {"letter", "digit"}:
-        name = "_is_ascii_" + override
-        monkeypatch.setattr(lexer, name, Mock(wraps=getattr(lexer, name)))
-    elif override == "digits":
-        monkeypatch.setattr(lexer, "MAX_RTF_CONTROL_PARAMETER_DIGITS", 11)
-    elif override == "minimum":
-        monkeypatch.setattr(lexer, "MIN_RTF_CONTROL_PARAMETER", -(2**40))
-    elif override == "maximum":
-        monkeypatch.setattr(lexer, "MAX_RTF_CONTROL_PARAMETER", 2**40)
-    elif override == "budget-type":
-        monkeypatch.setattr(lexer, "MAX_RECORDS", 16_000_000.0)
-    elif override == "depth-negative":
-        monkeypatch.setattr(lexer, "MAX_RTF_GROUP_DEPTH", -1)
-    elif override == "token-type":
-        monkeypatch.setattr(lexer, "RtfOpen", oracle.RtfOpen)
-    elif override == "parser-token-type":
-        monkeypatch.setattr(parser, "RtfOpen", oracle.RtfOpen)
-    elif override == "bytes-subclass":
-
-        class CustomBytes(bytes):
-            """模拟自定义字节输入，保留原 lexer 对其访问行为。"""
-
-        source = CustomBytes(source)
-    elif override == "direct-type":
-        direct = 1
-    native = Mock(side_effect=AssertionError("unexpected native scan"))
-    monkeypatch.setattr(get_native(), "rtf_group_spans", native)
-    if override == "depth-negative":
-        with pytest.raises(LegacyOfficeResourceLimitError):
-            parser._group_spans(source, direct_only=direct)
-    else:
-        parser._group_spans(source, direct_only=direct)
-    native.assert_not_called()
-
-
-def _full_output(result) -> tuple:
-    """完整比较两份公开结构、素材及诊断，不忽略坐标、顺序和 producer。"""
-    return (
-        result.model_json.model_dump(mode="json"),
-        result.middle_json.model_dump(mode="json"),
-        {name: (asset if isinstance(asset, bytes) else bytes(asset)) for name, asset in result.assets.items()},
-        result.diagnostics,
-    )
-
-
 @pytest.mark.parametrize("relative", ["demo/ms_office_docs/rtf_01.rtf", "tests/fixtures/rtf/semantic.rtf"])
-def test_public_rtf_entry_uses_native_and_matches_frozen_lexer(monkeypatch: pytest.MonkeyPatch, relative: str) -> None:
+def test_public_rtf_entry_uses_native_and_matches_frozen_lexer(relative: str) -> None:
     """真实和完整语义 RTF 通过公开入口命中原生扫描，并与冻结组扫描的完整结果一致。"""
     source = (ROOT / relative).read_bytes()
     native = get_native()
@@ -218,21 +135,18 @@ def test_public_rtf_entry_uses_native_and_matches_frozen_lexer(monkeypatch: pyte
     assert after[1] > before[1]
     assert after[3] == before[3]
 
-    def frozen_groups(data: bytes, *, direct_only: bool = False):
-        """仅替换组发现为冻结词法实现，正文、投影和公开输出仍走真实调用链。"""
-        spans, error = _expected(data, direct_only, lexer.MAX_RECORDS, lexer.MAX_RTF_GROUP_DEPTH)
-        assert error is None
-        return [parser._GroupSpan(data, start, end) for start, end in spans]
-
-    monkeypatch.setattr(parser, "_group_spans", frozen_groups)
-    expected = parse(source, file_suffix="rtf", keep_model_json=True)
-    assert _full_output(actual) == _full_output(expected)
+    assert public_evidence(actual) == nonpdf_golden()["public"][relative]
 
 
-def test_frozen_lexer_still_matches_unmodified_public_generator() -> None:
-    """组扫描迁移不修改公开 lexer；冻结文件身份和独立预算保持可追溯。"""
-    source = Path(lexer.__file__).read_text(encoding="utf-8")
-    original_prefix = source[: source.index("_ORIGINAL_LEXER =")]
-    original_prefix = original_prefix.replace("import sys\n", "").replace("from ....._compute_backend import get_native\n", "")
-    original_prefix = original_prefix.rstrip() + "\n\n\n" + source[source.index("__all__ =") :]
-    assert hashlib.sha256(original_prefix.encode()).hexdigest() == oracle.ORIGINAL_LEXER_SHA256
+def test_token_batch_keeps_positions_and_failure_order() -> None:
+    """控制词、转义字节和二进制载荷跨越批次后，仍先交付已完成的词再报告截断。"""
+    prefix = b"{}" * 127 + rb"\b-12 \'af\bin4 }{\x"
+    stream = iter(lexer.RtfLexer(prefix + rb"\bin3 xx"))
+    tokens = [next(stream) for _ in range(257)]
+    assert tokens[-3:] == [
+        lexer.RtfControlWord("b", -12, 254, 260),
+        lexer.RtfHexByte(175, 260, 264),
+        lexer.RtfBinary(rb"}{\x", 264, len(prefix)),
+    ]
+    with pytest.raises(LegacyOfficeMalformedError, match="declared=3, available=2"):
+        next(stream)

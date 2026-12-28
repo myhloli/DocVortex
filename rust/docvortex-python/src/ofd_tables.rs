@@ -50,6 +50,16 @@ pub(super) fn ofd_table_components(
     ))
 }
 
+/// 只对四条外边完整的连通区域进入格边拓扑分析。
+#[pyfunction]
+pub(super) fn ofd_table_closed_frame(
+    xs: Vec<f64>,
+    ys: Vec<f64>,
+    lines: Vec<AxisRecord>,
+) -> PyResult<bool> {
+    core::closed_frame(&xs, &ys, &snapshot(lines)).map_err(PyValueError::new_err)
+}
+
 /// 批量恢复逻辑单元格，拒绝候选和预算超限分别返回，不能混为同一种空结果。
 #[pyfunction]
 pub(super) fn ofd_table_logical_cells(

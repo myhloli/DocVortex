@@ -188,7 +188,7 @@ def read_marked_page(document, page_index: int) -> MarkedPage:
         walk(page.raw, (), _IDENTITY, None, 0)
         marks = _read_marks(handles)
         owner = document._extract_owned_text_snapshot(page_index, page, visible_only=False)
-        geometry = owner if isinstance(owner, PDFPageTextGeometry) else owner.materialize_geometry()
+        geometry = owner.materialize_geometry()
         textpage = page.get_textpage()
         try:
             owners = _read_char_form_owners(

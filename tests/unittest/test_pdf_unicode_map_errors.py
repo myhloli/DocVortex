@@ -13,7 +13,7 @@ from docvortex.document.pdf import native_text_geometry as geometry
 
 @pytest.mark.parametrize("sample", ["mixed_elements_pages_07_10.pdf", "demo1.pdf"])
 @pytest.mark.parametrize("visible_only", [False, True], ids=["full", "visible"])
-def test_snapshot_indices_match_python_on_every_page(sample: str, visible_only: bool) -> None:
+def test_snapshot_indices_match_filtered_chars_on_every_page(sample: str, visible_only: bool) -> None:
     """逐页核对完整和仅可见快照的最终几何，覆盖有错页面和干净页面。"""
     path = Path(__file__).resolve().parents[2] / "demo/pdfs" / sample
     with PDFDocument(str(path)) as document:
@@ -33,24 +33,14 @@ def test_snapshot_indices_match_python_on_every_page(sample: str, visible_only: 
 
 
 @pytest.mark.parametrize("visible_only", [False, True])
-def test_python_snapshot_keeps_error_indices_after_close(visible_only, monkeypatch) -> None:
-    """强制走真实的 Python 提取路径，验证一次提取所得错误索引在文档关闭后可用。"""
-    from docvortex.document.pdf import snapshot_bridge
-
+def test_snapshot_keeps_error_indices_after_close(visible_only) -> None:
+    """快照不依赖文档句柄，关闭文档后仍保留已核实的错误来源。"""
     sample = Path(__file__).resolve().parents[2] / "demo/pdfs/mixed_elements_pages_07_10.pdf"
     with PDFDocument(str(sample)) as document:
-        expected = document[1].get_snapshot(visible_only=visible_only).unicode_map_error_indices
-    assert {1412, 1419} <= expected
-    monkeypatch.setattr(snapshot_bridge, "read_text_snapshot", lambda *args, **kwargs: None)
-    extract = Mock(wraps=geometry.get_chars)
-    monkeypatch.setattr(geometry, "get_chars", extract)
-    with PDFDocument(str(sample)) as document:
         snapshot = document[1].get_snapshot(visible_only=visible_only)
-        assert snapshot._native_text is None
         assert document[1].get_snapshot(visible_only=visible_only) is snapshot
     assert isinstance(snapshot.unicode_map_error_indices, frozenset)
-    assert snapshot.unicode_map_error_indices == expected
-    extract.assert_called_once()
+    assert {1412, 1419} <= snapshot.unicode_map_error_indices
 
 
 def test_real_map_errors_are_scoped_to_individual_glyphs() -> None:

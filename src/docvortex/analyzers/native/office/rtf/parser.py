@@ -426,23 +426,7 @@ def _default_encoding(data: bytes) -> str:
 
 def _group_spans(data: bytes, *, direct_only: bool = False) -> list[_GroupSpan]:
     """按二进制安全 token 边界返回共享原始 buffer 的子 group 范围。"""
-    if RtfLexer is lexer_module._ORIGINAL_LEXER and (RtfOpen, RtfClose) == lexer_module._ORIGINAL_GROUP_TYPES:
-        native_spans = lexer_module._native_group_spans(data, direct_only)
-        if native_spans is not None:
-            return [_GroupSpan(data, start, end) for start, end in native_spans]
-    depth = 0
-    starts: list[int] = []
-    result: list[_GroupSpan] = []
-    for token in RtfLexer(data):
-        if isinstance(token, RtfOpen):
-            depth += 1
-            starts.append(token.start)
-        elif isinstance(token, RtfClose) and starts:
-            start = starts.pop()
-            if (direct_only and depth == 2) or (not direct_only and depth >= 2):
-                result.append(_GroupSpan(data, start, token.end))
-            depth = max(depth - 1, 0)
-    return result
+    return [_GroupSpan(data, start, end) for start, end in lexer_module._native_group_spans(data, direct_only)]
 
 
 def _group_destination(group: _GroupSpan) -> str | None:

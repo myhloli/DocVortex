@@ -8,44 +8,29 @@ import pytest
 from docvortex.analyzers.native.pdf import models, native_text
 
 
-def _span(
-    text: str,
-    bbox: tuple[float, float, float, float],
-    angle_degrees: float,
-    *,
-    chars: list[dict[str, Any]] | None = None,
-) -> dict[str, Any]:
-    """构造只包含方向、文本和 bbox 的最小 pdftext span。"""
+def _char(value: str, bbox: tuple[float, float, float, float]) -> dict[str, Any]:
+    """使用原生取字的矩形和字体字段构造单个字形。"""
+    from docvortex.document.pdf.text._contracts import Bbox
 
-    return {
-        "text": text,
-        "bbox": bbox,
-        "rotation": math.radians(angle_degrees),
-        "chars": chars or [],
-    }
+    return {"char": value, "bbox": Bbox(list(map(float, bbox))), "font": {"name": "Test", "size": 10.0}}
 
 
-def _char(
-    value: str,
-    bbox: tuple[float, float, float, float],
-) -> dict[str, Any]:
-    """构造字符基线方向测试使用的最小 pdftext 字符。"""
+def _row(text: str, box: tuple[float, float, float, float], angle: float = 0.0):
+    """按字符均分横向行框，为每个字形保留独立的方向与坐标。"""
+    left, top, right, bottom = box
+    advance = (right - left) / len(text)
+    return [
+        {**_char(char, (left + advance * i, top, left + advance * (i + 1), bottom)), "rotation": math.radians(angle)}
+        for i, char in enumerate(text)
+    ]
 
-    return {"char": value, "bbox": bbox}
 
-
-def _line(
-    spans: list[dict[str, Any]],
-    angle_degrees: float,
-    bbox: tuple[float, float, float, float] = (0.0, 0.0, 100.0, 100.0),
-) -> dict[str, Any]:
-    """构造测试混合方向拆分使用的最小 pdftext line。"""
-
-    return {
-        "spans": spans,
-        "bbox": bbox,
-        "rotation": math.radians(angle_degrees),
-    }
+def _visual_lines(chars, angle=0.0, **kwargs):
+    """补上页内编号和默认方向，直接验证正式连续组行路径。"""
+    for index, char in enumerate(chars):
+        char["char_idx"] = index
+        char.setdefault("rotation", math.radians(angle))
+    return native_text._build_native_line_items_from_chars(chars, (100.0, 100.0), **kwargs)
 
 
 def test_inline_script_scale_cache_is_linear_and_local_to_each_pass(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -83,7 +68,7 @@ def test_inline_script_scale_cache_is_linear_and_local_to_each_pass(monkeypatch:
 
 
 def test_native_typographic_cache_skips_python_character_scan() -> None:
-    """Rust 预计算的字号中位数优先复用，异常缓存仍回退原实现。"""
+    """Rust 预计算的字号中位数优先复用，缺失时沿用行高。"""
 
     cached = models._LineItem("body", (0, 0, 10, 10), 0, 0, effective_height=10.0)
     cached.native_typographic_scale = 7.0
@@ -121,21 +106,9 @@ def test_private_use_decorative_rule_becomes_axis_line() -> None:
 def test_mixed_footer_and_315_degree_watermark_are_split_before_filtering() -> None:
     """验证接近 315 度的 span 不会继续借用父行 0 度方向与巨型 bbox。"""
 
-    pdf_line = _line(
-        [
-            _span("文档问题反馈: aw-document@example.com", (30.0, 90.0, 80.0, 98.0), 0.0),
-            _span("通用测试文档", (5.0, 10.0, 25.0, 95.0), 315.000019),
-            _span("\r\n", (26.0, 20.0, 26.0, 20.0), 0.0),
-        ],
-        0.0,
-    )
-
-    children = native_text._split_pdftext_line_by_rotation(pdf_line)
-    items = native_text._build_native_line_items([pdf_line], (100.0, 100.0))
-
-    assert [round(math.degrees(child["rotation"]), 6) for child in children] == [0.0, 315.000019]
-    assert children[0]["bbox"] == (30.0, 90.0, 80.0, 98.0)
-    assert children[1]["bbox"] == (5.0, 10.0, 25.0, 95.0)
+    chars = _row("文档问题反馈: aw-document@example.com", (30.0, 90.0, 80.0, 98.0))
+    chars.extend(_row("通用测试文档", (5.0, 10.0, 25.0, 95.0), 315.000019))
+    items = _visual_lines(chars)
     assert [(item.text, item.bbox, item.angle) for item in items] == [
         ("文档问题反馈: aw-document@example.com", (30.0, 90.0, 80.0, 98.0), 0)
     ]
@@ -144,19 +117,9 @@ def test_mixed_footer_and_315_degree_watermark_are_split_before_filtering() -> N
 def test_small_oblique_span_stays_inside_standard_direction_line() -> None:
     """验证约 19 度的仿斜体 span 不触发方向拆分且沿用父行 0 度。"""
 
-    pdf_line = _line(
-        [
-            _span("normal ", (10.0, 20.0, 40.0, 30.0), 0.0),
-            _span("oblique", (40.0, 18.0, 75.0, 30.0), 19.0),
-        ],
-        0.0,
-    )
-
-    children = native_text._split_pdftext_line_by_rotation(pdf_line)
-    items = native_text._build_native_line_items([pdf_line], (100.0, 100.0))
-
-    assert len(children) == 1
-    assert math.degrees(children[0]["rotation"]) == pytest.approx(0.0)
+    chars = _row("normal ", (10.0, 20.0, 40.0, 30.0))
+    chars.extend(_row("oblique", (40.0, 18.0, 75.0, 30.0), 19.0))
+    items = _visual_lines(chars)
     assert [(item.text, item.angle) for item in items] == [("normal oblique", 0)]
 
 
@@ -165,21 +128,7 @@ def test_sheared_horizontal_line_uses_char_baseline_and_splits_far_sidecar() -> 
 
     chars = [_char(value, (10.0 + index * 5.0, 80.0, 14.0 + index * 5.0, 88.0)) for index, value in enumerate("NOTICE")]
     chars.append(_char("2", (90.0, 80.2, 94.0, 88.2)))
-    pdf_line = _line(
-        [
-            _span(
-                "NOTICE 2",
-                (10.0, 80.0, 94.0, 88.2),
-                18.433,
-                chars=chars,
-            )
-        ],
-        18.433,
-        bbox=(10.0, 80.0, 94.0, 88.2),
-    )
-
-    items = native_text._build_native_line_items([pdf_line], (100.0, 100.0))
-
+    items = _visual_lines(chars, 18.433)
     assert [(item.text, item.angle) for item in items] == [
         ("NOTICE", 0),
         ("2", 0),
@@ -194,20 +143,7 @@ def test_true_diagonal_char_baseline_is_not_recovered_as_horizontal() -> None:
         _char(value, (10.0 + index * 8.0, 70.0 - index * 6.0, 14.0 + index * 8.0, 78.0 - index * 6.0))
         for index, value in enumerate("WATERMARK")
     ]
-    pdf_line = _line(
-        [
-            _span(
-                "WATERMARK",
-                (10.0, 22.0, 78.0, 78.0),
-                315.0,
-                chars=chars,
-            )
-        ],
-        315.0,
-        bbox=(10.0, 22.0, 78.0, 78.0),
-    )
-
-    assert native_text._build_native_line_items([pdf_line], (100.0, 100.0)) == []
+    assert _visual_lines(chars, 315.0) == []
 
 
 def test_small_shear_formula_line_is_retained_as_formula_only() -> None:
@@ -216,25 +152,16 @@ def test_small_shear_formula_line_is_retained_as_formula_only() -> None:
         _char("x", (10.0, 20.0, 15.0, 28.0)),
         _char("=", (18.0, 24.0, 24.0, 30.0)),
     ]
-    pdf_line = _line(
-        [_span("x=", (10.0, 20.0, 24.0, 30.0), 10.0, chars=chars)],
-        10.0,
-        bbox=(10.0, 20.0, 24.0, 30.0),
-    )
-
-    items = native_text._build_native_line_items([pdf_line], (100.0, 100.0))
-
+    items = _visual_lines(chars, 10.0)
     assert [(item.text, item.angle, item.formula_candidate_only) for item in items] == [("x=", 0, True)]
 
 
 def test_formula_only_rows_do_not_shift_existing_source_indices() -> None:
     """验证新增公式候选使用尾部 source index，不改变既有自然文本身份。"""
-    first = _line([_span("first", (10.0, 10.0, 35.0, 18.0), 0.0)], 0.0)
-    formula = _line([_span("x=", (10.0, 20.0, 24.0, 30.0), 10.0)], 10.0)
-    second = _line([_span("second", (10.0, 32.0, 40.0, 40.0), 0.0)], 0.0)
-
-    items = native_text._build_native_line_items([first, formula, second], (100.0, 100.0))
-
+    first = _row("first", (10.0, 10.0, 35.0, 18.0))
+    formula = _row("x=", (10.0, 20.0, 24.0, 30.0), 10.0)
+    second = _row("second", (10.0, 32.0, 40.0, 40.0))
+    items = _visual_lines([*first, *formula, *second])
     assert {item.text: item.source_index for item in items} == {"first": 0, "second": 1, "x=": 2}
 
 
@@ -244,13 +171,7 @@ def test_small_true_diagonal_without_formula_evidence_stays_rejected() -> None:
         _char(value, (10.0 + index * 5.0, 30.0 - index * 2.0, 14.0 + index * 5.0, 38.0 - index * 2.0))
         for index, value in enumerate("mark")
     ]
-    pdf_line = _line(
-        [_span("mark", (10.0, 24.0, 29.0, 38.0), 10.0, chars=chars)],
-        10.0,
-        bbox=(10.0, 24.0, 29.0, 38.0),
-    )
-
-    assert native_text._build_native_line_items([pdf_line], (100.0, 100.0)) == []
+    assert _visual_lines(chars, 10.0) == []
 
 
 @pytest.mark.parametrize(
@@ -272,36 +193,17 @@ def test_only_supported_visual_line_directions_are_retained(
 ) -> None:
     """验证方向白名单在页面旋转后生效，且不会先把斜向行归一为 0 度。"""
 
-    pdf_line = _line([_span("value", (10.0, 20.0, 40.0, 30.0), line_angle)], line_angle)
-
-    items = native_text._build_native_line_items(
-        [pdf_line],
-        (100.0, 100.0),
-        page_rotation=page_rotation,
-    )
-
+    chars = _row("value", (10.0, 20.0, 40.0, 30.0), line_angle)
+    items = _visual_lines(chars, page_rotation=page_rotation)
     assert [item.angle for item in items] == ([] if expected_angle is None else [expected_angle])
 
 
 def test_native_line_builder_can_opt_in_to_180_degree_visual_runs() -> None:
     """验证 Low/TXT 可显式扩展方向白名单且不改变 Flash 默认行为。"""
 
-    pdf_line = _line(
-        [_span("upside down", (10.0, 20.0, 60.0, 30.0), 180.0)],
-        180.0,
-        bbox=(10.0, 20.0, 60.0, 30.0),
-    )
-
-    default_items = native_text._build_native_line_items(
-        [pdf_line],
-        (100.0, 100.0),
-    )
-    low_txt_items = native_text._build_native_line_items(
-        [pdf_line],
-        (100.0, 100.0),
-        supported_angles=(0.0, 90.0, 180.0, 270.0),
-    )
-
+    chars = _row("upside down", (10.0, 20.0, 60.0, 30.0), 180.0)
+    default_items = _visual_lines(chars)
+    low_txt_items = _visual_lines(chars, supported_angles=(0.0, 90.0, 180.0, 270.0))
     assert default_items == []
     assert [(item.text, item.angle) for item in low_txt_items] == [("upside down", 180)]
 
@@ -317,14 +219,10 @@ def test_negative_font_scale_recovers_source_advance_before_direction_filter(pag
         char = _char(value, (x, y, x + 6, y + 6))
         char["font"] = {"name": "arbitrary", "size": -10}
         chars.append(char)
-    span = _span(text, (10, 10, 90, 90), 180, chars=chars)
-    span["font"] = chars[0]["font"]
-    line = _line([span], 180)
-    angle = native_text._resolve_pdftext_line_angle(line, page_rotation=page_rotation)
-    assert angle == (None if page_rotation == 180 else page_rotation)
-    assert native_text._resolve_pdftext_line_angle(
-        line, page_rotation=page_rotation, supported_angles=(0, 90, 180, 270)
-    ) == page_rotation
+    items = _visual_lines(chars, 180, page_rotation=page_rotation)
+    assert [line.angle for line in items] == ([] if page_rotation == 180 else [page_rotation])
+    (line,) = _visual_lines(chars, 180, page_rotation=page_rotation, supported_angles=(0, 90, 180, 270))
+    assert line.angle == page_rotation and line.text == text
 
 
 @pytest.mark.parametrize("size", [10, -10, float("nan")])
@@ -337,18 +235,15 @@ def test_negative_scale_does_not_reinterpret_true_inverted_or_unsupported_baseli
         char = _char(value, (x, 30, x + 6, 38))
         char["font"] = {"size": size}
         chars.append(char)
-    span = _span("ABCD", (20, 30, 76, 38), 180, chars=chars)
-    span["font"] = chars[0]["font"]
-    expected = 0 if size == -10 and not reverse else None
-    assert native_text._resolve_pdftext_line_angle(_line([span], 180), page_rotation=0) == expected
+    items = _visual_lines(chars, 180)
+    assert [line.angle for line in items] == ([0] if size == -10 and not reverse else [])
 
 
 @pytest.mark.parametrize("boxes", [[(20, 30, 26, 38)], [(20, 30, 26, 38), (28, 38, 34, 46)]])
 def test_negative_scale_requires_multiple_chars_on_a_stable_baseline(boxes: list) -> None:
     """单字和真正斜向的字符序列缺乏可靠证据，不能恢复为正向正文。"""
     chars = [{**_char("A", box), "font": {"size": -10}} for box in boxes]
-    span = _span("A" * len(chars), (20, 30, 34, 46), 180, chars=chars)
-    assert native_text._resolve_pdftext_line_angle(_line([span], 180), page_rotation=0) is None
+    assert _visual_lines(chars, 180) == []
 
 
 @pytest.mark.parametrize("overlap", [True, False])
@@ -360,10 +255,10 @@ def test_negative_scale_ignores_only_same_position_overpaint_evidence(overlap: b
     ]
     chars.append({**_char("A", (20, 30.2, 26, 38.2) if overlap else (10, 30, 16, 38)), "font": {"size": -10}})
     chars.append({**_char("E", (52, 30, 58, 38)), "font": {"size": -10}})
-    span = _span("ABCDAE", (10, 30, 58, 38.2), 180, chars=chars)
-    line = _line([span], 180)
-    assert native_text._resolve_pdftext_line_angle(line, page_rotation=0) == (0 if overlap else None)
-    assert span["chars"] == chars and len(chars) == 6
+    items = _visual_lines(chars, 180)
+    assert {line.angle for line in items} == ({0} if overlap else set())
+    if overlap:
+        assert [char for line in items for char in line.chars] == chars and len(chars) == 6
 
 
 @pytest.mark.parametrize("changed_font", [{"size": -12}, {"size": -10, "name": "other"}])
@@ -375,8 +270,7 @@ def test_negative_scale_does_not_merge_evidence_from_different_fonts(changed_fon
     ]
     chars.append({**_char("A", (20, 30.2, 26, 38.2)), "font": changed_font})
     chars.append({**_char("E", (52, 30, 58, 38)), "font": {"size": -10}})
-    line = _line([_span("ABCDAE", (20, 30, 58, 38.2), 180, chars=chars)], 180)
-    assert native_text._resolve_pdftext_line_angle(line, page_rotation=0) is None
+    assert _visual_lines(chars, 180) == []
 
 
 @pytest.mark.parametrize(

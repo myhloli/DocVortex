@@ -67,7 +67,7 @@ class NativeTableGlyph:
     explicit_break_before: bool = False
     # 相对整表正向坐标的书写角度；None 表示有方向证据但不属于支持的标准方向。
     writing_angle: int | None = 0
-    # 旋转文字的排版 advance 框仅参与词间距，不能替换物理落格框。
+    # 排版 advance 框用于单元格阅读，不能替换物理落格框。
     advance_bbox: BBox | None = None
     origin: tuple[float, float] | None = None
     # 仅给采用紧墨迹的低位连接符留成员标记，在单元格阅读时使用，不参与物理落格。

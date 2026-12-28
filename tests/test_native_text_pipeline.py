@@ -1,10 +1,15 @@
-"""连续原生组行与 Python 参考实现的契约差分。"""
+"""连续原生组行与迁移前冻结结果的契约对照。"""
 
 from __future__ import annotations
 
 from _native_pdf_golden import native_pdf_golden
 
+from functools import lru_cache
+import gzip
+import hashlib
+import json
 import math
+from pathlib import Path
 import random
 
 import pytest
@@ -117,15 +122,28 @@ def _line_records(items):
     """展开视觉行全部字段，避免只比较文本掩盖排版差异。"""
     from dataclasses import fields
 
-    return [{field.name: _plain(getattr(item, field.name)) for field in fields(item) if field.compare} for item in items]
+    records = [{field.name: _plain(getattr(item, field.name)) for field in fields(item) if field.compare} for item in items]
+    return json.loads(json.dumps(records, default=sorted))
+
+
+@lru_cache(maxsize=1)
+def _visual_golden():
+    """读取协议 54 的粗行与连续组行两条路径逐字段确认过的结果。"""
+    path = Path(__file__).parent / "fixtures" / "native_visual_lines_54.json.gz"
+    return json.loads(gzip.decompress(path.read_bytes()))
+
+
+def _expected_visual(chars, size, *, page_rotation=0, supported_angles=(0.0, 90.0, 270.0)):
+    """按原字、页框及方向索引固定记录，不依赖用例执行顺序。"""
+    payload = json.dumps([_plain(chars), size, page_rotation, list(supported_angles)], sort_keys=True)
+    return _visual_golden()["visual"][hashlib.sha256(payload.encode()).hexdigest()]
 
 
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
 def test_fused_visual_lines(rotation):
-    """对比融合管线与先物化粗行路径，包括公式及多个视觉 run。"""
+    """核对融合管线输出的所有字段，包括公式及多个视觉 run。"""
     get_native()
     from docvortex.analyzers.native.pdf.native_text import (
-        _build_native_line_items,
         _build_native_line_items_from_chars,
     )
 
@@ -135,11 +153,9 @@ def test_fused_visual_lines(rotation):
             x = i * 8 + (80 if i > 4 else 0)
             y = 20 + row * 30
             chars.append(_char(text, (x, y, x + 6, y + 10), len(chars), rotation=angle))
-    expected = _build_native_line_items(
-        native_pdf_golden("_get_lines_from_chars_python:135"), (300, 300), page_rotation=rotation
-    )
+    expected = _expected_visual(chars, (300, 300), page_rotation=rotation)
     actual = _build_native_line_items_from_chars(chars, (300, 300), page_rotation=rotation)
-    assert _line_records(actual) == _line_records(expected)
+    assert _line_records(actual) == expected
     originals = {id(char) for char in chars}
     assert all(id(char) in originals for item in actual for char in item.chars)
 
@@ -148,10 +164,10 @@ def test_fused_visual_lines(rotation):
 @pytest.mark.parametrize("size", [-10, 10])
 @pytest.mark.parametrize("reverse", [False, True])
 @pytest.mark.parametrize("text", ["Ab", "Ab12Cd"])
-def test_negative_font_scale_visual_lines_match_python_without_reversing_text(rotation, size, reverse, text):
+def test_negative_font_scale_visual_lines_keep_original_text_order(rotation, size, reverse, text):
     """半周字体元数据的方向恢复在连续 Rust 与 Python 路径一致，且保持原字符顺序。"""
     native = get_native()
-    from docvortex.analyzers.native.pdf.native_text import _build_native_line_items, _build_native_line_items_from_chars
+    from docvortex.analyzers.native.pdf.native_text import _build_native_line_items_from_chars
 
     axis = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[rotation]
     sign = -1 if reverse else 1
@@ -161,11 +177,9 @@ def test_negative_font_scale_visual_lines_match_python_without_reversing_text(ro
         chars.append(_char(value, (x, y, x + 6, y + 6), index, {"name": "other", "size": size}, math.pi))
     records = native.prepare_visual_lines(chars, (300, 300), rotation, (0, 90, 270))
     assert records is not None, "必须实际执行连续 Rust 路径"
-    expected = _build_native_line_items(
-        native_pdf_golden("_get_lines_from_chars_python:159"), (300, 300), page_rotation=rotation
-    )
+    expected = _expected_visual(chars, (300, 300), page_rotation=rotation)
     actual = _build_native_line_items_from_chars(chars, (300, 300), page_rotation=rotation)
-    assert _line_records(actual) == _line_records(expected)
+    assert _line_records(actual) == expected
     if size < 0 and not reverse:
         assert [item.angle for item in actual] == ([] if rotation == 180 else [rotation])
         assert "".join(item.text for item in actual) == ("" if rotation == 180 else text)
@@ -175,7 +189,6 @@ def test_fused_seeded_differential():
     """覆盖多字体、字符方向与分隔几何的完整视觉行差分。"""
     get_native()
     from docvortex.analyzers.native.pdf.native_text import (
-        _build_native_line_items,
         _build_native_line_items_from_chars,
     )
 
@@ -197,26 +210,23 @@ def test_fused_seeded_differential():
                         angle,
                     )
                 )
-        expected = _build_native_line_items(native_pdf_golden("_get_lines_from_chars_python:193"), (300, 300))
+        expected = _expected_visual(chars, (300, 300))
         actual = _build_native_line_items_from_chars(chars, (300, 300))
-        assert _line_records(actual) == _line_records(expected)
+        assert _line_records(actual) == expected
 
 
 def test_custom_supported_sequence_and_empty_input():
     """空页、自定义方向序列和空白字符遵守参考入口行为。"""
     get_native()
     from docvortex.analyzers.native.pdf.native_text import (
-        _build_native_line_items,
         _build_native_line_items_from_chars,
     )
 
     for chars in [[], [_char(" ", (0, 0, 10, 10), 0)], [_char("A", (0, 0, 10, 10), 0)]]:
         for supported in [(0, 90, 270), range(0, 360, 90), (45, 135)]:
-            expected = _build_native_line_items(
-                native_pdf_golden("_get_lines_from_chars_python:225"), (100, 100), supported_angles=supported
-            )
+            expected = _expected_visual(chars, (100, 100), supported_angles=supported)
             actual = _build_native_line_items_from_chars(chars, (100, 100), supported_angles=supported)
-            assert _line_records(actual) == _line_records(expected)
+            assert _line_records(actual) == expected
 
 
 @pytest.mark.parametrize("separator", ["\t", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x1f", " "])
@@ -224,15 +234,14 @@ def test_python_ascii_whitespace_soft_gap(separator):
     """包括 Rust 标准空白表缺少的 VT，验证 Python 空白触发软间隙拆分。"""
     get_native()
     from docvortex.analyzers.native.pdf.native_text import (
-        _build_native_line_items,
         _build_native_line_items_from_chars,
     )
 
     chars = [_char("A", (0, 0, 1, 10), 0), _char(separator, (2, 0, 3, 10), 1), _char("B", (10, 0, 11, 10), 2)]
-    expected = _build_native_line_items(native_pdf_golden("_get_lines_from_chars_python:240"), (100, 100))
+    expected = _expected_visual(chars, (100, 100))
     actual = _build_native_line_items_from_chars(chars, (100, 100))
     assert len(expected) == 2
-    assert _line_records(actual) == _line_records(expected)
+    assert _line_records(actual) == expected
 
 
 @pytest.mark.parametrize("rotation", [False, True, 0, 1, -1, 0.0, -0.0, 0.125])
@@ -314,7 +323,6 @@ def test_run_normalization_matches_reference_order(raw):
     """覆盖清洗步骤先后依赖、Unicode 空白和软断词的上下文断言。"""
     native = get_native()
     from docvortex.analyzers.native.pdf.native_text import (
-        _build_native_line_items,
         _build_native_line_items_from_chars,
         _normalize_native_run_text,
     )
@@ -326,9 +334,9 @@ def test_run_normalization_matches_reference_order(raw):
     assert [record[0] for record in records] == ([text] if text else [])
     if raw == "A.\u200b":
         assert records[0][8] is True and records[0][10] is False
-    expected = _build_native_line_items(native_pdf_golden("_get_lines_from_chars_python:401"), (200, 200))
+    expected = _expected_visual(chars, (200, 200))
     actual = _build_native_line_items_from_chars(chars, (200, 200))
-    assert _line_records(actual) == _line_records(expected)
+    assert _line_records(actual) == expected
 
 
 def _terminal_chars(text, reference_count, reference_height, angle):
@@ -369,7 +377,6 @@ def test_native_sentence_terminal_parity(text, count, height, terminal, angle):
     """保留十进制引用、字高阈值、闭合标点和竖排轴选择的精确判断。"""
     native = get_native()
     from docvortex.analyzers.native.pdf.native_text import (
-        _build_native_line_items,
         _build_native_line_items_from_chars,
     )
 
@@ -377,44 +384,36 @@ def test_native_sentence_terminal_parity(text, count, height, terminal, angle):
     records = native.prepare_visual_lines(chars, (1000.0, 1000.0), 0, [0.0, 90.0, 270.0])
     assert records is not None and len(records) == 1
     assert records[0][10] is terminal
-    expected = _build_native_line_items(native_pdf_golden("_get_lines_from_chars_python:452"), (1000, 1000))
+    expected = _expected_visual(chars, (1000, 1000))
     actual = _build_native_line_items_from_chars(chars, (1000, 1000))
-    assert _line_records(actual) == _line_records(expected)
+    assert _line_records(actual) == expected
 
 
 def test_sentence_reference_length_counts_records_not_text_codepoints():
     """多码点字符记录不得被错误拆成多个引用字形。"""
     native = get_native()
     from docvortex.analyzers.native.pdf.native_text import (
-        _build_native_line_items,
         _build_native_line_items_from_chars,
     )
 
     chars = [_char("A.", (0, 0, 12, 10), 0), _char("12", (12, 0, 24, 6), 1)]
     records = native.prepare_visual_lines(chars, (100.0, 100.0), 0, [0.0, 90.0, 270.0])
     assert records is not None and len(records) == 1 and records[0][10] is False
-    expected = _build_native_line_items(native_pdf_golden("_get_lines_from_chars_python:468"), (100, 100))
+    expected = _expected_visual(chars, (100, 100))
     actual = _build_native_line_items_from_chars(chars, (100, 100))
-    assert _line_records(actual) == _line_records(expected)
+    assert _line_records(actual) == expected
 
 
-def test_initial_native_run_finalization_does_not_call_python_reference(monkeypatch):
-    """原生初次物化无需再调用 Python 清洗和句尾规则，后继合并仍保留原入口。"""
-    native = get_native()
-    monkeypatch.setattr("docvortex._compute_backend.get_native", lambda: native)
+def test_sentence_terminal_survives_rebuilding_the_line():
+    """引用字号和句尾判定在原始视觉行与文字修复后的重算中保持一致。"""
     from docvortex.analyzers.native.pdf import native_text
 
     chars = _terminal_chars("End.12", 2, 6.0, 0)
-    expected = native_text._build_native_line_items(native_pdf_golden("_get_lines_from_chars_python:480"), (100, 100))
-
-    def forbidden(*args, **kwargs):
-        """捕获本应在 Rust 完成的初次 run 规则回调。"""
-        raise AssertionError("initial native finalization called Python reference")
-
-    monkeypatch.setattr(native_text, "_normalize_native_run_text", forbidden)
-    monkeypatch.setattr(native_text, "_native_sentence_terminal", forbidden)
-    actual = native_text._build_native_line_items_from_chars(chars, (100, 100))
-    assert _line_records(actual) == _line_records(expected)
+    (line,) = native_text._build_native_line_items_from_chars(chars, (100, 100))
+    assert line.paragraph_terminal
+    assert native_text._native_sentence_terminal(line)
+    line.text = "End 12"
+    assert not native_text._native_sentence_terminal(line)
 
 
 def test_seeded_native_run_normalization_differential():
@@ -451,7 +450,12 @@ def test_seeded_native_run_normalization_differential():
         chars = [_char(raw, (0, 0, 100, 10), 0)]
         records = native.prepare_visual_lines(chars, (200.0, 200.0), 0, [0.0, 90.0, 270.0])
         assert records is not None
-        expected = _normalize_native_run_text(raw)
+        from docvortex.analyzers.native.pdf.native_text import _sanitize_pdf_control_text
+
+        expected, with_lines, without_lines = _visual_golden()["normalization"][raw]
+        assert _normalize_native_run_text(raw) == expected
+        assert _sanitize_pdf_control_text(raw, preserve_newlines=True) == with_lines
+        assert _sanitize_pdf_control_text(raw, preserve_newlines=False) == without_lines
         assert [record[0] for record in records] == ([expected] if expected else [])
 
 
@@ -459,7 +463,6 @@ def test_empty_coarse_run_filter_preserves_source_row_ids():
     """粗行清洗后为空时只过滤该行，保留后续来源行号与 coarse 句尾默认值。"""
     native = get_native()
     from docvortex.analyzers.native.pdf.native_text import (
-        _build_native_line_items,
         _build_native_line_items_from_chars,
     )
 
@@ -475,16 +478,15 @@ def test_empty_coarse_run_filter_preserves_source_row_ids():
         ("A.", 1, 0, True, False),
         ("B!", 3, 0, True, False),
     ]
-    expected = _build_native_line_items(native_pdf_golden("_get_lines_from_chars_python:550"), (200, 200))
+    expected = _expected_visual(chars, (200, 200))
     actual = _build_native_line_items_from_chars(chars, (200, 200))
-    assert _line_records(actual) == _line_records(expected)
+    assert _line_records(actual) == expected
 
 
 def test_empty_split_run_filter_preserves_run_index_and_split_flag():
     """已产生视觉分段后过滤空文本，不能重编号或抹去原拆分标记。"""
     native = get_native()
     from docvortex.analyzers.native.pdf.native_text import (
-        _build_native_line_items,
         _build_native_line_items_from_chars,
     )
 
@@ -494,6 +496,6 @@ def test_empty_split_run_filter_preserves_run_index_and_split_flag():
     record = records[0]
     assert (record[0], record[4], record[5], record[6], record[8], record[10]) == ("A", 0, 1, True, False, False)
     assert record[3][0] is chars[1]
-    expected = _build_native_line_items(native_pdf_golden("_get_lines_from_chars_python:569"), (200, 200))
+    expected = _expected_visual(chars, (200, 200))
     actual = _build_native_line_items_from_chars(chars, (200, 200))
-    assert _line_records(actual) == _line_records(expected)
+    assert _line_records(actual) == expected

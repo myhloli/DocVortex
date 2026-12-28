@@ -25,11 +25,8 @@ from .geometry import (
     canonical_angle,
     parse_affine,
     parse_st_box,
-    quad_bbox,
-    rect_quad,
     transform_angle,
     transform_bbox,
-    transform_quad,
 )
 from .models import FontResource, GlyphItem, ResourceRegistry, TextLine
 from .package import OfdPackage, element_text, local_name, parse_int
@@ -396,45 +393,7 @@ def format_line_html(text: str, styles: tuple[str, ...]) -> str:
     return rendered
 
 
-def _native_geometry_contract(direction: Affine, font_metrics: FontMetricResolver, clip: BBox) -> bool:
-    """仅对默认几何和字体解释方法批量运算，动态钩子继续按原顺序逐字执行。"""
-    return (
-        Affine is _ORIGINAL_AFFINE
-        and type(direction) is _ORIGINAL_AFFINE
-        and GlyphItem is _ORIGINAL_GLYPH_ITEM
-        and FontMetricResolver is _ORIGINAL_FONT_RESOLVER
-        and type(font_metrics) is _ORIGINAL_FONT_RESOLVER
-        and (
-            Affine.__init__,
-            Affine.compose,
-            Affine.apply,
-            getattr(Affine.translation, "__func__", None),
-            getattr(Affine.rotation, "__func__", None),
-            GlyphItem.__init__,
-            rect_quad,
-            transform_quad,
-            quad_bbox,
-            bbox_intersection,
-            math.radians,
-            math.sin,
-            math.cos,
-            math.isfinite,
-            math.dist,
-        )
-        == _ORIGINAL_GEOMETRY_FUNCTIONS
-        and all(
-            getattr(getattr(font_metrics, name, None), "__func__", None) is method for name, method in _ORIGINAL_FONT_METHODS
-        )
-        and type(clip) is tuple
-        and len(clip) == 4
-        and all(type(value) is float for value in clip)
-        and all(
-            type(value) is float for value in (direction.a, direction.b, direction.c, direction.d, direction.e, direction.f)
-        )
-    )
-
-
-def _native_glyph_items(
+def _build_glyph_items(
     text: str,
     origins: list[tuple[float, float]],
     glyph_by_position: dict[int, int],
@@ -478,77 +437,6 @@ def _native_glyph_items(
                 bbox, quad, origin = geometry
                 output.append(GlyphItem(text=character, bbox=bbox, quad=quad, origin=origin, glyph_id=glyph_id))
     return output
-
-
-def _build_glyph_items(
-    text: str,
-    origins: list[tuple[float, float]],
-    glyph_by_position: dict[int, int],
-    global_position: int,
-    font_metrics: FontMetricResolver,
-    font: FontResource | None,
-    size: float,
-    hscale: float,
-    direction_transform: Affine,
-    char_direction: float,
-    object_clip: BBox,
-) -> list[GlyphItem]:
-    """长TextCode默认走原生小批，短文本和自定义合同保留原逐字调用链。"""
-    # 边界复用后短嵌入批次的临时对象可能触发额外GC，至少64字再摊销传输与物化；回退字体仍为8字。
-    minimum_count = 64 if type(font) is FontResource and font.font_part is not None else 8
-    if (
-        len(text) >= minimum_count
-        and len(text) == len(origins)
-        and _native_geometry_contract(direction_transform, font_metrics, object_clip)
-    ):
-        return _native_glyph_items(
-            text,
-            origins,
-            glyph_by_position,
-            global_position,
-            font_metrics,
-            font,
-            size,
-            hscale,
-            direction_transform,
-            char_direction,
-            object_clip,
-        )
-    glyph_items: list[GlyphItem] = []
-    for index, (character, origin) in enumerate(zip(text, origins, strict=True)):
-        glyph_id = glyph_by_position.get(global_position + index)
-        resolved_character = font_metrics.resolve_character(font, glyph_id, character)
-        advance_hint = None
-        if index + 1 < len(origins):
-            advance_hint = math.dist(origin, origins[index + 1])
-        local_bbox = font_metrics.glyph_bbox(
-            font,
-            glyph_id,
-            resolved_character,
-            size=size,
-            hscale=hscale,
-            advance_hint=advance_hint,
-        )
-        char_transform = direction_transform.compose(Affine.translation(origin[0], origin[1])).compose(
-            Affine.rotation(char_direction)
-        )
-        quad = transform_quad(rect_quad(local_bbox), char_transform)
-        glyph_bbox = quad_bbox(quad)
-        if glyph_bbox is None:
-            continue
-        clipped_glyph_bbox = bbox_intersection(glyph_bbox, object_clip)
-        if clipped_glyph_bbox is None:
-            continue
-        glyph_items.append(
-            GlyphItem(
-                text=resolved_character,
-                bbox=clipped_glyph_bbox,
-                quad=quad,
-                origin=char_transform.apply((0.0, 0.0)),
-                glyph_id=glyph_id,
-            )
-        )
-    return glyph_items
 
 
 def build_text_lines(
@@ -665,31 +553,6 @@ def build_text_lines(
             )
         )
     return lines
-
-
-_ORIGINAL_AFFINE = Affine
-_ORIGINAL_GLYPH_ITEM = GlyphItem
-_ORIGINAL_FONT_RESOLVER = FontMetricResolver
-_ORIGINAL_GEOMETRY_FUNCTIONS = (
-    Affine.__init__,
-    Affine.compose,
-    Affine.apply,
-    Affine.translation.__func__,
-    Affine.rotation.__func__,
-    GlyphItem.__init__,
-    rect_quad,
-    transform_quad,
-    quad_bbox,
-    bbox_intersection,
-    math.radians,
-    math.sin,
-    math.cos,
-    math.isfinite,
-    math.dist,
-)
-_ORIGINAL_FONT_METHODS = tuple(
-    (name, getattr(FontMetricResolver, name)) for name in ("resolve_character", "glyph_bbox", "_load")
-)
 
 
 __all__ = [

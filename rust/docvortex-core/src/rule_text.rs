@@ -542,13 +542,7 @@ pub fn prose_rule_conflicts(
 
 /// 与 Python 一致，以较短轴长作分母；退化或倒置轴的覆盖率为零。
 fn overlap_ratio(a: &[f64; 4], b: &[f64; 4], axis: usize) -> f64 {
-    let overlap = (a[axis + 2].min(b[axis + 2]) - a[axis].max(b[axis])).max(0.0);
-    let shorter = (a[axis + 2] - a[axis]).min(b[axis + 2] - b[axis]);
-    if shorter > 0.0 {
-        overlap / shorter
-    } else {
-        0.0
-    }
+    crate::geometry::axis_overlap(*a, *b, axis, true)
 }
 
 /// 先检查完整网格集合的必要几何条件，尚不读取正文成员；没有匹配网格的候选不可能冲突。

@@ -7,7 +7,6 @@ from contextvars import ContextVar
 from functools import wraps
 
 _FONT_FAMILY_CACHE = ContextVar("docvortex_page_font_family_cache", default=None)
-_FONT_FAMILY_RE_REFERENCES = (re.sub, re._compile, re._compiler.compile)
 
 
 def _font_family_page_scope(function):
@@ -34,14 +33,11 @@ def _normalized_font_family(
         return None
     raw = signature[0]
     cache = _FONT_FAMILY_CACHE.get()
-    ordinary = (
-        cache is not None and type(raw) is str and (re.sub, re._compile, re._compiler.compile) == _FONT_FAMILY_RE_REFERENCES
-    )
-    if ordinary and raw in cache:
+    if cache is not None and raw in cache:
         return cache[raw]
     name = re.sub(r"^[A-Z]{6}\+", "", raw)
     result = re.sub(r"[\s_-]+", "", name).casefold() or None
-    if ordinary:
+    if cache is not None:
         if len(cache) >= 4096:
             cache.pop(next(iter(cache)))
         cache[raw] = result

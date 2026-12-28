@@ -146,21 +146,13 @@ def _should_connect_semantic_rows(
 def _line_style_scale(line: _LineItem, local_bbox: BBox) -> float:
     """返回 canonical 字体尺度，缺失时兼容旧有效行高与局部 bbox。"""
 
-    return max(
-        0.1,
-        line.em_height
-        if line.style_scale_repaired and line.em_height > 0
-        else line.effective_height or (local_bbox[3] - local_bbox[1]),
-    )
+    return get_native().line_style_scale(line, local_bbox, False)
 
 
 def _line_canonical_style_scale(line: _LineItem, local_bbox: BBox) -> float:
     """忽略语义选择标记，直接返回 tight/origin 校准后的字体尺度。"""
 
-    return max(
-        0.1,
-        line.em_height if line.em_height > 0 else line.effective_height or (local_bbox[3] - local_bbox[1]),
-    )
+    return get_native().line_style_scale(line, local_bbox, True)
 
 
 # 兼容既有私有入口，直接绑定同一实现，避免高频布局检查多经过一层 Python 转发。

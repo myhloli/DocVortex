@@ -1,10 +1,11 @@
-//! 电子表格区域发现的批量边界；运算期间只持有 Rust 自有快照。
+//! 电子表格区域发现的批量边界；仅外部单元格图片需要按序访问格式解析器。
 
 use docvortex_core::spreadsheet_regions::{
     self as core, ConnectedRegion, RegionInput, RegionSummary,
 };
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
+use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 type Point = (i64, i64);
@@ -58,7 +59,7 @@ fn summary_record(py: Python<'_>, summary: &RegionSummary) -> PyResult<Py<PyDict
 
 /// 一次执行三档区域发现、评分和稳定选择，默认只返回获选区域的成员。
 #[pyfunction]
-#[pyo3(signature = (starts, content_points, content_rectangles, semantic_positions, spans, max_row, max_col, diagnostics=false, *, include_kept=true))]
+#[pyo3(signature = (starts, content_points, content_rectangles, semantic_positions, spans, max_row, max_col, diagnostics=false, *, include_kept=true, image_cells=None))]
 pub(super) fn spreadsheet_select_regions(
     py: Python<'_>,
     starts: Vec<Point>,
@@ -70,6 +71,7 @@ pub(super) fn spreadsheet_select_regions(
     max_col: i64,
     diagnostics: bool,
     include_kept: bool,
+    image_cells: Option<(HashSet<Point>, Py<PyAny>)>,
 ) -> PyResult<SelectionRecord> {
     let input = RegionInput {
         starts,
@@ -80,9 +82,28 @@ pub(super) fn spreadsheet_select_regions(
         max_row,
         max_col,
     };
+    let mut image_error = None;
     let result = py
-        .detach(move || core::select_regions(input, None, include_kept, diagnostics))
-        .map_err(pyo3::exceptions::PyValueError::new_err)?;
+        .detach(|| {
+            let Some((positions, resolver)) = image_cells else {
+                return core::select_regions(input, None, include_kept, diagnostics);
+            };
+            core::select_regions_with(input, None, include_kept, diagnostics, |point| {
+                if !positions.contains(&point) {
+                    return Ok(true);
+                }
+                // 只有 DISPIMG 涉及读取文件和输出诊断，异常原样交回调用方。
+                Python::attach(|py| resolver.call1(py, point)?.extract::<bool>(py)).map_err(
+                    |error| {
+                        image_error = Some(error);
+                        "spreadsheet image lookup failed"
+                    },
+                )
+            })
+        })
+        .map_err(|message| {
+            image_error.unwrap_or_else(|| pyo3::exceptions::PyValueError::new_err(message))
+        })?;
     SELECT_BATCHES.fetch_add(1, Ordering::Relaxed);
     let candidates = result
         .candidates
@@ -105,7 +126,7 @@ pub(super) fn spreadsheet_select_regions(
     ))
 }
 
-/// 固定 gap 只执行发现，供仍需按原顺序运行语义回调的格式入口使用。
+/// 固定 gap 只执行区域发现，不计算其它候选。
 #[pyfunction]
 pub(super) fn spreadsheet_discover_regions(
     py: Python<'_>,

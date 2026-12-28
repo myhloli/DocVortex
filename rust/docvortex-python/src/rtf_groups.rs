@@ -1,5 +1,6 @@
 //! RTF 组范围的批量绑定：借用不可变 bytes，释放 GIL 后只运行纯字节扫描。
 
+use docvortex_core::rtf_groups::{Scanner, Token};
 use pyo3::{prelude::*, types::PyBytes};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -46,4 +47,53 @@ pub(super) fn rtf_group_stats() -> (usize, usize, usize, usize) {
         GROUPS.load(Ordering::Relaxed),
         FAILURES.load(Ordering::Relaxed),
     )
+}
+
+type TokenRecord = (&'static str, usize, usize, usize, Option<i32>);
+
+/// 按固定上限返回词法位置；先前成功的词仍可消费，错误在同一源位置交给 Python 抛出。
+#[pyfunction]
+pub(super) fn rtf_token_batch(
+    py: Python<'_>,
+    data: &Bound<'_, PyBytes>,
+    cursor: usize,
+    depth: usize,
+    count: usize,
+    max_tokens: usize,
+    max_depth: usize,
+) -> (Vec<TokenRecord>, usize, Option<(bool, String)>) {
+    let data = data.as_bytes();
+    py.detach(|| {
+        let mut scanner = Scanner {
+            cursor,
+            depth,
+            count,
+        };
+        let mut rows = Vec::new();
+        for _ in 0..256 {
+            let start = scanner.cursor;
+            let token = match scanner.next(data, max_tokens, max_depth) {
+                Ok(Some(token)) => token,
+                Ok(None) => break,
+                Err(error) => {
+                    return (
+                        rows,
+                        scanner.depth,
+                        Some((error.resource_limit, error.message)),
+                    )
+                }
+            };
+            let (kind, offset, number) = match token {
+                Token::Open => ("open", 0, None),
+                Token::Close => ("close", 0, None),
+                Token::Text => ("text", start, None),
+                Token::Symbol(value) => ("symbol", 0, Some(value.into())),
+                Token::Hex(value) => ("hex", 0, Some(value)),
+                Token::Word(end, param) => ("word", end, param),
+                Token::Binary(payload) => ("binary", payload, None),
+            };
+            rows.push((kind, start, scanner.cursor, offset, number));
+        }
+        (rows, scanner.depth, None)
+    })
 }

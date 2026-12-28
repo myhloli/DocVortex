@@ -10,6 +10,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from typing import Any, Mapping, Sequence
 
+from ...._compute_backend import get_native
 from ....document.pdf._document import PDFDocument, PDFDrawingLine
 from ....document.pdf.text._contracts import Char
 from ....schema import BBox
@@ -17,40 +18,18 @@ from .geometry import (
     _bbox_center_y,
     _bbox_union,
     _bbox_union_many,
-    _clip_validated_bbox,
     _coerce_bbox,
     _rotate_bbox_from_upright,
     _rotate_bbox_to_upright,
 )
 from .models import _AxisLine, _LineItem
 from .typography import _normalized_font_family
-from ....document.pdf.text._contracts import Bbox as _TypographyBbox
 
-_PDF_CONTROL_CHAR_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
-_PDF_LINE_END_SOFT_HYPHEN_RE = re.compile(r"(?<=[A-Za-z])[\x02\u00ad](?=[\t ]*(?:\n|$))")
 _INLINE_REFERENCE_MARKER_RE = re.compile(
     r"^[\[（(［]\s*\d{1,4}\s*[\]）)］]$",
 )
-# Unicode Zs 空格在 model_list 中只承担分词作用，统一成可互操作的 ASCII 空格。
-_PDF_SEPARATOR_SPACE_CHARS = "\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000"
-_PDF_UNICODE_TEXT_TRANSLATION = str.maketrans(
-    {
-        **dict.fromkeys(_PDF_SEPARATOR_SPACE_CHARS, " "),
-        "\u0085": "\n",
-        "\u2028": "\n",
-        "\u2029": "\n",
-        "\u200b": None,
-        "\u2060": None,
-        "\ufeff": None,
-    }
-)
-_PDFTEXT_ROTATION_SPLIT_THRESHOLD_DEGREES = 44.9
-_PDFTEXT_LINE_ANGLE_TOLERANCE_DEGREES = 0.1
 _SUPPORTED_PDFTEXT_LINE_ANGLES = (0.0, 90.0, 270.0)
-_PDFTEXT_SHEARED_HORIZONTAL_MAX_ANGLE_DEGREES = 30.0
 _PDFTEXT_HORIZONTAL_BASELINE_MAX_ANGLE_DEGREES = 2.0
-_PDFTEXT_HORIZONTAL_BASELINE_MAX_DISPERSION_RATIO = 0.75
-_PDFTEXT_FORMULA_OPERATOR_CHARS = frozenset("=∑∫√±×÷")
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,7 +183,7 @@ def _native_diagonal_glyph(char: dict[str, Any], page_rotation: int, *, _allow_s
     rotation = char.get("rotation")
     if type(rotation) not in (int, float) or not math.isfinite(rotation):
         return None
-    angle = (_pdftext_angle_degrees(rotation) + page_rotation) % 180.0
+    angle = (math.degrees(rotation) % 360.0 + page_rotation) % 180.0
     if min(angle, abs(angle - 90.0), 180.0 - angle) <= _PDFTEXT_HORIZONTAL_BASELINE_MAX_ANGLE_DEGREES:
         return None
     origin = char.get("origin")
@@ -329,35 +308,6 @@ def _filter_native_direction_chars(chars: list[Char], *, page_rotation: int = 0)
     return [char for char in chars if id(char) not in rejected] if rejected else chars
 
 
-def _filter_native_direction_pdf_lines(pdf_lines: Sequence[dict[str, Any]], page_rotation: int) -> list[dict[str, Any]]:
-    """粗行中正文与斜水印分别按实际字形分布裁决，重建受影响片段的内容与包络。"""
-    output = []
-    for line in pdf_lines:
-        original = [char for span in line.get("spans") or [] for char in span.get("chars") or []]
-        retained = _filter_native_direction_chars(original, page_rotation=page_rotation)
-        if retained is original:
-            output.append(line)
-            continue
-        identities = {id(char) for char in retained}
-        spans = []
-        for span in line.get("spans") or []:
-            chars = [char for char in span.get("chars") or [] if id(char) in identities]
-            if not chars:
-                continue
-            boxes = [box for char in chars if (box := _coerce_bbox(char.get("bbox"))) is not None]
-            spans.append(
-                {
-                    **span,
-                    "chars": chars,
-                    "text": "".join(str(char.get("char") or "") for char in chars),
-                    "bbox": _bbox_union_many(boxes) if boxes else span["bbox"],
-                }
-            )
-        if spans:
-            output.append(_build_pdftext_child_line(line, spans, _pdftext_angle_degrees(spans[0].get("rotation"))))
-    return output
-
-
 def _deduplicate_overprinted_neighbors(chars, lines):
     """负字号粗体的细字可能漏过去重；以紧随它的已去重字的各层原始索引验证。"""
     # 限于同一视觉行中“叠印残笔 + 汉字尾词”的断行；正常的段末标点继续原样物化。
@@ -431,7 +381,6 @@ def _build_native_line_items_from_chars(
     supported_angles: Sequence[float] = _SUPPORTED_PDFTEXT_LINE_ANGLES,
 ) -> list[_LineItem]:
     """连续消费字符到视觉 run，省去基础片段和粗行的 Python 中间物化。"""
-    from ...._compute_backend import get_native
 
     chars = _filter_native_direction_chars(chars, page_rotation=page_rotation)
     native = get_native()
@@ -485,67 +434,6 @@ def _build_native_line_items_from_records(records, page_size):
     return output
 
 
-def _build_native_line_items(
-    pdf_lines: Sequence[dict[str, Any]],
-    page_size: tuple[float, float],
-    *,
-    page_rotation: int = 0,
-    supported_angles: Sequence[float] = _SUPPORTED_PDFTEXT_LINE_ANGLES,
-) -> list[_LineItem]:
-    """按指定视觉方向将 pdftext 粗行精修成字符间隙分隔的视觉 run。"""
-
-    normal_items: list[_LineItem] = []
-    formula_items: list[_LineItem] = []
-    supported_lines: list[tuple[dict[str, Any], int, bool]] = []
-    for pdf_line in _filter_native_direction_pdf_lines(pdf_lines, page_rotation):
-        for child_line in _split_pdftext_line_by_rotation(pdf_line):
-            visual_angle = _resolve_pdftext_line_angle(
-                child_line,
-                page_rotation=page_rotation,
-                supported_angles=supported_angles,
-            )
-            formula_candidate_only = False
-            if visual_angle is None:
-                visual_angle = _resolve_pdftext_formula_candidate_angle(
-                    child_line,
-                    page_rotation=page_rotation,
-                    supported_angles=supported_angles,
-                )
-                formula_candidate_only = visual_angle is not None
-            if visual_angle is not None:
-                supported_lines.append((child_line, visual_angle, formula_candidate_only))
-    for visual_row_id, (pdf_line, visual_angle, formula_candidate_only) in enumerate(supported_lines):
-        bbox = _clip_validated_bbox(_coerce_bbox(pdf_line.get("bbox")), page_size)
-        if bbox is None:
-            continue
-        spans = pdf_line.get("spans") or []
-        chars = [char for span in spans for char in (span.get("chars") or []) if isinstance(char, dict)]
-        coarse_item = _LineItem(
-            text="".join(str(span.get("text") or "") for span in spans),
-            bbox=bbox,
-            angle=visual_angle,
-            source_index=-1,
-            chars=chars,
-            visual_row_id=visual_row_id,
-            formula_candidate_only=formula_candidate_only,
-        )
-        target = formula_items if formula_candidate_only else normal_items
-        target.extend(_split_native_visual_runs(coarse_item, page_size))
-
-    stable_items = _merge_native_inline_scripts(normal_items, page_size)
-    for source_index, item in enumerate(stable_items):
-        # source_index 必须在页内唯一，表格投影和失败回滚都依赖该精确成员标识。
-        item.source_index = source_index
-    formula_items = _merge_native_inline_scripts(formula_items, page_size)
-    next_source_index = len(stable_items)
-    for item in formula_items:
-        item.source_index = next_source_index
-        next_source_index += 1
-    output = [*stable_items, *formula_items]
-    output.sort(key=lambda item: (item.visual_row_id if item.visual_row_id is not None else math.inf, item.run_index))
-    return output
-
-
 def _extract_decorative_text_rules(
     lines: list[_LineItem],
     page_size: tuple[float, float],
@@ -593,251 +481,6 @@ def _extract_decorative_text_rules(
     return retained, decorative_rules
 
 
-def _pdftext_angle_degrees(value: Any) -> float:
-    """把 pdftext 弧度方向转换为 0 到 360 度，非法值按 0 度处理。"""
-
-    try:
-        angle_radians = float(value or 0.0)
-    except (TypeError, ValueError):
-        return 0.0
-    if not math.isfinite(angle_radians):
-        return 0.0
-    return math.degrees(angle_radians) % 360.0
-
-
-def _circular_angle_distance(first: float, second: float) -> float:
-    """返回两个方向之间不超过 180 度的最短圆周角差。"""
-
-    return abs((first - second + 180.0) % 360.0 - 180.0)
-
-
-def _span_has_visible_text(span: dict[str, Any]) -> bool:
-    """判断 span 是否包含可见的非空白字符，换行与占位空格不参与方向拆分。"""
-
-    return any(char.isprintable() and not char.isspace() for char in str(span.get("text") or ""))
-
-
-def _build_pdftext_child_line(
-    pdf_line: dict[str, Any],
-    spans: list[dict[str, Any]],
-    angle_degrees: float,
-) -> dict[str, Any]:
-    """使用同方向 span 重建子行，并收缩原粗行被异向内容扩大的 bbox。"""
-
-    span_bboxes = [bbox for span in spans if (bbox := _coerce_bbox(span.get("bbox"))) is not None]
-    child_line = dict(pdf_line)
-    child_line["spans"] = spans
-    child_line["bbox"] = _bbox_union_many(span_bboxes) if span_bboxes else pdf_line.get("bbox")
-    child_line["rotation"] = math.radians(angle_degrees)
-    return child_line
-
-
-def _split_pdftext_line_by_rotation(pdf_line: dict[str, Any]) -> list[dict[str, Any]]:
-    """按 45 度边界拆开 pdftext 误合并的异向 span，并保留小角度仿斜体。"""
-
-    spans = [span for span in (pdf_line.get("spans") or []) if isinstance(span, dict)]
-    if not spans:
-        return [pdf_line]
-
-    output: list[dict[str, Any]] = []
-    current_spans: list[dict[str, Any]] = []
-    current_angle = _pdftext_angle_degrees(pdf_line.get("rotation"))
-    for span in spans:
-        span_angle = _pdftext_angle_degrees(span.get("rotation"))
-        if (
-            current_spans
-            and _span_has_visible_text(span)
-            and _circular_angle_distance(span_angle, current_angle) >= _PDFTEXT_ROTATION_SPLIT_THRESHOLD_DEGREES
-        ):
-            output.append(_build_pdftext_child_line(pdf_line, current_spans, current_angle))
-            current_spans = []
-            current_angle = span_angle
-        current_spans.append(span)
-
-    if current_spans:
-        output.append(_build_pdftext_child_line(pdf_line, current_spans, current_angle))
-    return output
-
-
-def _is_supported_pdftext_line_rotation(
-    value: Any,
-    *,
-    page_rotation: int,
-    supported_angles: Sequence[float] = _SUPPORTED_PDFTEXT_LINE_ANGLES,
-) -> bool:
-    """应用页面旋转后按调用方白名单筛选视觉文字方向。"""
-
-    visual_angle = (_pdftext_angle_degrees(value) + int(page_rotation or 0)) % 360.0
-    return any(
-        _circular_angle_distance(visual_angle, supported_angle) <= _PDFTEXT_LINE_ANGLE_TOLERANCE_DEGREES
-        for supported_angle in supported_angles
-    )
-
-
-def _resolve_pdftext_line_angle(
-    pdf_line: dict[str, Any],
-    *,
-    page_rotation: int,
-    supported_angles: Sequence[float] = _SUPPORTED_PDFTEXT_LINE_ANGLES,
-) -> int | None:
-    """解析视觉文字方向，并用字符基线纠正字体 shear 造成的伪斜向行。"""
-
-    visual_angle = (_pdftext_angle_degrees(pdf_line.get("rotation")) + int(page_rotation or 0)) % 360.0
-    visual_angle = _correct_negative_scale_angle(pdf_line, visual_angle)
-    for supported_angle in supported_angles:
-        if _circular_angle_distance(visual_angle, supported_angle) <= _PDFTEXT_LINE_ANGLE_TOLERANCE_DEGREES:
-            return int(supported_angle)
-    supports_horizontal = any(
-        _circular_angle_distance(0.0, supported_angle) <= _PDFTEXT_LINE_ANGLE_TOLERANCE_DEGREES
-        for supported_angle in supported_angles
-    )
-    if (
-        supports_horizontal
-        and _circular_angle_distance(visual_angle, 0.0) <= _PDFTEXT_SHEARED_HORIZONTAL_MAX_ANGLE_DEGREES
-        and _pdftext_line_has_horizontal_char_baseline(pdf_line)
-    ):
-        return 0
-    return None
-
-
-def _correct_negative_scale_angle(pdf_line: dict[str, Any], visual_angle: float) -> float:
-    """负字号和同源字母数字基线共同证实半周翻转才纠正，单字及描粗副层不作新证据。"""
-    candidate = (visual_angle + 180.0) % 360.0
-    cardinal = min((0, 90, 180, 270), key=lambda angle: _circular_angle_distance(candidate, angle))
-    if _circular_angle_distance(candidate, cardinal) > _PDFTEXT_LINE_ANGLE_TOLERANCE_DEGREES:
-        return visual_angle
-    axis_x, axis_y = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[cardinal]
-    positions: list[tuple[float, float]] = []
-    heights: list[float] = []
-    seen: dict[tuple[str, str, int, float], list[BBox]] = {}
-    for span in pdf_line.get("spans") or []:
-        for char in span.get("chars") or []:
-            text = str(char.get("char") or "")
-            bbox = _coerce_bbox(char.get("bbox"))
-            if not text.isalnum() or bbox is None:
-                continue
-            font = char.get("font") or {}
-            size = font.get("size")
-            if not isinstance(size, (int, float)) or not math.isfinite(size) or size >= 0:
-                return visual_angle
-            area = (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
-            name = str(font.get("name") or "")
-            try:
-                flags = int(font.get("flags") or 0) if name else 0
-            except (TypeError, ValueError):
-                flags = 0
-            identity = (text, name, flags, float(size))
-            repeated = False
-            for previous in seen.get(identity, []):
-                intersection = max(0, min(bbox[2], previous[2]) - max(bbox[0], previous[0])) * max(
-                    0, min(bbox[3], previous[3]) - max(bbox[1], previous[1])
-                )
-                union = area + (previous[2] - previous[0]) * (previous[3] - previous[1]) - intersection
-                if intersection >= 0.5 * union:
-                    repeated = True
-                    break
-            if repeated:
-                continue
-            # 描粗副层只从方向证据去重，不删除或重排原始字符成员。
-            seen.setdefault(identity, []).append(bbox)
-            x, y = (bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2
-            positions.append((x * axis_x + y * axis_y, -x * axis_y + y * axis_x))
-            heights.append(bbox[3] - bbox[1] if axis_x else bbox[2] - bbox[0])
-    if len(positions) < 2:
-        return visual_angle
-    median_height = statistics.median(heights)
-    forward = positions[-1][0] - positions[0][0]
-    sideways = positions[-1][1] - positions[0][1]
-    if (
-        forward < 0.5 * median_height
-        or abs(math.degrees(math.atan2(sideways, forward))) > _PDFTEXT_HORIZONTAL_BASELINE_MAX_ANGLE_DEGREES
-        or max(position[1] for position in positions) - min(position[1] for position in positions)
-        > _PDFTEXT_HORIZONTAL_BASELINE_MAX_DISPERSION_RATIO * median_height
-        or any(after[0] < before[0] - 0.1 * median_height for before, after in zip(positions, positions[1:]))
-    ):
-        return visual_angle
-    return float(cardinal)
-
-
-def _resolve_pdftext_formula_candidate_angle(
-    pdf_line: dict[str, Any],
-    *,
-    page_rotation: int,
-    supported_angles: Sequence[float],
-) -> int | None:
-    """保留小角度字体矩阵下的公式专用粗行，未被公式认领时不回流正文。"""
-    visual_angle = (_pdftext_angle_degrees(pdf_line.get("rotation")) + int(page_rotation or 0)) % 360.0
-    visual_angle = _correct_negative_scale_angle(pdf_line, visual_angle)
-    nearest = min(supported_angles, key=lambda angle: _circular_angle_distance(visual_angle, angle))
-    if _circular_angle_distance(visual_angle, nearest) > _PDFTEXT_SHEARED_HORIZONTAL_MAX_ANGLE_DEGREES:
-        return None
-    spans = [span for span in (pdf_line.get("spans") or []) if isinstance(span, dict)]
-    compact_text = "".join(str(span.get("text") or "") for span in spans)
-    compact_text = "".join(char for char in compact_text if char.isprintable() and not char.isspace())
-    if not compact_text:
-        return None
-    has_script_flag = any(span.get("superscript") is True or span.get("subscript") is True for span in spans)
-    has_math_operator = any(char in _PDFTEXT_FORMULA_OPERATOR_CHARS for char in compact_text)
-    font_sizes = [
-        float(size)
-        for span in spans
-        if isinstance(span.get("font"), dict) and isinstance((size := span["font"].get("size")), (int, float)) and size > 0
-    ]
-    has_mixed_sizes = bool(font_sizes) and max(font_sizes) >= 1.35 * min(font_sizes)
-    is_compact_identifier = len(compact_text) <= 3 and all(char.isalnum() for char in compact_text)
-    return int(nearest) if has_script_flag or has_math_operator or has_mixed_sizes or is_compact_identifier else None
-
-
-def _pdftext_line_has_horizontal_char_baseline(
-    pdf_line: dict[str, Any],
-) -> bool:
-    """用字符中心的水平基线确认小角度只来自仿斜体变换，而非真实旋转。"""
-
-    visible_bboxes: list[BBox] = []
-    for span in pdf_line.get("spans") or []:
-        if not isinstance(span, dict):
-            continue
-        for char in span.get("chars") or []:
-            if not isinstance(char, dict):
-                continue
-            raw_char = str(char.get("char") or "")
-            bbox = _coerce_bbox(char.get("bbox"))
-            if bbox is not None and raw_char.isprintable() and not raw_char.isspace():
-                visible_bboxes.append(bbox)
-    if len(visible_bboxes) < 4:
-        return False
-
-    line_bbox = _bbox_union_many(visible_bboxes)
-    line_width = line_bbox[2] - line_bbox[0]
-    line_height = line_bbox[3] - line_bbox[1]
-    glyph_heights = [bbox[3] - bbox[1] for bbox in visible_bboxes]
-    median_height = statistics.median(glyph_heights)
-    if line_height <= 0 or median_height <= 0 or line_width / line_height < 3.0:
-        return False
-
-    ordered = sorted(
-        visible_bboxes,
-        key=lambda bbox: ((bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0),
-    )
-    first_center = (
-        (ordered[0][0] + ordered[0][2]) / 2.0,
-        (ordered[0][1] + ordered[0][3]) / 2.0,
-    )
-    last_center = (
-        (ordered[-1][0] + ordered[-1][2]) / 2.0,
-        (ordered[-1][1] + ordered[-1][3]) / 2.0,
-    )
-    baseline_width = last_center[0] - first_center[0]
-    if baseline_width <= 0:
-        return False
-    baseline_angle = abs(math.degrees(math.atan2(last_center[1] - first_center[1], baseline_width)))
-    centers_y = [(bbox[1] + bbox[3]) / 2.0 for bbox in ordered]
-    return (
-        baseline_angle <= _PDFTEXT_HORIZONTAL_BASELINE_MAX_ANGLE_DEGREES
-        and max(centers_y) - min(centers_y) <= _PDFTEXT_HORIZONTAL_BASELINE_MAX_DISPERSION_RATIO * median_height
-    )
-
-
 def _split_native_visual_runs(
     line: _LineItem,
     page_size: tuple[float, float],
@@ -846,7 +489,6 @@ def _split_native_visual_runs(
     preserve_vertical_bbox: BBox | None = None,
 ) -> list[_LineItem]:
     """批量处理视觉 run 几何，Python 保留文字清洗及原对象物化。"""
-    from ...._compute_backend import get_native
     from ._native_geometry import glyph_flags, raw_bbox
 
     native = get_native()
@@ -860,7 +502,7 @@ def _split_native_visual_runs(
         else None
         for (char, _text), flag in zip(tokens, flags)
     ]
-    ranges = native.visual_runs(boxes, overrides, flags, page_size, line.angle, _coerce_bbox)
+    ranges = native.visual_runs(boxes, overrides, flags, page_size, line.angle)
     if not ranges:
         # 无可见字形是合法输入：保留原行对象和清洗后的文字。
         text = _normalize_native_run_text(line.text)
@@ -999,109 +641,32 @@ def _resplit_native_visual_runs(
 def _normalize_native_run_text(text: str) -> str:
     """清理原生 run 文本，并把字母后的 PDF 软断词标记转换成 ASCII hyphen。"""
 
-    normalized = _sanitize_pdf_control_text(text, preserve_newlines=False)
-    normalized = re.sub(r"[\t\f\v ]+", " ", normalized)
-    return normalized.strip()
+    return get_native().clean_pdf_text(str(text or ""), False, True)
 
 
 def _sanitize_pdf_control_text(text: str, *, preserve_newlines: bool) -> str:
-    """规范 PDF 排版空白与控制字符，并按调用场景决定是否保留物理换行。"""
-
-    normalized = str(text or "").replace("\r\n", "\n").replace("\r", "\n")
-    normalized = normalized.translate(_PDF_UNICODE_TEXT_TRANSLATION)
-    normalized = _PDF_LINE_END_SOFT_HYPHEN_RE.sub("-", normalized)
-    normalized = normalized.replace("\u00ad", "")
-    normalized = normalized.replace("\t", " ")
-    if not preserve_newlines:
-        normalized = normalized.replace("\n", "")
-    return _PDF_CONTROL_CHAR_RE.sub("", normalized)
+    """公式与代码块按需保留换行，不折叠原始缩进。"""
+    return get_native().clean_pdf_text(str(text or ""), preserve_newlines, False)
 
 
-def _owned_typography_metrics(native, line, page_size, glyph_flags, raw_bbox):
-    """标准行直接批量读取当前字形；自定义坐标、字体转换和替换规则完整沿用原路径。"""
-    if (
-        type(page_size) not in (tuple, list)
-        or len(page_size) != 2
-        or any(type(v) not in (float, int) or not math.isfinite(v) or abs(v) > 2**50 for v in page_size)
-    ):
-        return None
-    return native.typography_owned(line, page_size, _LineItem, _TypographyBbox, glyph_flags, _normalized_font_family)
+def _measure_native_typography(line: _LineItem, page_size: tuple[float, float]):
+    """组行后需要单独查询字宽时，复用完整排版计算的可见字形与裁剪规则。"""
+    from ._native_geometry import glyph_flags
+
+    result = get_native().typography_owned(line, page_size, glyph_flags, _normalized_font_family)
+    if result is None:
+        raise ValueError("native typography rejected line records")
+    return result
 
 
 def _fill_native_typography(line: _LineItem, page_size: tuple[float, float]) -> None:
-    """按行聚合数值统计；字体类别仍由 Python 编码，缓存只存在于本次调用。"""
-    from ...._compute_backend import get_native
-    from ._native_geometry import glyph_flags, raw_bbox
-
-    native = get_native()
-    owned = _owned_typography_metrics(native, line, page_size, glyph_flags, raw_bbox)
-    if owned is not None:
-        (height, width, _winner, coverage, weight, emphasis, typography), signature = owned
-        line.effective_height = height
-        line.em_height = line.em_height if line.em_height > 0 else height
-        line.median_glyph_width = width
-        line.font_signature = signature
-        line.font_coverage = coverage
-        line.dominant_font_weight = weight
-        line.leading_emphasis_width = emphasis
-        line.leading_typography_width = typography
-        line.paragraph_terminal = _native_sentence_terminal(line)
-        return
-    boxes = native.local_boxes(
-        [raw_bbox(char.get("bbox")) if glyph_flags(str(char.get("char") or "")) & 1 else None for char in line.chars],
-        page_size,
-        line.angle,
-        _coerce_bbox,
-    )
-    signatures, signature_ids, families, family_ids = [], {}, [], {}
-    font_ids, weights = [], []
-    # 字体字典由提取层复用；保留强引用避免本次调用内对象地址重用。
-    font_cache = {}
-    for char, box in zip(line.chars, boxes, strict=True):
-        if box is None:
-            font_ids.append(None)
-            weights.append(None)
-            continue
-        font = char.get("font") or {}
-        cached = font_cache.get(id(font)) if type(font) is dict else None
-        if cached is None:
-            name = str(font.get("name") or "")
-            identifier = weight = None
-            if name:
-                try:
-                    flags = int(font.get("flags") or 0)
-                except (TypeError, ValueError):
-                    flags = 0
-                signature = (name, flags)
-                identifier = signature_ids.get(signature)
-                if identifier is None:
-                    identifier = len(signatures)
-                    signature_ids[signature] = identifier
-                    signatures.append(signature)
-                    family = _normalized_font_family(signature)
-                    families.append(None if family is None else family_ids.setdefault(family, len(family_ids)))
-                try:
-                    value = float(font.get("weight"))
-                except (TypeError, ValueError):
-                    value = math.nan
-                if math.isfinite(value) and value > 0:
-                    weight = value
-            cached = (font, identifier, weight)
-            if type(font) is dict and all(
-                type(font.get(key)) in (str, int, float, bool, type(None)) for key in ("name", "flags", "weight")
-            ):
-                font_cache[id(font)] = cached
-        font_ids.append(cached[1])
-        weights.append(cached[2])
-    local = _rotate_bbox_to_upright(line.bbox, page_size, line.angle)
-    result = native.typography_metrics(boxes, font_ids, weights, families, max(0.1, local[3] - local[1]))
-    if result is None:
-        raise ValueError("native typography rejected normalized metrics")
-    height, width, winner, coverage, weight, emphasis, typography = result
+    """用同一份原生排版统计回写视觉行属性。"""
+    result = _measure_native_typography(line, page_size)
+    (height, width, _winner, coverage, weight, emphasis, typography), signature = result
     line.effective_height = height
     line.em_height = line.em_height if line.em_height > 0 else height
     line.median_glyph_width = width
-    line.font_signature = signatures[winner] if winner is not None else None
+    line.font_signature = signature
     line.font_coverage = coverage
     line.dominant_font_weight = weight
     line.leading_emphasis_width = emphasis
@@ -1111,51 +676,7 @@ def _fill_native_typography(line: _LineItem, page_size: tuple[float, float]) -> 
 
 def _native_sentence_terminal(line: _LineItem) -> bool:
     """识别真正句尾及其后的小字号引用，普通小数或同字号数字不能充当句末引用。"""
-    if re.search(r"[.!?。！？][\]\)}）】》”’'\"]*$", line.text.rstrip()):
-        return True
-    match = re.search(r"[.!?。！？](?P<references>\d[\d,–—-]*)$", line.text.rstrip())
-    if match is None:
-        return False
-    chars = [char for char in line.chars if str(char.get("char", "")).strip()]
-    count = len(match.group("references"))
-    if len(chars) <= count:
-        return False
-    # 一些嵌入字体把字号固定为 1 再用矩阵缩放，实际字形高度才反映引用的缩小比例。
-    axis = 0 if line.angle in {90, 270} else 1
-    sizes = [float(char["bbox"][axis + 2] - char["bbox"][axis]) for char in chars]
-    body = [size for size in sizes[:-count] if size > 0]
-    return bool(body) and all(0 < size <= 0.8 * statistics.median(body) for size in sizes[-count:])
-
-
-def _is_detached_inline_script_candidate(
-    small_bbox: BBox,
-    base_bbox: BBox,
-    base_height: float,
-) -> bool:
-    """仅依据紧凑宽度、边缘邻接和垂直偏移确认低重叠外置上下标。"""
-
-    small_width = max(0.0, small_bbox[2] - small_bbox[0])
-    edge_distance = min(
-        abs(base_bbox[0] - small_bbox[2]),
-        abs(small_bbox[0] - base_bbox[2]),
-    )
-    vertical_gap = max(
-        0.0,
-        base_bbox[1] - small_bbox[3],
-        small_bbox[1] - base_bbox[3],
-    )
-    center_offset = abs(_bbox_center_y(small_bbox) - _bbox_center_y(base_bbox))
-    outside_offset = max(
-        base_bbox[1] - small_bbox[1],
-        small_bbox[3] - base_bbox[3],
-    )
-    return (
-        small_width <= 0.75 * base_height
-        and edge_distance <= max(1.0, 0.1 * base_height)
-        and vertical_gap <= max(0.5, 0.15 * base_height)
-        and center_offset >= max(0.5, 0.25 * base_height)
-        and outside_offset >= max(0.5, 0.2 * base_height)
-    )
+    return get_native().pdf_sentence_terminal(line.text, line.angle, line.chars)
 
 
 def _native_typographic_scale(line: _LineItem) -> float:
@@ -1170,17 +691,13 @@ def _native_typographic_scale(line: _LineItem) -> float:
             font_size = float((char.get("font") or {}).get("size") or 0.0)
         except (TypeError, ValueError):
             continue
-        if math.isfinite(font_size) and font_size > 0:
-            font_sizes.append(font_size)
-    return max(
-        0.1,
-        statistics.median(font_sizes) if font_sizes else line.em_height or line.effective_height,
-    )
+        font_sizes.append(font_size)
+    scale = get_native().pdf_typographic_scale(font_sizes)
+    return scale if scale is not None else max(0.1, line.em_height or line.effective_height)
 
 
 def _native_inline_script_matches(lines, page_size):
     """对任意行数使用同一原生上下标配对；Python 只准备文字类别和行身份。"""
-    from ...._compute_backend import get_native
 
     rows, angles = {}, {}
     records = []
@@ -1354,18 +871,6 @@ def attach_interior_scripts(lines, page_size):
     return [line for line in lines if id(line) not in consumed]
 
 
-def _normalize_pdftext_angle(value: Any) -> int:
-    """将 pdftext 弧度方向就近归一到四个标准角度。"""
-
-    try:
-        angle_radians = float(value or 0.0)
-    except (TypeError, ValueError):
-        return 0
-    angle_degrees = math.degrees(angle_radians)
-    normalized = int(round(angle_degrees / 90.0) * 90) % 360
-    return normalized if normalized in {0, 90, 180, 270} else 0
-
-
 def _get_pdf_drawing_lines(pdf_doc: PDFDocument, page_idx: int) -> list[_AxisLine]:
     """读取 PDFDocument 的公共绘图线结果，并隔离具体 PDFium 类型。"""
 
@@ -1393,15 +898,7 @@ def _coerce_pdf_drawing_lines(drawing_lines: Sequence[PDFDrawingLine]) -> list[_
 def _median_native_glyph_width(line: _LineItem, page_size: tuple[float, float]) -> float | None:
     """返回单个原生 run 的可见字符中位宽度，缺少字符时返回空。"""
 
-    if line.median_glyph_width is not None:
-        return line.median_glyph_width
-    widths: list[float] = []
-    for char in line.chars:
-        raw_char = str(char.get("char") or "")
-        bbox = _clip_validated_bbox(_coerce_bbox(char.get("bbox")), page_size)
-        if not raw_char.isprintable() or raw_char.isspace() or bbox is None:
-            continue
-        local_bbox = _rotate_bbox_to_upright(bbox, page_size, line.angle)
-        widths.append(max(0.1, local_bbox[2] - local_bbox[0]))
-    line.median_glyph_width = statistics.median(widths) if widths else None
+    if line.median_glyph_width is None and line.chars:
+        metrics, _signature = _measure_native_typography(line, page_size)
+        line.median_glyph_width = metrics[1]
     return line.median_glyph_width

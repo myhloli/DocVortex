@@ -74,7 +74,6 @@ def measure_table_input_quality(table_input: NativeTableInput) -> TableTextQuali
         [raw_bbox(char.get("bbox")) for char in table_input.chars],
         bbox,
         normalize_angle(table_input.angle),
-        normalize_bbox,
     )
     return measure_table_text_quality(
         (

@@ -15,9 +15,8 @@ from docvortex.document.pdf.text import Bbox
 
 @pytest.fixture
 def native():
-    """纯 Python 任务允许跳过，强制 Rust 任务缺失扩展时必须失败。"""
-    extension = get_native()
-    return extension
+    """直接加载匹配当前私有协议的必要扩展。"""
+    return get_native()
 
 
 def test_native_registration_contract(native):
@@ -26,12 +25,14 @@ def test_native_registration_contract(native):
         "iwork_read": "(entries, metadata_only)",
         "ofd_glyph_geometries": "(direction, rotation, origins, boxes, clip)",
         "ofd_glyph_geometry_stats": "()",
+        "ofd_table_closed_frame": "(xs, ys, lines)",
         "ofd_table_components": "(lines, count, limit)",
         "ofd_table_logical_cells": "(xs, ys, lines, count, limit)",
         "ofd_table_stats": "()",
+        "rtf_token_batch": "(data, cursor, depth, count, max_tokens, max_depth)",
         "rtf_group_spans": "(data, direct_only, max_tokens, max_depth)",
         "rtf_group_stats": "()",
-        "spreadsheet_select_regions": "(starts, content_points, content_rectangles, semantic_positions, spans, max_row, max_col, diagnostics=False, *, include_kept=True)",
+        "spreadsheet_select_regions": "(starts, content_points, content_rectangles, semantic_positions, spans, max_row, max_col, diagnostics=False, *, include_kept=True, image_cells=None)",
         "spreadsheet_discover_regions": "(starts, content_points, content_rectangles, max_row, max_col, gap_tolerance)",
         "spreadsheet_keep_maximal_semantic_sets": "(semantic_sets)",
         "spreadsheet_region_stats": "()",
@@ -47,29 +48,29 @@ def test_native_registration_contract(native):
         "image_lines": "(data, width, height, channels, lines, value, thickness)",
         "image_polygons": "(width, height, polygons, value)",
         "image_solve": "(matrix, rhs)",
-        "prepare_fill_bands": "(boxes)",
-        "graphic_numeric_lines": "(lines, mode, line_type, matcher)",
+        "graphic_numeric_lines": "(lines, mode)",
         "year_header_groups": "(lines, rules, em)",
-        "typography_owned": "(line, size, line_type, bbox_type, glyph_flags, family_name)",
+        "typography_owned": "(line, size, glyph_flags, family_name)",
         "math_words_owned": "(line, line_type, finder)",
-        "marker_sources_owned": "(lines, line_type, bbox_type)",
-        "marker_glyphs_owned": "(line, page, angle, line_type, bbox_type, normalizer, compact)",
+        "marker_sources_owned": "(lines)",
+        "marker_glyphs_owned": "(line, page, angle, normalizer, compact)",
         "blank_top_bitmap": "(data, width, height, stride, mode)",
-        "table_pending_glyphs_owned": "(chars, table, angle, bbox_type, normalizer, record_type, allocator)",
+        "table_pending_glyphs_owned": "(chars, table, angle, normalizer, record_type, allocator)",
         "fraction_members_owned": "(chars, tight, page, angle, rules, rule_type=None)",
         "overlap_member_groups": "(members, regions, threshold)",
         "exact_float_mean": "(values)",
         "code_rule_windows": "(horizontal, vertical, lines, excluded, em, page_height)",
-        "glyph_bold_indices_owned": "(lines, bold, metadata, line_type)",
-        "lane_profile_context_owned": "(lanes, lane_type, line_type)",
-        "fragment_rows_owned": "(fragments, height, fragment_type, row_type, mean, total)",
+        "glyph_font_groups": "(lines, tight, metadata, styles)",
+        "glyph_bold_indices_owned": "(lines, bold, metadata)",
+        "lane_profile_context_owned": "(lanes)",
+        "line_style_scale": "(line, bbox, canonical)",
+        "fragment_rows_owned": "(fragments, height, row_type, mean, total)",
         "project_content_chars_owned": "(content, normalizer, record_type, allocator)",
         "owned_font_run_metadata": "(chars, positions, angle, run_ids, run_keys, font_metadata, script_group, run_key, anchor_text, layout)",
         "supported_lane_intervals_owned": "(rows, width, median, line_type)",
         "lane_assignments_owned": "(rows, lanes, tolerance, nested, line_type, lane_type)",
         "plain_source_records_owned": "(chars, tight, loose, origins, anchors_only, anchor, box_type)",
         "short_tail_lane_events": "(lanes, median, lane_type, line_type)",
-        "fragment_row_groups": "(items, tolerance, mean)",
         "prose_rule_conflicts": "(drafts, grids, rules, lines)",
         "prose_rule_eligible": "(drafts, grids)",
         "compound_baselines": "(groups, em)",
@@ -84,12 +85,9 @@ def test_native_registration_contract(native):
         "overpainted_addresses": "(texts, covers)",
         "short_tail_destinations_owned": "(pending, lanes, median)",
         "glyph_masks": "(data, width, height, boxes)",
-        "blank_top_rgb": "(data, width, height)",
-        "blank_top_gray": "(data, width, height)",
+        "inline_style_lines": "(rows, drawings, thresholds, min_bold)",
         "inline_style_stats": "()",
         "crop_bitmap_bgr": "(data, width, height, stride, mode, bbox, angle)",
-        "build_geometry_style": "(samples, by_line, keys, sample_type, run_type, line_type, page_sizes=None, bbox_type=None)",
-        "build_geometry_runs": "(samples, by_line, keys, sample_type, run_type)",
         "text_snapshot_stats": "()",
         "visual_evidence_stage_stats": "()",
         "geometry_evidence_stats": "()",
@@ -101,29 +99,46 @@ def test_native_registration_contract(native):
         "anchor_pairs": "(records, positive_source)",
         "assign_cells": "(glyphs, specs, index)",
         "component_specs": "(parents, rows, cols)",
-        "confirmed_offsets": "(records, pairs, exact)",
         "coverage_batch": "(rules, queries)",
-        "dedup_components": "(count, pairs)",
         "grid_parents": "(count, pairs)",
-        "hidden_candidates": "(records)",
         "inline_script_matches": "(records)",
         "lane_gap": "(boxes, heights, restored, skip)",
         "line_neighbors": "(records)",
-        "local_boxes": "(values, size, angle, fallback)",
-        "mapping_runs": "(records)",
-        "mapping_glyph_rows": "(chars, bbox_type)",
-        "materialize_geometry": "(rows, frame, rounded, angle)",
+        "pdf_page_size": "(frame, angle)",
+        "pdf_compose": "(first, second)",
+        "pdf_apply_matrix": "(point, matrix)",
+        "pdf_clip_path": "(points, parent, inherited)",
+        "pdf_clip_object": "(bbox, clip, frame, angle)",
+        "pdf_axis_line": "(start, end, width, page_size)",
+        "pdf_filled_rectangle": "(points, segments)",
+        "pdf_union_area": "(boxes)",
+        "pdf_point": "(point, frame, angle)",
+        "pdf_visual_box": "(bbox, frame, angle)",
+        "rotate_box": "(bbox, size, angle)",
+        "rotate_origin": "(point, size, angle)",
+        "normalize_box": "(bbox, strict)",
+        "clip_box": "(bbox, size)",
+        "box_bounds": "(boxes, intersect)",
+        "box_area": "(bbox)",
+        "box_intersection_area": "(first, second)",
+        "box_intersects": "(first, second)",
+        "box_overlap": "(first, second, smaller)",
+        "box_axis_overlap": "(first, second, vertical, relative)",
+        "box_center": "(bbox)",
+        "box_contains": "(bbox, point)",
+        "unrotate_box": "(bbox, size, angle)",
+        "rotate_character_box": "(bbox, size, angle)",
         "merge_rules": "(rules, coordinates, tolerance, join)",
-        "normalize_boxes": "(values, strict, fallback)",
+        "normalize_boxes": "(values, strict)",
         "ordered_clusters": "(values, tolerance, relative, last_only)",
-        "paint_pairs": "(records)",
-        "read_pdfium_char_batches": "(addresses, handle, count, extended, unicode_fallback=None)",
+        "clean_pdf_text": "(text, preserve_newlines, compact)",
+        "pdf_typographic_scale": "(sizes)",
+        "pdf_sentence_terminal": "(text, angle, chars)",
+        "symbol_font_info": "(font_name)",
         "group_text_lines": "(chars, height_threshold, distance)",
         "prepare_visual_lines": "(chars, size, page_rotation, supported_angles)",
         "read_pdfium_subpaths": "(addresses, handle)",
         "read_pdfium_text_snapshot": "(addresses, color_addresses, handle, count, extended, frame, rotation, visibility, unicode_fallback=None)",
-        "read_pdfium_chars": "(addresses, handle, count, extended)",
-        "restore_surrogate_chars": "(chars, codes, raw_count)",
         "read_pdfium_char_form_owners": "(function, handle, count, owners)",
         "read_pdfium_marked_content": "(addresses, objects)",
         "read_pdfium_objects": "(addresses, handle, kind, max_depth, root=None)",
@@ -132,24 +147,23 @@ def test_native_registration_contract(native):
         "read_pdfium_drawing_lines": "(addresses, handle, bbox, rotation)",
         "pdfium_drawing_line_stage_stats": "()",
         "read_pdfium_path_evidence": "(addresses, handle, frame, rotation, max_depth, want_lines, want_infos)",
-        "read_pdfium_visual_batches": "(addresses, handle, count, extended, frame, angle, unicode_fallback=None)",
-        "script_roles": "(records)",
         "numeric_script_indices": "(records, roles)",
-        "script_roles_raw": "(loose, tight, origins, flags, fonts, fallback)",
-        "script_roles_raw_batch": "(loose, tight, origins, flags, fonts, offsets, fallback)",
-        "script_roles_plain_batch": "(loose, tight, origins, flags, fonts, offsets, fallback)",
-        "source_rows": "(raw, side, tight, origins, rotations, size, angle, fallback)",
+        "script_roles_raw_batch": "(loose, tight, origins, flags, fonts, offsets)",
         "source_rows_plain": "(records, size, angle)",
-        "table_boxes": "(values, table, angle, fallback)",
+        "deduplicated_glyphs": "(chars)",
+        "unicode_map_errors": "(chars, raw_errors)",
+        "table_local_box": "(bbox, table, angle)",
+        "table_boxes": "(values, table, angle)",
+        "table_source_chars": "(chars, table)",
+        "table_contains_cjk": "(text)",
         "table_row_occupancy": "(rows, tracks)",
         "table_cluster_positions": "(values, tolerance)",
-        "cell_visual_groups_owned": "(glyphs, height, glyph_type)",
-        "tight_space_candidates": "(chars_by_source, glyphs, glyph_type, ordinary)",
+        "cell_visual_groups_owned": "(glyphs, height)",
+        "text_spacing": "(chars, tight_bboxes=None, origins=None)",
         "unmapped_formula_ink": "(chars, glyph_flags)",
         "table_visual_rows": "(boxes, ids, median_height)",
         "title_gaps": "(records)",
-        "typography_metrics": "(boxes, fonts, weights, families, fallback_height)",
-        "visual_runs": "(raw, overrides, flags, size, angle, fallback)",
+        "visual_runs": "(raw, overrides, flags, size, angle)",
     }
     classes = {
         "NativeFillBands": ("builtins", "(boxes)"),
@@ -172,8 +186,6 @@ def test_native_registration_contract(native):
         "AnnotationGeometry": ("builtins", "(fragments)"),
         "BaselineCandidates": ("builtins", "(bounds, groups)"),
         "BaselineGeometryCandidates": ("builtins", "(bounds, groups, boxes, heights, sources)"),
-        "PdfiumCharacterBatches": ("docvortex._native", None),
-        "PdfiumVisualCharacterBatches": ("docvortex._native", None),
         "PdfiumObjectBatches": ("docvortex._native", None),
         "PdfiumDrawingLineBatches": ("docvortex._native", None),
         "PdfiumPathLineBatches": ("docvortex._native", None),
@@ -184,7 +196,7 @@ def test_native_registration_contract(native):
         "TableNoteMetrics": ("builtins", "(items)"),
         "TableRowGeometry": ("builtins", "(boxes)"),
     }
-    constants = {"PROTOCOL_VERSION": 54, "PDFIUM_RECORD_BATCH_SIZE": 1024}
+    constants = {"PROTOCOL_VERSION": 55, "PDFIUM_RECORD_BATCH_SIZE": 1024, "BLANK_TOP_MAX_PIXELS": 4_000_000}
     assert {name for name in dir(native) if not name.startswith("__")} == functions.keys() | classes.keys() | constants.keys()
     for name, signature in functions.items():
         function = getattr(native, name)
@@ -254,20 +266,20 @@ def test_native_script_path_is_exercised(native, monkeypatch):
     chars = [{"char": "a", "char_idx": 0, "bbox": Bbox([0, 0, 5, 10])}]
 
     calls = []
-    original = native.script_roles_raw
+    original = native.script_roles_raw_batch
 
     def observed(*args, **kwargs):
         """记录真实原生分类调用。"""
         calls.append(True)
         return original(*args, **kwargs)
 
-    monkeypatch.setattr(native, "script_roles_raw", observed)
+    monkeypatch.setattr(native, "script_roles_raw_batch", observed)
     assert scripts.classify_char_script_roles(chars, tight_bboxes={0: (0, 0, 5, 9)}, origins={0: (0, 9)}) == ["body"]
     assert calls == [True]
 
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
-def test_visual_runs_and_typography_parity(native, monkeypatch, angle, native_golden):
+def test_visual_runs_and_typography_parity(native, angle, native_golden):
     """随机字距、空白、反向框及字体权重下比较完整行对象和引用关系。"""
     from docvortex.analyzers.native.pdf import native_text
     from docvortex.analyzers.native.pdf.models import _LineItem
@@ -294,7 +306,7 @@ def test_visual_runs_and_typography_parity(native, monkeypatch, angle, native_go
 
 
 @pytest.mark.parametrize("seed", range(20))
-def test_dedup_layers_and_hidden_parity(native, monkeypatch, seed, native_golden):
+def test_dedup_layers_and_hidden_parity(native, seed, native_golden):
     """对混合重复绘制、平移阴影和隐藏副本逐值比较，并检查来源引用不被改写。"""
     from docvortex.document.pdf.text import dedup
     from test_pdf_text_dedup import _char, _indexed
@@ -378,9 +390,9 @@ def test_canonical_coordinate_sharing(native, angle):
     tight = tuple(float(str(v)) for v in (1.5, 3.0, 6.25, 8.0))
     origin = (float("1.75"), float("7.25"))
     before = pickle.dumps((raw, tight, origin))
-    source, ink, point, local_source, local_ink, local_point = native.source_rows(
-        [raw], [None], [tight], [origin], [0.0], (20.0, 30.0), angle, geometry._coerce_bbox
-    )[0]
+    position, row = native.source_rows_plain([(7, raw, None, tight, origin, 0.0)], (20.0, 30.0), angle)[0]
+    assert position == 7
+    source, ink, point, local_source, local_ink, local_point = row
     assert (source, ink, tuple(point)) == (raw, tight, origin)
     assert local_source == geometry._rotate_bbox_to_upright(raw, (20.0, 30.0), angle)
     assert local_ink == geometry._rotate_bbox_to_upright(tight, (20.0, 30.0), angle)

@@ -124,7 +124,7 @@ def test_snapshot_span_matching_covers_zero_wrap(degrees: float, expected: bool)
 @pytest.mark.parametrize("visible", [False, True])
 @pytest.mark.parametrize("extended", [False, True])
 def test_snapshot_canonical_and_visual_parity(native, rotation, visible, extended):
-    """独立 Python 参考覆盖 public/Flash 两策略与可选几何，所有成员字段必须相同。"""
+    """固定真值覆盖 public/Flash 两策略与可选几何，所有成员字段必须相同。"""
     with pdfium_guard(), pdfium.PdfDocument(_pdf(rotation)) as document:
         for page_index in range(len(document)):
             with closing(document[page_index]) as page:
@@ -161,13 +161,10 @@ def test_snapshot_canonical_and_visual_parity(native, rotation, visible, extende
 
 
 def test_snapshot_is_native_before_any_python_char_materialization(native):
-    """阻断旧字符物化器，证明首次快照及内部组行从未先生成 Python 字符字典。"""
+    """检查惰性字段，证明首次快照及内部组行从未先生成 Python 字符字典。"""
     with PDFDocument(_pdf()) as document:
-        with patch(
-            "docvortex.document.pdf.native_text_geometry.get_chars", side_effect=AssertionError("Python chars materialized")
-        ):
-            snapshot = document[0].get_snapshot()
-            private = document._extract_native_page(0)
+        snapshot = document[0].get_snapshot()
+        private = document._extract_native_page(0)
         assert snapshot._geometry is None and isinstance(snapshot._native_text, native.NativeTextSnapshot)
         assert private._text_geometry is None and isinstance(private.native_text, native.NativeTextSnapshot)
         with patch("docvortex.document.pdf.text.get_lines_from_chars", side_effect=AssertionError("repacked chars")):
@@ -211,23 +208,6 @@ def test_snapshot_surrogates_cross_batch_and_invalid_code(native, monkeypatch):
         )
         with pytest.raises(ValueError, match="chr"):
             _extract_page_text_geometry(page, include_extended_geometry=True, compact=True)
-
-
-def test_snapshot_special_metadata_selects_reference_before_calculation(native):
-    """自定义映射和非标准数值不进入新算法，原因可诊断且不伪报原生成功。"""
-    from collections import UserDict
-
-    with (
-        pdfium_guard(),
-        pdfium.PdfDocument(_pdf()) as document,
-        closing(document[0]) as page,
-        closing(page.get_textpage()) as textpage,
-    ):
-        before = snapshot_bridge_info()["native_text_snapshot_calls"]
-        assert read_text_snapshot(textpage, [0, 0, 450, 650], 0, True) is None
-        assert read_text_snapshot(textpage, list(page.get_bbox()), 0, True, UserDict()) is None
-        assert snapshot_bridge_info()["native_text_snapshot_calls"] == before
-        assert "nonstandard" in snapshot_bridge_info()["native_text_snapshot_unavailable_reason"]
 
 
 def test_owned_geometry_risk_matches_line_reference(native):
@@ -387,7 +367,7 @@ def test_owned_text_entry_has_no_vector_or_link_dependency(native):
         ):
             owned = document._get_owned_text_snapshot(0)
             assert isinstance(owned, native.NativeTextSnapshot)
-        with patch("docvortex.document.pdf.native_text_geometry.get_chars", side_effect=AssertionError("re-extracted")):
+        with patch("docvortex.document.pdf.snapshot_bridge.read_text_snapshot", side_effect=AssertionError("re-extracted")):
             snapshot = document[0].get_snapshot()
         assert snapshot._native_text is owned
         visible = document._get_owned_text_snapshot(0, visible_only=True)
@@ -409,10 +389,7 @@ def test_snapshot_read_failure_does_not_retry_reference(native, monkeypatch):
     monkeypatch.setattr(
         snapshot_bridge.raw, "FPDFText_GetLooseCharBox", factory(original.restype, *original.argtypes)(failed_box)
     )
-    with (
-        PDFDocument(_pdf()) as document,
-        patch("docvortex.document.pdf.native_text_geometry.get_chars", side_effect=AssertionError("reference retried")),
-    ):
+    with PDFDocument(_pdf()) as document:
         with pytest.raises(pdfium.PdfiumError, match="Failed to get charbox"):
             document[0].get_snapshot()
         assert not document._page_snapshots and not document._owned_text_snapshots
@@ -515,23 +492,9 @@ def test_private_snapshot_retains_constructor_keyword_and_lazy_cache(native):
         assert snapshot.text_geometry is view
 
 
-def test_owned_probe_does_not_materialize_reference_on_unsupported_metadata(native):
-    """原生数值准入失败后只返回能力选择，不提前做一遍宿主随后还会重复的字符提取。"""
-    with (
-        PDFDocument(_pdf()) as document,
-        patch("docvortex.document.pdf.snapshot_bridge.read_text_snapshot", return_value=None),
-        patch(
-            "docvortex.document.pdf.native_text_geometry.get_chars", side_effect=AssertionError("reference materialized twice")
-        ),
-    ):
-        assert document[0].get_text_snapshot() is None
-        assert not document._owned_text_snapshots
-
-
 def test_owned_script_indices_match_plain_batches(native):
     """关闭文档后以重复、乱序及分段索引对照原列式上下标入口，边界非法必须报错。"""
     from docvortex.analyzers.native.pdf.inline import scripts
-    from docvortex.analyzers.native.pdf._script_geometry import _coerce_finite_bbox
     import random
 
     with PDFDocument(_pdf()) as document:
@@ -544,9 +507,9 @@ def test_owned_script_indices_match_plain_batches(native):
     for _ in range(24):
         indices = [randomizer.randrange(len(geometry.chars)) for _ in range(25)]
         chars = [geometry.chars[index] for index in indices]
-        packed = scripts._pack_plain_script_input(chars, geometry.tight_bboxes, geometry.origins)
+        packed = scripts._native_script_inputs(chars, geometry.tight_bboxes, geometry.origins)
         offsets = [0, 6, 12, 25]
-        expected = native.script_roles_plain_batch(*packed, offsets, _coerce_finite_bbox)
+        expected = native.script_roles_raw_batch(*packed, offsets)
         assert prepared.classify_indices(indices, offsets) == expected
     assert native.script_snapshot_stats() == before + 24
     for indices, offsets in [([len(geometry.chars)], [0, 1]), ([0], [0, 0, 1]), ([0], [0, 2])]:

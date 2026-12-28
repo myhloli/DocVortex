@@ -14,6 +14,23 @@ const SEPARATOR: u32 = 64;
 const PROTECTED: u32 = 128;
 const VALID: u32 = 256;
 
+/// 快照和已物化字符共用有效字形规则，缺少字框或原点时只保留已有证据。
+pub fn record(
+    loose: Option<Box4>,
+    tight: Option<Box4>,
+    origin: Option<[f64; 2]>,
+    mut flags: u32,
+    font: i64,
+) -> Record {
+    let loose = crate::geometry::normalize(loose, true).unwrap_or([0.0; 4]);
+    let tight = crate::geometry::normalize(tight, true);
+    let origin = origin.filter(|point| point.iter().all(|value| value.is_finite()));
+    if flags & (SPACE | BREAK) == 0 && tight.is_some() && origin.is_some() {
+        flags |= VALID;
+    }
+    (loose, tight, origin, flags, font)
+}
+
 #[derive(Clone)]
 struct Feature {
     loose: Box4,

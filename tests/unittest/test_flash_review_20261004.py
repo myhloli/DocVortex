@@ -301,8 +301,8 @@ def test_local_list_html_preserves_separate_items_and_continuations(tmp_path, sa
 @pytest.mark.parametrize("kind", ["graphic", "prose", "rule", "corner", "raster"])
 def test_independent_vector_graphic_requires_complex_isolated_component(scale, left, font, kind):
     """改变字号位置字体，独立复杂图保留；正文、细线、整页角背景及已有图片拒绝重复认领。"""
-    from types import SimpleNamespace
-    from docvortex.analyzers.native.pdf.models import _LineItem
+    from docvortex.document.pdf.native_contracts import PDFPathInfo
+    from docvortex.analyzers.native.pdf.models import _LineItem, _PageSource
     from docvortex.analyzers.native.pdf.isolated_graphics import isolated_vector_components
 
     box = (left, 50 * scale, left + 45 * scale, 110 * scale)
@@ -310,7 +310,8 @@ def test_independent_vector_graphic_requires_complex_isolated_component(scale, l
         box = (left, 50 * scale, left + 45 * scale, 51 * scale)
     if kind == "corner":
         box = (0, 0, 45 * scale, 60 * scale)
-    path = SimpleNamespace(
+    path = PDFPathInfo(
+        source_index=0,
         bbox=box,
         form_depth=0,
         fill_visible=True,
@@ -329,8 +330,13 @@ def test_independent_vector_graphic_requires_complex_isolated_component(scale, l
     )
     if kind == "prose":
         line.bbox = (left + 5 * scale, 70 * scale, left + 40 * scale, 80 * scale)
-    source = SimpleNamespace(
-        page_size=(800 * scale, 700 * scale), path_infos=[path], lines=[line], image_bboxes=[box] if kind == "raster" else []
+    source = _PageSource(
+        page_size=(800 * scale, 700 * scale),
+        lines=[line],
+        chars=[],
+        drawing_lines=[],
+        path_infos=[path],
+        image_bboxes=[box] if kind == "raster" else [],
     )
     assert bool(isolated_vector_components(source)) == (kind == "graphic")
 

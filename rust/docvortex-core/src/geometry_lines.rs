@@ -13,18 +13,9 @@ pub struct World {
 
 pub type Summary = (Vec<((i64, i64), Box4)>, Vec<((i64, i64), f64)>, bool);
 
-/// 保持 Python min/max 首见值，包括相等坐标及有符号零。
+/// 按源顺序合并一组可迭代的矩形。
 fn union(boxes: impl Iterator<Item = Box4>) -> Option<Box4> {
-    let mut boxes = boxes;
-    let mut result = boxes.next()?;
-    for bbox in boxes {
-        for axis in 0..4 {
-            if (axis < 2 && bbox[axis] < result[axis]) || (axis >= 2 && bbox[axis] > result[axis]) {
-                result[axis] = bbox[axis];
-            }
-        }
-    }
-    Some(result)
+    boxes.reduce(crate::geometry::union_pair)
 }
 
 /// 模拟 CPython 3.12 起的补偿求和；旧版本仍按原顺序普通相加。

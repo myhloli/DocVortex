@@ -12,14 +12,13 @@ import pypdfium2.raw as pdfium_c
 
 from .native_contracts import (
     PDFPageImage,
-    PDFPageTextGeometry,
 )
 from .native_lifecycle import _bitmap_to_owned_pil, _try_close
 from .native_objects import _text_object_visibility
 from .raster import clamp_render_scale_to_max_edge
 from .text._contracts import Char
-from .text.dedup import deduplicate_chars
-from .text.extract import get_chars
+from ..._compute_backend import get_native
+from . import snapshot_bridge
 
 logger = logging.getLogger("docvortex.document.pdf._document")
 
@@ -31,55 +30,18 @@ def _unicode_map_error_indices(textpage: pdfium.PdfTextPage, chars: list[Char]) 
     get_unicode = getattr(pdfium_c, "FPDFText_GetUnicode", None)
     if not callable(has_map_error) or not callable(is_generated) or not callable(get_unicode):
         return frozenset()
-    errors = set()
+    records = []
+    raw_errors = {}
     handle = textpage.raw
     char_count = textpage.count_chars()
     for char in chars:
         index = char["char_idx"]
-        if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < char_count:
+        if type(index) is not int or not 0 <= index < char_count:
             continue
-        if has_map_error(handle, index) != 1:
-            continue
-        text = char["char"]
-        if (
-            char.get("source_indices") == (index,)
-            and len(text) == 1
-            and text != "\u0002"  # 回填正文时此占位符会还原为连字符。
-            and is_generated(handle, index) == 0
-            and get_unicode(handle, index) == ord(text)
-        ):
-            errors.add(index)
-    if errors:
-        # 不等长字形去重时，组首可同时引用其余保留字符的来源，这些索引也无法唯一归属。
-        for char in chars:
-            sources = char.get("source_indices", ())
-            if len(sources) > 1:
-                errors.difference_update(sources)
-    return frozenset(errors)
-
-
-def _restore_pdfium_surrogate_pairs(
-    chars: list[Char],
-    textpage: pdfium.PdfTextPage,
-    *,
-    raw_codes: dict[int, int] | None = None,
-) -> list[Char]:
-    """准备原始 UTF-16 码元后调用共享 Rust 恢复规则，保持代表字符和来源成员。"""
-    from ..._compute_backend import get_native
-
-    if not any(
-        len(text := str(char.get("char", ""))) == 1 and (text == "\ufffd" or 0xD800 <= ord(text) <= 0xDFFF) for char in chars
-    ):
-        return chars
-    try:
-        handle, count = textpage.raw, int(textpage.count_chars())
-    except Exception:
-        handle, count = None, 0
-    if raw_codes is None:
-        raw_codes = (
-            {index: int(pdfium_c.FPDFText_GetUnicode(handle, index)) for index in range(count)} if handle is not None else {}
-        )
-    return get_native().restore_surrogate_chars(chars, raw_codes, count)
+        records.append((index, char["char"], char.get("source_indices", ())))
+        if has_map_error(handle, index) == 1 and is_generated(handle, index) == 0:
+            raw_errors[index] = get_unicode(handle, index)
+    return frozenset(get_native().unicode_map_errors(records, raw_errors))
 
 
 def _page_to_image(page: pdfium.PdfPage, scale: float, max_edge: int) -> PDFPageImage:
@@ -103,13 +65,11 @@ def _extract_page_text_geometry(
     include_extended_geometry: bool,
     visible_only: bool = False,
     compact: bool = False,
-    compact_only: bool = False,
     paint_page_reader=None,
     uncertain_coverage=None,
-    unicode_map_errors: set[int] | None = None,
     unicode_resolver: Callable[[pdfium.PdfTextPage, list[int]], dict[int, int]] | None = None,
-) -> PDFPageTextGeometry | None:
-    """在调用方持有的页面和锁内读取字符，使批量提取与独立接口共用实现。"""
+):
+    """同一快照完成字符读取、裁剪和去重，仅在需要公开字典时物化。"""
     textpage = None
     try:
         raw_page_bbox: list[float] = list(page.get_bbox())
@@ -131,41 +91,9 @@ def _extract_page_text_geometry(
         )
         textpage = page.get_textpage()
         unicode_fallback = partial(unicode_resolver, textpage) if unicode_resolver is not None else None
-        if compact:
-            from .snapshot_bridge import read_text_snapshot
-
-            # 消融未显示稳定收益，恢复由 Python 包装持有 textpage 的原快照入口。
-            snapshot = read_text_snapshot(
-                textpage, raw_page_bbox, page_rotation, include_extended_geometry, visibility, unicode_fallback=unicode_fallback
-            )
-            if snapshot is not None:
-                return snapshot
-            if compact_only:
-                return None
-        options = {"visibility_by_object": visibility} if visible_only else {}
-        if unicode_fallback is not None:
-            options["unicode_fallback"] = unicode_fallback
-        chars = get_chars(textpage, raw_page_bbox, page_rotation, include_geometry=include_extended_geometry, **options)
-        raw_codes = {char["char_idx"]: char["raw_code"] for char in chars}
-        chars = _restore_pdfium_surrogate_pairs(chars, textpage, raw_codes=raw_codes)
-        chars = deduplicate_chars(chars)
-        if unicode_map_errors is not None:
-            unicode_map_errors.update(_unicode_map_error_indices(textpage, chars))
-        if include_extended_geometry:
-            loose_bboxes = {
-                char["char_idx"]: char["loose_bbox"]
-                for char in chars
-                if char.get("loose_bbox") is not None and abs(char["rotation"]) > 1e-9
-            }
-            tight_bboxes = {char["char_idx"]: char["tight_bbox"] for char in chars if char.get("tight_bbox") is not None}
-            origins = {char["char_idx"]: char["origin"] for char in chars if char.get("origin") is not None}
-        else:
-            loose_bboxes, tight_bboxes, origins = {}, {}, {}
+        snapshot = snapshot_bridge.read_text_snapshot(
+            textpage, raw_page_bbox, page_rotation, include_extended_geometry, visibility, unicode_fallback=unicode_fallback
+        )
     finally:
         _try_close(textpage)
-    return PDFPageTextGeometry(
-        chars=chars,
-        tight_bboxes=tight_bboxes,
-        origins=origins,
-        loose_bboxes=loose_bboxes,
-    )
+    return snapshot if compact else snapshot.materialize_geometry()

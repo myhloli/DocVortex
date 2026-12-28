@@ -3,30 +3,21 @@ use pyo3::prelude::*;
 use pyo3::types::{PyFrozenSet, PyList, PyString};
 use std::collections::HashMap;
 
-/// 普通字符串才能批量投影；孤立代理字符和未知值使用完整 Python 参考路径。
+/// 使用同一字符投影内核保留来源位置、公式间隔和已识别样式。
 #[pyfunction]
 pub(super) fn project_content_chars_owned<'py>(
     py: Python<'py>,
-    content: &Bound<'py, PyAny>,
+    content: String,
     normalizer: &Bound<'py, PyAny>,
     record_type: &Bound<'py, PyAny>,
     allocator: &Bound<'py, PyAny>,
-) -> PyResult<Option<Bound<'py, PyList>>> {
-    if !content.is_exact_instance_of::<PyString>() {
-        return Ok(None);
-    }
-    let Ok(content_text) = content.extract::<String>() else {
-        return project_unicode_content(py, content, normalizer, record_type, allocator).map(Some);
-    };
-    let tokens = py.detach(|| docvortex_core::text_projection::visible_tokens(&content_text));
+) -> PyResult<Bound<'py, PyList>> {
+    let tokens = py.detach(|| docvortex_core::text_projection::visible_tokens(&content));
     let mut forms = HashMap::new();
     for &(_, value, _) in &tokens {
         if let std::collections::hash_map::Entry::Vacant(entry) = forms.entry(value) {
             let value = normalizer.call1((value.to_string(),))?;
-            let Ok(value) = value.extract::<String>() else {
-                return Ok(None);
-            };
-            entry.insert(value);
+            entry.insert(value.extract::<String>()?);
         }
     }
     let projected = py.detach(|| docvortex_core::text_projection::project_tokens(&tokens, &forms));
@@ -62,7 +53,7 @@ pub(super) fn project_content_chars_owned<'py>(
         }
         output.append(record)?;
     }
-    Ok(Some(output))
+    Ok(output)
 }
 
 /// 沿用冻结 dataclass 初始化时 object.__setattr__ 的通用槽写入，不调用冻结对象的赋值拦截器。
@@ -81,69 +72,4 @@ pub(super) fn set_frozen_slot(
     } else {
         Err(PyErr::fetch(py))
     }
-}
-
-/// 孤立代理字符无法转为 UTF-8，按 Python Unicode 下标读取并由 Rust 完成同一投影规则。
-fn project_unicode_content<'py>(
-    py: Python<'py>,
-    content: &Bound<'py, PyAny>,
-    normalizer: &Bound<'py, PyAny>,
-    record_type: &Bound<'py, PyAny>,
-    allocator: &Bound<'py, PyAny>,
-) -> PyResult<Bound<'py, PyList>> {
-    let keys: Vec<_> = [
-        "value",
-        "raw_start",
-        "raw_end",
-        "existing_styles",
-        "formula_gap_before",
-        "inside_hyperlink",
-    ]
-    .into_iter()
-    .map(|key| PyString::new(py, key))
-    .collect();
-    let styles = PyFrozenSet::empty(py)?;
-    let output = PyList::empty(py);
-    let mut cursor = 0usize;
-    let mut pending_gap = false;
-    while cursor < content.len()? {
-        if content
-            .call_method1("startswith", ("\\(", cursor))?
-            .extract::<bool>()?
-        {
-            let end = content
-                .call_method1("find", ("\\)", cursor + 2))?
-                .extract::<isize>()?;
-            if end >= 0 {
-                cursor = end as usize + 2;
-                pending_gap = true;
-                continue;
-            }
-        }
-        let fragment = normalizer.call1((content.get_item(cursor)?,))?;
-        let count = fragment.len()?;
-        for position in 0..count {
-            let record = allocator.call1((record_type,))?;
-            let fields: [Bound<'py, PyAny>; 6] = [
-                fragment.get_item(position)?,
-                cursor.into_pyobject(py)?.into_any(),
-                (cursor + 1).into_pyobject(py)?.into_any(),
-                styles.clone().into_any(),
-                (pending_gap && position == 0)
-                    .into_pyobject(py)?
-                    .to_owned()
-                    .into_any(),
-                false.into_pyobject(py)?.to_owned().into_any(),
-            ];
-            for (key, value) in keys.iter().zip(fields) {
-                set_frozen_slot(py, &record, key, &value)?;
-            }
-            output.append(record)?;
-        }
-        if count > 0 {
-            pending_gap = false;
-        }
-        cursor += 1;
-    }
-    Ok(output)
 }

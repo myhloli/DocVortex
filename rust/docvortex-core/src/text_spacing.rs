@@ -1,4 +1,4 @@
-//! 与 Python 参考实现相同的相邻非 CJK 字形词界判定。
+//! 页面快照、原始字符与表格共用的文字间距证据。
 use crate::{
     geometry::Box4,
     text_snapshot::{Character, TextSnapshot},
@@ -14,15 +14,10 @@ pub fn is_cjk(ch: char) -> bool {
 
 /// 墨迹框只转换坐标轴；相邻间隙与页面原点平移无关。
 fn local(b: Box4, angle: i32) -> Box4 {
-    match angle {
-        90 => [b[1], -b[2], b[3], -b[0]],
-        180 => [-b[2], -b[3], -b[0], -b[1]],
-        270 => [-b[3], b[0], -b[1], b[2]],
-        _ => b,
-    }
+    crate::geometry::rotate(b, [0.0; 2], angle)
 }
 
-/// 判定单个汉字；与 Python 的中文空格物化范围保持一致。
+/// 判定单个统一汉字或兼容字形。
 fn han(text: &str) -> bool {
     let mut chars = text.chars();
     let Some(ch) = chars.next() else { return false };
@@ -272,6 +267,32 @@ pub fn needs_space(
         return false;
     }
     true
+}
+
+/// 分别给出需插空格、中文生成空格及连字内部空格的位置，保留源顺序。
+pub fn boundaries(
+    data: &TextSnapshot,
+    letters: &HashSet<char>,
+    decimals: &HashSet<char>,
+) -> (Vec<usize>, Vec<usize>, Vec<usize>) {
+    let mut inserted = Vec::new();
+    let mut generated = Vec::new();
+    let mut ligatures = Vec::new();
+    let chars: Vec<_> = data.chars.iter().collect();
+    for i in 1..chars.len() {
+        if needs_space(data, i - 1, i, letters, decimals) {
+            inserted.push(i);
+        }
+        if chars[i].text == " " && i + 1 < chars.len() {
+            if generated_cjk_space(chars[i - 1], chars[i], chars[i + 1]) {
+                generated.push(i);
+            }
+            if ligature_expansion_space(&chars, i) {
+                ligatures.push(i);
+            }
+        }
+    }
+    (inserted, generated, ligatures)
 }
 
 #[cfg(test)]

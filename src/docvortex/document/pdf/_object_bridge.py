@@ -85,7 +85,7 @@ def read_text_visibility(page, page_bbox, rotation, max_depth, *, with_roots=Fal
     """标准 ABI 下一次遍历 TEXT 对象并返回可见性与视觉裁剪。"""
     global _TEXT_VISIBILITY_CALLS, _TEXT_VISIBILITY_UNAVAILABLE_REASON
     native = get_native()
-    reader = getattr(native, "read_pdfium_text_visibility_with_roots" if with_roots else "read_pdfium_text_visibility", None)
+    reader = native.read_pdfium_text_visibility_with_roots if with_roots else native.read_pdfium_text_visibility
     if type(page) is not pdfium.PdfPage or not page.raw:
         _TEXT_VISIBILITY_UNAVAILABLE_REASON = "nonstandard or closed page"
         raise RuntimeError(_TEXT_VISIBILITY_UNAVAILABLE_REASON)
@@ -127,13 +127,10 @@ def read_text_visibility(page, page_bbox, rotation, max_depth, *, with_roots=Fal
                 (obj, ct.POINTER(ct.c_float), ct.POINTER(ct.c_float), ct.POINTER(ct.c_float), ct.POINTER(ct.c_float)),
             ),
         )
-        from .text_occlusion import _allow_native_cover_prefilter
-
-        if _allow_native_cover_prefilter():
-            specs += (
-                ("FPDFPath_CountSegments", ct.c_int, (obj,)),
-                ("FPDFPath_GetDrawMode", ct.c_int, (obj, ct.POINTER(ct.c_int), ct.POINTER(ct.c_int))),
-            )
+        specs += (
+            ("FPDFPath_CountSegments", ct.c_int, (obj,)),
+            ("FPDFPath_GetDrawMode", ct.c_int, (obj, ct.POINTER(ct.c_int), ct.POINTER(ct.c_int))),
+        )
     addresses = []
     for name, result, arguments in specs:
         function = getattr(raw, name, None)
@@ -255,7 +252,6 @@ def read_path_evidence(page, page_bbox, rotation, max_depth, *, want_lines, want
     """一次原生遍历同时生成 Path 绘图线与摘要。"""
     global _PATH_EVIDENCE_CALLS, _PATH_EVIDENCE_UNAVAILABLE_REASON
     native = get_native()
-    reader = getattr(native, "read_pdfium_path_evidence", None)
     if type(page) is not pdfium.PdfPage or not page.raw:
         _PATH_EVIDENCE_UNAVAILABLE_REASON = "nonstandard or closed page"
         raise RuntimeError(_PATH_EVIDENCE_UNAVAILABLE_REASON)
@@ -309,7 +305,7 @@ def read_path_evidence(page, page_bbox, rotation, max_depth, *, want_lines, want
         addresses.append(ct.cast(function, ct.c_void_p).value)
     try:
         with pdfium_guard():
-            records = reader(
+            records = native.read_pdfium_path_evidence(
                 addresses,
                 ct.cast(page.raw, ct.c_void_p).value,
                 tuple(page_bbox),

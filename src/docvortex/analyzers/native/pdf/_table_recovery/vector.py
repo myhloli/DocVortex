@@ -521,7 +521,6 @@ def _collapse_outer_duplicate_tracks(
     orientation: str,
     separator_extent: float,
     snap_tolerance: float,
-    collapse_leading_edge: bool,
 ) -> tuple[list[_CanonicalTrack], int, bool]:
     """折叠外缘同一物理描边产生的重复轨，并保留独立双边界。"""
 
@@ -529,11 +528,9 @@ def _collapse_outer_duplicate_tracks(
         return tracks, 0, False
     collapsed_count = 0
     while len(tracks) >= 2:
-        candidate_indices = [len(tracks) - 2]
-        if collapse_leading_edge:
-            candidate_indices.insert(0, 0)
         collapse_index: int | None = None
-        for index in candidate_indices:
+        # 顶部粗横线中心与纵线起点也可能是同一外缘，两端共用独立物理线和字形保护。
+        for index in (0, len(tracks) - 2):
             left, right = tracks[index], tracks[index + 1]
             if right.coordinate - left.coordinate > threshold or any(
                 left.coordinate < center < right.coordinate for center in glyph_centers
@@ -616,7 +613,6 @@ def _canonicalize_axis_tracks(
     snap_tolerance: float = 0.0,
     preserve_double_boundary: bool = False,
     collapse_narrow_bands: bool = True,
-    collapse_leading_edge: bool = True,
 ) -> tuple[list[_CanonicalTrack], bool, int]:
     """吸附外缘并折叠无字形占用的窄带，同时保留全部原始别名。"""
 
@@ -661,7 +657,6 @@ def _canonicalize_axis_tracks(
         orientation,
         separator_extent,
         snap_tolerance,
-        collapse_leading_edge,
     )
     if outer_alias_conflict:
         return tracks, True, outer_collapse_count
@@ -1425,7 +1420,6 @@ def _build_vector_tracks(
         snap_tolerance=snap_tolerance,
         preserve_double_boundary=True,
         collapse_narrow_bands=len(exact_y_tracks) <= 3,
-        collapse_leading_edge=False,
     )
     if (
         x_alias_conflict

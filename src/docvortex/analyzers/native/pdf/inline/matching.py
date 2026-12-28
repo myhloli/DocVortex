@@ -459,15 +459,12 @@ def _project_content_chars(content: str) -> list[_ProjectedChar]:
     """将原始文字交给原生投影器，保留 Python 文本规范化和对象类型。"""
     from ....._compute_backend import get_native
 
-    result = get_native().project_content_chars_owned(
+    return get_native().project_content_chars_owned(
         content,
         _normalize_match_fragment,
         _ProjectedChar,
         _PROJECT_CONTENT_RECORD_NEW,
     )
-    if result is None:
-        raise ValueError("native content projection rejected normalized text")
-    return result
 
 
 def _all_occurrences(content: str, target: str, start: int) -> list[int]:

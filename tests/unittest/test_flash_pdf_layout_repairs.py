@@ -216,7 +216,7 @@ def test_unmapped_ink_excludes_spaces_and_invisible_text() -> None:
 
 def test_fraction_rule_above_visible_ink_is_not_strikethrough() -> None:
     """填充分式横线穿过字体外框时，仍需检查是否穿过实际字形。"""
-    from docvortex.analyzers.native.pdf.inline.detection import _build_line_candidate, _drawing_match_for_line
+    from docvortex.analyzers.native.pdf.inline.detection import detect_pdf_text_style_lines
     from docvortex.analyzers.native.pdf.models import _AxisLine
 
     line = _text_line("abcd", (0, 0, 40, 20), 0)
@@ -224,14 +224,12 @@ def test_fraction_rule_above_visible_ink_is_not_strikethrough() -> None:
         {"char": c, "bbox": (i * 10, 0, i * 10 + 10, 20), "tight_bbox": (i * 10, 12, i * 10 + 8, 18)}
         for i, c in enumerate("abcd")
     ]
-    candidate = _build_line_candidate(line)
-    assert candidate is not None
     rule = _AxisLine((0, 9.9, 40, 10.1), 0.2, "horizontal")
-    assert _drawing_match_for_line(candidate, rule, "strikethrough") is None
+    assert detect_pdf_text_style_lines([line], [rule]) == []
     for char in line.chars:
         char["tight_bbox"] = (char["bbox"][0], 5, char["bbox"][2], 15)
-    candidate = _build_line_candidate(line)
-    assert candidate is not None and _drawing_match_for_line(candidate, rule, "strikethrough") is not None
+    (styled,) = detect_pdf_text_style_lines([line], [rule])
+    assert styled.style_ranges[0].styles == ("strikethrough",)
 
 
 @pytest.mark.parametrize(

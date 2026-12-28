@@ -1,7 +1,6 @@
 """恢复没有原生文字成员的独立矢量图形，装饰背景和正文仍由原规则处理。"""
 
 import statistics
-import math
 from ...._compute_backend import get_native
 
 from .geometry import _bbox_area, _bbox_overlap_in_first, _bbox_overlap_in_smaller, _bbox_union_many
@@ -11,26 +10,11 @@ from .line_layout import _line_effective_height
 def _isolated_path_groups(source, paths, em):
     """仅缓存当前页的矩形几何与字号；颜色、文字和最终图体仍每次独立核验。"""
     boxes = tuple(path.bbox for path in paths)
-    ordinary = (
-        type(em) in (int, float)
-        and math.isfinite(em)
-        and abs(em) <= 2**50
-        and all(
-            type(box) is tuple
-            and len(box) == 4
-            and all(type(v) in (int, float) and math.isfinite(v) and abs(v) <= 2**50 for v in box)
-            for box in boxes
-        )
-    )
-    cache = getattr(source, "isolated_path_cache", {}) if ordinary else {}
-    key = (boxes, em) if ordinary else None
-    indices = cache.get(key) if ordinary else None
-    native = get_native()
+    key = (boxes, em)
+    cache = source.isolated_path_cache
+    indices = cache.get(key)
     if indices is None:
-        indices = native.isolated_path_groups(boxes, em)
-        if indices is None:
-            raise ValueError("native path grouping rejected normalized geometry")
-    if ordinary:
+        indices = get_native().isolated_path_groups(boxes, em)
         cache[key] = indices
     return [[paths[i] for i in group] for group in indices]
 

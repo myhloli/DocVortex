@@ -15,28 +15,11 @@ pub fn overlap_member_groups(
             members
                 .iter()
                 .enumerate()
-                .filter(|(_, bbox)| code_overlap(**bbox, region, false) >= threshold)
+                .filter(|(_, bbox)| crate::geometry::overlap(**bbox, region, false) >= threshold)
                 .map(|(i, _)| i)
                 .collect()
         })
         .collect()
-}
-
-/// 按原交集及面积公式计算覆盖率；退化框的零值条件也保持一致。
-fn code_overlap(first: [f64; 4], second: [f64; 4], smaller: bool) -> f64 {
-    let width = 0.0_f64.max(first[2].min(second[2]) - first[0].max(second[0]));
-    let height = 0.0_f64.max(first[3].min(second[3]) - first[1].max(second[1]));
-    let area = if smaller {
-        ((first[2] - first[0]) * (first[3] - first[1]))
-            .min((second[2] - second[0]) * (second[3] - second[1]))
-    } else {
-        0.0_f64.max(first[2] - first[0]) * 0.0_f64.max(first[3] - first[1])
-    };
-    if area > 0.0 {
-        width * height / area
-    } else {
-        0.0
-    }
 }
 
 /// 全量扫描横线对及内部轨道，仅迁移数值筛选，文字结构判定和最终框仍在 Python。
@@ -65,11 +48,11 @@ pub fn code_rule_windows(
             if !(6.0 * em <= height && height <= 0.5 * page_height)
                 || excluded
                     .iter()
-                    .any(|&other| code_overlap(bbox, other, true) >= 0.5)
+                    .any(|&other| crate::geometry::overlap(bbox, other, true) >= 0.5)
                 || horizontal.iter().any(|&rule| {
                     top[3] + 0.5 * em < rule[1]
                         && rule[1] < bottom[1] - 0.5 * em
-                        && code_overlap(rule, bbox, false) >= 0.8
+                        && crate::geometry::overlap(rule, bbox, false) >= 0.8
                         && rule[2] - rule[0] >= 0.6 * (bbox[2] - bbox[0])
                 })
                 || vertical.iter().any(|rule| {
@@ -102,82 +85,27 @@ pub fn code_rule_windows(
     output
 }
 
-/// 规范字体、flags、有效字重、有效字符数与按首次出现排序的每字三份框样本。
-pub type GlyphFontGroup = (
-    String,
-    i32,
-    Option<f64>,
-    usize,
-    Vec<(String, Vec<[f64; 4]>)>,
-);
+pub type GlyphSamples = (usize, usize, Vec<(String, Vec<[f64; 4]>)>);
 
-/// 以已验证的新鲜快照分组 ASCII 字形，字号不参与字体键，重复成员和插入顺序不去重。
-pub fn glyph_font_groups(
-    data: &crate::text_snapshot::TextSnapshot,
-    rows: &[Vec<usize>],
-    bold: &[bool],
-) -> Vec<GlyphFontGroup> {
-    let mut groups: Vec<GlyphFontGroup> = Vec::new();
-    let mut font_keys = std::collections::HashMap::new();
-    let mut font_groups = vec![None; data.fonts.len()];
-    let mut letters: Vec<[Option<usize>; 128]> = Vec::new();
-    for &index in rows.iter().flatten() {
-        let ch = &data.chars[index];
-        if ch.text.len() != 1 || !ch.text.as_bytes()[0].is_ascii_alphabetic() {
-            continue;
-        }
-        let font = &data.fonts[ch.font];
-        if font.flags & (1 << 6) != 0 || bold[ch.font] {
-            continue;
-        }
-        let Some(bbox) = ch.tight else {
-            continue;
-        };
-        let group = if let Some(group) = font_groups[ch.font] {
-            group
-        } else {
-            let bytes = font.name.as_bytes();
-            let name = if bytes.len() >= 7
-                && bytes[..6].iter().all(u8::is_ascii_uppercase)
-                && bytes[6] == b'+'
-            {
-                font.name[7..].to_owned()
-            } else {
-                font.name.clone()
-            };
-            let weight = font.weight.max(0);
-            let key = (name.clone(), font.flags, weight);
-            let group = if let Some(&group) = font_keys.get(&key) {
-                group
-            } else {
-                let group = groups.len();
-                groups.push((
-                    name,
-                    font.flags,
-                    (weight > 0).then_some(weight as f64),
-                    0,
-                    Vec::new(),
-                ));
-                letters.push([None; 128]);
-                font_keys.insert(key, group);
-                group
-            };
-            font_groups[ch.font] = Some(group);
-            group
-        };
-        groups[group].3 += 1;
-        let letter = ch.text.as_bytes()[0] as usize;
-        let letter_group = if let Some(position) = letters[group][letter] {
-            position
-        } else {
-            let position = groups[group].4.len();
-            groups[group].4.push((ch.text.clone(), Vec::new()));
-            letters[group][letter] = Some(position);
-            position
-        };
-        let samples = &mut groups[group].4[letter_group].1;
-        if samples.len() < 3 {
-            samples.push(bbox);
+/// 统计同字体 ASCII 字符，保留首次出现的顺序和每个字母前三个可用墨迹框。
+pub fn glyph_font_groups(samples: Vec<(usize, u8, [f64; 4])>) -> Vec<GlyphSamples> {
+    let mut groups = Vec::new();
+    let mut indices = std::collections::HashMap::new();
+    let mut letters = std::collections::HashMap::new();
+    for (font, letter, bbox) in samples {
+        let index = *indices.entry(font).or_insert_with(|| {
+            groups.push((font, 0, Vec::new()));
+            groups.len() - 1
+        });
+        let (_, count, by_letter) = &mut groups[index];
+        *count += 1;
+        let position = *letters.entry((font, letter)).or_insert_with(|| {
+            by_letter.push(((letter as char).to_string(), Vec::new()));
+            by_letter.len() - 1
+        });
+        let boxes = &mut by_letter[position].1;
+        if boxes.len() < 3 {
+            boxes.push(bbox);
         }
     }
     groups
@@ -279,7 +207,7 @@ pub fn raster_axis_groups(lines: &[([f64; 4], f64, f64)]) -> Vec<(bool, Vec<usiz
 }
 
 /// 新路径先放在合并组首位，其余成员按既有组顺序拼接，保留原规则遍历与平局行为。
-pub fn isolated_path_groups(boxes: &[[f64; 4]], em: f64) -> Option<Vec<Vec<usize>>> {
+pub fn isolated_path_groups(boxes: &[[f64; 4]], em: f64) -> Vec<Vec<usize>> {
     let mut groups: Vec<Vec<usize>> = Vec::new();
     for (i, b) in boxes.iter().enumerate() {
         let mut retained = Vec::new();
@@ -292,11 +220,6 @@ pub fn isolated_path_groups(boxes: &[[f64; 4]], em: f64) -> Option<Vec<Vec<usize
                 let y = (b[1] - a[3]).max(a[1] - b[3]).max(0.0);
                 let distance = x.hypot(y);
                 let limit = 0.35 * em;
-                // CPython 与平台 hypot 的末位舍入可能不同，临界输入整批使用参考实现。
-                if (distance - limit).abs() <= 8.0 * f64::EPSILON * distance.abs().max(limit.abs())
-                {
-                    return None;
-                }
                 if distance <= limit {
                     connected = true;
                     break;
@@ -311,7 +234,7 @@ pub fn isolated_path_groups(boxes: &[[f64; 4]], em: f64) -> Option<Vec<Vec<usize
         retained.push(merged);
         groups = retained;
     }
-    Some(groups)
+    groups
 }
 
 /// 用绘制顺序和完全包含判断覆盖，返回地址本身以便 Python 保留可见性映射顺序。

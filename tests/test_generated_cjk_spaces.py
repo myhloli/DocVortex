@@ -12,7 +12,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from docvortex.document.pdf import PDFDocument
 from docvortex.analyzers.pdf import is_generated_cjk_space, join_tight_text
-from docvortex.document.pdf.text.spacing import _local_box
+from docvortex.analyzers.native.pdf.geometry import _rotate_bbox_to_upright
 from docvortex.analyzers.native.pdf.inline.spacing import apply_spacing_lines, prepare_spacing_lines
 from docvortex.analyzers.native.pdf.models import _LineItem
 
@@ -21,8 +21,8 @@ def _chars(text: str, *, generated: bool | None = True, angle: int = 0) -> list[
     """建立连续源编号和可旋转的同基线字符，不省略源空格。"""
     chars = []
     for index, value in enumerate(text):
-        box = _local_box((index * 6, 0, index * 6 + 10, 10), (-angle) % 360)
-        origin = _local_box((index * 6, 10, index * 6, 10), (-angle) % 360)[:2]
+        box = _rotate_bbox_to_upright((index * 6, 0, index * 6 + 10, 10), (0, 0), (-angle) % 360)
+        origin = _rotate_bbox_to_upright((index * 6, 10, index * 6, 10), (0, 0), (-angle) % 360)[:2]
         char = {
             "char": value,
             "char_idx": index,

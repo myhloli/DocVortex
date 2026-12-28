@@ -87,15 +87,15 @@ def test_real_pdf_ligature_spaces_and_source_records() -> None:
 def test_rotated_ligature_and_geometry_sidecars(angle: int) -> None:
     """四个标准方向及外置几何采用相同的连字判定，缺失 tight 框时不猜测。"""
     from docvortex.analyzers.pdf import is_ligature_expansion_space
-    from docvortex.document.pdf.text.spacing import _local_box
+    from docvortex.analyzers.native.pdf.geometry import _rotate_bbox_to_upright
 
     chars = _ligature_chars()
     boxes, origins = {}, {}
     for char in chars:
         index = char["char_idx"]
-        boxes[index] = _local_box(char.pop("tight_bbox"), (-angle) % 360)
+        boxes[index] = _rotate_bbox_to_upright(char.pop("tight_bbox"), (0, 0), (-angle) % 360)
         point = char.pop("origin")
-        origins[index] = _local_box((*point, *point), (-angle) % 360)[:2]
+        origins[index] = _rotate_bbox_to_upright((*point, *point), (0, 0), (-angle) % 360)[:2]
         char["writing_angle"] = math.radians(angle)
     assert is_ligature_expansion_space(chars, 2, tight_bboxes=boxes, origins=origins)
     assert not is_ligature_expansion_space(chars, 2, origins=origins)

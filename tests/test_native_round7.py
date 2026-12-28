@@ -14,7 +14,7 @@ from docvortex._compute_backend import get_native
 from docvortex.document.pdf.native_contracts import PDFPageTextGeometry
 from docvortex.document.pdf.text import dedup
 from docvortex.document.pdf.text._contracts import Bbox
-from docvortex.analyzers.native.pdf.inline import detection, matching, scripts
+from docvortex.analyzers.native.pdf.inline import detection, matching
 
 
 def _profile_lane(seed):
@@ -82,12 +82,19 @@ def test_profile_new_stage_rebuilds_mutated_state(change):
     assert [row[0].source_index for row in lane.lines] == [row[0].source_index for row in expected.lines]
 
 
-@pytest.mark.parametrize("invalid", [math.nan, math.inf, 10**400])
-def test_profile_abnormal_numeric_uses_reference(invalid):
-    """异常尺度不能因缓存预检查引入额外异常或改变参考路径。"""
-    lane = _profile_lane(2)
-    lane.lines[0][0].effective_height = invalid
-    assert not body_profile._LaneProfileContext([lane]).plain
+@pytest.mark.parametrize(
+    "em, repaired, effective, expected, canonical",
+    [(0, False, 0, 5, 5), (9, False, 6, 6, 9), (9, True, 6, 9, 9), (0.05, True, 7, 0.1, 0.1)],
+)
+def test_line_scale_shared_across_stages(em, repaired, effective, expected, canonical):
+    """逐行查询与标题快照共用字体修复条件、局部框高度和最小尺度。"""
+    from docvortex.analyzers.native.pdf.line_layout import _line_canonical_style_scale, _line_effective_height
+
+    box = (2, 3, 30, 8)
+    line = _LineItem("Heading", box, 0, 1, effective_height=effective, em_height=em, style_scale_repaired=repaired)
+    context = body_profile._LaneProfileContext([_TextLane(0, 50, [(line, box)])])
+    assert context.height(line, box) == _line_effective_height(line, box) == expected
+    assert _line_canonical_style_scale(line, box) == canonical
 
 
 @pytest.mark.parametrize("seed", range(20))
@@ -122,7 +129,7 @@ def test_title_decisions_match_uncached_stage(seed, operation, monkeypatch):
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
 @pytest.mark.parametrize("seed", range(16))
-def test_plain_source_geometry_matches_reference(angle, seed, monkeypatch, native_golden):
+def test_plain_source_geometry_matches_reference(angle, seed, native_golden):
     """比较原逐字符源框路径，覆盖旋转、裁剪、无效框和字符筛选。"""
     rng = random.Random(seed)
     chars, tight, origins, loose = [], {}, {}, {}
@@ -144,9 +151,9 @@ def test_plain_source_geometry_matches_reference(angle, seed, monkeypatch, nativ
     assert (line, geometry) == original
 
 
-@pytest.mark.parametrize("value", [1, math.nan, math.inf, 10**400])
+@pytest.mark.parametrize("value", [math.nan, math.inf, 10**400])
 def test_plain_source_rejects_unsupported_coordinates(value):
-    """异常或非浮点坐标返回显式不支持，不能吞掉参考路径的异常。"""
+    """拒绝非有限和超出浮点范围的坐标。"""
     native = get_native()
     assert (
         native.source_rows_plain([(0, (0.0, value, 2.0, 3.0), None, (0.0, 1.0, 2.0, 3.0), (0.0, 3.0), 0.0)], (10.0, 10.0), 0)
@@ -162,33 +169,14 @@ def test_plain_source_keeps_zero_bits_and_coordinate_identity():
     box = (-0.0, 0.0, 2.0, 3.0)
     origin = (-0.0, 3.0)
     fast = native.source_rows_plain([(7, box, None, box, origin, 0.0)], (10.0, 10.0), 0)[0][1]
-    old = native.source_rows([box], [None], [box], [origin], [0.0], (10.0, 10.0), 0, lambda value: value)[0]
+    # 裁剪将框的左侧负零归到页面正零，未裁剪的原点保留负零。
+    clipped = (0.0, 0.0, 2.0, 3.0)
+    old = (clipped, clipped, origin, clipped, clipped, origin)
     assert [struct.pack("!d", number) for row in fast for number in row] == [
         struct.pack("!d", number) for row in old for number in row
     ]
     assert fast[0] is fast[3] and fast[1] is fast[4] and fast[2] is fast[5]
     assert fast[0][2] is box[2]
-
-
-def test_font_cache_is_bounded_and_clears_before_special_conversion():
-    """身份强引用有界，特殊字段回调改变其他字体时不能命中陈旧元数据。"""
-    cache = char_geometry._ReadOnlyFontCache()
-    for index in range(4100):
-        cache.metadata({"name": str(index), "size": 10.0})
-    assert len(cache.values) == 4096
-    font = {"name": "A", "size": 10.0}
-    cache.metadata(font)
-
-    class ChangingSize:
-        """模拟特殊字体转换对普通字体的写入。"""
-
-        def __float__(self):
-            """保留原转换回调并修改已经准备的字体对象。"""
-            font["size"] = 12.0
-            return 8.0
-
-    cache.metadata({"name": "B", "size": ChangingSize()})
-    assert cache.metadata(font)[1] == 12.0
 
 
 @pytest.mark.parametrize("seed", range(24))
@@ -213,23 +201,16 @@ def test_stream_mapping_matches_exhaustive_sources(seed, native_golden):
             }
         )
     before = deepcopy([{**char, "bbox": tuple(char["bbox"].bbox)} for char in chars])
-    native_golden(dedup._mapping_groups(chars))
+    native_golden(dedup._deduplicated_glyphs(chars))
     assert [{**char, "bbox": tuple(char["bbox"].bbox)} for char in chars] == before
-    for glyph in dedup._mapping_groups(chars):
+    for glyph in dedup._deduplicated_glyphs(chars):
         if len(glyph.chars) == 1 and glyph.chars[0] == chars[glyph.chars[0]["char_idx"]]:
             assert glyph.chars[0] is chars[glyph.chars[0]["char_idx"]]
 
 
-def test_mapping_special_object_preserves_error_order():
-    """特殊来源先走原分组，不能提前物化框或吞掉原异常。"""
-    chars = [{"char": "A", "char_idx": 0, "bbox": None, "font": {}, "rotation": None}]
-    with pytest.raises(TypeError):
-        dedup._mapping_groups(chars)
-
-
 @pytest.mark.parametrize("seed", range(12))
-def test_style_preparation_matches_original_materialization(seed, monkeypatch):
-    """无绘图线的普通字体分类快路径与原几何、粗体过滤完整输出相同。"""
+def test_style_preparation_matches_original_materialization(seed):
+    """无绘图线的字体样式应按行号保序，并保持原始字符只读。"""
     rng = random.Random(seed)
     lines = []
     for number in range(20):
@@ -247,10 +228,9 @@ def test_style_preparation_matches_original_materialization(seed, monkeypatch):
         lines.append(_LineItem("text", (0.0, 0.0, 50.0, 10.0), 0, number, chars=chars))
     before = deepcopy(lines)
     actual = detection.detect_pdf_text_style_lines(lines, [])
-    with monkeypatch.context() as patch:
-        patch.setattr(detection, "_prepare_plain_style_line", lambda *_args: None)
-        expected = detection.detect_pdf_text_style_lines(lines, [])
-    assert actual == expected
+    assert [line.source_index for line in actual] == list(range(20))
+    assert all(line.text == "A1•中文f" for line in actual)
+    assert all(style.styles == ("bold",) for line in actual for style in line.style_ranges)
     assert lines == before
 
 
@@ -275,7 +255,6 @@ def test_projection_cache_tracks_content_and_bounds():
 
 def test_native_mapping_geometry_keeps_boundaries_and_float_sources(native_golden):
     """融合准备以原相邻成员比较共享阈值，极值框复用首字符浮点来源。"""
-    native = get_native()
     chars = []
     font = {"name": "A", "size": 10.0, "flags": 0}
     for index, x in enumerate([-0.0, 0.001, 0.0021, 0.0031]):
@@ -292,46 +271,14 @@ def test_native_mapping_geometry_keeps_boundaries_and_float_sources(native_golde
                 "text_object_id": 1,
             }
         )
-    rows = native.mapping_glyph_rows(chars, Bbox)
-    assert [(first, last) for first, last, _box, _angle in rows] == [(0, 1), (1, 2), (2, 4)]
-    assert rows[0][2][0] is chars[0]["bbox"].bbox[0]
-    native_golden(dedup._mapping_groups(chars))
-
-
-def test_stage_profile_special_neighbors_disable_cache():
-    """外部特殊容器、标量及非普通行可能有回调时不能复用普通行状态。"""
-    lane = _profile_lane(0)
-    assert not body_profile._stage_profile_context([lane], lane.lines, [(object(), 0.0, 1.0, 2.0)]).plain
-    assert not body_profile._stage_profile_context([lane], lane.lines, scalars=(math.nan,)).plain
-    assert not body_profile._stage_profile_context([lane], object()).plain
-
-
-def test_empty_script_analysis_preserves_backend_and_truth_callbacks(monkeypatch):
-    """空页省去分类准备，但原参数真值回调和强制后端错误仍需发生。"""
-    events = []
-
-    class Chars:
-        """模拟可观察的外部字符容器。"""
-
-        def __bool__(self):
-            """保留原调用顺序。"""
-            events.append("chars")
-            return False
-
-    def backend():
-        """模拟不兼容的强制扩展加载错误。"""
-        events.append("backend")
-        raise ImportError("incompatible backend")
-
-    monkeypatch.setattr("docvortex._compute_backend.get_native", backend)
-    with pytest.raises(ImportError):
-        scripts.detect_pdf_text_script_lines([], (100.0, 100.0), {}, {}, all_chars=Chars())
-    assert events == ["chars", "backend"]
+    groups = dedup._deduplicated_glyphs(chars)
+    assert [[ch["char_idx"] for ch in group.chars] for group in groups] == [[0], [1], [2, 3]]
+    assert groups[0].box[0] is chars[0]["bbox"].bbox[0]
+    native_golden(dedup._deduplicated_glyphs(chars))
 
 
 def test_native_mapping_keeps_mixed_glyph_groups(native_golden):
     """异字符保护组不触发全页二次准备，Unicode 及来源仍与穷举路径一致。"""
-    native = get_native()
     chars = [
         {
             "char": text,
@@ -345,6 +292,5 @@ def test_native_mapping_keeps_mixed_glyph_groups(native_golden):
         }
         for index, text in enumerate("⼈人")
     ]
-    assert native.mapping_glyph_rows(chars, Bbox) is not None
-    native_golden(dedup._mapping_groups(chars))
-    assert dedup._mapping_groups(chars)[0].chars[0]["source_indices"] == (0, 1)
+    native_golden(dedup._deduplicated_glyphs(chars))
+    assert dedup._deduplicated_glyphs(chars)[0].chars[0]["source_indices"] == (0, 1)

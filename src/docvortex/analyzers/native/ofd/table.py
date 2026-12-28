@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import html
-import math
-import sys
 from dataclasses import dataclass, replace
 
 from ...._compute_backend import get_native
@@ -52,14 +50,6 @@ class OfdTableBudget:
 
     intersection_check_count: int = 0
 
-    def charge_intersection_check(self) -> None:
-        """累计一次线段相交比较并在超限时失败。"""
-        self.intersection_check_count += 1
-        if self.intersection_check_count > MAX_TABLE_INTERSECTION_CHECKS:
-            raise OfdResourceLimitError(
-                f"OFD resource limit exceeded: max_table_intersection_checks={MAX_TABLE_INTERSECTION_CHECKS}"
-            )
-
 
 def _line_coord(line: AxisLine) -> float:
     """返回轴向线段在垂直方向上的中心坐标。"""
@@ -71,26 +61,6 @@ def _line_coord(line: AxisLine) -> float:
 def _line_interval(line: AxisLine) -> tuple[float, float]:
     """返回轴向线段沿自身方向的区间。"""
     return (line.bbox[0], line.bbox[2]) if line.orientation == "horizontal" else (line.bbox[1], line.bbox[3])
-
-
-def _touches(first: AxisLine, second: AxisLine) -> bool:
-    """判断两条轴向线段是否相交或共线连接。"""
-    if first.orientation == second.orientation:
-        if abs(_line_coord(first) - _line_coord(second)) > _COORD_TOLERANCE:
-            return False
-        first_interval = _line_interval(first)
-        second_interval = _line_interval(second)
-        return min(first_interval[1], second_interval[1]) + _INTERSECTION_TOLERANCE >= max(
-            first_interval[0], second_interval[0]
-        )
-    horizontal = first if first.orientation == "horizontal" else second
-    vertical = second if first.orientation == "horizontal" else first
-    x = _line_coord(vertical)
-    y = _line_coord(horizontal)
-    return (
-        horizontal.bbox[0] - _INTERSECTION_TOLERANCE <= x <= horizontal.bbox[2] + _INTERSECTION_TOLERANCE
-        and vertical.bbox[1] - _INTERSECTION_TOLERANCE <= y <= vertical.bbox[3] + _INTERSECTION_TOLERANCE
-    )
 
 
 def _normalize_axis_lines(lines: list[AxisLine]) -> list[AxisLine]:
@@ -125,46 +95,9 @@ def _normalize_axis_lines(lines: list[AxisLine]) -> list[AxisLine]:
     return output
 
 
-def _native_axis_snapshot(lines: list[AxisLine], budget: OfdTableBudget) -> list[tuple[bool, float, float, float]] | None:
-    """默认数值和预算合同下打包一次线段，定制对象及解释钩子保留原 Python 行为。"""
-    if (
-        type(lines) is not list
-        or len(lines) > 2_000
-        or type(budget) is not _ORIGINAL_BUDGET
-        or OfdTableBudget is not _ORIGINAL_BUDGET
-        or OfdTableBudget.charge_intersection_check is not _ORIGINAL_CHARGE
-        or _line_coord is not _ORIGINAL_LINE_COORD
-        or _line_interval is not _ORIGINAL_LINE_INTERVAL
-        or type(_COORD_TOLERANCE) is not float
-        or _COORD_TOLERANCE != 0.6
-        or type(_INTERSECTION_TOLERANCE) is not float
-        or _INTERSECTION_TOLERANCE != 0.8
-        or any(
-            type(value) is not int or not 0 <= value < min(sys.maxsize, 2**63 - 1)
-            for value in (budget.intersection_check_count, MAX_TABLE_INTERSECTION_CHECKS)
-        )
-    ):
-        return None
-    snapshot = []
-    for line in lines:
-        if (
-            type(line) is not AxisLine
-            or type(line.orientation) is not str
-            or line.orientation not in {"horizontal", "vertical"}
-            or type(line.bbox) is not tuple
-            or len(line.bbox) != 4
-            or any(
-                type(value) not in (int, float) or (type(value) is int and abs(value) > 2**53) or not math.isfinite(value)
-                for value in line.bbox
-            )
-        ):
-            return None
-        coordinate = _line_coord(line)
-        start, end = _line_interval(line)
-        if not math.isfinite(coordinate) or start > end:
-            return None
-        snapshot.append((line.orientation == "horizontal", coordinate, float(start), float(end)))
-    return snapshot
+def _native_axis_snapshot(lines: list[AxisLine]) -> list[tuple[bool, float, float, float]]:
+    """按来源次序传递轴、轨道和区间，线段比较统一由原生内核执行。"""
+    return [(line.orientation == "horizontal", _line_coord(line), *_line_interval(line)) for line in lines]
 
 
 def _finish_native_budget(budget: OfdTableBudget, count: int, exceeded: bool) -> None:
@@ -178,38 +111,11 @@ def _finish_native_budget(budget: OfdTableBudget, count: int, exceeded: bool) ->
 
 def _components(lines: list[AxisLine], budget: OfdTableBudget) -> list[list[AxisLine]]:
     """按线段相交关系构造确定性的连通分量。"""
-    snapshot = _native_axis_snapshot(lines, budget) if _touches is _ORIGINAL_TOUCHES else None
-    if snapshot is not None:
-        groups, count, exceeded = get_native().ofd_table_components(
-            snapshot, budget.intersection_check_count, MAX_TABLE_INTERSECTION_CHECKS
-        )
-        _finish_native_budget(budget, count, exceeded)
-        return [[lines[index] for index in group] for group in groups]
-    parents = list(range(len(lines)))
-
-    def find(index: int) -> int:
-        """查找并压缩一个并查集根节点。"""
-        while parents[index] != index:
-            parents[index] = parents[parents[index]]
-            index = parents[index]
-        return index
-
-    def union(first: int, second: int) -> None:
-        """合并两个线段分量。"""
-        first_root = find(first)
-        second_root = find(second)
-        if first_root != second_root:
-            parents[max(first_root, second_root)] = min(first_root, second_root)
-
-    for first_index, first in enumerate(lines):
-        for second_index in range(first_index + 1, len(lines)):
-            budget.charge_intersection_check()
-            if _touches(first, lines[second_index]):
-                union(first_index, second_index)
-    grouped: dict[int, list[AxisLine]] = {}
-    for index, line in enumerate(lines):
-        grouped.setdefault(find(index), []).append(line)
-    return list(grouped.values())
+    groups, count, exceeded = get_native().ofd_table_components(
+        _native_axis_snapshot(lines), budget.intersection_check_count, MAX_TABLE_INTERSECTION_CHECKS
+    )
+    _finish_native_budget(budget, count, exceeded)
+    return [[lines[index] for index in group] for group in groups]
 
 
 def _cluster_coordinates(values: list[float]) -> list[float]:
@@ -221,21 +127,6 @@ def _cluster_coordinates(values: list[float]) -> list[float]:
         else:
             clusters[-1].append(value)
     return [sum(cluster) / len(cluster) for cluster in clusters]
-
-
-def _covers_interval(lines: list[AxisLine], start: float, end: float) -> bool:
-    """判断共线片段是否基本覆盖给定区间。"""
-    intervals = sorted(_line_interval(line) for line in lines)
-    cursor = start
-    for left, right in intervals:
-        if right < cursor - _INTERSECTION_TOLERANCE:
-            continue
-        if left > cursor + _INTERSECTION_TOLERANCE:
-            return False
-        cursor = max(cursor, right)
-        if cursor >= end - _INTERSECTION_TOLERANCE:
-            return True
-    return cursor >= end - _INTERSECTION_TOLERANCE
 
 
 def _component_grid(component: list[AxisLine]) -> tuple[list[float], list[float], BBox] | None:
@@ -250,27 +141,7 @@ def _component_grid(component: list[AxisLine]) -> tuple[list[float], list[float]
         return None
     left, right = xs[0], xs[-1]
     top, bottom = ys[0], ys[-1]
-    outer_horizontal = [line for line in horizontal if abs(_line_coord(line) - top) <= _COORD_TOLERANCE]
-    outer_horizontal += [line for line in horizontal if abs(_line_coord(line) - bottom) <= _COORD_TOLERANCE]
-    outer_vertical = [line for line in vertical if abs(_line_coord(line) - left) <= _COORD_TOLERANCE]
-    outer_vertical += [line for line in vertical if abs(_line_coord(line) - right) <= _COORD_TOLERANCE]
-    top_ok = _covers_interval(
-        [line for line in outer_horizontal if abs(_line_coord(line) - top) <= _COORD_TOLERANCE],
-        left,
-        right,
-    )
-    bottom_ok = _covers_interval(
-        [line for line in outer_horizontal if abs(_line_coord(line) - bottom) <= _COORD_TOLERANCE], left, right
-    )
-    left_ok = _covers_interval(
-        [line for line in outer_vertical if abs(_line_coord(line) - left) <= _COORD_TOLERANCE],
-        top,
-        bottom,
-    )
-    right_ok = _covers_interval(
-        [line for line in outer_vertical if abs(_line_coord(line) - right) <= _COORD_TOLERANCE], top, bottom
-    )
-    if not (top_ok and bottom_ok and left_ok and right_ok):
+    if not get_native().ofd_table_closed_frame(xs, ys, _native_axis_snapshot(component)):
         return None
     return xs, ys, (left, top, right, bottom)
 
@@ -287,86 +158,11 @@ def _logical_cells(
     xs: list[float], ys: list[float], lines: list[AxisLine], budget: OfdTableBudget
 ) -> tuple[OfdTableCell, ...] | None:
     """按真实分隔边连通基础格，拒绝局部断边和非矩形合并区域。"""
-    snapshot = (
-        _native_axis_snapshot(lines, budget)
-        if _covers_interval is _ORIGINAL_COVERS
-        and OfdTableCell is _ORIGINAL_CELL
-        and OfdTableCell.__init__ is _ORIGINAL_CELL_INIT
-        and all(
-            type(axis) is list
-            and len(axis) >= 2
-            and all(
-                type(value) in (int, float) and (type(value) is not int or abs(value) <= 2**53) and math.isfinite(value)
-                for value in axis
-            )
-            and all(start < end for start, end in zip(axis[:-1], axis[1:], strict=True))
-            for axis in (xs, ys)
-        )
-        and (len(xs) - 1) * (len(ys) - 1) <= 10_000
-        else None
+    cells, count, exceeded = get_native().ofd_table_logical_cells(
+        xs, ys, _native_axis_snapshot(lines), budget.intersection_check_count, MAX_TABLE_INTERSECTION_CHECKS
     )
-    if snapshot is not None:
-        cells, count, exceeded = get_native().ofd_table_logical_cells(
-            xs, ys, snapshot, budget.intersection_check_count, MAX_TABLE_INTERSECTION_CHECKS
-        )
-        _finish_native_budget(budget, count, exceeded)
-        return None if cells is None else tuple(OfdTableCell(*cell) for cell in cells)
-    rows, columns = len(ys) - 1, len(xs) - 1
-    parents = list(range(rows * columns))
-
-    def root(index: int) -> int:
-        """查找并压缩基础格所属连通区域。"""
-        while parents[index] != index:
-            parents[index] = parents[parents[index]]
-            index = parents[index]
-        return index
-
-    def boundary_state(orientation: str, coordinate: float, start: float, end: float) -> int:
-        """返回完整边、缺失边或不确定的局部边，并累计比较预算。"""
-        aligned = []
-        for line in lines:
-            budget.charge_intersection_check()
-            if line.orientation == orientation and abs(_line_coord(line) - coordinate) <= _COORD_TOLERANCE:
-                aligned.append(line)
-        if _covers_interval(aligned, start, end):
-            return 1
-        if any(
-            min(_line_interval(line)[1], end) - max(_line_interval(line)[0], start) > _INTERSECTION_TOLERANCE
-            for line in aligned
-        ):
-            return -1
-        return 0
-
-    present_edges: list[tuple[int, int]] = []
-    for row in range(rows):
-        for column in range(columns):
-            current = row * columns + column
-            neighbors = []
-            if column + 1 < columns:
-                neighbors.append((current + 1, "vertical", xs[column + 1], ys[row], ys[row + 1]))
-            if row + 1 < rows:
-                neighbors.append((current + columns, "horizontal", ys[row + 1], xs[column], xs[column + 1]))
-            for neighbor, orientation, coordinate, start, end in neighbors:
-                state = boundary_state(orientation, coordinate, start, end)
-                if state < 0:
-                    return None
-                if state == 0:
-                    parents[root(neighbor)] = root(current)
-                else:
-                    present_edges.append((current, neighbor))
-    if any(root(first) == root(second) for first, second in present_edges):
-        return None
-    groups: dict[int, list[tuple[int, int]]] = {}
-    for index in range(rows * columns):
-        groups.setdefault(root(index), []).append(divmod(index, columns))
-    cells = []
-    for members in groups.values():
-        top, left = min(r for r, c in members), min(c for r, c in members)
-        bottom, right = max(r for r, c in members) + 1, max(c for r, c in members) + 1
-        if (bottom - top) * (right - left) != len(members):
-            return None
-        cells.append(OfdTableCell(top, left, bottom, right))
-    return tuple(sorted(cells, key=lambda cell: (cell.row, cell.column)))
+    _finish_native_budget(budget, count, exceeded)
+    return None if cells is None else tuple(OfdTableCell(*cell) for cell in cells)
 
 
 def _image_cell(table: OfdTableRegion, image: ImageItem) -> tuple[int, int] | None:
@@ -492,16 +288,6 @@ def recover_tables(
         _serialize_grid(table, images or [])
         for table in sorted(selected, key=lambda item: (item.bbox[1], item.bbox[0], item.paint_order))
     ]
-
-
-_ORIGINAL_BUDGET = OfdTableBudget
-_ORIGINAL_CHARGE = OfdTableBudget.charge_intersection_check
-_ORIGINAL_LINE_COORD = _line_coord
-_ORIGINAL_LINE_INTERVAL = _line_interval
-_ORIGINAL_TOUCHES = _touches
-_ORIGINAL_COVERS = _covers_interval
-_ORIGINAL_CELL = OfdTableCell
-_ORIGINAL_CELL_INIT = OfdTableCell.__init__
 
 
 __all__ = ["OfdTableBudget", "OfdTableRegion", "recover_tables"]

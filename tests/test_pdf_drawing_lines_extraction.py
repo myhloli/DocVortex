@@ -162,7 +162,7 @@ def test_drawing_lines_skip_path_info_construction(monkeypatch) -> None:
 def test_native_path_evidence_matches_python_reference(monkeypatch) -> None:
     """批量原生 Path 证据与逐对象 Python 参考输出逐字段且按顺序一致。"""
     from docvortex.document.pdf import _object_bridge
-    from docvortex._compute_backend import backend_info, get_native
+    from docvortex._compute_backend import backend_info
     from docvortex.document.pdf.native_coordinates import _normalize_pdf_page_bbox
 
     original_reader = _object_bridge.read_path_evidence
@@ -176,8 +176,7 @@ def test_native_path_evidence_matches_python_reference(monkeypatch) -> None:
     assert native_lines == reference_lines
     assert native_infos == reference_infos
     assert len(native_infos) == 80
-    if get_native() is not None:
-        assert backend_info()["pdfium_path_evidence_bridge_calls"] >= 1
+    assert backend_info()["pdfium_path_evidence_bridge_calls"] >= 1
 
 
 def _open_filled_path_pdf(path_commands: bytes) -> bytes:
@@ -207,7 +206,7 @@ def _open_filled_path_pdf(path_commands: bytes) -> bytes:
 def test_native_open_filled_path_edges_match_reference(monkeypatch, path_commands, expected_line_count) -> None:
     """覆盖开放细矩形的角点完整性与矩阵后轴对齐两个后端分歧行为。"""
     from docvortex.document.pdf import _object_bridge
-    from docvortex._compute_backend import backend_info, get_native
+    from docvortex._compute_backend import backend_info
     from docvortex.document.pdf.native_coordinates import _normalize_pdf_page_bbox
 
     original_reader = _object_bridge.read_path_evidence
@@ -226,20 +225,16 @@ def test_native_open_filled_path_edges_match_reference(monkeypatch, path_command
         native_page = document.get_page_vector_geometry(0)
     assert native_page.drawing_lines == tuple(reference_lines)
     assert native_page.path_infos == tuple(reference_infos)
-    if get_native() is not None and hasattr(get_native(), "read_pdfium_path_evidence"):
-        assert backend_info()["pdfium_path_evidence_bridge_calls"] > calls_before
+    assert backend_info()["pdfium_path_evidence_bridge_calls"] > calls_before
 
 
 def test_native_path_failed_fill_color_keeps_unknown_rgba(monkeypatch) -> None:
     """颜色查询失败仍按不透明判可见，但 Path 摘要不能伪造黑色填充。"""
     import pypdfium2.raw as raw
 
-    from docvortex._compute_backend import get_native
     from docvortex.analyzers.native.pdf.code_blocks import _path_has_visible_nonwhite_fill
     from docvortex.document.pdf.native_coordinates import _normalize_pdf_page_bbox
 
-    if get_native() is None:
-        pytest.skip("需要 Rust Path bridge 进行失败颜色差分")
     original = raw.FPDFPageObj_GetFillColor
     callback_type = ctypes.WINFUNCTYPE if hasattr(ctypes, "WINFUNCTYPE") else ctypes.CFUNCTYPE
     failed_color = callback_type(original.restype, *original.argtypes)(lambda *_args: 0)
@@ -270,20 +265,16 @@ def test_drawing_lines_match_vector_and_snapshot_entries() -> None:
     assert direct == native_page.drawing_lines
 
 
-def test_native_drawing_line_bridge_reports_execution_or_fallback() -> None:
-    """后端报告必须区分新绘图线入口的实际执行与 Python 参考回退。"""
-    from docvortex._compute_backend import backend_info, get_native
+def test_native_drawing_line_bridge_reports_execution() -> None:
+    """实际读取新页面时，绘图线的原生入口必须被调用。"""
+    from docvortex._compute_backend import backend_info
 
-    native = get_native()
+    before = backend_info()["pdfium_drawing_line_bridge_calls"]
     with PDFDocument(_vector_page_pdf(60)) as document:
         document.get_page_drawing_lines(0)
     info = backend_info()
-    if native is not None and hasattr(native, "read_pdfium_drawing_lines"):
-        assert info["pdfium_drawing_line_bridge_calls"] >= 1
-        assert info["pdfium_drawing_line_bridge_unavailable_reason"] is None
-    else:
-        assert info["pdfium_drawing_line_bridge_calls"] == 0
-        assert info["pdfium_drawing_line_bridge_unavailable_reason"] is not None
+    assert info["pdfium_drawing_line_bridge_calls"] > before
+    assert info["pdfium_drawing_line_bridge_unavailable_reason"] is None
 
 
 def test_filled_path_and_transformed_form_use_reference_lines() -> None:

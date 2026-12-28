@@ -10,14 +10,7 @@ from dataclasses import dataclass
 from lxml import etree  # type: ignore[reportMissingImports]
 
 from ..limits import MAX_GRID_SLOTS
-from ..spreadsheet.region_discovery import (
-    discover_connected_regions,
-    keep_maximal_by_semantic_sets,
-    native_region_contract_unchanged,
-    region_semantic_positions,
-    select_best_gap_candidate,
-    select_sparse_regions,
-)
+from ..spreadsheet.region_discovery import select_sparse_regions
 from .constants import MAX_EXPANSION_TEXT_BYTES, qname
 from .errors import OdfResourceLimitError
 from .models import GridCell, TableGrid
@@ -352,12 +345,6 @@ def crop_table_grid(grid: TableGrid, bounds: tuple[int, int, int, int]) -> Table
     return trim_table_grid(TableGrid(rows=rows, header_rows=header_rows, covered=covered))
 
 
-def _grid_cell_at(grid: TableGrid, row: int, col: int) -> GridCell | None:
-    """安全返回网格坐标上的原点单元格，越界或未物化位置返回 None。"""
-    cells = grid.rows[row] if 0 <= row < len(grid.rows) else []
-    return cells[col] if 0 <= col < len(cells) else None
-
-
 def split_table_regions(grid: TableGrid) -> list[TableGrid]:
     """洪水填充发现离散数据区域，并按 gap 候选评分选择稳定分割。
 
@@ -370,47 +357,24 @@ def split_table_regions(grid: TableGrid) -> list[TableGrid]:
     if max_row < 0 or max_col < 0:
         return []
 
-    def has_content(row: int, col: int) -> bool:
-        """判断坐标是否有可见内容或属于合并占位（对齐 Excel 投影语义）。"""
-        if (row, col) in grid.covered:
-            return True
-        cell = _grid_cell_at(grid, row, col)
-        return cell is not None and (cell.has_content or cell.row_span > 1 or cell.col_span > 1)
-
-    # 仅从有可见内容的坐标出发，对齐 Excel 投影只以有值格为起点的行为。
-    starts = [
-        (row, col)
-        for row, cells in enumerate(grid.rows)
-        for col, cell in enumerate(cells)
-        if cell is not None and cell.has_content
-    ]
+    # 只有显式 covered 和合并原点参与连通，跨度本身不补造网格占位。
+    points = {(row, col) for row, col in grid.covered if 0 <= row <= max_row and 0 <= col <= max_col}
+    starts = []
+    spans = []
+    for row, cells in enumerate(grid.rows):
+        for col, cell in enumerate(cells):
+            if cell is None:
+                continue
+            if cell.has_content:
+                starts.append((row, col))
+                points.add((row, col))
+            if cell.row_span > 1 or cell.col_span > 1:
+                points.add((row, col))
+                spans.append((row, col, cell.row_span, cell.col_span))
     if not starts:
         return []
-
-    def has_semantic_content(row: int, col: int) -> bool:
-        """判断坐标是否包含可见或结构化 HTML 语义。"""
-        cell = _grid_cell_at(grid, row, col)
-        return cell is not None and cell.has_content
-
-    def span_at(row: int, col: int) -> tuple[int, int]:
-        """返回原点单元格的合并跨度，非原点或空位返回 1x1。"""
-        cell = _grid_cell_at(grid, row, col)
-        return (cell.row_span, cell.col_span) if cell is not None else (1, 1)
-
-    snapshot = _snapshot_grid_regions(grid, starts, max_row, max_col)
-    if snapshot is not None:
-        content_points, spans = snapshot
-        _, _, best_regions, kept_indices = select_sparse_regions(starts, content_points, [], starts, spans, max_row, max_col)
-        # 选中区域及成员已独立返回，裁剪网格前释放输入快照，避免两份大坐标集合同时驻留。
-        del snapshot, starts, content_points, spans
-    else:
-        _, _, best_regions = select_best_gap_candidate(
-            lambda tolerance: discover_connected_regions(has_content, starts, max_row, max_col, tolerance),
-            has_semantic_content,
-            span_at,
-        )
-        semantic_sets = [region_semantic_positions(region, has_semantic_content) for region in best_regions]
-        kept_indices = keep_maximal_by_semantic_sets(semantic_sets)
+    _, _, best_regions, kept_indices = select_sparse_regions(starts, list(points), [], starts, spans, max_row, max_col)
+    del starts, points, spans
     regions: list[TableGrid] = []
     for index in kept_indices:
         region = best_regions[index]
@@ -418,58 +382,6 @@ def split_table_regions(grid: TableGrid) -> list[TableGrid]:
         if cropped.rows:
             regions.append(cropped)
     return regions
-
-
-def _snapshot_grid_regions(
-    grid: TableGrid,
-    starts: list[tuple[int, int]],
-    max_row: int,
-    max_col: int,
-) -> tuple[list[tuple[int, int]], list[tuple[int, int, int, int]]] | None:
-    """把已展开网格的连接占位与原点跨度一次送入原生层，保留自定义回调语义。"""
-    if not native_region_contract_unchanged() or any(
-        globals()[name] is not original for name, original in _DEFAULT_GRID_REGION_HELPERS.items()
-    ):
-        return None
-    if any(not (0 <= row <= max_row and 0 <= col <= max_col) for row, col in starts):
-        return None
-    if any(
-        cell is not None and getattr(type(cell), "has_content", None) is not _DEFAULT_GRID_CELL_HAS_CONTENT
-        for cells in grid.rows
-        for cell in cells
-    ):
-        return None
-    content_points = {(row, col) for row, col in grid.covered if 0 <= row <= max_row and 0 <= col <= max_col}
-    spans = []
-    for row, cells in enumerate(grid.rows):
-        for col, cell in enumerate(cells):
-            if cell is None:
-                continue
-            # 手工网格的非整数或超大跨度仍交给原回调裁剪，避免原生整数边界改变既有行为。
-            if (
-                type(cell.row_span) is not int
-                or type(cell.col_span) is not int
-                or not 1 <= cell.row_span <= 2**63 - 1
-                or not 1 <= cell.col_span <= 2**63 - 1
-            ):
-                return None
-            if not (0 <= row <= max_row and 0 <= col <= max_col):
-                continue
-            if cell.has_content or cell.row_span > 1 or cell.col_span > 1:
-                content_points.add((row, col))
-            if cell.row_span != 1 or cell.col_span != 1:
-                spans.append((row, col, cell.row_span, cell.col_span))
-    return list(content_points), spans
-
-
-_DEFAULT_GRID_REGION_HELPERS = {
-    "discover_connected_regions": discover_connected_regions,
-    "select_best_gap_candidate": select_best_gap_candidate,
-    "region_semantic_positions": region_semantic_positions,
-    "keep_maximal_by_semantic_sets": keep_maximal_by_semantic_sets,
-    "_grid_cell_at": _grid_cell_at,
-}
-_DEFAULT_GRID_CELL_HAS_CONTENT = GridCell.has_content
 
 
 def _render_html_row(grid: TableGrid, row_index: int, *, header: bool) -> str:

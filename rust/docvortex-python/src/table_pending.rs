@@ -1,196 +1,103 @@
-//! 表格文字输入一次读取和物化，完整验证当前状态后才执行原文字规范化。
+//! 表格选字按物理框确定归属，统一处理来源顺序、空白和辅助排版几何。
+use docvortex_core::{
+    geometry::{self, Box4},
+    tables,
+};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyFloat, PyInt, PyList, PyString, PyTuple};
+use pyo3::types::{PyDict, PyList, PyString};
 use std::collections::HashMap;
 
-/// 普通有限数值框保留原浮点转换，未知 Bbox 子类及大整数继续由 Python 处理。
-fn bbox(value: &Bound<'_, PyAny>, bbox_type: &Bound<'_, PyAny>) -> PyResult<Option<[f64; 4]>> {
-    let value = if value.get_type().is(bbox_type) {
-        value.getattr(pyo3::intern!(value.py(), "bbox"))?
-    } else {
-        value.clone()
-    };
-    if (!value.is_exact_instance_of::<PyList>() && !value.is_exact_instance_of::<PyTuple>())
-        || value.len()? != 4
-    {
-        return Ok(None);
-    }
-    let mut result = [0.0_f64; 4];
-    for (i, number) in result.iter_mut().enumerate() {
-        let item = value.get_item(i)?;
-        if !item.is_exact_instance_of::<PyFloat>() && !item.is_exact_instance_of::<PyInt>() {
-            return Ok(None);
-        }
-        let Ok(v) = item.extract::<f64>() else {
-            return Ok(None);
-        };
-        if !v.is_finite() || v.abs() > 2f64.powi(50) {
-            return Ok(None);
-        }
-        *number = v;
-    }
-    Ok(Some(result))
-}
+use super::conversion::read_box;
 
-/// 只保留有限的普通基线原点；没有可用几何时不能为单元格伪造方向证据。
-fn origin(value: Option<Bound<'_, PyAny>>, table: [f64; 4], angle: i32) -> Option<(f64, f64)> {
-    let value = value?;
-    if (!value.is_exact_instance_of::<PyList>() && !value.is_exact_instance_of::<PyTuple>())
-        || value.len().ok()? != 2
-    {
-        return None;
-    }
-    let x = value.get_item(0).ok()?.extract::<f64>().ok()?;
-    let y = value.get_item(1).ok()?.extract::<f64>().ok()?;
+/// 基线与字符共用表格原点以及旋转方向，不替缺失的基线猜测坐标。
+fn origin(value: Option<Bound<'_, PyAny>>, table: Box4, angle: i32) -> Option<(f64, f64)> {
+    let [x, y] = value?.extract::<[f64; 2]>().ok()?;
     if !x.is_finite() || !y.is_finite() {
         return None;
     }
-    let (x, y) = (x - table[0], y - table[1]);
-    let (width, height) = (table[2] - table[0], table[3] - table[1]);
-    Some(match angle {
-        90 => (y, width - x),
-        180 => (width - x, height - y),
-        270 => (height - y, x),
-        _ => (x, y),
-    })
+    let [u, v] = geometry::rotate_point(
+        [x - table[0], y - table[1]],
+        [table[2] - table[0], table[3] - table[1]],
+        angle,
+    );
+    Some((u, v))
 }
 
-/// 全部输入先核验；坐标筛选在自有缓冲上释放 GIL，输出沿用冻结 dataclass 的通用槽初始化。
+/// 缺少书写方向时沿用整表方向，非正交方向不提供排版框证据。
+fn writing_angle(value: Option<Bound<'_, PyAny>>, angle: i32) -> Option<i32> {
+    let Some(value) = value.filter(|v| !v.is_none()) else {
+        return Some(0);
+    };
+    let degrees = value.extract::<f64>().ok()?.to_degrees();
+    let relative = (degrees.rem_euclid(360.0) - angle as f64).rem_euclid(360.0);
+    let cardinal = ((relative / 90.0).round_ties_even() as i32 * 90) % 360;
+    (((relative - cardinal as f64 + 180.0).rem_euclid(360.0) - 180.0).abs() <= 0.1)
+        .then_some(cardinal)
+}
+
+type Member<'py> = (i64, Bound<'py, PyDict>, Option<Box4>);
+
+/// 用同一物理框成员筛选和稳定来源排序支持排版、空间文本与算法块。
+fn ordered_members<'py>(
+    py: Python<'py>,
+    chars: &Bound<'py, PyAny>,
+    table: Box4,
+    angle: Option<i32>,
+) -> PyResult<Vec<Member<'py>>> {
+    let mut values = Vec::with_capacity(chars.len()?);
+    let mut source = Vec::with_capacity(chars.len()?);
+    for item in chars.try_iter()? {
+        let item = item?.cast_into::<PyDict>()?;
+        values.push(
+            item.get_item(pyo3::intern!(py, "bbox"))?
+                .as_ref()
+                .and_then(read_box),
+        );
+        source.push(item);
+    }
+    let selected = py.detach(|| tables::select_boxes(values, table, angle));
+    let mut members = Vec::with_capacity(selected.len());
+    for (i, _, local) in selected {
+        let index = source[i]
+            .get_item(pyo3::intern!(py, "char_idx"))?
+            .map(|v| v.extract::<i64>())
+            .transpose()?
+            .unwrap_or(i as i64);
+        members.push((index, source[i].clone(), local));
+    }
+    members.sort_by_key(|&(index, _, _)| index);
+    Ok(members)
+}
+
+/// 只返回源字符引用，保留显式空白和换行标记，不提前物化排版对象。
+#[pyfunction]
+pub(super) fn table_source_chars<'py>(
+    py: Python<'py>,
+    chars: &Bound<'py, PyAny>,
+    table: Box4,
+) -> PyResult<Bound<'py, PyList>> {
+    let members = ordered_members(py, chars, table, None)?;
+    PyList::new(py, members.into_iter().map(|(_, item, _)| item))
+}
+
+/// 单横笔画保留和相邻词间距共用表格原有的基本汉字范围。
+#[pyfunction]
+pub(super) fn table_contains_cjk(text: &str) -> bool {
+    text.chars().any(|c| matches!(c, '\u{3400}'..='\u{9fff}'))
+}
+
+/// 批量筛选物理框后仅读取成员字段，避免为每张表重复转换整页的排版信息。
 #[pyfunction]
 pub(super) fn table_pending_glyphs_owned<'py>(
     py: Python<'py>,
     chars: &Bound<'py, PyAny>,
-    table: &Bound<'py, PyAny>,
-    angle: &Bound<'py, PyAny>,
-    bbox_type: &Bound<'py, PyAny>,
+    table: Box4,
+    angle: i32,
     normalizer: &Bound<'py, PyAny>,
     record_type: &Bound<'py, PyAny>,
     allocator: &Bound<'py, PyAny>,
-) -> PyResult<Option<Bound<'py, PyList>>> {
-    if (!chars.is_exact_instance_of::<PyList>() && !chars.is_exact_instance_of::<PyTuple>())
-        || !angle.is_exact_instance_of::<PyInt>()
-    {
-        return Ok(None);
-    }
-    let Ok(angle) = angle.extract::<i32>() else {
-        return Ok(None);
-    };
-    let Some(table) = bbox(table, bbox_type)? else {
-        return Ok(None);
-    };
-    let mut values = Vec::new();
-    let mut advances = Vec::new();
-    let mut source = Vec::new();
-    for (i, item) in chars.try_iter()?.enumerate() {
-        let item = item?;
-        let Ok(item) = item.cast_exact::<PyDict>() else {
-            return Ok(None);
-        };
-        let raw = item.get_item(pyo3::intern!(py, "bbox"))?;
-        let b = if let Some(raw) = raw {
-            if raw.is_none() {
-                None
-            } else {
-                let Some(b) = bbox(&raw, bbox_type)? else {
-                    return Ok(None);
-                };
-                Some(b)
-            }
-        } else {
-            None
-        };
-        let index = item.get_item(pyo3::intern!(py, "char_idx"))?;
-        let index = if let Some(index) = index {
-            if !index.is_exact_instance_of::<PyInt>() {
-                return Ok(None);
-            }
-            let Ok(value) = index.extract::<i64>() else {
-                return Ok(None);
-            };
-            value
-        } else {
-            let Ok(value) = i64::try_from(i) else {
-                return Ok(None);
-            };
-            value
-        };
-        let text = item.get_item(pyo3::intern!(py, "char"))?;
-        let text = if let Some(text) = text.filter(|v| !v.is_none()) {
-            let Ok(text) = text.cast_into_exact::<PyString>() else {
-                return Ok(None);
-            };
-            let Ok(value) = text.extract::<String>() else {
-                return Ok(None);
-            };
-            value
-        } else {
-            String::new()
-        };
-        let direction = item.get_item(pyo3::intern!(py, "writing_angle"))?;
-        let direction = if let Some(value) = direction.filter(|value| !value.is_none()) {
-            if !value.is_exact_instance_of::<PyFloat>() && !value.is_exact_instance_of::<PyInt>() {
-                return Ok(None);
-            }
-            let Ok(value) = value.extract::<f64>() else {
-                return Ok(None);
-            };
-            let degrees = value.to_degrees();
-            if degrees.is_finite() {
-                let relative = (degrees.rem_euclid(360.0) - angle as f64).rem_euclid(360.0);
-                let cardinal = ((relative / 90.0).round_ties_even() as i32 * 90) % 360;
-                (((relative - cardinal as f64 + 180.0).rem_euclid(360.0) - 180.0).abs() <= 0.1)
-                    .then_some(cardinal)
-            } else {
-                None
-            }
-        } else {
-            // 没有书写方向的历史输入保留原有整表坐标解释。
-            Some(0)
-        };
-        let advance = if direction.is_some_and(|value| value != 0) {
-            if let Some(raw) = item
-                .get_item(pyo3::intern!(py, "loose_bbox"))?
-                .filter(|value| !value.is_none())
-            {
-                let Some(value) = bbox(&raw, bbox_type)? else {
-                    return Ok(None);
-                };
-                Some(value)
-            } else {
-                None
-            }
-        } else {
-            None
-        };
-        let raw_origin = item.get_item(pyo3::intern!(py, "origin"))?;
-        if let Some(raw) = raw_origin.as_ref() {
-            if (raw.is_exact_instance_of::<PyTuple>() || raw.is_exact_instance_of::<PyList>())
-                && raw.len()? == 2
-            {
-                for coordinate in raw.try_iter()? {
-                    let coordinate = coordinate?;
-                    if !coordinate.is_exact_instance_of::<PyFloat>()
-                        && !coordinate.is_exact_instance_of::<PyInt>()
-                    {
-                        return Ok(None);
-                    }
-                }
-            }
-        }
-        values.push(b);
-        advances.push(advance);
-        source.push((index, text, direction, origin(raw_origin, table, angle)));
-    }
-    let mut selected = py.detach(|| docvortex_core::tables::select_boxes(values, table, angle));
-    let advances: HashMap<_, _> = if advances.iter().any(Option::is_some) {
-        py.detach(|| docvortex_core::tables::select_boxes(advances, table, angle))
-            .into_iter()
-            .filter_map(|(index, _, local)| local.map(|value| (index, value)))
-            .collect()
-    } else {
-        HashMap::new()
-    };
-    selected.sort_by_key(|&(i, _, _)| (source[i].0, i));
+) -> PyResult<Bound<'py, PyList>> {
+    let members = ordered_members(py, chars, table, Some(angle))?;
     let keys = [
         pyo3::intern!(py, "glyph_id"),
         pyo3::intern!(py, "source_index"),
@@ -206,8 +113,14 @@ pub(super) fn table_pending_glyphs_owned<'py>(
     let mut cache = HashMap::<String, (bool, String)>::new();
     let mut pending_space = false;
     let mut pending_break = false;
-    for (i, _, local) in selected {
-        let (index, text, direction, origin) = &source[i];
+    for (index, item, local) in members {
+        let Some(text) = item
+            .get_item(pyo3::intern!(py, "char"))?
+            .filter(|v| !v.is_none())
+        else {
+            continue;
+        };
+        let text = text.cast::<PyString>()?.to_str()?;
         if text.is_empty() {
             continue;
         }
@@ -228,7 +141,7 @@ pub(super) fn table_pending_glyphs_owned<'py>(
             } else {
                 normalizer.call1((text_py,))?.extract::<String>()?
             };
-            cache.insert(text.clone(), (space, normalized.clone()));
+            cache.insert(text.to_owned(), (space, normalized.clone()));
             (space, normalized)
         };
         if space {
@@ -249,12 +162,20 @@ pub(super) fn table_pending_glyphs_owned<'py>(
             continue;
         };
         // 汉字单横笔画的墨迹框可能不足半点；字符存在时不能丢失小节号等正文。
-        let contains_cjk = normalized
-            .chars()
-            .any(|c| matches!(c, '\u{3400}'..='\u{9fff}'));
-        if local[3] - local[1] < 0.5 && !contains_cjk {
+        if local[3] - local[1] < 0.5 && !table_contains_cjk(&normalized) {
             continue;
         }
+        let direction = writing_angle(item.get_item(pyo3::intern!(py, "writing_angle"))?, angle);
+        let advance = if direction.is_some() {
+            let raw = item
+                .get_item(pyo3::intern!(py, "loose_bbox"))?
+                .as_ref()
+                .and_then(read_box);
+            geometry::normalize(raw, false).and_then(|b| tables::local_box(b, table, angle))
+        } else {
+            None
+        };
+        let origin = origin(item.get_item(pyo3::intern!(py, "origin"))?, table, angle);
         let record = allocator.call1((record_type,))?;
         let fields: [Bound<'py, PyAny>; 9] = [
             output.len().into_pyobject(py)?.into_any(),
@@ -266,9 +187,7 @@ pub(super) fn table_pending_glyphs_owned<'py>(
             pending_space.into_pyobject(py)?.to_owned().into_any(),
             pending_break.into_pyobject(py)?.to_owned().into_any(),
             direction.into_pyobject(py)?.into_any(),
-            advances
-                .get(&i)
-                .copied()
+            advance
                 .map(super::conversion::box_tuple)
                 .into_pyobject(py)?
                 .into_any(),
@@ -281,5 +200,5 @@ pub(super) fn table_pending_glyphs_owned<'py>(
         pending_space = false;
         pending_break = false;
     }
-    Ok(Some(output))
+    Ok(output)
 }

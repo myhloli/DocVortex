@@ -12,7 +12,6 @@ import pypdfium2.raw as raw
 from ..._compute_backend import get_native
 from .pdfium import pdfium_guard
 from .text._pdfium_bridge import _standard_character_symbols
-from .text.extract import _native_visibility_supported
 
 _CALLS = 0
 _EMPTY = 0
@@ -20,7 +19,7 @@ _REASON = "not probed"
 
 
 def snapshot_bridge_info():
-    """报告真实原生快照创建和明确参考选择，空页不伪报字符 FFI 已执行。"""
+    """报告原生快照创建和失败原因，空页不伪报字符 FFI 已执行。"""
     return {
         "native_text_snapshot_calls": _CALLS,
         "native_text_snapshot_empty_pages": _EMPTY,
@@ -68,7 +67,6 @@ def _ordinary_snapshot_arguments(raw_handle, frame, rotation, extended, visibili
         or type(frame) is not list
         or len(frame) != 4
         or any(type(value) is not float or not math.isfinite(value) for value in frame)
-        or not _native_visibility_supported(visibility)
         or visibility is not None
         and 0 in visibility
     ):
@@ -94,12 +92,12 @@ def read_text_snapshot(textpage, frame, rotation, extended, visibility=None, uni
         textpage.raw, frame, rotation, extended, visibility
     ):
         _REASON = "nonstandard text page, numerical metadata, or visibility"
-        return None
-    characters, character_reason = _standard_character_symbols(map_errors=True)
+        raise RuntimeError(_REASON)
+    characters, character_reason = _standard_character_symbols()
     colors, color_reason = _color_symbols()
     if characters is None or colors is None:
         _REASON = character_reason or color_reason
-        return None
+        raise RuntimeError(_REASON)
     character_functions, character_addresses = characters
     color_functions, color_addresses = colors
     packed_visibility = (
@@ -110,7 +108,7 @@ def read_text_snapshot(textpage, frame, rotation, extended, visibility=None, uni
         count = textpage.count_chars()
         if count < 0:
             _REASON = "negative character count"
-            return None
+            raise RuntimeError(_REASON)
         try:
             options = {"unicode_fallback": unicode_fallback} if unicode_fallback is not None else {}
             snapshot = native.read_pdfium_text_snapshot(
@@ -128,6 +126,6 @@ def read_text_snapshot(textpage, frame, rotation, extended, visibility=None, uni
             raise pdfium.PdfiumError(str(exc)) from exc
     if snapshot is None:
         _REASON = "raw PDF numerical metadata outside native canonical admission"
-        return None
+        raise ValueError(_REASON)
     _REASON = None
     return _record_snapshot_result(snapshot, count)

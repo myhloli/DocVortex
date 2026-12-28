@@ -68,22 +68,7 @@ from .native_contracts import (
     DRAWING_FORM_MAX_DEPTH as DRAWING_FORM_MAX_DEPTH,
 )
 from .native_contracts import (
-    DRAWING_LINE_AXIS_ABSOLUTE_TOLERANCE as DRAWING_LINE_AXIS_ABSOLUTE_TOLERANCE,
-)
-from .native_contracts import (
-    DRAWING_LINE_AXIS_RATIO_TOLERANCE as DRAWING_LINE_AXIS_RATIO_TOLERANCE,
-)
-from .native_contracts import (
     DRAWING_LINE_MERGE_TOLERANCE as DRAWING_LINE_MERGE_TOLERANCE,
-)
-from .native_contracts import (
-    DRAWING_LINE_MIN_LENGTH as DRAWING_LINE_MIN_LENGTH,
-)
-from .native_contracts import (
-    DRAWING_THIN_RECT_MAX_THICKNESS as DRAWING_THIN_RECT_MAX_THICKNESS,
-)
-from .native_contracts import (
-    DRAWING_THIN_RECT_MIN_ASPECT_RATIO as DRAWING_THIN_RECT_MIN_ASPECT_RATIO,
 )
 from .native_contracts import (
     PDF_IMAGE_FINGERPRINT_MAX_RAW_BYTES as PDF_IMAGE_FINGERPRINT_MAX_RAW_BYTES,
@@ -123,13 +108,7 @@ from .native_coordinates import (
     _apply_pdf_matrix as _apply_pdf_matrix,
 )
 from .native_coordinates import (
-    _char_visual_bbox_from_pdfium as _char_visual_bbox_from_pdfium,
-)
-from .native_coordinates import (
     _drawing_page_size as _drawing_page_size,
-)
-from .native_coordinates import (
-    _extract_page_char_extended_geometry as _extract_page_char_extended_geometry,
 )
 from .native_coordinates import (
     _get_raw_object_matrix as _get_raw_object_matrix,
@@ -174,22 +153,7 @@ from .native_objects import (
     _get_raw_image_fingerprint as _get_raw_image_fingerprint,
 )
 from .native_objects import (
-    _get_raw_object_alpha as _get_raw_object_alpha,
-)
-from .native_objects import (
-    _get_raw_object_rgba as _get_raw_object_rgba,
-)
-from .native_objects import (
     _image_bbox_from_matrix as _image_bbox_from_matrix,
-)
-from .native_objects import (
-    _iter_raw_image_objects as _iter_raw_image_objects,
-)
-from .native_objects import (
-    _iter_raw_path_objects as _iter_raw_path_objects,
-)
-from .native_objects import (
-    _iter_raw_path_objects_with_depth as _iter_raw_path_objects_with_depth,
 )
 from .native_objects import (
     _iter_raw_root_form_objects as _iter_raw_root_form_objects,
@@ -215,35 +179,18 @@ from .native_objects import (
 from .native_objects import (
     _transform_path_subpath as _transform_path_subpath,
 )
-from .native_objects import (
-    _walk_raw_page_objects as _walk_raw_page_objects,
-)
-from .native_objects import (
-    _walk_raw_page_objects_with_depth as _walk_raw_page_objects_with_depth,
-)
-from .native_objects import (
-    _walk_raw_path_objects as _walk_raw_path_objects,
-)
 from .native_text_geometry import (
     _extract_page_text_geometry as _extract_page_text_geometry,
 )
 from .native_text_geometry import (
     _page_to_image as _page_to_image,
 )
-from .native_text_geometry import (
-    _restore_pdfium_surrogate_pairs as _restore_pdfium_surrogate_pairs,
-)
 from .native_text_geometry import _unicode_map_error_indices
 from .pdfium import _pdfium_lock, pdfium_guard
-from .text import extract as _text_extract
 from .text import get_lines_from_chars as get_lines_from_chars
 from .text._contracts import Char, Line
 
 logger = logging.getLogger(__name__)
-get_chars = _text_extract.get_chars
-
-
-_STANDARD_TEXT_GEOMETRY_EXTRACTOR = _extract_page_text_geometry
 
 
 class PDFPage:
@@ -273,12 +220,8 @@ class PDFPage:
         return self.pdf_doc.get_page_chars_with_geometry(self._idx, visible_only=visible_only)
 
     def get_text_snapshot(self, *, visible_only: bool = False):
-        """按可见性模式复用原生文本快照，无法使用紧凑表示时返回 None。"""
-        from ..._compute_backend import get_native
-
-        native = get_native()
-        text = self.pdf_doc._get_owned_text_snapshot(self._idx, visible_only=visible_only)
-        return text if isinstance(text, native.NativeTextSnapshot) else None
+        """按可见性模式复用原生文本快照。"""
+        return self.pdf_doc._get_owned_text_snapshot(self._idx, visible_only=visible_only)
 
     def _get_unicode_map_error_indices(self, chars: list[Char]) -> frozenset[int]:
         """在共享锁内按本页已提取字符核实映射错误，不重新物化字符或几何。"""
@@ -700,23 +643,12 @@ class PDFDocument:
         page,
         *,
         visible_only: bool,
-        materialize: bool = True,
-        unicode_map_errors: set[int] | None = None,
     ):
         """只提取并弱缓存自有文本，完整页面快照复用它而不引入额外矢量或链接依赖。"""
         key = (page_idx, visible_only)
         cached = self._owned_text_snapshots.get(key)
         if cached is not None:
             return cached
-        if _extract_page_text_geometry is not _STANDARD_TEXT_GEOMETRY_EXTRACTOR:
-            # 非标准替换入口保留原签名与异常，不把新参数传给旧扩展或失败注入器。
-            if not materialize:
-                return None
-            text = _extract_page_text_geometry(page, include_extended_geometry=True, visible_only=visible_only)
-            if unicode_map_errors is not None and isinstance(text, PDFPageTextGeometry):
-                with closing(page.get_textpage()) as textpage:
-                    unicode_map_errors.update(_unicode_map_error_indices(textpage, text.chars))
-            return text
         uncertain_coverage = set() if visible_only else None
         text = _extract_page_text_geometry(
             page,
@@ -724,8 +656,6 @@ class PDFDocument:
             visible_only=visible_only,
             compact=True,
             uncertain_coverage=uncertain_coverage,
-            unicode_map_errors=unicode_map_errors,
-            compact_only=not materialize,
             paint_page_reader=(lambda: self._get_form_resource_page(page_idx)) if visible_only else None,
             unicode_resolver=partial(self._resolve_page_unicode, page_idx),
         )
@@ -733,20 +663,18 @@ class PDFDocument:
             if not hasattr(self, "_uncertain_text_visibility_pages"):
                 self._uncertain_text_visibility_pages = set()
             self._uncertain_text_visibility_pages.add(page_idx)
-        if text is not None and not isinstance(text, PDFPageTextGeometry):
-            self._owned_text_snapshots[key] = text
-            if type(page_idx) is int and callable(getattr(text, "raw_char_count", None)):
-                self._page_char_counts[page_idx] = text.raw_char_count()
+        self._owned_text_snapshots[key] = text
+        self._page_char_counts[page_idx] = text.raw_char_count()
         return text
 
     def _get_owned_text_snapshot(self, page_idx: int, *, visible_only: bool = False):
-        """能力缺失立即返回None；不支持的原始数值只报告参考选择，不提前物化回退字符。"""
+        """仅取自有文本快照，不提前物化字符字典。"""
         with pdfium_guard():
             cached = self._owned_text_snapshots.get((page_idx, visible_only))
             if cached is not None:
                 return cached
             with self._open_page(page_idx) as page:
-                return self._extract_owned_text_snapshot(page_idx, page, visible_only=visible_only, materialize=False)
+                return self._extract_owned_text_snapshot(page_idx, page, visible_only=visible_only)
 
     def get_page_snapshot(self, page_idx: int, *, visible_only: bool = False) -> PDFPageSnapshot:
         """按页和文字可见性复用快照，弱缓存不延长页面证据的驻留时间。"""
@@ -763,19 +691,16 @@ class PDFDocument:
                     rotation = 0
                 rotation = rotation if rotation in {0, 90, 180, 270} else 0
                 drawings, paths = _extract_page_paths_and_lines(page, bbox, rotation)
-                errors: set[int] = set()
-                text = self._extract_owned_text_snapshot(page_idx, page, visible_only=visible_only, unicode_map_errors=errors)
-                native_text = None if isinstance(text, PDFPageTextGeometry) else text
+                native_text = self._extract_owned_text_snapshot(page_idx, page, visible_only=visible_only)
                 snapshot = PDFPageSnapshot(
                     page_idx,
                     _drawing_page_size(bbox, rotation),
                     rotation,
-                    text if native_text is None else None,
+                    None,
                     PDFPageVectorGeometry(tuple(drawings), tuple(paths)),
                     tuple(_extract_page_link_annotations(page, self._pdf_doc.raw, bbox, rotation)),
                     self._snapshot_owner,
                     native_text,
-                    _unicode_map_error_indices=frozenset(errors),
                 )
             self._page_snapshots[key] = snapshot
             return snapshot
@@ -810,12 +735,11 @@ class PDFDocument:
                     )
             finally:
                 form_extents.clear()
-            text = self._extract_owned_text_snapshot(page_idx, page, visible_only=True)
-            native_text = None if isinstance(text, PDFPageTextGeometry) else text
+            native_text = self._extract_owned_text_snapshot(page_idx, page, visible_only=True)
             return _PDFPageSnapshot(
                 page_size=_drawing_page_size(page_bbox, raw_rotation),
                 rotation=cast(Literal[0, 90, 180, 270], rotation),
-                text_geometry=text if native_text is None else None,
+                text_geometry=None,
                 native_text=native_text,
                 drawing_lines=drawings,
                 path_infos=paths,
@@ -890,14 +814,13 @@ class PDFDocument:
     ) -> PDFPageTextGeometry:
         """在同一 PDFium textpage 生命周期内物化字符及可选扩展几何。"""
         with self._open_page(page_idx) as page:
-            options = {}
-            if visible_only:
-                options["visible_only"] = True
-            if _extract_page_text_geometry is _STANDARD_TEXT_GEOMETRY_EXTRACTOR:
-                options["unicode_resolver"] = partial(self._resolve_page_unicode, page_idx)
-                if visible_only:
-                    options["paint_page_reader"] = lambda: self._get_form_resource_page(page_idx)
-            return _extract_page_text_geometry(page, include_extended_geometry=include_extended_geometry, **options)
+            return _extract_page_text_geometry(
+                page,
+                include_extended_geometry=include_extended_geometry,
+                visible_only=visible_only,
+                unicode_resolver=partial(self._resolve_page_unicode, page_idx),
+                paint_page_reader=(lambda: self._get_form_resource_page(page_idx)) if visible_only else None,
+            )
 
     def get_page_lines(self, page_idx: int, *, visible_only: bool = False) -> list[Line]:
         """返回页内源行；需要核对图框归属时仅取实际可见图层的文字。"""
@@ -905,8 +828,6 @@ class PDFDocument:
             return get_lines_from_chars(self.get_page_chars(page_idx))
         with self._open_page(page_idx) as page:
             text = self._extract_owned_text_snapshot(page_idx, page, visible_only=True)
-        if isinstance(text, PDFPageTextGeometry):
-            return get_lines_from_chars(text.chars)
         return text.prepare_grouped_evidence(0.7, 0.1)[1]
 
     # ------------------------------------------------------------------ #

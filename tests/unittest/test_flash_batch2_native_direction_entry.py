@@ -18,11 +18,8 @@ FIXTURE_SHA = "d19024254ca3cf939365ae12cfd0b74ada190e65707288391a81d19143b9f8ba"
 
 
 @pytest.mark.parametrize("page", [1, 2, 16, 32])
-@pytest.mark.parametrize("owned", [False, True])
-def test_actual_full_source_drops_diagonal_rows_and_chars_before_layout(page, owned):
+def test_actual_full_source_drops_diagonal_rows_and_chars_before_layout(page):
     """运输完整实际行/原字，在采集边界排斜水印；模拟快照只测试边界，不冒称重新解析PDF。"""
-    from docvortex._compute_backend import get_native
-
     source = actual_direction_case(f"watermark_actual_direction_source_p{page}", FIXTURE, FIXTURE_SHA)
     raw = source.chars
     geometry = PDFPageTextGeometry(
@@ -36,31 +33,11 @@ def test_actual_full_source_drops_diagonal_rows_and_chars_before_layout(page, ow
     assert len(raw) > 2000 and len(expected) < len(raw)
     assert any(line.formula_candidate_only for line in source.lines)
 
-    class Owner:
-        """提供实际自有快照协议，保留原始完整字符位置，不模拟任何排版规则。"""
-
-        def prepare_visual_evidence(self, *_args):
-            """原字和已保存视觉行分别运输，行构造入口在下方明确替换。"""
-
-            return geometry, get_native().prepare_visual_lines(raw, source.page_size, 0, (0.0, 90.0, 270.0))
-
-        def prepare_script_evidence(self, _flags):
-            """空脚本记录仍要求建立完整原字符身份映射。"""
-            return ()
-
-        def prepare_geometry_evidence(self):
-            """空几何记录仍要求建立完整原字符身份映射。"""
-            return ()
-
-        def tight_space_indices(self):
-            """此方向测试不额外提出字符间距提示。"""
-            return ()
-
     snapshot = SimpleNamespace(
         page_size=source.page_size,
         rotation=0,
         image_infos=[],
-        native_text=Owner() if owned else None,
+        native_text=None,
         text_geometry=geometry,
         drawing_lines=[],
         signature_bboxes=[],
@@ -85,12 +62,33 @@ def test_actual_full_source_drops_diagonal_rows_and_chars_before_layout(page, ow
     assert all(not line.formula_candidate_only for line in result.lines)
     allowed = {char["char_idx"] for char in expected}
     assert all(char["char_idx"] in allowed for line in result.lines for char in line.chars)
-    # 紧凑Source可过滤，owner的原始几何/脚本下标必须仍指完整原字序列。
     assert collected.page_text_geometries[0].chars is raw
-    if owned:
-        identities = {id(char): index for index, char in enumerate(raw)}
-        assert collected.page_owned_scripts[0][1] == identities
-        assert collected.page_geometry_evidence[0][1] == identities
+
+
+def test_native_watermark_filter_preserves_snapshot_indices() -> None:
+    """用真实 PDF 验证过滤斜排字后，快照各证据仍指向完整字符序列。"""
+    from io import BytesIO
+    from reportlab.pdfgen.canvas import Canvas
+    from docvortex.document.pdf import PDFDocument
+
+    output = BytesIO()
+    canvas = Canvas(output, pagesize=(300, 300))
+    canvas.saveState()
+    canvas.translate(50, 120)
+    canvas.rotate(20)
+    canvas.drawString(0, 0, "CONFIDENTIAL")
+    canvas.restoreState()
+    canvas.drawString(25, 230, "Regular body")
+    canvas.save()
+    with PDFDocument(output.getvalue()) as document:
+        collected = pipeline._collect_document_sources(document)
+    (result,) = collected.page_sources
+    raw = collected.page_text_geometries[0].chars
+    assert "CONFIDENTIAL" in "".join(char["char"] for char in raw)
+    assert "".join(char["char"] for char in result.chars).strip() == "Regular body"
+    identities = {id(char): index for index, char in enumerate(raw)}
+    assert collected.page_owned_scripts[0][1] == identities
+    assert collected.page_geometry_evidence[0][1] == identities
 
 
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
@@ -98,8 +96,6 @@ def test_actual_full_source_drops_diagonal_rows_and_chars_before_layout(page, ow
 @pytest.mark.parametrize("oblique", [False, True])
 def test_empty_oblique_candidates_do_not_shift_native_visual_row_identity(angle, prefix, oblique):
     """无可靠墨迹的空行不参与几何删除，保留两条路径既有编号契约。"""
-    from dataclasses import fields
-    from docvortex.document.pdf.text import get_lines_from_chars
     from docvortex.document.pdf.text._contracts import Bbox
 
     get_native()
@@ -123,13 +119,10 @@ def test_empty_oblique_candidates_do_not_shift_native_visual_row_identity(angle,
         }
     )
     angles = (0, 90, 180, 270)
-    expected = native_text._build_native_line_items(get_lines_from_chars(chars), (100, 100), supported_angles=angles)
-    actual = native_text._build_native_line_items_from_chars(chars, (100, 100), supported_angles=angles)
-    assert len(expected) == len(actual) == 1
-    assert expected[0].text == actual[0].text == "A"
-    # 几何过滤不能因缺少字符原点改变旧粗组行的空白/控制字符契约。
-    assert expected[0].visual_row_id == actual[0].visual_row_id
-    # 沿用既有差分的dataclass比较契约，缓存字段compare=False；原字Bbox保持身份，不深拷贝。
-    assert [{field.name: getattr(line, field.name) for field in fields(line) if field.compare} for line in expected] == [
-        {field.name: getattr(line, field.name) for field in fields(line) if field.compare} for line in actual
-    ]
+    (line,) = native_text._build_native_line_items_from_chars(chars, (100, 100), supported_angles=angles)
+    assert line.text == "A" and line.angle == angle
+    assert line.chars[-1] is chars[-1]
+    assert line.chars == (chars if not oblique and prefix == " " else chars[-1:])
+    # 原始粗行中的控制字符会占据行号，只有空格或不支持的方向时不会占号。
+    assert line.visual_row_id == int(not oblique and "\x02" in prefix)
+    assert line.run_index == 0 and line.source_index == 0

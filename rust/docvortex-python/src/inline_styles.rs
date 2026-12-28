@@ -1,4 +1,4 @@
-//! 只在唯一 Unicode/字体值和最终样式行边界访问 Python，字符几何直接来自快照。
+//! 快照与已物化的字符各自只准备输入，共用同一个行内样式计算内核。
 use docvortex_core::{
     geometry::Box4,
     inline_styles::{self, Character, Drawing, Line, Payload},
@@ -87,6 +87,56 @@ pub(super) fn detect(
             members,
         })
         .collect();
+    detect_prepared(py, chars, lines, drawings, thresholds, min_bold)
+}
+
+/// 接收已有 Python 字符的坐标和宿主文字属性，不依赖原 PDF 页面的快照。
+#[pyfunction]
+pub(super) fn inline_style_lines(
+    py: Python<'_>,
+    rows: Vec<(
+        Box4,
+        i64,
+        Vec<(Option<Box4>, Option<Box4>, (String, bool, bool, bool), bool)>,
+    )>,
+    drawings: Vec<(Box4, f64)>,
+    thresholds: [f64; 8],
+    min_bold: usize,
+) -> PyResult<Option<Vec<Payload>>> {
+    let mut chars = Vec::new();
+    let mut lines = Vec::with_capacity(rows.len());
+    for (bbox, source, row) in rows {
+        let start = chars.len();
+        for (bbox, tight, (fragment, visible, space, marker), bold) in row {
+            chars.push(Character {
+                bbox: bbox.unwrap_or_default(),
+                tight,
+                index: chars.len(),
+                fragment,
+                visible,
+                space,
+                marker,
+                bold,
+            });
+        }
+        lines.push(Line {
+            bbox,
+            source,
+            members: (start..chars.len()).collect(),
+        });
+    }
+    detect_prepared(py, chars, lines, drawings, thresholds, min_bold)
+}
+
+/// 统一执行字体筛选、分式保护、装饰线匹配与区间合并。
+fn detect_prepared(
+    py: Python<'_>,
+    chars: Vec<Character>,
+    lines: Vec<Line>,
+    drawings: Vec<(Box4, f64)>,
+    thresholds: [f64; 8],
+    min_bold: usize,
+) -> PyResult<Option<Vec<Payload>>> {
     let drawings: Vec<_> = drawings
         .into_iter()
         .map(|(bbox, width)| Drawing { bbox, width })

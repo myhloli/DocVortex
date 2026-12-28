@@ -26,12 +26,14 @@ def test_rtf_prelude_scans_the_complete_source_once(monkeypatch: pytest.MonkeyPa
     """验证字体、样式、列表和属性共用一次全文词法扫描，嵌套组仍独立解析。"""
     inputs: list[bytes] = []
 
-    def tracking_lexer(data: bytes) -> RtfLexer:
-        """记录每次扫描的输入范围，同时使用原 lexer 执行所有边界校验。"""
-        inputs.append(data)
-        return RtfLexer(data)
+    scan = lexer_module._native_group_spans
 
-    monkeypatch.setattr(parser_module, "RtfLexer", tracking_lexer)
+    def tracking_scan(data: bytes, direct_only: bool):
+        """记录分组输入，保留实际原生扫描及其预算检查。"""
+        inputs.append(data)
+        return scan(data, direct_only)
+
+    monkeypatch.setattr(lexer_module, "_native_group_spans", tracking_scan)
 
     prelude = parser_module.parse_rtf_prelude(_SOURCE)
 

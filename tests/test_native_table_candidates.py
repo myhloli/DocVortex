@@ -1,4 +1,4 @@
-"""候选连续管线与 Python 参考规则逐区间差分，保留候选覆盖与坐标来源。"""
+"""候选连续管线与冻结基线逐区间差分，保留候选覆盖与坐标来源。"""
 
 import math
 from types import SimpleNamespace
@@ -11,14 +11,6 @@ from docvortex._compute_backend import get_native
 from docvortex.analyzers.native.pdf import table_rules as rules_api
 from docvortex.analyzers.native.pdf import geometry as geometry_api
 from docvortex.analyzers.native.pdf.models import _Fragment, _LocalAxisLine, _VisualRow
-
-
-def _native():
-    """要求已注册的新原生对象，旧扩展或显式 Python 后端不伪报原生验证。"""
-    native = get_native()
-    if native is None or not hasattr(native, "PreparedRuleCandidates"):
-        pytest.skip("native rule candidate extension unavailable")
-    return native
 
 
 def _rows(centers, counts):
@@ -38,7 +30,6 @@ def _rules(centers):
 
 def test_all_slices_preserve_boundary_members_and_interval_evidence():
     """穷举行切片和横线跨度，覆盖共享边界、重复行高与紧凑首表头例外。"""
-    _native()
     from _table_golden import table_golden
 
     golden = table_golden()
@@ -65,10 +56,7 @@ def test_all_slices_preserve_boundary_members_and_interval_evidence():
                             for actual, old in zip(group, reference, strict=True)
                         )
                         expected_evidence = golden["rule_slice_evidence"][case * 4 + height_index]
-                        assert (
-                            rules_api._every_rule_interval_has_multi_cell_row(selected_rows, selected_rules, height, groups)
-                            == expected_evidence
-                        )
+                        assert groups.accepted == expected_evidence
                     case += 1
     assert rules_api._partition_rows_by_prepared_bands(rows[::-1], rules, 0, index, 4.0) is None
 
@@ -76,7 +64,6 @@ def test_all_slices_preserve_boundary_members_and_interval_evidence():
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
 def test_core_expansion_preserves_members_geometry_and_signed_zero(angle):
     """已接受候选复用走廊数据，四向坐标、成员与相等值来源保持一致。"""
-    _native()
     rows = _rows([0.0, 5.0, 10.0, 20.0], [2, 3, 1, 2])
     rows[0].bbox = (-0.0, -0.0, 10.0, 1.0)
     rules = _rules([0.0, 10.0, 20.0])
@@ -102,27 +89,18 @@ def test_core_expansion_preserves_members_geometry_and_signed_zero(angle):
             assert all(value is original for value, original in zip(core, expected_core, strict=True))
 
 
-def test_special_objects_stay_on_reference_before_native_calculation():
-    """不可建立共享索引的对象进入原生通用分配，超大来源 ID 和非有限值不启用有限索引。"""
-    _native()
+def test_small_tables_preserve_shared_boundaries():
+    """短表格也通过相同的原生分段，横线上的行归属相邻两段。"""
     rules = _rules([0.0, 10.0, 20.0])
-    rows = [SimpleNamespace(center_y=1.0), SimpleNamespace(center_y=10.0)]
-    index = rules_api._prepare_rule_band_index(rows, rules)
-    assert index is None
-    assert rules_api._partition_rows_by_prepared_bands(rows, rules, 0, index) is None
-    assert rules_api._partition_rows_by_rule_intervals(rows, rules) == [[rows[0], rows[1]], [rows[1]]]
     rows = _rows([1.0, 10.0], [1, 2])
-    rows[0].fragments[0].line_index = 2**100
-    assert rules_api._prepare_rule_band_index(rows, rules) is None
-    rows[0].center_y = float("nan")
-    assert rules_api._prepare_rule_band_index(rows, rules) is None
-    duplicate = [rules[0], rules[0], rules[1]]
-    assert rules_api._prepare_rule_band_index([], duplicate) is None
+    groups = rules_api._partition_rows_by_rule_intervals(rows, rules, 5.0)
+    assert groups == [[rows[0], rows[1]], [rows[1]]]
+    assert groups.accepted
 
 
 def test_native_candidate_validation_errors_are_not_swallowed():
     """已准入对象的非法区间必须显式报错，不能隐式切回 Python 后继续。"""
-    native = _native()
+    native = get_native()
     state = native.PreparedRuleCandidates([0.0, 10.0], [(5.0, 2, (0.0, 0.0, 10.0, 10.0), [1, 2])])
     with pytest.raises(ValueError, match="interval"):
         state.partition(0, 2, 0, 2, 4.0)
@@ -138,7 +116,6 @@ def test_full_candidate_enumeration_and_deferred_merge_match_reference():
     from _table_golden import table_golden, table_value_hash
     from docvortex.analyzers.native.pdf.models import _LineItem
 
-    _native()
     rows, lines = [], []
     for row_index in range(8):
         top = 10.0 + row_index * 10.0
@@ -165,7 +142,7 @@ def test_full_candidate_enumeration_and_deferred_merge_match_reference():
 
 def test_compact_core_members_preserve_sparse_signed_ids_and_first_order():
     """来源压缩及跨位图字去重保留区间内首次出现顺序，支持负数与完整 i64 边界。"""
-    native = _native()
+    native = get_native()
     original = [*range(-70, 70), -(2**63), 2**63 - 1]
     sources = [original, [2**63 - 1, -70, 33, -(2**63), 2**63 - 1, 0, -1], [], list(reversed(original))]
     packed = [(float(index), len(row), (0.0, float(index), 10.0, float(index + 1)), row) for index, row in enumerate(sources)]
@@ -182,7 +159,7 @@ def test_compact_core_member_queries_are_independent_across_threads():
     """并发查询仅使用各自局部位图，不能复用另一查询的已见标记或返回顺序。"""
     from concurrent.futures import ThreadPoolExecutor
 
-    native = _native()
+    native = get_native()
     sources = [[(index * 43 + offset) % 151 - 75 for offset in range(90)] for index in range(6)]
     packed = [(float(index), len(row), (0.0, float(index), 10.0, float(index + 1)), row) for index, row in enumerate(sources)]
     state = native.PreparedRuleCandidates([0.0, 10.0], packed)
@@ -200,7 +177,6 @@ def test_compact_core_member_queries_are_independent_across_threads():
 
 def test_prevalidated_core_interval_reuses_only_identical_corridor_rows(monkeypatch):
     """只在两个索引的完整走廊行身份一致时省去第二次线性切片校验。"""
-    _native()
     rows = _rows([1.0, 5.0, 9.0], [2, 2, 2])
     index = rules_api._prepare_rule_band_index(rows, _rules([0.0, 10.0, 20.0]))
     assert index.native is not None
@@ -254,7 +230,7 @@ def test_owned_grid_and_dynamic_merge_match_reference():
     import random
     from docvortex.analyzers.native.pdf.models import _TableAnnotation, _TableCandidate
 
-    native = _native()
+    native = get_native()
     rng = random.Random(1520)
     for angle in (0, 90, 180, 270, 45):
         for case in range(25):
@@ -289,7 +265,7 @@ def test_owned_core_queries_do_not_materialize_members(monkeypatch):
     """表注局部查询和复制不枚举核心，新增选择也不改变原核心集合。"""
     from docvortex.analyzers.native.pdf._native_table_merge import _NativeCoreLineSet
 
-    native = _native()
+    native = get_native()
     core, _ = native.PreparedRuleCandidates([0.0, 10.0], [(5.0, 2, (0.0, 1.0, 10.0, 9.0), [-5, 200])]).owned_core(
         0, 1, [(0.0, 0.0, 10.0, 0.0), (0.0, 10.0, 10.0, 10.0)]
     )
@@ -310,7 +286,7 @@ def test_owned_core_queries_do_not_materialize_members(monkeypatch):
 
 def test_native_merger_validates_before_mutation_and_consumes_once():
     """无效后续候选不得改变已有结果，结束后的操作均明确报错。"""
-    native = _native()
+    native = get_native()
     merger = native.NativeTableMerger()
     box = (0.0, 0.0, 10.0, 10.0)
     merger.add(box, box, 0, 1.0, box, [1], [])
@@ -329,7 +305,6 @@ def test_owned_merge_preserves_unbounded_score_without_mutating_inputs():
     from docvortex.analyzers.native.pdf._native_table_merge import merge_owned
     from docvortex.analyzers.native.pdf.models import _TableCandidate
 
-    _native()
     box = (0.0, 0.0, 10.0, 10.0)
     candidates = [_TableCandidate(box, box, 0, 2**2000, line_indices={1}), _TableCandidate(box, box, 0, 1.0, line_indices={2})]
     before = deepcopy(candidates)
@@ -339,3 +314,41 @@ def test_owned_merge_preserves_unbounded_score_without_mutating_inputs():
     assert candidates == before
     assert merge_owned([]) == []
     assert merge_owned(candidates[:1]) == candidates[:1]
+
+
+def test_table_source_chars_keep_stream_order_and_boundary_markers():
+    """中心压在表边的字符仍属于该表，保留零宽换行、重复来源的顺序和原字符身份。"""
+    from docvortex.analyzers.native.pdf.spatial_text import _select_table_chars
+
+    chars = [
+        {"char": "b", "char_idx": 3, "bbox": (9, 0, 11, 4)},
+        {"char": "a", "char_idx": 1, "bbox": (-1, 0, 1, 4)},
+        {"char": "\n", "char_idx": 2, "bbox": (0, 4, 0, 4)},
+        {"char": "c", "char_idx": 3, "bbox": (6, 5, 9, 9)},
+        {"char": "d", "char_idx": 4, "bbox": (9, 0, 12, 4)},
+    ]
+    selected = _select_table_chars(chars, (0, 0, 10, 10))
+    assert [id(char) for char in selected] == [id(chars[i]) for i in (1, 2, 0, 3)]
+
+
+def test_table_and_line_geometry_keep_sources_and_denominators():
+    """首框、较小框和短边的分母独立，框合并保持坐标来源与相等零的符号。"""
+    from docvortex.analyzers.native.pdf._table_recovery import geometry as table
+    from docvortex.document.pdf.text._contracts import Bbox
+
+    a, b = (-0.0, 0, 10, 10), (0, 5, 5, 15)
+    assert table.bbox_intersection(a, b) == (-0.0, 5, 5, 10)
+    assert table.bbox_overlap_ratio(a, b) == geometry_api._bbox_overlap_in_first(a, b) == 0.25
+    assert geometry_api._bbox_overlap_in_smaller(a, b) == 0.5
+    assert geometry_api._bbox_axis_overlap_ratio(a, b, axis="x") == 1
+    assert geometry_api._bbox_axis_overlap_ratio(a, b, axis="y") == 0.5
+    merged = table.bbox_union(iter((a, b)))
+    assert merged == geometry_api._bbox_union_many([a, b])
+    assert merged[0] is a[0] and merged[3] is b[3]
+    box = Bbox(list(a))
+    original = box.bbox
+    assert geometry_api._bbox_union_many([box, Bbox(list(b))]) == merged
+    assert geometry_api._bbox_area(box) == 100
+    assert box.merge_inplace(Bbox(list(b))) is box
+    assert box.bbox is original and box.bbox == list(merged)
+    assert math.copysign(1.0, box.bbox[0]) == -1

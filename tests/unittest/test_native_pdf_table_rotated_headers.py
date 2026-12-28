@@ -56,21 +56,15 @@ def _input(page: PDFTablePage, bbox: tuple[float, float, float, float], angle: i
     return NativeTableInput(bbox, page.page_size, angle, tuple(page.geometry.chars), page.drawing_lines, page.rectangles)
 
 
-def test_datasheet_glyph_ownership_and_adapter_equivalence(monkeypatch: pytest.MonkeyPatch) -> None:
-    """真实字形归属唯一，快速物化和适配路径须得到同一顺序与 HTML。"""
+def test_datasheet_glyph_ownership_is_unique() -> None:
+    """真实表格每个入选的源字符仅归属一个单元格。"""
     page, evidence = _real_table()
     source = _input(page, tuple(evidence["bbox"]))
-    fast_pending = table_text._select_pending_glyphs(source)
-    assert fast_pending == table_text._select_pending_glyphs_adapter(source)
-    fast = recover_native_pdf_table(source)
-    assert fast is not None
-    indices = [index for cell in fast.cells for index in cell.source_char_indices]
-    assert len(indices) == len(set(indices)) == len(fast.text.glyphs)
-    assert set(indices) == {glyph.source_index for glyph in fast.text.glyphs}
-    fast_html = recover_table_region(page, tuple(evidence["bbox"])).html
-    monkeypatch.setattr(table_text, "_select_pending_glyphs", table_text._select_pending_glyphs_adapter)
-    assert recover_native_pdf_table(source) == fast
-    assert recover_table_region(page, tuple(evidence["bbox"])).html == fast_html
+    result = recover_native_pdf_table(source)
+    assert result is not None
+    indices = [index for cell in result.cells for index in cell.source_char_indices]
+    assert len(indices) == len(set(indices)) == len(result.text.glyphs)
+    assert set(indices) == {glyph.source_index for glyph in result.text.glyphs}
 
 
 def _point_from_upright(point: tuple[float, float], size: tuple[float, float], angle: int) -> tuple[float, float]:
@@ -237,28 +231,28 @@ def test_ambiguous_direction_does_not_accept_native_candidate(angle: float) -> N
     assert recover_native_pdf_table(replace(source, chars=tuple(chars))) is None
 
 
-@pytest.mark.parametrize("table_angle", [0, 90, 180, 270])
-@pytest.mark.parametrize("direction", [None, 0.0, math.pi / 2, math.pi, -math.pi / 2, 0.5, float("nan"), "bad"])
-def test_pending_direction_fast_adapter_parity(table_angle: int, direction: object) -> None:
-    """方向缺失、标准角、无效角以及定制输入均保持快速物化与适配行为一致。"""
+@pytest.mark.parametrize(
+    ("angle", "advance", "origin", "direction"),
+    [
+        (0, (45, 9, 50, 21), (45, 20), 90),
+        (90, (9, 0, 21, 5), (20, 5), 0),
+        (180, (0, 29, 5, 41), (5, 30), 270),
+        (270, (29, 45, 41, 50), (30, 45), 180),
+    ],
+)
+def test_pending_glyph_rotates_clipped_advance_with_origin(angle, advance, origin, direction) -> None:
+    """已选字形的排版框只裁剪一次，方向、原点和框使用同一张表的局部坐标。"""
     char = {
         "char": "A",
         "char_idx": 2,
-        "bbox": Bbox([10, 10, 20, 20]),
-        "loose_bbox": (9, 9, 21, 21),
-        "origin": (10, 20),
-        "writing_angle": direction,
+        "bbox": Bbox([55, 30, 59, 40]),
+        "loose_bbox": (55, 29, 66, 41),
+        "origin": (55, 40),
+        "writing_angle": math.pi / 2,
     }
-    source = NativeTableInput((0, 0, 50, 50), (50, 50), table_angle, (char,))
-    assert table_text._select_pending_glyphs(source) == table_text._select_pending_glyphs_adapter(source)
-
-
-@pytest.mark.parametrize("origin", [("10", "20"), ("bad", 20), (float("nan"), 20), (10,), None])
-def test_pending_origin_adapter_preserves_validation(origin: object) -> None:
-    """非普通数值原点转交适配校验，不能让快速路径悄悄丢失可用基线。"""
-    char = {"char": "A", "bbox": (10, 10, 20, 20), "origin": origin, "writing_angle": math.pi / 2}
-    source = NativeTableInput((0, 0, 50, 50), (50, 50), 0, (char,))
-    assert table_text._select_pending_glyphs(source) == table_text._select_pending_glyphs_adapter(source)
+    source = NativeTableInput((10, 20, 60, 70), (80, 90), angle, (char,))
+    (glyph,) = table_text._select_pending_glyphs(source)
+    assert (glyph.advance_bbox, glyph.origin, glyph.writing_angle) == (advance, origin, direction)
 
 
 @pytest.mark.parametrize("angle", [90, 180, 270])

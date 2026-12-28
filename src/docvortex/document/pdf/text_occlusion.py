@@ -7,16 +7,12 @@ from ..._compute_backend import get_native
 
 import pypdfium2.raw as raw
 
-from .native_coordinates import _transform_drawing_point
 from .native_objects import (
     _ClippedObject,
     _clip_object_visual_bbox,
     _filled_rectangle_bbox,
-    _get_raw_object_rgba,
     _read_raw_path_subpaths,
-    _transform_object_bbox,
     _transform_path_subpath,
-    _walk_clipped_objects,
 )
 
 
@@ -81,15 +77,8 @@ def _rectangular_clip(obj):
 
 def _opaque_rectangle(member, page_bbox, rotation):
     """仅核验顶层单一闭合实心矩形，嵌套透明组与复合路径不参与覆盖推断。"""
-    if member.depth != 0 or raw.FPDFPageObj_GetType(member.raw) != raw.FPDF_PAGEOBJ_PATH:
-        return None
-    if not 4 <= raw.FPDFPath_CountSegments(member.raw) <= 5:
-        return None
-    fill, stroke = ctypes.c_int(), ctypes.c_int()
-    if not raw.FPDFPath_GetDrawMode(member.raw, ctypes.byref(fill), ctypes.byref(stroke)) or not fill.value:
-        return None
-    color = _get_raw_object_rgba(member.raw, raw.FPDFPageObj_GetFillColor)
-    if color is None or color[3] != 255 or not _rectangular_clip(member.raw):
+    # Rust 已按绘制顺序核验顶层路径、段数、填充模式与不透明度。
+    if not _rectangular_clip(member.raw):
         return None
     paths = _read_raw_path_subpaths(member.raw)
     if len(paths) != 1 or not paths[0].closed:
@@ -99,67 +88,18 @@ def _opaque_rectangle(member, page_bbox, rotation):
     return _clip_object_visual_bbox(rectangle, member.clip, page_bbox, rotation) if rectangle else None
 
 
-_PAINT_COVER_PREFILTER_REFERENCES = (_opaque_rectangle, _get_raw_object_rgba)
-
-
-def _allow_native_cover_prefilter():
-    """替换遮挡规则或透明度读取时保留全部原路径，不能绕过调用方的证据策略。"""
-    return (_opaque_rectangle, _get_raw_object_rgba) == _PAINT_COVER_PREFILTER_REFERENCES
-
-
-def exclude_fully_overpainted_text(
-    page, page_bbox, rotation, visibility, page_reader, *, roots=None, paint=None, uncertain_coverage=None
-):
-    """共享Python/Rust可见性结果，仅在绘制顺序、完整包含和资源状态均证明遮挡时排除对象。"""
+def exclude_fully_overpainted_text(page_bbox, rotation, visibility, page_reader, roots, paint, *, uncertain_coverage=None):
+    """仅在原生绘制顺序、完整矩形和资源状态均证明遮挡时排除文字。"""
     covers = []
-    texts = []
     try:
-        root_covers = None
-        if roots is not None:
-            # 只有顶层单一不透明矩形能够覆盖文字；没有这种证据就无需再读全部文字框。
-            root_covers = {}
-            for order, (address, matrix, parent, depth, clip) in roots:
-                member = _ClippedObject(ctypes.cast(address, raw.FPDF_PAGEOBJECT), matrix, parent, depth, clip)
-                rectangle = _opaque_rectangle(member, page_bbox, rotation)
-                if rectangle is not None:
-                    root_covers[address] = rectangle
-                    covers.append((order, rectangle))
-            if not root_covers:
-                return visibility
-        texts = paint if paint is not None else texts
-        for order, member in enumerate(_walk_clipped_objects(page)) if paint is None else ():
-            if raw.FPDFPageObj_GetType(member.raw) == raw.FPDF_PAGEOBJ_TEXT:
-                address = ctypes.cast(member.raw, ctypes.c_void_p).value
-                values = [ctypes.c_float() for _ in range(4)]
-                if visibility.get(address, (False, None))[0] and raw.FPDFPageObj_GetBounds(
-                    member.raw, *(ctypes.byref(value) for value in values)
-                ):
-                    bounds = _transform_object_bbox(
-                        tuple(value.value for value in values),
-                        lambda point: _transform_drawing_point(
-                            (
-                                member.parent_matrix[0] * point[0]
-                                + member.parent_matrix[2] * point[1]
-                                + member.parent_matrix[4],
-                                member.parent_matrix[1] * point[0]
-                                + member.parent_matrix[3] * point[1]
-                                + member.parent_matrix[5],
-                            ),
-                            page_bbox,
-                            rotation,
-                        ),
-                    )
-                    texts.append((order, address, bounds))
-            else:
-                rectangle = (
-                    root_covers.get(ctypes.cast(member.raw, ctypes.c_void_p).value)
-                    if root_covers is not None
-                    else _opaque_rectangle(member, page_bbox, rotation)
-                )
-                if rectangle:
-                    covers.append((order, rectangle))
-        native = get_native()
-        covered = set(native.overpainted_addresses(texts, covers))
+        for order, (address, matrix, parent, depth, clip) in roots:
+            member = _ClippedObject(ctypes.cast(address, raw.FPDF_PAGEOBJECT), matrix, parent, depth, clip)
+            rectangle = _opaque_rectangle(member, page_bbox, rotation)
+            if rectangle is not None:
+                covers.append((order, rectangle))
+        if not covers:
+            return visibility
+        covered = set(get_native().overpainted_addresses(paint, covers))
         if covered:
             if _safe_paint_resources(page_reader()):
                 return {address: (False if address in covered else value[0], value[1]) for address, value in visibility.items()}

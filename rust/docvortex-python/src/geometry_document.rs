@@ -1,11 +1,10 @@
 //! 自有文档入口：坐标与统计在 Rust 连续执行，按后续规则需要决定是否物化字符。
 // 高频字段名按解释器复用不可变字符串，仍由原 Python 属性和字典操作读取当前状态。
 use super::geometry::{plain_coordinates, shared_coordinates};
-use super::geometry_runs::materialize_runs;
 use docvortex_core::{
     geometry::{self, Box4, Size},
     geometry_lines::{self, World},
-    geometry_runs::Sample,
+    geometry_runs::{self, Sample},
     geometry_style::{Document, Result},
 };
 use pyo3::{
@@ -524,4 +523,41 @@ pub(super) fn owned_font_run_metadata<'py>(
         }
     }
     Ok(Some(output))
+}
+
+/// 为最终 run 生成兼容对象，成员保持为同一批 Python 样本的引用。
+fn materialize_runs<'py>(
+    py: Python<'py>,
+    samples: &Bound<'py, PyList>,
+    keys: &Bound<'py, PyList>,
+    runs: Vec<geometry_runs::Run>,
+    inflated_flags: &[bool],
+    run_type: &Bound<'py, PyAny>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let output = PyDict::new(py);
+    for (index, run) in runs.into_iter().enumerate() {
+        let key = keys.get_item(index)?;
+        let object = run_type.call1((&key,))?;
+        let members = PyList::empty(py);
+        for index in run.members {
+            members.append(samples.get_item(index)?)?;
+        }
+        object.setattr(pyo3::intern!(py, "samples"), members)?;
+        object.setattr(pyo3::intern!(py, "pair_ratios"), run.ratios)?;
+        object.setattr(pyo3::intern!(py, "pair_overlaps"), run.overlaps)?;
+        object.setattr(pyo3::intern!(py, "advances"), run.advances)?;
+        object.setattr(pyo3::intern!(py, "tight_left_bearings"), run.bearings)?;
+        object.setattr(pyo3::intern!(py, "median_advance"), run.median_advance)?;
+        object.setattr(
+            pyo3::intern!(py, "median_tight_left_bearing"),
+            run.median_bearing,
+        )?;
+        object.setattr(pyo3::intern!(py, "strong_x_bad"), run.strong)?;
+        object.setattr(pyo3::intern!(py, "sibling_x_bad"), run.sibling)?;
+        if inflated_flags[index] {
+            object.setattr(pyo3::intern!(py, "style_y_bad"), true)?;
+        }
+        output.set_item(key, object)?;
+    }
+    Ok(output)
 }

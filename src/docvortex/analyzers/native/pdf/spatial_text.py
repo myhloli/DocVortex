@@ -8,9 +8,12 @@ from typing import Any
 
 import numpy as np
 
+from ...._compute_backend import get_native
 from ....document.pdf.text._contracts import Char
 from ....document.pdf.text.spacing import needs_tight_space
 from ....schema import BBox
+from .geometry import _bbox_union
+from .table_geometry import normalize_angle as _normalize_angle
 from .table_geometry import normalize_bbox as _coerce_bbox
 from .table_geometry import rotate_local_bbox as _rotate_local_bbox
 
@@ -68,48 +71,10 @@ def _normalize_table_text(value: Any) -> str:
     return value.translate(_PUNCTUATION_TRANSLATION)
 
 
-def _bbox_union(bbox1: BBox, bbox2: BBox) -> BBox:
-    """合并两个字符框，得到当前文本片段的外接框。"""
-    return (
-        min(bbox1[0], bbox2[0]),
-        min(bbox1[1], bbox2[1]),
-        max(bbox1[2], bbox2[2]),
-        max(bbox1[3], bbox2[3]),
-    )
-
-
-def _normalize_angle(angle: Any) -> int:
-    """把已有表格角度限制到四个标准方向，非法值按零度处理。"""
-    try:
-        normalized_angle = int(float(angle or 0)) % 360
-    except (TypeError, ValueError):
-        return 0
-    return normalized_angle if normalized_angle in {0, 90, 180, 270} else 0
-
-
 def _select_table_chars(chars: list[Char], table_bbox: BBox) -> list[Char]:
     """按字符框中心点选择表格内字符，并保持原始字符流顺序。"""
-    x0, y0, x1, y1 = table_bbox
-    selected_chars: list[tuple[int, int, Char]] = []
-    for fallback_idx, char in enumerate(chars):
-        try:
-            char_bbox = [float(value) for value in char.get("bbox", [])]
-        except (TypeError, ValueError):
-            continue
-        if len(char_bbox) != 4:
-            continue
-        center_x = (char_bbox[0] + char_bbox[2]) / 2.0
-        center_y = (char_bbox[1] + char_bbox[3]) / 2.0
-        if not (x0 <= center_x <= x1 and y0 <= center_y <= y1):
-            continue
-        try:
-            char_idx = int(char.get("char_idx", fallback_idx))
-        except (TypeError, ValueError):
-            char_idx = fallback_idx
-        selected_chars.append((char_idx, fallback_idx, char))
 
-    selected_chars.sort(key=lambda item: (item[0], item[1]))
-    return [item[2] for item in selected_chars]
+    return get_native().table_source_chars(chars, table_bbox)
 
 
 def _build_pdf_spatial_items(

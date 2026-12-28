@@ -8,28 +8,215 @@ use pyo3::types::{PyFloat, PyInt, PyList, PyTuple};
 
 use super::conversion::{box_tuple, read_boxes, BoxTuple};
 
-/// 在 PDFium 读取结束后批量转换数值，不接触句柄或同步锁。
+/// 单点与批量 PDFium 字符使用相同的浮点页框坐标变换。
 #[pyfunction]
-pub(super) fn materialize_geometry(
-    py: Python<'_>,
-    rows: Vec<extraction::RawGeometry>,
+pub(super) fn pdf_point(point: Size, frame: Box4, angle: i32) -> (f64, f64) {
+    let [x, y] = extraction::point(point, frame, angle);
+    (x, y)
+}
+
+/// 单个原始 PDF 矩形与字符扩展框共享四角变换。
+#[pyfunction]
+pub(super) fn pdf_visual_box(bbox: Box4, frame: Box4, angle: i32) -> Option<BoxTuple> {
+    extraction::visual(Some(bbox), frame, angle).map(box_tuple)
+}
+
+/// 从原始页框得到展示尺寸，横向旋转时交换宽高。
+#[pyfunction]
+pub(super) fn pdf_page_size(frame: Box4, angle: i32) -> (f64, f64) {
+    extraction::page_size(frame, angle)
+}
+
+/// 内容流与 PDFium 对象遍历共用同一矩阵乘法。
+#[pyfunction]
+pub(super) fn pdf_compose(first: [f64; 6], second: [f64; 6]) -> (f64, f64, f64, f64, f64, f64) {
+    let [a, b, c, d, e, f] = extraction::multiply(first, second);
+    (a, b, c, d, e, f)
+}
+
+/// 将路径点变换到父对象坐标系。
+#[pyfunction]
+pub(super) fn pdf_apply_matrix(point: (f64, f64), matrix: [f64; 6]) -> (f64, f64) {
+    extraction::apply_matrix(point, matrix)
+}
+
+/// 标签或 Form 单独读取的控制点也沿用批量遍历的父级裁剪规则。
+#[pyfunction]
+pub(super) fn pdf_clip_path(
+    points: Vec<(f64, f64)>,
+    parent: [f64; 6],
+    inherited: Option<Box4>,
+) -> Option<BoxTuple> {
+    extraction::clip_path(points.into_iter(), parent, inherited).map(box_tuple)
+}
+
+/// 图像与文字对象的累计视觉裁剪与完整 Path 提取一致。
+#[pyfunction]
+pub(super) fn pdf_clip_object(
+    bbox: BoxTuple,
+    clip: Option<Box4>,
     frame: Box4,
-    rounded: Size,
     angle: i32,
-) -> Vec<(Box4, Option<BoxTuple>, Option<BoxTuple>, Option<(f64, f64)>)> {
-    py.detach(move || {
-        extraction::materialize(rows, frame, rounded, angle)
-            .into_iter()
-            .map(|(layout, loose, tight, origin)| {
-                (
-                    layout,
-                    loose.map(box_tuple),
-                    tight.map(box_tuple),
-                    origin.map(|p| (p[0], p[1])),
-                )
-            })
-            .collect()
-    })
+) -> Option<BoxTuple> {
+    docvortex_pdfium::path_evidence::clipped_bbox(bbox, clip, frame, angle)
+        .filter(|b| b.2 > b.0 && b.3 > b.1)
+}
+
+/// 将合并后的描边按相同容差吸附到页面横纵轴。
+#[pyfunction]
+pub(super) fn pdf_axis_line(
+    start: (f64, f64),
+    end: (f64, f64),
+    width: f64,
+    page_size: (f64, f64),
+) -> Option<docvortex_pdfium::path_evidence::Line> {
+    docvortex_pdfium::path_evidence::axis_line(start, end, width, page_size)
+}
+
+/// 遮挡判定与图形提取共用四角和直边校验，舍入遵循当前解释器。
+#[pyfunction]
+pub(super) fn pdf_filled_rectangle(
+    py: Python<'_>,
+    points: Vec<(f64, f64)>,
+    segments: Vec<docvortex_pdfium::path_evidence::Segment>,
+) -> PyResult<Option<BoxTuple>> {
+    let round = py.import("builtins")?.getattr("round")?;
+    Ok(docvortex_pdfium::path_evidence::filled_rectangle_bbox(
+        &points,
+        &segments,
+        &|v| super::pdfium::round_three(&round, v),
+    ))
+}
+
+/// 页面图片与逐字覆盖率共用矩形并集扫描。
+#[pyfunction]
+pub(super) fn pdf_union_area(py: Python<'_>, boxes: Vec<Box4>) -> PyResult<f64> {
+    if boxes.iter().flatten().any(|value| !value.is_finite()) {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "invalid image coverage boxes",
+        ));
+    }
+    Ok(py.detach(|| docvortex_core::classification_visuals::union_area(&boxes)))
+}
+
+/// 多框并集与交集只搬运被选中的坐标，保留等值时的整数类型和有符号零。
+#[pyfunction]
+pub(super) fn box_bounds<'py>(
+    py: Python<'py>,
+    boxes: &Bound<'py, PyAny>,
+    intersect: bool,
+) -> PyResult<Option<Bound<'py, PyTuple>>> {
+    let mut rows = boxes.try_iter()?;
+    let first = rows.next().ok_or_else(|| {
+        pyo3::exceptions::PyValueError::new_err("bbox sequence must not be empty")
+    })??;
+    let mut values: Box4 = first.extract()?;
+    let mut sources = [first.clone(), first.clone(), first.clone(), first];
+    for row in rows {
+        let row = row?;
+        let next: Box4 = row.extract()?;
+        for i in 0..4 {
+            if geometry::prefer_coordinate(i, values[i], next[i], intersect) {
+                values[i] = next[i];
+                sources[i] = row.clone();
+            }
+        }
+    }
+    if intersect && !geometry::nonempty(values) {
+        return Ok(None);
+    }
+    Ok(Some(PyTuple::new(
+        py,
+        [
+            sources[0].get_item(0)?,
+            sources[1].get_item(1)?,
+            sources[2].get_item(2)?,
+            sources[3].get_item(3)?,
+        ],
+    )?))
+}
+
+/// 计算非负矩形面积。
+#[pyfunction]
+pub(super) fn box_area(bbox: Box4) -> f64 {
+    geometry::area(bbox)
+}
+
+/// 计算相交面积，供行内匹配设置自己的最小分母。
+#[pyfunction]
+pub(super) fn box_intersection_area(first: Box4, second: Box4) -> f64 {
+    geometry::area(geometry::intersection(first, second))
+}
+
+/// 正面积要求双轴分别相交，避免乘法下溢改变结果。
+#[pyfunction]
+pub(super) fn box_intersects(first: Box4, second: Box4) -> bool {
+    geometry::nonempty(geometry::intersection(first, second))
+}
+
+/// 按首框或较小框计算覆盖率。
+#[pyfunction]
+pub(super) fn box_overlap(first: Box4, second: Box4, smaller: bool) -> f64 {
+    geometry::overlap(first, second, smaller)
+}
+
+/// 按水平或垂直方向返回重叠长度或相对比例。
+#[pyfunction]
+pub(super) fn box_axis_overlap(first: Box4, second: Box4, vertical: bool, relative: bool) -> f64 {
+    geometry::axis_overlap(first, second, usize::from(vertical), relative)
+}
+
+/// 计算矩形中心，保持原坐标单位。
+#[pyfunction]
+pub(super) fn box_center(bbox: Box4) -> (f64, f64) {
+    geometry::center(bbox).into()
+}
+
+/// 判断点是否在含边界的矩形内。
+#[pyfunction]
+pub(super) fn box_contains(bbox: Box4, point: Size) -> bool {
+    geometry::contains(bbox, point)
+}
+
+/// 正向局部坐标通过同一旋转内核返回页面。
+#[pyfunction]
+pub(super) fn unrotate_box(bbox: Box4, size: Size, angle: i32) -> BoxTuple {
+    box_tuple(geometry::inverse(bbox, size, angle))
+}
+
+/// 字符框使用页面顺时针旋转方向，并保留退化框。
+#[pyfunction]
+pub(super) fn rotate_character_box(bbox: Box4, size: Size, angle: i32) -> BoxTuple {
+    box_tuple(geometry::ordered(geometry::rotate(
+        bbox,
+        size,
+        360 - angle.rem_euclid(360),
+    )))
+}
+
+/// 将页面或表格中的矩形旋转到正向坐标。
+#[pyfunction]
+pub(super) fn rotate_box(bbox: Box4, size: Size, angle: i32) -> BoxTuple {
+    box_tuple(geometry::rotate(bbox, size, angle))
+}
+
+/// 将基线原点旋转到正向坐标。
+#[pyfunction]
+pub(super) fn rotate_origin(point: Size, size: Size, angle: i32) -> (f64, f64) {
+    let [x, y] = geometry::rotate_point(point, size, angle);
+    (x, y)
+}
+
+/// 与批量字符几何使用完全相同的端点及有限性检查。
+#[pyfunction]
+pub(super) fn normalize_box(bbox: &Bound<'_, PyAny>, strict: bool) -> Option<BoxTuple> {
+    geometry::normalize(super::conversion::read_box(bbox), strict).map(box_tuple)
+}
+
+/// 已归一化的页面矩形仅裁剪，不再重排端点。
+#[pyfunction]
+pub(super) fn clip_box(bbox: Box4, size: Size) -> Option<BoxTuple> {
+    geometry::clip(Some(bbox), size).map(box_tuple)
 }
 
 /// 一次消费整行锚点，不回传重复坐标，只返回合格相邻对的统计量。
@@ -48,9 +235,8 @@ pub(super) fn normalize_boxes(
     py: Python<'_>,
     values: &Bound<'_, PyList>,
     strict: bool,
-    fallback: &Bound<'_, PyAny>,
 ) -> PyResult<Vec<Option<BoxTuple>>> {
-    let values = read_boxes(values, fallback)?;
+    let values = read_boxes(values);
     Ok(py.detach(move || {
         values
             .into_iter()
@@ -68,10 +254,9 @@ pub(super) fn visual_runs(
     flags: Vec<u8>,
     size: Size,
     angle: i32,
-    fallback: &Bound<'_, PyAny>,
 ) -> PyResult<Vec<(usize, usize, Option<BoxTuple>)>> {
-    let raw = read_boxes(raw, fallback)?;
-    let overrides = read_boxes(overrides, fallback)?;
+    let raw = read_boxes(raw);
+    let overrides = read_boxes(overrides);
     if raw.len() != overrides.len() || raw.len() != flags.len() {
         return Err(pyo3::exceptions::PyValueError::new_err(
             "geometry batch lengths differ",
@@ -81,27 +266,6 @@ pub(super) fn visual_runs(
         geometry::visual_runs(raw, overrides, flags, size, angle)
             .into_iter()
             .map(|(a, b, c)| (a, b, c.map(box_tuple)))
-            .collect()
-    }))
-}
-
-/// 一次计算字体统计所需的合法局部框，保持空字符对应的原索引。
-#[pyfunction]
-pub(super) fn local_boxes(
-    py: Python<'_>,
-    values: &Bound<'_, PyList>,
-    size: Size,
-    angle: i32,
-    fallback: &Bound<'_, PyAny>,
-) -> PyResult<Vec<Option<BoxTuple>>> {
-    let values = read_boxes(values, fallback)?;
-    Ok(py.detach(move || {
-        values
-            .into_iter()
-            .map(|b| {
-                geometry::clip(geometry::normalize(b, false), size)
-                    .map(|b| box_tuple(geometry::rotate(b, size, angle)))
-            })
             .collect()
     }))
 }
@@ -136,85 +300,7 @@ pub(super) fn shared_coordinates<'py, const N: usize>(
     Ok(PyTuple::new(py, output)?.into_any())
 }
 
-/// 数值仍批量计算，但未旋转的局部框复用 source/tight tuple，不复制长期存活的坐标。
-#[pyfunction]
-pub(super) fn source_rows<'py>(
-    py: Python<'py>,
-    raw: &Bound<'py, PyList>,
-    side: &Bound<'py, PyList>,
-    tight: &Bound<'py, PyList>,
-    origins: &Bound<'py, PyList>,
-    rotations: Vec<f64>,
-    size: Size,
-    angle: i32,
-    fallback: &Bound<'py, PyAny>,
-) -> PyResult<Bound<'py, PyList>> {
-    let raw_values = read_boxes(raw, fallback)?;
-    let side_values = read_boxes(side, fallback)?;
-    let tight_values = read_boxes(tight, fallback)?;
-    let origin_values = origins.extract::<Vec<Option<Size>>>()?;
-    if [
-        side_values.len(),
-        tight_values.len(),
-        origin_values.len(),
-        rotations.len(),
-    ]
-    .iter()
-    .any(|n| *n != raw_values.len())
-    {
-        return Err(pyo3::exceptions::PyValueError::new_err(
-            "geometry batch lengths differ",
-        ));
-    }
-    let rows = raw_values
-        .into_iter()
-        .zip(side_values)
-        .zip(tight_values)
-        .zip(origin_values)
-        .zip(rotations)
-        .map(|((((r, s), t), o), a)| (r, s, t, o, a))
-        .collect();
-    let prepared = py.detach(move || geometry::source_rows(rows, size, angle));
-    let output = PyList::empty(py);
-    for (index, row) in prepared.into_iter().enumerate() {
-        if let Some((s, t, o, ls, lt, lo)) = row {
-            let source = shared_coordinates(py, s, &[raw.get_item(index)?, side.get_item(index)?])?;
-            let tight_box = shared_coordinates(py, t, &[tight.get_item(index)?])?;
-            let origin = shared_coordinates(py, o, &[origins.get_item(index)?])?;
-            let local_source = if angle == 0 {
-                source.clone()
-            } else {
-                shared_coordinates(py, ls, &[])?
-            };
-            let local_tight = if angle == 0 {
-                tight_box.clone()
-            } else {
-                shared_coordinates(py, lt, &[])?
-            };
-            let local_origin = if angle == 0 {
-                origin.clone()
-            } else {
-                shared_coordinates(py, lo, &[])?
-            };
-            output.append(PyTuple::new(
-                py,
-                [
-                    source,
-                    tight_box,
-                    origin,
-                    local_source,
-                    local_tight,
-                    local_origin,
-                ],
-            )?)?;
-        } else {
-            output.append(py.None())?;
-        }
-    }
-    Ok(output)
-}
-
-/// 只借用内置浮点序列，特殊类型及异常数值返回参考路径而不执行转换回调。
+/// 接受整数及浮点坐标，缺失几何不参与对应字符的统计。
 pub(super) fn plain_coordinates<const N: usize>(
     value: &Bound<'_, PyAny>,
 ) -> Option<Option<[f64; N]>> {
@@ -229,7 +315,7 @@ pub(super) fn plain_coordinates<const N: usize>(
     let mut result = [0.0; N];
     for (index, number) in result.iter_mut().enumerate() {
         let item = value.get_item(index).ok()?;
-        if !item.is_exact_instance_of::<PyFloat>() {
+        if !item.is_exact_instance_of::<PyFloat>() && !item.is_exact_instance_of::<PyInt>() {
             return None;
         }
         *number = item.extract::<f64>().ok()?;
@@ -381,9 +467,6 @@ pub(super) fn plain_source_records_owned<'py>(
         let raw_rotation = char
             .get_item(pyo3::intern!(char.py(), "rotation"))?
             .unwrap_or_else(|| py.None().into_bound(py));
-        if !raw_rotation.is_none() && !raw_rotation.is_exact_instance_of::<PyFloat>() {
-            return Ok(None);
-        }
         let rotation = if raw_rotation.is_none() {
             0.0
         } else {
@@ -415,7 +498,7 @@ pub(super) fn plain_source_records_owned<'py>(
     Ok(Some(records))
 }
 
-/// 仅展开参考函数识别的确切 Bbox 类型，其他值原样保留以供数值入口完整拒绝。
+/// 展开自有 Bbox，保留行记录中已经存在的坐标对象。
 fn raw_source_box<'py>(
     py: Python<'py>,
     value: Option<Bound<'py, PyAny>>,

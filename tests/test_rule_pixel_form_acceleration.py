@@ -14,9 +14,8 @@ from docvortex._compute_backend import get_native
 
 @pytest.fixture
 def native():
-    """纯 Python 任务跳过内核差分，强制 Rust 任务要求兼容二进制。"""
-    extension = get_native()
-    return extension
+    """直接加载必需的位图与页面对象计算入口。"""
+    return get_native()
 
 
 def test_glyph_nearest_masks_match_pillow_including_outside_crop(native):
@@ -46,7 +45,7 @@ def test_blank_rgb_threshold_and_margin_boundaries(native, top, value):
         if top < 100:
             image.putpixel((19, top), (value, 255, 255))
         expected = top / 100 if value < 250 and 3 <= top <= 12 else 0.0
-        assert native.blank_top_rgb(image.tobytes(), 20, 100) == expected
+        assert native.blank_top_bitmap(image.tobytes(), 20, 100, 60, "RGB") == expected
 
 
 def test_form_events_match_pypdf_without_parsing_text_operands(native):
@@ -89,18 +88,6 @@ def test_form_program_numeric_conversion_matches_reference(native):
         assert all(struct.pack("d", value) == struct.pack("d", expected) for value in program[1][1])
         assert program[2][2] is not None
     assert native.form_state_program(b"1" * 65 + b" 0 0 1 0 0 cm") is None
-
-
-def test_glyph_font_cache_distinguishes_types_and_field_mutations():
-    """页内缓存不能混淆同值异型字体名，修改名字、flags 或字重后必须重新计算。"""
-    from docvortex.analyzers.native.pdf.inline.glyph_weight import _glyph_font_metadata
-    from docvortex.analyzers.native.pdf.inline.detection import _pdf_font_metadata
-
-    cache = {}
-    char = {"font": {"name": 1, "flags": 0, "weight": None}}
-    for name, flags, weight in [(1, 0, None), (True, 0, None), (1.0, 0, None), ("ABCDEF+Body", 64, 700), ("Body", 0, None)]:
-        char["font"].update(name=name, flags=flags, weight=weight)
-        assert _glyph_font_metadata(char, cache) == _pdf_font_metadata(char)
 
 
 @pytest.mark.parametrize("mode", ["RGB", "L", "RGBA", "P"])

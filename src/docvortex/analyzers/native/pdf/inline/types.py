@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Literal, TypeVar
+from typing import Literal, TypeVar
 
 from .....schema import RAW_ALGORITHM, RAW_CAPTION, RAW_FOOTNOTE, RAW_PHONETIC, BBox, BlockType
 
@@ -71,8 +71,6 @@ _PDF_INLINE_SPAN_BLOCK_TYPES = {
     RAW_PHONETIC,
 }
 
-PDFTextDecoration = Literal["underline", "strikethrough"]
-
 PDF_TEXT_STYLE_ORDER: tuple[PDFTextStyle, ...] = (
     "bold",
     "italic",
@@ -80,11 +78,6 @@ PDF_TEXT_STYLE_ORDER: tuple[PDFTextStyle, ...] = (
     "strikethrough",
     "superscript",
     "subscript",
-)
-
-_PDF_TEXT_DECORATION_ORDER: tuple[PDFTextDecoration, ...] = (
-    "underline",
-    "strikethrough",
 )
 
 PDF_NATURAL_TEXT_STYLE_BLOCK_TYPES = frozenset(
@@ -233,40 +226,6 @@ PDFTextEvidenceLine = TypeVar(
 
 
 @dataclass(frozen=True, slots=True)
-class _VisibleChar:
-    """保存参与文本装饰线几何判断的可见字符。"""
-
-    source_index: int
-    bbox: BBox
-
-
-@dataclass(slots=True)
-class _LineCandidate:
-    """保存字体与文本装饰线匹配阶段使用的视觉文本行指标。"""
-
-    bbox: BBox
-    chars: list[dict[str, Any]]
-    visible_chars: list[_VisibleChar]
-    median_height: float
-    center_y: float
-    bottom_y: float
-    source_index: int
-    font_styles: list[frozenset[PDFTextStyle]]
-    decoration_ranges: dict[PDFTextDecoration, list[tuple[int, int]]]
-
-
-@dataclass(frozen=True, slots=True)
-class _DrawingMatch:
-    """保存单条 drawing 对单个文本行的匹配结果和排序指标。"""
-
-    style: PDFTextDecoration
-    start_index: int
-    end_index: int
-    target_distance_ratio: float
-    horizontal_overlap_ratio: float
-
-
-@dataclass(frozen=True, slots=True)
 class _ProjectedChar:
     """保存 model content 可比较字符到原字符串位置的映射。"""
 
@@ -359,9 +318,7 @@ __all__ = [
     "PDF_NATIVE_SCRIPT_MARKUP_KEY",
     "_NATIVE_SCRIPT_TAG_RE",
     "_PDF_INLINE_SPAN_BLOCK_TYPES",
-    "PDFTextDecoration",
     "PDF_TEXT_STYLE_ORDER",
-    "_PDF_TEXT_DECORATION_ORDER",
     "PDF_NATURAL_TEXT_STYLE_BLOCK_TYPES",
     "_PDF_TEXT_STYLE_TARGET_BLOCK_TYPES",
     "_PDF_FONT_SUBSET_PREFIX_RE",
@@ -387,9 +344,6 @@ __all__ = [
     "PDFTextLinkRange",
     "PDFTextLinkLine",
     "PDFTextEvidenceLine",
-    "_VisibleChar",
-    "_LineCandidate",
-    "_DrawingMatch",
     "_ProjectedChar",
     "_RawStyleInterval",
     "_NativeScriptMarkup",

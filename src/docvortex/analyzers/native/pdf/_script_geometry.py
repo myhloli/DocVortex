@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import statistics
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Literal
@@ -12,25 +11,6 @@ from ....document.pdf.text._contracts import Char
 from ....schema import BBox
 from ...._compute_backend import get_native
 
-SCRIPT_BODY_COMPARABLE_HEIGHT_RATIO = 0.9
-SCRIPT_BASELINE_ABSOLUTE_TOLERANCE = 0.35
-SCRIPT_BASELINE_LOOSE_HEIGHT_RATIO = 0.04
-SCRIPT_ORIGIN_MIN_SHIFT_ABSOLUTE = 0.5
-SCRIPT_ORIGIN_MIN_SHIFT_RATIO = 0.12
-SCRIPT_TIGHT_HEIGHT_RATIO = 0.9
-SCRIPT_STRONG_SHIFT_RATIO = 0.3
-SCRIPT_STRONG_MAX_HEIGHT_RATIO = 1.1
-SCRIPT_CONSENSUS_TIGHT_HEIGHT_RATIO = 0.88
-SCRIPT_CONSENSUS_ORIGIN_SHIFT_RATIO = 0.22
-SCRIPT_CONSENSUS_TIGHT_CENTER_SHIFT_RATIO = 0.3
-SCRIPT_CONSENSUS_LOOSE_CENTER_SHIFT_RATIO = 0.15
-SCRIPT_LOOSE_HEIGHT_ANOMALY_RATIO = 1.35
-SCRIPT_COMPONENT_FORWARD_GAP_RATIO = 1.5
-SCRIPT_COMPONENT_X_BACKTRACK_RATIO = 0.5
-SCRIPT_COMPONENT_SEED_GAP_RATIO = 0.5
-SCRIPT_COMPONENT_SEED_MAX_POSITION_DISTANCE = 4
-SCRIPT_COMPONENT_MIN_OFFSET_RATIO = 0.08
-SCRIPT_COMPONENT_MAX_HEIGHT_RATIO = 1.1
 CONTROL_LINE_BREAK_CHARS = {"\r", "\n"}
 _NUMERIC_SCRIPT_SEPARATORS = frozenset({",", "，", "-", "–", "—"})
 
@@ -52,42 +32,16 @@ class ScriptCharFeature:
     is_body_anchor: bool
 
     @property
-    def loose_height(self) -> float:
-        """返回 loose bbox 高度。"""
-        return self.loose_bbox[3] - self.loose_bbox[1]
-
-    @property
-    def loose_center_y(self) -> float:
-        """返回 loose bbox 中心 y。"""
-        return (self.loose_bbox[1] + self.loose_bbox[3]) / 2
-
-    @property
     def tight_height(self) -> float:
         """返回 tight bbox 高度，无有效框时返回零。"""
         if self.tight_bbox is None:
             return 0.0
         return self.tight_bbox[3] - self.tight_bbox[1]
 
-    @property
-    def tight_center_y(self) -> float | None:
-        """返回 tight bbox 中心 y。"""
-        if self.tight_bbox is None:
-            return None
-        return (self.tight_bbox[1] + self.tight_bbox[3]) / 2
-
 
 def _coerce_finite_bbox(value: Any) -> BBox | None:
-    """把可迭代四元组收敛为合法有限 bbox。"""
-    try:
-        raw_bbox = getattr(value, "bbox", value)
-        if raw_bbox is None or len(raw_bbox) != 4:
-            return None
-        bbox = tuple(float(item) for item in raw_bbox)
-    except (TypeError, ValueError):
-        return None
-    if not all(math.isfinite(item) for item in bbox) or bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:
-        return None
-    return bbox  # type: ignore[return-value]
+    """上下标精炼也按原生严格规则过滤缺失、非有限和反向坐标。"""
+    return get_native().normalize_box(value, True)
 
 
 def _char_geometry_key(char: Char) -> int | None:
@@ -133,39 +87,6 @@ def build_script_features(
             )
         )
     return features
-
-
-def split_script_visual_components(features: list[ScriptCharFeature]) -> list[list[int]]:
-    """按换行、x 回退和大间隙切分独立视觉组件。"""
-    valid_heights = [feature.loose_height for feature in features if feature.loose_height > 0]
-    scale = statistics.median(valid_heights) if valid_heights else 1.0
-    components: list[list[int]] = []
-    current: list[int] = []
-    previous_visible: ScriptCharFeature | None = None
-    for feature in features:
-        if feature.text in CONTROL_LINE_BREAK_CHARS or feature.text.isspace():
-            if current:
-                components.append(current)
-                current = []
-            previous_visible = None
-            continue
-        if feature.is_valid and previous_visible is not None:
-            x_backtrack = previous_visible.loose_bbox[0] - feature.loose_bbox[0]
-            forward_gap = feature.loose_bbox[0] - previous_visible.loose_bbox[2]
-            if (
-                x_backtrack > scale * SCRIPT_COMPONENT_X_BACKTRACK_RATIO
-                or forward_gap > scale * SCRIPT_COMPONENT_FORWARD_GAP_RATIO
-            ):
-                if current:
-                    components.append(current)
-                current = []
-                previous_visible = None
-        current.append(feature.index)
-        if feature.is_valid:
-            previous_visible = feature
-    if current:
-        components.append(current)
-    return components
 
 
 def _script_font_key(char: Char) -> _ScriptFontKey | None:
@@ -269,8 +190,8 @@ def _native_text_flags(text: str) -> int:
     )
 
 
-def _native_script_inputs(chars, tight_bboxes, origins, protected):
-    """打包一次调用的几何与 Python 字体等价类，保留异常输入的原校验语义。"""
+def _native_script_inputs(chars, tight_bboxes, origins, protected=()):
+    """统一打包当前字符记录和字体等价类，几何有效性由原生分类器判断。"""
     loose_boxes, tight_boxes, points, flags_list, font_ids = [], [], [], [], []
     fonts = {}
     for index, char in enumerate(chars):
@@ -279,14 +200,7 @@ def _native_script_inputs(chars, tight_bboxes, origins, protected):
         loose = char.get("bbox")
         loose_boxes.append(getattr(loose, "bbox", loose))
         tight_boxes.append(tight_bboxes.get(char_idx) if char_idx is not None else None)
-        raw_origin = origins.get(char_idx) if char_idx is not None else None
-        origin = None
-        if raw_origin is not None:
-            try:
-                candidate = (float(raw_origin[0]), float(raw_origin[1]))
-            except (IndexError, TypeError, ValueError):
-                candidate = None
-            origin = candidate
+        origin = origins.get(char_idx) if char_idx is not None else None
         flags = _native_text_flags(text)
         flags |= int(index in protected) << 7
         font = _script_font_key(char)
@@ -305,9 +219,10 @@ def classify_char_script_roles(
     protected_body_indices: set[int] | None = None,
 ) -> list[ScriptRole]:
     """Python 准备 Unicode 特征，原生内核统一完成视觉组件与上下标分类。"""
-    roles = get_native().script_roles_raw(
-        *_native_script_inputs(chars, tight_bboxes, origins, protected_body_indices or set()), _coerce_finite_bbox
-    )
+    if not chars:
+        return []
+    packed = _native_script_inputs(chars, tight_bboxes, origins, protected_body_indices or ())
+    (roles,) = get_native().script_roles_raw_batch(*packed, [0, len(chars)])
     if roles is None:
         raise ValueError("native script classification rejected normalized characters")
     names = ("body", "sup", "sub")
@@ -320,5 +235,4 @@ __all__ = [
     "ScriptRole",
     "build_script_features",
     "classify_char_script_roles",
-    "split_script_visual_components",
 ]

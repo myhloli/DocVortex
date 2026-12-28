@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from ctypes import byref, c_int, create_string_buffer
 from io import BytesIO
 from typing import Any
 
 import pypdfium2 as pdfium
-import pypdfium2.raw as pdfium_c
 from loguru import logger
 from pypdf import PdfReader
 from pypdf.generic import ContentStream
@@ -80,10 +78,6 @@ CJK_TEXT_RANGES = (
 _ALLOWED_CONTROL_CODES = {9, 10, 13}
 _PRIVATE_USE_AREA_START = 0xE000
 _PRIVATE_USE_AREA_END = 0xF8FF
-
-
-def _is_disallowed_control_unicode(unicode_code: int) -> bool:
-    return (0 <= unicode_code < 32 or 127 <= unicode_code <= 159) and unicode_code not in _ALLOWED_CONTROL_CODES
 
 
 def classify(pdf_doc: pdfium.PdfDocument, pdf_bytes: bytes) -> str:
@@ -484,33 +478,6 @@ def _normalize_pdf_font_name(font_name: Any) -> str:
         return ""
     normalized_name = str(font_name).strip().lstrip("/")
     return re.sub(r"^[A-Z]{6}\+", "", normalized_name, count=1)
-
-
-def _get_pdfium_char_font_name(text_page: Any, char_index: int) -> str:
-    """读取 PDFium 字符级字体名，用于统计可疑 CID 字体的实际使用比例。"""
-    flags = c_int()
-    buffer_length = pdfium_c.FPDFText_GetFontInfo(
-        text_page,
-        char_index,
-        None,
-        0,
-        byref(flags),
-    )
-    if buffer_length <= 0:
-        return ""
-
-    font_name_buffer = create_string_buffer(buffer_length)
-    actual_length = pdfium_c.FPDFText_GetFontInfo(
-        text_page,
-        char_index,
-        font_name_buffer,
-        buffer_length,
-        byref(flags),
-    )
-    if actual_length <= 0:
-        return ""
-
-    return font_name_buffer.value.decode("utf-8", errors="ignore")
 
 
 def _get_cid_font_usage_signal_from_samples(
@@ -1124,11 +1091,3 @@ if __name__ == "__main__":
         p_bytes = f.read()
         pdf_doc = PDFDocument(p_bytes)
         logger.info(f"PDF classify result: {pdf_doc.classify()}")
-
-# 自定义统计规则保留原调用次序与异常语义，不由内核悄然覆盖。
-_STANDARD_CLASSIFICATION_FUNCTIONS = (
-    _is_disallowed_control_unicode,
-    _is_cjk_unicode_code,
-    _get_pdfium_char_font_name,
-    _normalize_pdf_font_name,
-)

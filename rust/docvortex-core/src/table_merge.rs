@@ -1,5 +1,5 @@
 //! 自有表格候选的网格扩展、共享成员与动态合并；只在最终边界导出保留结果。
-use crate::geometry::{rotate, Box4, Size};
+use crate::geometry::{area, inverse, overlap, rotate, union_pair as union, Box4, Size};
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::Arc;
@@ -36,48 +36,6 @@ pub type Row = (f64, Vec<(i64, Box4)>);
 /// 有限普通坐标准入，限制极值以避免面积运算溢出。
 pub fn valid(b: &Box4) -> bool {
     b.iter().all(|v| v.is_finite() && v.abs() <= 1e150)
-}
-
-/// 按首见坐标合并，保留相等值及负零。
-fn union(mut a: Box4, b: Box4) -> Box4 {
-    for i in 0..4 {
-        if (i < 2 && b[i] < a[i]) || (i >= 2 && b[i] > a[i]) {
-            a[i] = b[i];
-        }
-    }
-    a
-}
-
-/// 复用原 Python 面积定义，仅网格面积将负宽高截为零。
-fn area(b: Box4) -> f64 {
-    (b[2] - b[0]).max(0.0) * (b[3] - b[1]).max(0.0)
-}
-
-/// 保持较小框面积作为分母，退化框返回零。
-fn overlap(a: Box4, b: Box4) -> f64 {
-    let intersection =
-        (a[2].min(b[2]) - a[0].max(b[0])).max(0.0) * (a[3].min(b[3]) - a[1].max(b[1])).max(0.0);
-    let denominator = ((a[2] - a[0]) * (a[3] - a[1])).min((b[2] - b[0]) * (b[3] - b[1]));
-    if denominator > 0.0 {
-        intersection / denominator
-    } else {
-        0.0
-    }
-}
-
-/// 从局部坐标回到页面坐标，保持减法顺序及非正交角的原样返回。
-fn inverse(b: Box4, size: Size, angle: i32) -> Box4 {
-    match angle {
-        270 => [b[1], size[1] - b[2], b[3], size[1] - b[0]],
-        90 => [size[0] - b[3], b[0], size[0] - b[1], b[2]],
-        180 => [
-            size[0] - b[2],
-            size[1] - b[3],
-            size[0] - b[0],
-            size[1] - b[1],
-        ],
-        _ => b,
-    }
 }
 
 #[derive(Clone)]
@@ -323,7 +281,7 @@ impl Merger {
         let Some(target) = self
             .candidates
             .iter_mut()
-            .find(|c| c.angle == candidate.angle && overlap(candidate.bbox, c.bbox) >= 0.2)
+            .find(|c| c.angle == candidate.angle && overlap(candidate.bbox, c.bbox, true) >= 0.2)
         else {
             self.candidates.push(candidate);
             return;

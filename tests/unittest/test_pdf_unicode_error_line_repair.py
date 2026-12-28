@@ -112,26 +112,6 @@ def test_clean_native_and_tagged_paths_skip_repairer(structure) -> None:
     repair.assert_not_called()
 
 
-def test_geometry_only_snapshot_reads_confirmed_indices_only_with_callback(monkeypatch) -> None:
-    """旧快照缺少自有错误索引时，只有启用回调才按原页字符查询 PDFium。"""
-    with PDFDocument(str(SAMPLE)) as document:
-        extract = document._extract_owned_text_snapshot
-
-        def geometry_only(*args, **kwargs):
-            """通过原页的兼容几何表示模拟无自有文本的快照。"""
-            return extract(*args, **kwargs).materialize_geometry()
-
-        monkeypatch.setattr(document, "_extract_owned_text_snapshot", geometry_only)
-        read_errors = Mock(side_effect=PDFPage._get_unicode_map_error_indices)
-        monkeypatch.setattr(PDFPage, "_get_unicode_map_error_indices", lambda page, chars: read_errors(page, chars))
-        expected = PdfModel().predict(document, pdf_structure="off")
-        read_errors.assert_not_called()
-        repair = Mock(return_value={})
-        assert PdfModel().predict(document, pdf_structure="off", unicode_error_line_repairer=repair) == expected
-    assert read_errors.call_count == 4
-    assert [len(call.args[0]) for call in repair.call_args_list] == [4, 9, 3, 5]
-
-
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
 def test_replacement_preserves_glyph_and_geometry(angle) -> None:
     """四种阅读方向都用原字框承载多个字符，行首行尾空白和旁行原位保留。"""

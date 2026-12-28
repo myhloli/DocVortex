@@ -146,14 +146,23 @@ impl<'a> PreparedInput<'a> {
     }
 
     /// 仅查询 bbox 内实际语义坐标，不把连通 cells 或合并覆盖格当作语义起点。
-    fn semantic_positions(&self, region: &ConnectedRegion) -> Vec<Position> {
+    fn semantic_positions(
+        &self,
+        region: &ConnectedRegion,
+        resolve: &mut impl FnMut(Position) -> Result<bool, &'static str>,
+    ) -> Result<Vec<Position>, &'static str> {
         let mut positions = Vec::new();
         for (&row, columns) in self.semantic_rows.range(region.row_start..=region.row_end) {
             let first = columns.partition_point(|col| *col < region.col_start);
             let end = columns.partition_point(|col| *col <= region.col_end);
-            positions.extend(columns[first..end].iter().map(|&col| (row, col)));
+            for &col in &columns[first..end] {
+                // 按区域和行列顺序解析外部图片，保留原调用顺序和首次失败位置。
+                if resolve((row, col))? {
+                    positions.push((row, col));
+                }
+            }
         }
-        positions
+        Ok(positions)
     }
 
     /// 按传入起点顺序发现区域，全局访问表只跳过后续起点，不限制一次 BFS 的成员。
@@ -222,7 +231,11 @@ impl<'a> PreparedInput<'a> {
     }
 
     /// 用稀疏跨度矩形统计一组候选，浮点累加顺序与 Python 区域顺序完全一致。
-    fn summarize(&self, regions: &[ConnectedRegion]) -> Result<RegionSummary, &'static str> {
+    fn summarize(
+        &self,
+        regions: &[ConnectedRegion],
+        resolve: &mut impl FnMut(Position) -> Result<bool, &'static str>,
+    ) -> Result<RegionSummary, &'static str> {
         let mut real_singletons = 0_u128;
         let mut sparse_large_tables = 0_u128;
         let mut severe_separator_count = 0_usize;
@@ -238,7 +251,8 @@ impl<'a> PreparedInput<'a> {
                 .checked_mul(cols)
                 .ok_or("spreadsheet region area overflows")?;
             exact_integer(area)?;
-            let rectangles = self.semantic_rectangles(region);
+            let rectangles =
+                self.semantic_rectangles(region, self.semantic_positions(region, resolve)?);
             let content_area = rectangle_union_area(&rectangles)?;
             let blank_ratio = 1.0 - exact_ratio(content_area, area.max(1))?;
             let row_cover: Vec<_> = rectangles.iter().map(|rect| (rect[0], rect[1])).collect();
@@ -298,8 +312,12 @@ impl<'a> PreparedInput<'a> {
     }
 
     /// 将 bbox 内的语义原点展开为裁剪后的半开矩形，不按巨大包围盒逐格分配。
-    fn semantic_rectangles(&self, region: &ConnectedRegion) -> Vec<Rectangle> {
-        self.semantic_positions(region)
+    fn semantic_rectangles(
+        &self,
+        region: &ConnectedRegion,
+        positions: Vec<Position>,
+    ) -> Vec<Rectangle> {
+        positions
             .into_iter()
             .filter_map(|position| {
                 let (row_span, col_span) = self.span_at(position);
@@ -604,7 +622,7 @@ pub fn summarize_connected_regions(
     input: &RegionInput,
     regions: &[ConnectedRegion],
 ) -> Result<RegionSummary, &'static str> {
-    PreparedInput::new(input)?.summarize(regions)
+    PreparedInput::new(input)?.summarize(regions, &mut |_| Ok(true))
 }
 
 /// 按原表达式的从左到右顺序施加固定权重，不合并代数项或采用融合乘加。
@@ -721,12 +739,25 @@ pub fn select_regions(
     include_kept: bool,
     diagnostics: bool,
 ) -> Result<Selection, &'static str> {
+    select_regions_with(input, gap_tolerance, include_kept, diagnostics, |_| {
+        Ok(true)
+    })
+}
+
+/// 在候选的原始访问顺序中补全依赖外部资源的语义，其余选区计算共用同一套规则。
+pub fn select_regions_with(
+    input: RegionInput,
+    gap_tolerance: Option<i64>,
+    include_kept: bool,
+    diagnostics: bool,
+    mut resolve: impl FnMut(Position) -> Result<bool, &'static str>,
+) -> Result<Selection, &'static str> {
     let prepared = PreparedInput::new(&input)?;
     let gaps = gap_tolerance.map_or_else(|| vec![0, 1, 2], |gap| vec![gap]);
     let mut candidates = Vec::with_capacity(gaps.len());
     for gap in gaps {
         let regions = prepared.discover(gap);
-        let summary = prepared.summarize(&regions)?;
+        let summary = prepared.summarize(&regions, &mut resolve)?;
         let penalty = gap_candidate_penalty(&summary);
         candidates.push(GapCandidate {
             gap_tolerance: gap,
@@ -752,8 +783,8 @@ pub fn select_regions(
     let kept_indices = if include_kept {
         let semantic_sets: Vec<_> = regions
             .iter()
-            .map(|region| prepared.semantic_positions(region))
-            .collect();
+            .map(|region| prepared.semantic_positions(region, &mut resolve))
+            .collect::<Result<_, _>>()?;
         keep_maximal_by_semantic_sets(&semantic_sets)
     } else {
         Vec::new()

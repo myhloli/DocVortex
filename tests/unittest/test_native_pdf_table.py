@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from reportlab.pdfgen.canvas import Canvas
@@ -27,6 +28,7 @@ from docvortex.analyzers.native.pdf._table_recovery.engine import (
 )
 from docvortex.analyzers.native.pdf._table_recovery.text import build_cell_text, build_cell_text_parts, build_native_table_text
 from docvortex.analyzers.native.pdf._table_recovery.vector import MAX_PRIMITIVES_PER_TABLE, build_vector_candidates
+from docvortex.analyzers.pdf import prepare_table_page, recover_table_region
 from docvortex.api import parse
 from docvortex.document.pdf._document import PDFDocument
 
@@ -1305,6 +1307,21 @@ def test_line_grid_collapses_duplicate_outer_y_track_in_multirow_table() -> None
     assert line_attempt["outer_track_collapses"]["y"] == 1
 
 
+def test_top_stroke_and_vertical_endpoints_keep_four_header_cells() -> None:
+    """表 17 的粗顶线与纵线起点相差半个线宽，不能凭空增加一行并合并表头。"""
+    path = Path(__file__).parent / "pdfs/native_pdf_tables/pollutant_discharge_tables.pdf"
+    with PDFDocument(path.read_bytes()) as document:
+        page = prepare_table_page(document[63])
+    result = recover_table_region(page, (71.56, 322.65, 769.50, 401.23))
+    assert result is not None
+    assert result.html.count("<tr>") == 3
+    assert result.html.startswith(
+        "<table><tbody><tr><td>产噪单元编号</td><td>产噪单元名称</td>"
+        "<td>主要产噪设施及数量</td><td>主要噪声污染防治设施及数量</td></tr>"
+    )
+    assert result.html.count("<td>") == 12
+
+
 def test_line_grid_preserves_independent_nearby_outer_boundaries() -> None:
     """验证两条各自有强物理线的近邻外缘不会被重复轨规则折叠。"""
 
@@ -1451,6 +1468,81 @@ def test_single_row_line_grid_supports_standard_rotations(angle: int) -> None:
     assert result is not None
     assert (result.rows, result.cols) == (1, 3)
     assert [cell.content for cell in result.cells] == ["A", "B", "C"]
+
+
+def test_mixed_size_table_header_keeps_positioned_word_gap() -> None:
+    """大字号表头的两个词靠排版位置分开，不能因字号大于正文而丢失间距。"""
+    output = BytesIO()
+    canvas = Canvas(output, pagesize=(300, 200))
+    for x in (30, 170, 270):
+        canvas.line(x, 50, x, 140)
+    for y in (50, 80, 110, 140):
+        canvas.line(30, y, 270, y)
+    canvas.setFont("Helvetica", 14)
+    canvas.drawString(40, 120, "Net")
+    canvas.drawString(40 + canvas.stringWidth("Net") + 2.8, 120, "income")
+    canvas.drawString(180, 120, "Year")
+    canvas.setFont("Helvetica", 10)
+    for y in (90, 60):
+        canvas.drawString(40, y, "Operating expenses")
+        canvas.drawString(180, y, "2024")
+    canvas.save()
+
+    parsed = parse(output.getvalue(), file_suffix="pdf", parse_mode="txt")
+    table = next(block for block in parsed.middle_json.pages[0].blocks if block.type == "table")
+    assert "<td>Net income</td><td>Year</td>" in table.content[0].content
+
+
+def test_table_edge_clips_advance_only_after_ink_membership() -> None:
+    """末字墨迹在表内时保留越界排版框的交集，表外墨迹不得凭排版框入表。"""
+    from docvortex.analyzers.pdf import PDFTablePage
+    from docvortex.document.pdf import PDFPageTextGeometry
+
+    chars = [
+        {"char": "A", "bbox": (5, 10, 12, 20)},
+        {"char": "1", "bbox": (86, 10, 90, 20), "loose_bbox": (85, 9, 95, 21)},
+        {"char": "1", "bbox": (95, 10, 99, 20), "loose_bbox": (95, 9, 106, 21)},
+        {"char": "X", "bbox": (99, 10, 104, 20), "loose_bbox": (95, 9, 102, 21)},
+        {"char": "B", "bbox": (5, 40, 12, 50)},
+        {"char": "C", "bbox": (75, 40, 82, 50)},
+    ]
+    geometry = PDFPageTextGeometry([dict(char, char_idx=i) for i, char in enumerate(chars)], {}, {})
+    page = PDFTablePage((120.0, 80.0), geometry, _grid_rules())
+    result = recover_table_region(page, (0.0, 0.0, 100.0, 60.0))
+    assert result is not None
+    assert "<td>11</td>" in result.html
+    assert "X" not in result.html
+
+
+def test_horizontal_table_keeps_identifiers_and_printed_spaces() -> None:
+    """窄数字的墨迹留白不能拆开标准号，标准号和名称之间的空格仍需保留。"""
+    path = Path(__file__).parent / "pdfs/native_pdf_tables/engineering_process_restrictions_table.pdf"
+    with PDFDocument(path.read_bytes()) as document:
+        page = prepare_table_page(document[1])
+    bbox = (43.784, 47.022, 796.532, 553.555)
+    result = recover_table_region(page, bbox)
+    assert result is not None
+    assert "<td>11.</td>" in result.html
+    assert "QJ2906A-2011 镁合金热处理" in result.html
+    assert result.html.count("QJ2864B-2018") == 4
+
+
+@pytest.mark.parametrize(
+    ("advance", "explicit", "expected"),
+    [
+        ((6, 0, 12, 10), False, "11"),
+        ((6, 0, 12, 10), True, "1 1"),
+        ((9, 0, 15, 10), False, "1 1"),
+        (None, False, "1 1"),
+    ],
+)
+def test_cell_spacing_requires_paired_advance_boxes(advance, explicit, expected):
+    """相同墨迹间距下区分连续窄字、显式空格和真实词距，缺一侧排版框时沿用原判断。"""
+    glyphs = [
+        NativeTableGlyph(0, 0, "1", (1, 0, 4, 10), 0, advance_bbox=(0, 0, 6, 10)),
+        NativeTableGlyph(1, 1, "1", (9, 0, 12, 10), 0, explicit_space_before=explicit, advance_bbox=advance),
+    ]
+    assert build_cell_text(glyphs, 10) == expected
 
 
 def test_vector_cell_preserves_explicit_small_gap_space() -> None:

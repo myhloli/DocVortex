@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import Any, TypedDict
 
+from ...._compute_backend import get_native
+
 
 class Bbox:
     __slots__ = ("bbox", "ensure_nonzero_area")
@@ -18,6 +20,10 @@ class Bbox:
             bbox[3] = max(bbox[1], bbox[3] + 1)
         self.bbox = bbox
         self.ensure_nonzero_area = ensure_nonzero_area
+
+    def __len__(self) -> int:
+        """与坐标索引共用同一个序列，供原生四元组转换直接校验长度。"""
+        return len(self.bbox)
 
     def __getitem__(self, item: int | slice) -> float | list[float]:
         """读取矩形坐标。"""
@@ -54,7 +60,8 @@ class Bbox:
     @property
     def center(self) -> list[float]:
         """计算矩形的 center 几何属性。"""
-        return [(self.bbox[0] + self.bbox[2]) / 2, (self.bbox[1] + self.bbox[3]) / 2]
+
+        return list(get_native().box_center(self.bbox))
 
     @property
     def size(self) -> list[float]:
@@ -83,87 +90,44 @@ class Bbox:
 
     def merge(self, other: Bbox) -> Bbox:
         """返回覆盖两个矩形的新对象。"""
-        self_bbox = self.bbox
-        other_bbox = other.bbox
-        return Bbox(
-            [
-                min(self_bbox[0], other_bbox[0]),
-                min(self_bbox[1], other_bbox[1]),
-                max(self_bbox[2], other_bbox[2]),
-                max(self_bbox[3], other_bbox[3]),
-            ]
-        )
+
+        return Bbox(list(get_native().box_bounds((self.bbox, other.bbox), False)))
 
     def merge_inplace(self, other: Bbox) -> Bbox:
         # Mutates this bbox; only safe on accumulator bboxes that aren't shared
         """仅修改当前累加矩形。"""
-        self_bbox = self.bbox
-        other_bbox = other.bbox
-        if other_bbox[0] < self_bbox[0]:
-            self_bbox[0] = other_bbox[0]
-        if other_bbox[1] < self_bbox[1]:
-            self_bbox[1] = other_bbox[1]
-        if other_bbox[2] > self_bbox[2]:
-            self_bbox[2] = other_bbox[2]
-        if other_bbox[3] > self_bbox[3]:
-            self_bbox[3] = other_bbox[3]
+
+        self.bbox[:] = get_native().box_bounds((self.bbox, other.bbox), False)
         return self
 
     def overlap_x(self, other: Bbox) -> float:
         """计算矩形的 overlap_x 几何属性。"""
-        return max(0, min(self.bbox[2], other.bbox[2]) - max(self.bbox[0], other.bbox[0]))
+
+        return get_native().box_axis_overlap(self.bbox, other.bbox, False, False)
 
     def overlap_y(self, other: Bbox) -> float:
         """计算矩形的 overlap_y 几何属性。"""
-        return max(0, min(self.bbox[3], other.bbox[3]) - max(self.bbox[1], other.bbox[1]))
+
+        return get_native().box_axis_overlap(self.bbox, other.bbox, True, False)
 
     def intersection_area(self, other: Bbox) -> float:
         """计算矩形的 intersection_area 几何属性。"""
-        return self.overlap_x(other) * self.overlap_y(other)
+
+        return get_native().box_intersection_area(self.bbox, other.bbox)
 
     def intersection_pct(self, other: Bbox) -> float:
         """计算矩形的 intersection_pct 几何属性。"""
-        if self.area <= 0:
-            return 0
 
-        intersection = self.intersection_area(other)
-        return intersection / self.area
+        return get_native().box_overlap(self.bbox, other.bbox, False)
 
     def rotate(self, page_width: float, page_height: float, rotation: int) -> Bbox:
         """将矩形转换到旋转后的页面坐标。"""
-        if rotation not in [0, 90, 180, 270]:
+
+        if rotation not in (0, 90, 180, 270):
             raise ValueError("Rotation must be one of [0, 90, 180, 270] degrees.")
-
-        x_min, y_min, x_max, y_max = self.bbox
-
         if rotation == 0:
-            return Bbox(list(self.bbox))
-        elif rotation == 90:
-            new_x_min = page_height - y_max
-            new_y_min = x_min
-            new_x_max = page_height - y_min
-            new_y_max = x_max
-        elif rotation == 180:
-            new_x_min = page_width - x_max
-            new_y_min = page_height - y_max
-            new_x_max = page_width - x_min
-            new_y_max = page_height - y_min
-        elif rotation == 270:
-            new_x_min = y_min
-            new_y_min = page_width - x_max
-            new_x_max = y_max
-            new_y_max = page_width - x_min
-
-        # Ensure that x_min < x_max and y_min < y_max; must stay a list so
-        # merge_inplace can mutate it
-        rotated_bbox = [
-            min(new_x_min, new_x_max),
-            min(new_y_min, new_y_max),
-            max(new_x_min, new_x_max),
-            max(new_y_min, new_y_max),
-        ]
-
-        return Bbox(rotated_bbox)
+            return self.copy()
+        return Bbox(list(get_native().rotate_character_box(self.bbox, (page_width, page_height), rotation)))
 
 
 class _CharValue(TypedDict):

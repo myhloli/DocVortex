@@ -49,11 +49,8 @@ def _public_page(source: NativeTableInput) -> PDFTablePage:
     )
 
 
-@pytest.mark.parametrize("adapter", [False, True])
-def test_real_table_restores_rows_without_losing_punctuation_or_scripts(monkeypatch: pytest.MonkeyPatch, adapter: bool) -> None:
+def test_real_table_restores_rows_without_losing_punctuation_or_scripts() -> None:
     """真实表格须恢复完整语序、独立末行及负号，并保持字符唯一归属。"""
-    if adapter:
-        monkeypatch.setattr(table_text, "_select_pending_glyphs", table_text._select_pending_glyphs_adapter)
     source = _real_input()
     before = deepcopy(source)
     pending = table_text._select_pending_glyphs(source)

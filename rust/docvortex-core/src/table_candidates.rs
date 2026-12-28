@@ -16,13 +16,13 @@ pub struct RuleCandidates {
 }
 
 impl RuleCandidates {
-    /// 一次验证并保存有限纯数值走廊；横线必须严格递增，不删除或重排任何行。
+    /// 一次验证并保存有限纯数值走廊；横线按中心非递减排列，不删除或重排任何行。
     pub fn new(
         centers: Vec<f64>,
         rows: Vec<(f64, usize, [f64; 4], Vec<i64>)>,
     ) -> Result<Self, &'static str> {
         if centers.iter().any(|v| !v.is_finite())
-            || centers.windows(2).any(|pair| pair[0] >= pair[1])
+            || centers.windows(2).any(|pair| pair[0] > pair[1])
             || rows
                 .iter()
                 .any(|row| !row.0.is_finite() || row.2.iter().any(|v| !v.is_finite()))
@@ -72,13 +72,13 @@ impl RuleCandidates {
         })
     }
 
-    /// 按原横线中心完整核验短区间条件，不改变任何列统计或候选认领结果。
-    pub fn short_intervals(
+    /// 只对超过六倍行高的区间要求连续多列行，全部紧凑时省去列统计。
+    pub fn minimum_rows(
         &self,
         first: usize,
         count: usize,
         height: f64,
-    ) -> Result<bool, &'static str> {
+    ) -> Result<Vec<usize>, &'static str> {
         if first
             .checked_add(count)
             .is_none_or(|end| end > self.centers.len())
@@ -86,10 +86,17 @@ impl RuleCandidates {
         {
             return Err("invalid interval height range");
         }
-        Ok(count >= 2
-            && self.centers[first..first + count]
-                .windows(2)
-                .all(|pair| pair[1] - pair[0] <= 6.0 * height))
+        let mut requirements = Vec::new();
+        for (index, pair) in self.centers[first..first + count].windows(2).enumerate() {
+            let gap = pair[1] - pair[0];
+            if gap > 6.0 * height && (index != 0 || gap > 2.5 * height) {
+                if requirements.is_empty() {
+                    requirements.resize(count - 1, 0);
+                }
+                requirements[index] = 2.max((gap / (8.0 * height).max(0.1)) as usize);
+            }
+        }
+        Ok(requirements)
     }
 
     /// 同一不可变走廊内稳定按行中心排序并分段，所有成员仍保留且不缓存最终候选。
@@ -144,7 +151,15 @@ impl RuleCandidates {
         let mut groups = vec![Vec::new(); count];
         let mut dense = vec![false; count];
         for row in start..end {
-            let band = self.bands[row];
+            // 切片从重复横线中间起步时，按切片自身的最左边界决定归属。
+            let mut band = self.bands[row];
+            if band < first
+                && count > 0
+                && self.on_rule[row]
+                && self.centers[band] == self.centers[first]
+            {
+                band = first;
+            }
             if band > first && band - first - 1 < count {
                 let local = band - first - 1;
                 groups[local].push(row);

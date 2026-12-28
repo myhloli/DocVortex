@@ -5,7 +5,7 @@ from __future__ import annotations
 import collections
 import html
 from bisect import bisect_left, bisect_right
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from operator import itemgetter
 from typing import Any, Final
 
@@ -22,17 +22,10 @@ from .html import EQUATION_BOOKENDS, render_spreadsheet_table
 from .models import AnchoredBlock, DataRegion, ExcelCell, ExcelTable, FormulaMap, SheetImage
 from .region_discovery import (
     ConnectedRegion,
-    IndexedSemanticContent,
-    discover_connected_regions,
     discover_sparse_regions,
     keep_maximal_by_semantic_sets,
-    native_region_contract_unchanged,
-    select_best_gap_candidate,
     select_sparse_regions,
 )
-
-_DEFAULT_DISCOVER_CONNECTED_REGIONS = discover_connected_regions
-_DEFAULT_SELECT_BEST_GAP_CANDIDATE = select_best_gap_candidate
 
 MAX_MATERIALIZED_GRID_SLOTS: Final = 1_000_000
 _MAX_SHEET_ROWS: Final = 1_048_576
@@ -525,129 +518,28 @@ class SpreadsheetProjector:
         semantic_sets = [self._get_table_semantic_positions(table) for table in tables]
         return [tables[index] for index in keep_maximal_by_semantic_sets(semantic_sets)]
 
-    def _sheet_semantic_predicates(
-        self, sheet: Worksheet
-    ) -> tuple[Callable[[int, int], bool], Callable[[int, int], tuple[int, int]]]:
-        """构造 gap 评分使用的语义内容与合并跨度查询。
-
-        语义判断与 _build_excel_cell 物化结果保持一致：普通值取非空白文本，
-        DISPIMG 公式仅在解析出媒体时算内容，另叠加锚定图片与公式映射。
-        """
-        merged_lookup = self._get_merged_cell_lookup(sheet)
-
-        def has_semantic_content(row: int, col: int) -> bool:
-            """判断源坐标是否含文本、媒体或公式语义。"""
-            cell = sheet._cells.get((row + 1, col + 1))
-            if cell is not None and cell.value is not None:
-                raw_text = str(cell.value)
-                if "DISPIMG" in raw_text:
-                    resolved_image = self._resolve_cell_image(raw_text)
-                    if resolved_image and resolved_image.strip():
-                        return True
-                elif raw_text.strip():
-                    return True
-            if any(media.strip() for media in self.table_image_map.get((row, col), [])):
-                return True
-            return bool(self.math_map.get((row, col)))
-
-        return IndexedSemanticContent(
-            has_semantic_content, self._get_sheet_content(sheet).positions_in, row_major=True
-        ), merged_lookup.get_anchor_span
-
     def _select_best_gap_candidate(self, sheet: Worksheet) -> tuple[int, float, list[ExcelTable]]:
-        """按固定候选与偏好顺序选择最稳定的 gap tolerance。"""
-        bounds: DataRegion = self._find_true_data_bounds(sheet)
-        selected = None
-        if self._supports_sparse_region_selection():
-            merged_lookup = self._get_merged_cell_lookup(sheet)
-            if self._supports_sparse_merged_lookup(merged_lookup):
-                snapshot = self._snapshot_sheet_regions(sheet, bounds, merged_lookup, include_semantics=True)
-                if snapshot is not None:
-                    starts, points, rectangles, semantic_positions, spans = snapshot
-                    selected = select_sparse_regions(
-                        starts,
-                        points,
-                        rectangles,
-                        list(semantic_positions),
-                        spans,
-                        bounds.max_row - 1,
-                        bounds.max_col - 1,
-                        include_kept=False,
-                    )
-                    # 原生层已返回独立区域，先释放输入快照，避免与后续 ExcelCell 物化共同占用峰值内存。
-                    del snapshot, starts, points, rectangles, semantic_positions, spans
-        if selected is None:
-            # DISPIMG 的失败/矢量回退会产生逐次诊断，保留原候选顺序与逐格解析访问。
-            has_semantic_content, span_at = self._sheet_semantic_predicates(sheet)
-            gap_tolerance, penalty, best_regions = select_best_gap_candidate(
-                lambda tolerance: self._discover_sheet_regions(sheet, bounds, tolerance),
-                has_semantic_content,
-                span_at,
-            )
-        else:
-            gap_tolerance, penalty, best_regions, _ = selected
+        """按原生评分选出获胜区域，再按实际表格内容过滤语义子集。"""
+        bounds = self._find_true_data_bounds(sheet)
         merged_lookup = self._get_merged_cell_lookup(sheet)
+        gap_tolerance, penalty, best_regions, _ = self._select_sheet_regions(sheet, bounds, merged_lookup)
         # 评分用的原始文本/媒体语义与富文本物化后的语义不同，必须保留全部候选物化后再做子集过滤。
         tables = self._filter_semantic_subset_tables(
             [self._materialize_region(sheet, region, merged_lookup) for region in best_regions]
         )
         return gap_tolerance, penalty, tables
 
-    def _supports_sparse_region_selection(self) -> bool:
-        """仅在被批处理替代的发现与语义钩子未被覆写时使用完整原生选择。"""
-        if (
-            not native_region_contract_unchanged()
-            or discover_connected_regions is not _DEFAULT_DISCOVER_CONNECTED_REGIONS
-            or select_best_gap_candidate is not _DEFAULT_SELECT_BEST_GAP_CANDIDATE
-        ):
-            return False
-        return all(
-            getattr(getattr(self, name), "__func__", None) is original
-            for name, original in _DEFAULT_SPARSE_SELECTION_METHODS.items()
-        )
-
     @staticmethod
-    def _supports_sparse_merged_lookup(lookup: _MergedCellLookup) -> bool:
-        """只读索引快照不得绕过调用方替换的合并覆盖或跨度查询。"""
-        for name, original in _DEFAULT_MERGED_LOOKUP_METHODS.items():
-            method = getattr(lookup, name, None)
-            if getattr(method, "__func__", method) is not original:
-                return False
-        return True
-
-    def _snapshot_sheet_regions(
-        self,
-        sheet: Worksheet,
-        bounds: DataRegion,
-        merged_lookup: _MergedCellLookup,
-        *,
-        include_semantics: bool,
-    ) -> (
-        tuple[
-            list[tuple[int, int]],
-            list[tuple[int, int]],
-            list[tuple[int, int, int, int]],
-            set[tuple[int, int]],
-            list[tuple[int, int, int, int]],
-        ]
-        | None
-    ):
-        """一次提取稀疏连接证据和纯语义，遇到有解析副作用的 DISPIMG 保留回调路径。"""
+    def _region_inputs(
+        sheet: Worksheet, bounds: DataRegion, merged_lookup: _MergedCellLookup
+    ) -> tuple[list[tuple[int, int]], list[tuple[int, int, int, int]]]:
+        """有值坐标既是起点又参与连接，合并矩形只参与连接。"""
         max_row, max_col = bounds.max_row - 1, bounds.max_col - 1
-        starts = self._get_non_empty_cell_positions(sheet, bounds)
-        points: list[tuple[int, int]] = []
-        semantic_positions: set[tuple[int, int]] = set()
-        for (source_row, source_col), cell in sheet._cells.items():
-            row, col = source_row - 1, source_col - 1
-            if cell.value is None or not (0 <= row <= max_row and 0 <= col <= max_col):
-                continue
-            points.append((row, col))
-            if include_semantics:
-                raw_text = str(cell.value)
-                if "DISPIMG" in raw_text:
-                    return None
-                if raw_text.strip():
-                    semantic_positions.add((row, col))
+        points = sorted(
+            (row - 1, col - 1)
+            for (row, col), cell in sheet._cells.items()
+            if cell.value is not None and bounds.min_row <= row <= bounds.max_row and bounds.min_col <= col <= bounds.max_col
+        )
         rectangles = [
             (row, row, max(0, start_col), min(max_col, end_col))
             for row, intervals in merged_lookup._merged_row_intervals.items()
@@ -655,25 +547,50 @@ class SpreadsheetProjector:
             for start_col, end_col in intervals
             if start_col <= max_col and end_col >= 0
         ]
-        spans = []
-        if include_semantics:
-            for (row, col), media in self.table_image_map.items():
-                if (
-                    0 <= row <= max_row
-                    and 0 <= col <= max_col
-                    and (row, col) not in semantic_positions
-                    and any(value.strip() for value in media)
-                ):
-                    semantic_positions.add((row, col))
-            for (row, col), equations in self.math_map.items():
-                if equations and 0 <= row <= max_row and 0 <= col <= max_col:
-                    semantic_positions.add((row, col))
-            spans = [
-                (row, col, row_span, col_span)
-                for (row, col), (row_span, col_span) in merged_lookup._anchor_spans.items()
-                if 0 <= row <= max_row and 0 <= col <= max_col
-            ]
-        return starts, points, rectangles, semantic_positions, spans
+        return points, rectangles
+
+    def _select_sheet_regions(
+        self, sheet: Worksheet, bounds: DataRegion, merged_lookup: _MergedCellLookup
+    ) -> tuple[int, float, list[ConnectedRegion], list[int]]:
+        """适配单元格的语义、媒体和跨度，候选发现与评分统一在 Rust 内完成。"""
+        points, rectangles = self._region_inputs(sheet, bounds, merged_lookup)
+        max_row, max_col = bounds.max_row - 1, bounds.max_col - 1
+        semantic = set()
+        images = {}
+        for row, col in points:
+            raw = str(sheet._cells[row + 1, col + 1].value)
+            if "DISPIMG" in raw:
+                images[row, col] = raw
+            elif raw.strip():
+                semantic.add((row, col))
+        for (row, col), media in self.table_image_map.items():
+            if 0 <= row <= max_row and 0 <= col <= max_col and any(value.strip() for value in media):
+                semantic.add((row, col))
+        for (row, col), equations in self.math_map.items():
+            if equations and 0 <= row <= max_row and 0 <= col <= max_col:
+                semantic.add((row, col))
+        spans = [
+            (row, col, row_span, col_span)
+            for (row, col), (row_span, col_span) in merged_lookup._anchor_spans.items()
+            if 0 <= row <= max_row and 0 <= col <= max_col
+        ]
+
+        def resolve_image(row: int, col: int) -> bool:
+            """图片解析可能产生诊断，按候选实际访问顺序读取，并保留同格其它媒体语义。"""
+            value = self._resolve_cell_image(images[row, col])
+            return bool(value and value.strip()) or (row, col) in semantic
+
+        return select_sparse_regions(
+            points,
+            points,
+            rectangles,
+            list(semantic.union(images) if images else semantic),
+            spans,
+            max_row,
+            max_col,
+            include_kept=False,
+            image_cells=(set(images), resolve_image) if images else None,
+        )
 
     def _select_best_tables(self, sheet: Worksheet) -> list[ExcelTable]:
         """选择并记录当前工作表的最佳表格候选集合。"""
@@ -713,7 +630,7 @@ class SpreadsheetProjector:
         返回：
             表示所有数据表格的 ExcelTable 对象列表。
         """
-        if not self._get_sheet_content(sheet).rows and self._supports_sparse_region_selection():
+        if not self._get_sheet_content(sheet).rows:
             # 没有任何起点时，避免为纯空合并工作表展开逐行查询索引。
             return []
         if self.gap_tolerance is None:
@@ -726,52 +643,12 @@ class SpreadsheetProjector:
 
     def _find_data_tables_with_gap_raw(self, sheet: Worksheet, gap_tolerance: int) -> list[ExcelTable]:
         """在固定 gap_tolerance 下查找工作表中的所有数据表格。"""
-        bounds: DataRegion = self._find_true_data_bounds(sheet)  # 获取真实数据边界
+        bounds = self._find_true_data_bounds(sheet)
         merged_lookup = self._get_merged_cell_lookup(sheet)
-        return [
-            self._materialize_region(sheet, region, merged_lookup)
-            for region in self._discover_sheet_regions(sheet, bounds, gap_tolerance)
-        ]
-
-    def _discover_sheet_regions(
-        self,
-        sheet: Worksheet,
-        bounds: DataRegion,
-        gap_tolerance: int,
-    ) -> list[ConnectedRegion]:
-        """对当前工作表按 gap_tolerance 洪水填充发现连通数据区域。"""
-        merged_lookup = self._get_merged_cell_lookup(sheet)
-        max_row, max_col = bounds.max_row - 1, bounds.max_col - 1
-
-        if (
-            type(gap_tolerance) is int
-            and gap_tolerance in (0, 1, 2)
-            and native_region_contract_unchanged()
-            and discover_connected_regions is _DEFAULT_DISCOVER_CONNECTED_REGIONS
-            and getattr(self._get_non_empty_cell_positions, "__func__", None)
-            is _DEFAULT_SPARSE_SELECTION_METHODS["_get_non_empty_cell_positions"]
-            and self._supports_sparse_merged_lookup(merged_lookup)
-        ):
-            snapshot = self._snapshot_sheet_regions(sheet, bounds, merged_lookup, include_semantics=False)
-            assert snapshot is not None
-            starts, points, rectangles, _, _ = snapshot
-            return discover_sparse_regions(starts, points, rectangles, max_row, max_col, gap_tolerance)
-
-        def has_content(row: int, col: int) -> bool:
-            """检查指定单元格（0-based索引）是否有内容（有值或属于合并区域）。"""
-            cell = sheet._cells.get((row + 1, col + 1))
-            if cell is not None and cell.value is not None:
-                return True
-            return merged_lookup.contains_merged_cell(row, col)
-
-        # 仅遍历已存在且有值的单元格，避免 iter_rows 在稀疏大表上创建大量空单元格。
-        return discover_connected_regions(
-            has_content,
-            self._get_non_empty_cell_positions(sheet, bounds),
-            max_row,
-            max_col,
-            gap_tolerance,
-        )
+        points, rectangles = self._region_inputs(sheet, bounds, merged_lookup)
+        regions = discover_sparse_regions(points, points, rectangles, bounds.max_row - 1, bounds.max_col - 1, gap_tolerance)
+        del points, rectangles
+        return [self._materialize_region(sheet, region, merged_lookup) for region in regions]
 
     def _check_materialized_grid_slots(self, slots: int) -> None:
         """预检剩余工作簿预算，允许在展开图表来源坐标前拒绝超限请求。"""
@@ -786,14 +663,8 @@ class SpreadsheetProjector:
     def _lookup_for_region_end(
         self, content: _SheetContent, bottom: int, right: int, lookup: _MergedCellLookup
     ) -> _MergedCellLookup:
-        """仅在成表尾端超出全表内容边界时切换默认查询，保留调用方自定义的合并行为。"""
-        if (
-            content.materialization_bounds is not None
-            and (bottom > content.rows[-1] or right > content.cols[-1])
-            and self._merged_cell_lookup_cache.get(id(content.sheet)) is lookup
-            and self._supports_sparse_merged_lookup(lookup)
-            and "is_hidden_merged_cell" not in vars(lookup)
-        ):
+        """成表尾端超出全表内容边界时，使用包含完整合并尾端的查询索引。"""
+        if content.materialization_bounds is not None and (bottom > content.rows[-1] or right > content.cols[-1]):
             return content.extended_merge_lookup()
         return lookup
 
@@ -824,12 +695,8 @@ class SpreadsheetProjector:
             if bottom > max_row:
                 bottom = content.merge_tail_limit(region, max_row, vertical=True)
                 sorted_cols = sorted(cols)
-                sparse = self._supports_sparse_merged_lookup(merged_lookup)
                 for row in range(bottom, max_row, -1):
-                    if sparse:
-                        covered = _intervals_cover(sorted_cols, merged_lookup._merged_row_intervals.get(row, []))
-                    else:
-                        covered = all(merged_lookup.contains_merged_cell(row, col) for col in sorted_cols)
+                    covered = _intervals_cover(sorted_cols, merged_lookup._merged_row_intervals.get(row, []))
                     if covered:
                         bottom = row
                         break
@@ -881,21 +748,6 @@ class SpreadsheetProjector:
             data=data,
         )
 
-    def _get_non_empty_cell_positions(
-        self,
-        sheet: Worksheet,
-        bounds: DataRegion,
-    ) -> list[tuple[int, int]]:
-        """按行列顺序返回真实边界内已有值单元格的 0-based 坐标。"""
-        positions = []
-        for cell in sheet._cells.values():
-            if cell.value is None:
-                continue
-            if not (bounds.min_row <= cell.row <= bounds.max_row and bounds.min_col <= cell.column <= bounds.max_col):
-                continue
-            positions.append((cell.row - 1, cell.column - 1))
-        return sorted(positions)
-
     def _get_sheet_content(self, sheet: Worksheet) -> _SheetContent:
         """同一张只读工作表的发现与物化共用稀疏内容索引。"""
         if self._sheet_content is None or self._sheet_content.sheet is not sheet:
@@ -903,14 +755,9 @@ class SpreadsheetProjector:
         return self._sheet_content
 
     def _find_true_data_bounds(self, sheet: Worksheet) -> DataRegion:
-        """返回内容与裁剪后合并区域的 1-based 边界；定制查询沿用原始合并范围。"""
+        """返回内容与裁剪后合并区域的 1-based 边界。"""
         content = self._get_sheet_content(sheet)
         ranges = content.ranges
-        if (
-            getattr(self._get_merged_cell_lookup, "__func__", None)
-            is not _DEFAULT_SPARSE_SELECTION_METHODS["_get_merged_cell_lookup"]
-        ):
-            ranges = list(_raw_merge_ranges(sheet))
         if content.rows:
             top, bottom = content.rows[0], content.rows[-1]
             left, right = content.cols[0], content.cols[-1]
@@ -1052,20 +899,6 @@ class SpreadsheetProjector:
                 if isinstance(color, str) and len(color) == 8:
                     style["background-color"] = "#" + color[2:]
         return style
-
-
-_DEFAULT_SPARSE_SELECTION_METHODS = {
-    name: getattr(SpreadsheetProjector, name)
-    for name in (
-        "_discover_sheet_regions",
-        "_sheet_semantic_predicates",
-        "_get_non_empty_cell_positions",
-        "_get_merged_cell_lookup",
-    )
-}
-_DEFAULT_MERGED_LOOKUP_METHODS = {
-    name: getattr(_MergedCellLookup, name) for name in ("contains_merged_cell", "get_anchor_span", "_contains_interval")
-}
 
 
 __all__ = ["SpreadsheetProjector"]

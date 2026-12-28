@@ -157,10 +157,6 @@ def test_raw_character_count_reuses_successful_read():
 
 def test_visible_snapshot_keeps_raw_count_for_limits():
     """可见性过滤后的快照长度不能替代原始计数，读取计数也不重新打开页面。"""
-    from docvortex._compute_backend import get_native
-
-    if get_native() is None:
-        pytest.skip("Native snapshot unavailable")
     stream = BytesIO()
     canvas = Canvas(stream, pagesize=(200, 100))
     text = canvas.beginText(10, 50)

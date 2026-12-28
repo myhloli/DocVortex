@@ -106,21 +106,6 @@ pub(super) fn ordered_clusters(
     Ok(Some(clusters))
 }
 
-/// 聚合已验证的局部框，返回字号、主字体索引和行首特征，不返回重复字符记录。
-#[pyfunction]
-pub(super) fn typography_metrics(
-    py: Python<'_>,
-    boxes: Vec<Option<Box4>>,
-    fonts: Vec<Option<usize>>,
-    weights: Vec<Option<f64>>,
-    families: Vec<Option<usize>>,
-    fallback_height: f64,
-) -> Option<docvortex_core::statistics::Typography> {
-    py.detach(move || {
-        docvortex_core::statistics::typography(boxes, fonts, weights, &families, fallback_height)
-    })
-}
-
 /// 栏带调用内一次消费稳定快照，保留 Python 成员排序的副作用。
 #[pyfunction]
 pub(super) fn lane_gap(

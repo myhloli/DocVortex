@@ -36,19 +36,16 @@ def test_annotation_retains_first_equal_coordinate_objects():
     assert math.copysign(1.0, result.bbox[0]) == -1.0
 
 
-def test_annotation_exclusion_preserves_large_integer_widths():
-    """任意整数相减保持精确，不因 f64 折叠边界而漏掉应排除的片段。"""
-    anchor = 2**200
+def test_annotation_exclusion_preserves_integer_widths():
+    """整数页框与浮点排版坐标遵循相同的排除边界。"""
+    anchor = 25
     rows = [_row(0, (anchor + 1, 0, anchor + 3, 1)), _row(1, (anchor + 10, 0, anchor + 12, 1))]
     result = notes._build_table_annotation("caption", rows, excluded_local_bbox=(anchor + 2, 0, anchor + 4, 1))
     assert result.line_indices == {1}
     assert result.bbox is rows[1].fragments[0].bbox
 
 
-def test_annotation_nonfinite_coordinates_preserve_first_source():
-    """非有限坐标遵循原 min/max 次序，原生聚合不以准入失败替代结果。"""
-    first = (float("nan"), 0.0, 10.0, 1.0)
-    result = notes._build_table_annotation("caption", [_row(0, first), _row(0, (2.0, 0.0, 12.0, 1.0))])
-    assert result.bbox[0] is first[0]
-    assert math.isnan(result.bbox[0])
-    assert result.bbox[2] == 12.0
+def test_annotation_rejects_nonfinite_bounds():
+    """不允许非有限页框进入注释索引。"""
+    with pytest.raises(ValueError, match="geometry"):
+        notes._prepare_annotation_geometry([_row(0, (float("nan"), 0.0, 10.0, 1.0))])

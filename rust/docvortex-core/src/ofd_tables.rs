@@ -61,7 +61,7 @@ fn outcome<T>(value: Option<T>, budget: Budget, exceeded: bool, checks: usize) -
     }
 }
 
-/// 限定受支持的有限有序线段，公开 Python 的其它输入仍由原路径解释。
+/// 限定受支持的有限有序线段及整页线段数量。
 fn validate_lines(lines: &[AxisLine]) -> Result<(), String> {
     if lines.len() > 2_000
         || lines.iter().any(|line| {
@@ -302,6 +302,21 @@ fn validate_axes(xs: &[f64], ys: &[f64]) -> Result<(), String> {
         return Err("invalid OFD grid snapshot".into());
     }
     Ok(())
+}
+
+/// 外框和内部格边复用相同的共线筛选和覆盖容差，检查外框不扣除相交预算。
+pub fn closed_frame(xs: &[f64], ys: &[f64], lines: &[AxisLine]) -> Result<bool, String> {
+    validate_lines(lines)?;
+    validate_axes(xs, ys)?;
+    let index = AxisIndex::new(lines);
+    let (left, right) = (xs[0], xs[xs.len() - 1]);
+    let (top, bottom) = (ys[0], ys[ys.len() - 1]);
+    Ok([top, bottom]
+        .into_iter()
+        .all(|y| covers(&aligned_intervals(lines, &index, true, y), left, right))
+        && [left, right]
+            .into_iter()
+            .all(|x| covers(&aligned_intervals(lines, &index, false, x), top, bottom)))
 }
 
 /// 按原右邻、下邻顺序连通基础格，索引轨道区间可在同一网格内复用。

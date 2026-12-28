@@ -1,4 +1,5 @@
 //! 图上字符候选与差分像素核验；不保存 PDFium 地址或 Python 对象。
+use crate::geometry::{area, intersection as intersect, maximum, minimum};
 use std::collections::HashMap;
 
 pub type Box4 = [f64; 4];
@@ -10,44 +11,11 @@ pub fn python_space(code: u32) -> bool {
     matches!(code, 9..=13 | 28..=32 | 0x85 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000)
 }
 
-/// 保持 Python min 对相等值和有符号零的首项选择。
-fn minimum(a: f64, b: f64) -> f64 {
-    if b < a {
-        b
-    } else {
-        a
-    }
-}
-
-/// 保持 Python max 对相等值和有符号零的首项选择。
-fn maximum(a: f64, b: f64) -> f64 {
-    if b > a {
-        b
-    } else {
-        a
-    }
-}
-
-/// 计算非空矩形面积，不能把裁剪后的反向边界重新归一化。
-fn area(b: Box4) -> f64 {
-    maximum(0.0, b[2] - b[0]) * maximum(0.0, b[3] - b[1])
-}
-
-/// 计算与参考实现相同的边界交集。
-fn intersect(a: Box4, b: Box4) -> Box4 {
-    [
-        maximum(a[0], b[0]),
-        maximum(a[1], b[1]),
-        minimum(a[2], b[2]),
-        minimum(a[3], b[3]),
-    ]
-}
-
 /// 按参考切片顺序计算矩形并集，浮点加法顺序保持不变。
-fn union_area(boxes: &[Box4]) -> f64 {
+pub fn union_area(boxes: &[Box4]) -> f64 {
     let valid: Vec<_> = boxes.iter().copied().filter(|b| area(*b) > 0.0).collect();
     let mut edges: Vec<_> = valid.iter().flat_map(|b| [b[0], b[2]]).collect();
-    edges.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    edges.sort_by(|a, b| a.total_cmp(b));
     edges.dedup();
     let mut total = 0.0;
     for edge in edges.windows(2) {
@@ -68,26 +36,7 @@ fn union_area(boxes: &[Box4]) -> f64 {
     total
 }
 
-/// 将四个角按 Python 的 x/y 嵌套顺序变换，保留页面旋转与 CropBox 偏移。
-fn visual_box(b: Box4, frame: Box4, rotation: i32) -> Box4 {
-    let mut points = Vec::with_capacity(4);
-    for x in [b[0], b[2]] {
-        for y in [b[1], b[3]] {
-            points.push(match rotation {
-                90 => (y - frame[1], x - frame[0]),
-                180 => (frame[2] - x, y - frame[1]),
-                270 => (frame[3] - y, frame[2] - x),
-                _ => (x - frame[0], frame[3] - y),
-            });
-        }
-    }
-    [
-        points.iter().map(|p| p.0).reduce(minimum).unwrap(),
-        points.iter().map(|p| p.1).reduce(minimum).unwrap(),
-        points.iter().map(|p| p.0).reduce(maximum).unwrap(),
-        points.iter().map(|p| p.1).reduce(maximum).unwrap(),
-    ]
-}
+use crate::extraction::{page_size, visual_box};
 
 /// 独立候选框可在原页面和文本页关闭后继续消费，不携带原生对象地址。
 pub struct Candidates {
@@ -113,10 +62,7 @@ pub fn candidates(
     {
         return None;
     }
-    let (mut width, mut height) = (frame[2] - frame[0], frame[3] - frame[1]);
-    if rotation == 90 || rotation == 270 {
-        std::mem::swap(&mut width, &mut height);
-    }
+    let (width, height) = page_size(frame, rotation);
     let lookup: HashMap<_, _> = visibility.iter().map(|v| (v.0, (v.1, v.2))).collect();
     let mut result = Candidates {
         boxes: Vec::new(),

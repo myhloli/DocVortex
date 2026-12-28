@@ -28,36 +28,6 @@ pub(super) fn glyph_masks<'py>(
         .collect())
 }
 
-/// 按原阈值检查合成后的 RGB 字节，不创建整图差分和掩码副本。
-#[pyfunction]
-pub(super) fn blank_top_rgb(
-    py: Python<'_>,
-    data: &Bound<'_, PyBytes>,
-    width: usize,
-    height: usize,
-) -> PyResult<f64> {
-    if width.checked_mul(height).and_then(|n| n.checked_mul(3)) != Some(data.as_bytes().len()) {
-        return Err(PyValueError::new_err("invalid RGB buffer"));
-    }
-    let input = data.as_bytes();
-    Ok(py.detach(|| docvortex_core::pixels::blank_top_rgb(input, width, height)))
-}
-
-/// 灰度图保持原始字节和阈值，纯扫描释放 GIL。
-#[pyfunction]
-pub(super) fn blank_top_gray(
-    py: Python<'_>,
-    data: &Bound<'_, PyBytes>,
-    width: usize,
-    height: usize,
-) -> PyResult<f64> {
-    if width.checked_mul(height) != Some(data.as_bytes().len()) {
-        return Err(PyValueError::new_err("invalid grayscale buffer"));
-    }
-    let input = data.as_bytes();
-    Ok(py.detach(|| docvortex_core::pixels::blank_top_gray(input, width, height)))
-}
-
 /// 将独立位图的一块区域直接转换为连续 BGR 字节，编码继续由 Python 图像工具负责。
 #[pyfunction]
 pub fn crop_bitmap_bgr<'py>(

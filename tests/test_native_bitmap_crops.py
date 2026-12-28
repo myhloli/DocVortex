@@ -12,11 +12,8 @@ from docvortex.document.pdf.visuals import _attach_owned_bitmap_crops, _attach_p
 
 @pytest.fixture
 def native():
-    """仅在显式 Python 参考后端下跳过原生算子检查。"""
-    module = get_native()
-    if module is None:
-        pytest.skip("Python reference backend")
-    return module
+    """直接验证必装扩展的位图算子。"""
+    return get_native()
 
 
 @pytest.mark.parametrize("mode", ["BGR", "BGRX", "BGRA", "RGB", "RGBX", "RGBA", "L"])

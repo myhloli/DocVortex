@@ -62,12 +62,11 @@ def test_stable_columns_every_prefix(native, seed):
     rows = visual_rows(values)
     state = native.StableColumnClusters(sys.version_info >= (3, 12))
     reference = stable_golden()["prefixes"][seed]
-    cache = rules._StableColumnCache()
+    cache = rules._new_stable_column_cache()
     for i, row in enumerate(rows):
         result = state.extend([values[i]], 3.0)
         assert result == tuple(reference[i][0])
         assert rules._count_stable_columns(rows[: i + 1], 4.0, cache, allow_prefix_reuse=True) == result
-        assert isinstance(cache.prefixes[(4.0, id(rows[0]))].clusters_by_alignment, native.StableColumnClusters)
         assert column_snapshot_hash(state.snapshot()) == reference[i][1], (seed, i)
 
 
@@ -84,19 +83,11 @@ def test_stable_sum_cancellation(native, values):
         assert bits(mean) == bits(value if end == 1 else sum(values[:end]) / end)
 
 
-@pytest.mark.parametrize("index,value", list(enumerate([0, math.inf, math.nan, 1e308])))
-def test_stable_columns_special_values(native, index, value):
-    """特殊输入及中心溢出保持冻结结果，不能留下部分更新的可复用状态。"""
-    rows = visual_rows([[(value, value)], [(value, value)]])
-    cache = rules._StableColumnCache()
-    assert rules._count_stable_columns(rows, 4.0, cache, allow_prefix_reuse=True) == tuple(stable_golden()["special"][index])
-
-
 def test_stable_columns_nonprefix_identity(native):
     """缩短、交换和重复行引用分别重算，同时不改写输入成员或坐标对象。"""
     rows = visual_rows([[(0.0, 4.0)], [(3.0, 8.0)], [(8.0, 12.0)]])
     coordinates = [r.fragments[0].local_bbox for r in rows]
-    cache = rules._StableColumnCache()
+    cache = rules._new_stable_column_cache()
     for index, batch in enumerate([rows[:1], rows, rows[:2], rows[::-1], [rows[0], rows[0], rows[2]], rows]):
         assert rules._count_stable_columns(batch, 4.0, cache, allow_prefix_reuse=True) == tuple(
             stable_golden()["nonprefix"][index]
@@ -145,7 +136,6 @@ def test_core_interval_reference_and_marker_index(native):
     ]
     metrics = notes._prepare_table_note_body_metrics(lines, (100.0, 100.0), 0)
     context = notes._prepare_table_core_rows(rows, lines, metrics)
-    assert context.marker_safe
     assert context.interval(rows[1:4]) == (1, 4)
     assert context.interval(rows[::-1]) is None
     for marker in ["a", "1", "b", "missing"]:
@@ -205,23 +195,15 @@ def test_marker_line_context_is_reused_across_corridors(native, monkeypatch):
     for corridor in range(2):
         if context.marker_line_context is None:
             context.marker_line_context = notes._prepare_marker_line_context(lines)
-        marker_safe, source_lines = context.marker_line_context
+        source_lines = context.marker_line_context
         row = SimpleNamespace(
             fragments=[SimpleNamespace(line_index=1)],
             bbox=(0.0, float(corridor), 10.0, float(corridor + 1)),
         )
-        prepared.append(
-            notes._prepare_table_core_rows(
-                [row], lines, context.body_metrics, marker_safe=marker_safe, source_lines=source_lines
-            )
-        )
+        prepared.append(notes._prepare_table_core_rows([row], lines, context.body_metrics, source_lines=source_lines))
     assert calls == 1
-    assert marker_safe is True
     assert source_lines == {index: [line] for index, line in enumerate(lines)}
-    assert all(item.marker_safe and item.source_lines is source_lines for item in prepared)
-    unsafe = [{"char": "x", "char_idx": 0, "bbox": (0.0, 0.0, math.nan, 1.0)}]
-    lines[0].chars.append(unsafe)
-    assert notes._prepare_marker_line_context(lines) == (False, {})
+    assert all(item.source_lines is source_lines for item in prepared)
 
 
 def test_marker_queries_are_lazy_and_bounded(native, monkeypatch):

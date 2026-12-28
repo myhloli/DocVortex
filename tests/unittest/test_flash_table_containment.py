@@ -14,9 +14,41 @@ def _row(y, x, members):
     return NS(center_y=y, bbox=(x, y - 4, x + 140, y + 4), fragments=fragments)
 
 
+def test_shared_row_members_are_read_once_and_compared_by_source():
+    """共享行只提取一次，乱序、重复、稀疏来源号仍按集合相等判断，下一次检测重新读取。"""
+
+    class Fragments(list):
+        """统计共享行实际被展开的次数。"""
+
+        reads = 0
+
+        def __iter__(self):
+            """记录取用次数，保持片段顺序。"""
+            self.reads += 1
+            return super().__iter__()
+
+    def draft(left, top, bottom, rows):
+        """构造由两条横线界定的表格候选。"""
+        edges = [NS(bbox=(left, y, 300, y)) for y in (top, bottom)]
+        return _RuleCandidateDraft(NS(angle=0, median_height=8), edges, rows, None, [], False, 10)
+
+    shared = _row(70, 95, [-7, 10**15])
+    shared.fragments = Fragments(shared.fragments)
+    outer = draft(20, 0, 165, [_row(12, 90, [1]), _row(26, 90, [2]), shared, _row(130, 90, [3])])
+    inner = draft(95, 41, 99, [_row(70, 95, [10**15, -7, -7])])
+    peer = draft(95, 42, 98, [shared, _row(82, 95, [5, 6])])
+    source = NS(drawing_lines=[], lines=[])
+    assert _enclosing_prose_drafts(source, [outer, inner, peer]) == {0}
+    assert shared.fragments.reads == 1
+    shared.fragments[0].line_index = 7
+    assert _enclosing_prose_drafts(source, [outer, inner, peer]) == set()
+    assert shared.fragments.reads == 2
+
+
+@pytest.mark.parametrize("line_count", [30, 10000])
 @pytest.mark.parametrize("offset,scale", [(0, 1), (27, 1.25)])
 @pytest.mark.parametrize("variant,expected", [("independent", {0, 1}), ("rail", set()), ("extra_cells", set())])
-def test_independent_ruled_body_survives_merge(offset, scale, variant, expected):
+def test_independent_ruled_body_survives_merge(offset, scale, variant, expected, line_count):
     """真小表拥有全部多列行时释放上下正文；贯穿格线或额外多列行仍支持大表。"""
 
     def xy(v):
@@ -44,7 +76,7 @@ def test_independent_ruled_body_survives_merge(offset, scale, variant, expected)
         outer_rows.append(row(150, 45, [50, 51, 52]))
     drafts = [draft(20, 0, 165, outer_rows), draft(95, 41, 99, [caption] + multi), draft(95, 57, 99, multi, NS(source_index=3))]
     rails = [NS(orientation="vertical", bbox=tuple(map(xy, (20, 0, 20, 165))))] if variant == "rail" else []
-    assert _enclosing_prose_drafts(NS(drawing_lines=rails), drafts) == expected
+    assert _enclosing_prose_drafts(NS(drawing_lines=rails, lines=range(line_count)), drafts) == expected
 
 
 def test_mixed_font_ink_shares_one_baseline():

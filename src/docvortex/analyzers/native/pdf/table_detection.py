@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 import re
-import math
 import statistics
 from dataclasses import replace
 from ....schema import BBox
@@ -375,13 +374,7 @@ def _prose_rule_native_flags(source, candidates):
     if not grids or not drafts:
         return set()
     identifiers = {}
-    ordinary = all(
-        type(value) is float and math.isfinite(value) and abs(value) <= 2**50
-        for draft in drafts
-        for value in (*draft[:3], *draft[3])
-    ) and all(type(value) is float and math.isfinite(value) and abs(value) <= 2**50 for box in grids for value in box)
-    # 特殊数值不经过有限浮点预筛，完整判定仍由原生通用算术执行。
-    eligible = native.prose_rule_eligible(drafts, grids) if ordinary else [True] * len(drafts)
+    eligible = native.prose_rule_eligible(drafts, grids)
     active_drafts, active_indices = [], []
     for draft, index, accepted in zip(drafts, indices, eligible, strict=True):
         if accepted:
@@ -578,11 +571,29 @@ def _enclosing_prose_drafts(source, candidates):
     """两层横线候选共享全部多列成员时，避免把小表上下的独立正文一起认领。"""
     if len(candidates) < 2:
         return set()
+    # 候选持有行引用，行在本次分组期间只读。稀疏或负来源号先映射到连续位序。
+    # 超大页保留集合表示，避免给大量互不相交的短行分配整页宽度的位图。
+    use_masks = len(getattr(source, "lines", ())) <= 8192
+    positions = {}
+    row_masks = {}
     groups = {}
     for index, draft in enumerate(candidates):
         if not isinstance(draft, _RuleCandidateDraft) or draft.context.angle:
             continue
-        members = frozenset(fragment.line_index for row in draft.rows if len(row.fragments) >= 2 for fragment in row.fragments)
+        if use_masks:
+            members = 0
+            for row in draft.rows:
+                key = id(row)
+                mask = row_masks.get(key)
+                if mask is None:
+                    mask = 0
+                    if len(row.fragments) >= 2:
+                        for fragment in row.fragments:
+                            mask |= 1 << positions.setdefault(fragment.line_index, len(positions))
+                    row_masks[key] = mask
+                members |= mask
+        else:
+            members = frozenset(f.line_index for row in draft.rows if len(row.fragments) >= 2 for f in row.fragments)
         if members:
             bounds = _bbox_union(draft.boundaries[0].bbox, draft.boundaries[-1].bbox)
             groups.setdefault(members, []).append((index, draft, bounds))
@@ -912,15 +923,8 @@ def _detect_page_clipped_blank_form_tables(source: _PageSource, excluded_bboxes:
     ]
 
 
-_NUMERIC_ROW_PREPARATION_REFERENCES = (_build_fragments, _cluster_fragment_rows)
-
-
 def _has_enough_numeric_fragments(lines, numeric, minimum):
     """三行数值表必须有足量独立数值片段；必要数量不足时不进行重复几何分组。"""
-    if (_build_fragments, _cluster_fragment_rows) != _NUMERIC_ROW_PREPARATION_REFERENCES or any(
-        type(line.text) is not str for line in lines
-    ):
-        return True
     count = 0
     for line in lines:
         if numeric.fullmatch(line.text.strip()):
@@ -2363,17 +2367,6 @@ def _native_clip_stage_grid(source: _PageSource, labels: list[_LineItem], bounds
         left = bounds[0] if index in {0, 1, len(y_edges) - 1} or index in starts else x_edges[1]
         grid.append(_AxisLine((left, y - 0.05, bounds[2], y + 0.05), 0.1, "horizontal"))
     return grid
-
-
-_SHADED_GROUP_STATE_REFERENCES = (
-    _native_clip_stage_grid,
-    _bbox_axis_overlap_ratio,
-    _bbox_center_x,
-    _bbox_center_y,
-    _bbox_union,
-    _bbox_union_many,
-    _LineItem.__getattribute__,
-)
 
 
 def _join_caption_supported_table_groups(source: _PageSource, candidates: list[_TableCandidate]) -> list[_TableCandidate]:

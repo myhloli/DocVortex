@@ -18,7 +18,7 @@ from pypdf import PdfReader
 
 from docvortex.analyzers.native import PdfModel
 from docvortex.analyzers.native.pdf import formulas, geometry, graphics, line_merging, models, native_text, tables
-from docvortex.document.pdf._document import PDFDocument, get_lines_from_chars
+from docvortex.document.pdf._document import PDFDocument
 from docvortex.postprocess.page_blocks import process_page_blocks
 from docvortex.postprocess.pages import model_json_to_pages
 from docvortex.render import render_markdown
@@ -210,8 +210,8 @@ def _native_page_source(pdf_name: str, page_idx: int) -> models._PageSource:
     with PDFDocument(str(pdf_path)) as pdf_doc:
         page_size = pdf_doc.page_size(page_idx)
         chars = pdf_doc.get_page_chars(page_idx)
-        lines = native_text._build_native_line_items(
-            get_lines_from_chars(chars),
+        lines = native_text._build_native_line_items_from_chars(
+            chars,
             page_size,
             page_rotation=pdf_doc.page_rotation(page_idx),
         )
@@ -910,8 +910,8 @@ def test_demo3_keeps_tables_and_covers_every_native_source_line() -> None:
         for page_idx in range(pdf_doc.page_count):
             page_size = pdf_doc.page_size(page_idx)
             source_lines_by_page.append(
-                native_text._build_native_line_items(
-                    get_lines_from_chars(pdf_doc.get_page_chars(page_idx)),
+                native_text._build_native_line_items_from_chars(
+                    pdf_doc.get_page_chars(page_idx),
                     page_size,
                     page_rotation=pdf_doc.page_rotation(page_idx),
                 )

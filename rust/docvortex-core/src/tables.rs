@@ -1,6 +1,6 @@
 //! 批量计算表格筛选、线段覆盖、网格连通和字符归属；候选裁决留在 Python。
 
-use crate::geometry::{self, Box4};
+use crate::geometry::{self, maximum, minimum, Box4};
 use std::collections::HashMap;
 pub type Rule = (u8, f64, f64, f64);
 pub type Query = (u8, Vec<f64>, f64, f64, f64);
@@ -8,77 +8,43 @@ pub type GridIndex = (Vec<f64>, Vec<f64>, Vec<Vec<usize>>);
 type CoverageCache = HashMap<(u8, Vec<u64>, u64), Vec<(f64, f64)>>;
 pub type ComponentSpecs = (Vec<usize>, Option<Vec<(usize, usize, usize, usize)>>);
 
-/// 按 Python 双参数 min 保留首项、相等零及 NaN 比较语义。
-fn minimum(first: f64, second: f64) -> f64 {
-    if second < first {
-        second
-    } else {
-        first
+/// 已归属的字形排版框及图形只取表内交集，不再用中心点决定成员身份。
+pub fn local_box(b: Box4, table: Box4, angle: i32) -> Option<Box4> {
+    let b = geometry::intersection(b, table);
+    if !geometry::nonempty(b) {
+        return None;
     }
+    Some(geometry::rotate(
+        [
+            b[0] - table[0],
+            b[1] - table[1],
+            b[2] - table[0],
+            b[3] - table[1],
+        ],
+        [table[2] - table[0], table[3] - table[1]],
+        angle,
+    ))
 }
 
-/// 按 Python 双参数 max 保留首项、相等零及 NaN 比较语义。
-fn maximum(first: f64, second: f64) -> f64 {
-    if second > first {
-        second
-    } else {
-        first
-    }
-}
-
-/// 取得矩形交集，边界相接仍视为无面积。
-fn intersection(a: Box4, b: Box4) -> Option<Box4> {
-    let c = [
-        maximum(a[0], b[0]),
-        maximum(a[1], b[1]),
-        minimum(a[2], b[2]),
-        minimum(a[3], b[3]),
-    ];
-    if c[2] > c[0] && c[3] > c[1] {
-        Some(c)
-    } else {
-        None
-    }
-}
-
-/// 批量筛出中心落在表格内的源框，并预先计算局部坐标。
+/// 按物理框中心选字。空间文本保留零宽换行符，排版与质量统计只接收能定位的字形。
 pub fn select_boxes(
     values: Vec<Option<Box4>>,
     table: Box4,
-    angle: i32,
+    angle: Option<i32>,
 ) -> Vec<(usize, Box4, Option<Box4>)> {
     let mut result = Vec::new();
     for (i, b) in values.into_iter().enumerate() {
-        let Some(mut b) = b else {
-            continue;
-        };
-        if b[2] < b[0] {
-            b.swap(0, 2);
-        }
-        if b[3] < b[1] {
-            b.swap(1, 3);
-        }
-        if b[2] <= b[0] || b[3] <= b[1] {
+        let Some(b) = b else { continue };
+        if !geometry::contains(table, geometry::center(b)) {
             continue;
         }
-        let x = (b[0] + b[2]) / 2.0;
-        let y = (b[1] + b[3]) / 2.0;
-        if !(table[0] <= x && x <= table[2] && table[1] <= y && y <= table[3]) {
-            continue;
+        if let Some(angle) = angle {
+            if let Some(b) = geometry::normalize(Some(b), false) {
+                result.push((i, b, local_box(b, table, angle)));
+            }
+        } else {
+            result.push((i, b, None));
         }
-        let local = intersection(b, table).map(|b| {
-            geometry::rotate(
-                [
-                    b[0] - table[0],
-                    b[1] - table[1],
-                    b[2] - table[0],
-                    b[3] - table[1],
-                ],
-                [table[2] - table[0], table[3] - table[1]],
-                angle,
-            )
-        });
-        result.push((i, b, local));
     }
     result
 }
@@ -153,9 +119,11 @@ pub fn merge_rules(
     tolerance: f64,
     join: f64,
 ) -> Option<Vec<Rule>> {
-    if rules
-        .iter()
-        .any(|r| ![r.1, r.2, r.3].iter().all(|v| v.is_finite()))
+    if !tolerance.is_finite()
+        || !join.is_finite()
+        || rules
+            .iter()
+            .any(|r| ![r.1, r.2, r.3].iter().all(|v| v.is_finite()))
         || coordinates
             .iter()
             .flat_map(|r| &r.1)
@@ -192,22 +160,12 @@ pub fn merge_rules(
 
 /// 计算字符相交面积比例，维持原来的上界截断。
 fn overlap(glyph: Box4, cell: Box4) -> f64 {
-    let area = maximum(0.0, glyph[2] - glyph[0]) * maximum(0.0, glyph[3] - glyph[1]);
-    let Some(b) = intersection(glyph, cell) else {
-        return 0.0;
-    };
-    if area <= 0.0 {
-        0.0
-    } else {
-        minimum(1.0, (b[2] - b[0]) * (b[3] - b[1]) / area)
-    }
+    minimum(1.0, geometry::overlap(glyph, cell, false))
 }
 
-/// 检查中心归属，供零交叠情况下的原规则回退使用。
+/// 网格无交叠时保留原中心归属规则。
 fn contains(cell: Box4, glyph: Box4) -> bool {
-    let x = (glyph[0] + glyph[2]) / 2.0;
-    let y = (glyph[1] + glyph[3]) / 2.0;
-    cell[0] <= x && x <= cell[2] && cell[1] <= y && y <= cell[3]
+    geometry::contains(cell, geometry::center(glyph))
 }
 
 /// 将二分位置限制在实际原子轨道范围内。

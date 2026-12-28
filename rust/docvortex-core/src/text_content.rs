@@ -32,15 +32,6 @@ pub fn ordered(data: &TextSnapshot, group: &[usize]) -> Vec<usize> {
     values
 }
 
-/// 计算相对较短边的交集比例，零宽高不组成重叠附加符。
-fn overlap(a: Box4, b: Box4, axis: usize) -> f64 {
-    let denominator = (a[axis + 2] - a[axis]).min(b[axis + 2] - b[axis]);
-    if denominator <= 0.0 {
-        return 0.0;
-    }
-    (a[axis + 2].min(b[axis + 2]) - a[axis].max(b[axis])).max(0.0) / denominator
-}
-
 /// 保留当前字符为附加符时的优先分支；不在失败后尝试参考实现未覆盖的反向组合。
 pub fn composition_pair(
     data: &TextSnapshot,
@@ -59,8 +50,8 @@ pub fn composition_pair(
     let a = &data.chars[base];
     let b = &data.chars[modifier];
     (a.text.chars().count() == 1
-        && overlap(a.bbox, b.bbox, 0) >= threshold
-        && overlap(a.bbox, b.bbox, 1) >= threshold)
+        && crate::geometry::axis_overlap(a.bbox, b.bbox, 0, true) >= threshold
+        && crate::geometry::axis_overlap(a.bbox, b.bbox, 1, true) >= threshold)
         .then_some((base, modifier))
 }
 

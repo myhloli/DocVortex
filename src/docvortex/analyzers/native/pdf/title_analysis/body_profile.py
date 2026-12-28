@@ -3,47 +3,26 @@
 from __future__ import annotations
 
 import statistics
-import math
 
+from ....._compute_backend import get_native
 from ..geometry import _rotate_bbox_to_upright
 from ..inline.types import PDF_FONT_FORCE_BOLD_FLAG, PDF_FONT_ITALIC_FLAG
 from ..line_layout import _estimate_lane_gap, _font_signatures_share_family, _line_canonical_style_scale, _line_effective_height
 from ..models import _DocumentBodyProfile, _LaneBodyProfile, _LineItem, _PreparedPage, _TextLane
 
 
-def _plain_profile_number(value) -> bool:
-    """仅让有限内置数值进入无回调的阶段缓存，巨大整数保持原异常路径。"""
-    return type(value) is float and math.isfinite(value) or type(value) is int and -(2**53) <= value <= 2**53
-
-
 class _LaneProfileContext:
     """在一次标题判定中复用只读行尺度；语义写入由调用方立即通知失效。"""
 
     def __init__(self, lanes, line_geometry=None):
-        """只接纳普通栏与行，记录所有身份归属以处理重复成员的失效。"""
+        """记录全部行归属，便于语义修改后使包含该行的所有栏缓存失效。"""
         self.profiles = {}
-        self.heights = {}
-        self.memberships = {}
-        self.plain = True
         if line_geometry is not None:
-            if type(line_geometry) is not list:
-                self.plain = False
-                return
             lanes = [*lanes, _TextLane(0.0, 0.0, line_geometry)]
-        from ....._compute_backend import get_native
-
-        native = get_native()
-        packed = native.lane_profile_context_owned(lanes, _TextLane, _LineItem)
-        if packed is None:
-            # 非有限业务输入不进入只读缓存；后续仍调用同一套布局业务规则。
-            self.plain = False
-            return
-        self.heights, self.memberships = packed
+        self.heights, self.memberships = get_native().lane_profile_context_owned(lanes)
 
     def profile(self, lane):
         """保留首次统计导致的排序副作用，不把排序前结果缓存到排序后状态。"""
-        if not self.plain:
-            return _infer_lane_body_profile(lane)
         cached = self.profiles.get(id(lane))
         if cached is not None:
             return cached
@@ -62,32 +41,6 @@ class _LaneProfileContext:
         """语义变化后清除所有包含该行的栏统计，保留未变动的只读几何。"""
         for lane_id in self.memberships.get(id(line), ()):
             self.profiles.pop(lane_id, None)
-
-
-def _stage_profile_context(lanes, line_geometry, container_bboxes=(), document_body_profile=None, scalars=()):
-    """特殊容器或文档字体可能通过回调修改普通行，整阶段恢复原实时统计。"""
-    context = _LaneProfileContext(lanes, line_geometry)
-    boxes_plain = type(container_bboxes) in (tuple, list) and all(
-        type(box) in (tuple, list) and len(box) == 4 and all(_plain_profile_number(value) for value in box)
-        for box in container_bboxes
-    )
-    profile_plain = document_body_profile is None or (
-        type(document_body_profile) is _DocumentBodyProfile
-        and _plain_profile_number(document_body_profile.body_height)
-        and (document_body_profile.body_weight is None or _plain_profile_number(document_body_profile.body_weight))
-        and type(document_body_profile.regular_fonts) is frozenset
-        and type(document_body_profile.has_style_scale_repairs) is bool
-        and all(
-            type(value) is tuple and len(value) == 2 and type(value[0]) is str and type(value[1]) is int
-            for value in document_body_profile.regular_fonts
-        )
-    )
-    if not boxes_plain or not profile_plain or any(value is not None and not _plain_profile_number(value) for value in scalars):
-        context.plain = False
-        context.profiles.clear()
-        context.heights.clear()
-        context.memberships.clear()
-    return context
 
 
 def _infer_document_body_profile(

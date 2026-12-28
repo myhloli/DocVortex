@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
 
-_PROTOCOL_VERSION = 54
+_PROTOCOL_VERSION = 55
 
 
 @lru_cache(maxsize=1)
@@ -31,7 +31,6 @@ def backend_info() -> dict[str, str | int | None]:
     """为基准和安装检查报告实际后端，不能用环境变量冒充已执行 Rust。"""
     native = get_native()
     path = getattr(native, "__file__", None)
-    bridge = sys.modules.get("docvortex.document.pdf.text._pdfium_bridge")
     objects = sys.modules.get("docvortex.document.pdf._object_bridge")
     fonts = sys.modules.get("docvortex.document.pdf.font_runtime")
     snapshots = sys.modules.get("docvortex.document.pdf.snapshot_bridge")
@@ -89,10 +88,5 @@ def backend_info() -> dict[str, str | int | None]:
                 "pdfium_path_evidence_bridge_calls": 0,
                 "pdfium_path_evidence_bridge_unavailable_reason": "not probed",
             }
-        ),
-        **(
-            bridge.bridge_info()
-            if bridge is not None
-            else {"pdfium_bridge_calls": 0, "pdfium_bridge_unavailable_reason": "not probed"}
         ),
     }

@@ -63,14 +63,12 @@ fn number_key(value: f64) -> u64 {
     }
 }
 /// 按不同字符串读取宿主 Unicode 语义，不为每个字符构造 Python 字典。
-fn prepare_properties(
+pub(super) fn prepare_properties(
     py: Python<'_>,
     values: impl IntoIterator<Item = String>,
     output: &mut HashMap<String, Properties>,
 ) -> PyResult<()> {
-    let han = py
-        .import("docvortex.document.pdf.text.dedup")?
-        .getattr("_is_han")?;
+    let unicode_name = py.import("unicodedata")?.getattr("name")?;
     for value in values {
         if output.contains_key(&value) {
             continue;
@@ -79,7 +77,13 @@ fn prepare_properties(
         let properties = Properties {
             space: text.call_method0("isspace")?.extract()?,
             canonical: value.clone(),
-            han: han.call1((&text,))?.extract()?,
+            // 仅查询单个非 ASCII 字符的宿主名称，保持统一汉字与兼容字形的边界。
+            han: !value.is_ascii()
+                && text.len()? == 1
+                && unicode_name
+                    .call1((&text, ""))?
+                    .extract::<String>()?
+                    .starts_with("CJK UNIFIED IDEOGRAPH-"),
         };
         output.insert(value, properties);
     }
@@ -120,7 +124,11 @@ fn prepare_angles(py: Python<'_>, glyphs: &[snapshot::Glyph]) -> PyResult<HashMa
         if output.contains_key(&key) {
             continue;
         }
-        let value = glyph.angle;
+        let value = if glyph.angle.is_finite() {
+            glyph.angle
+        } else {
+            0.0
+        };
         let rounded: f64 = round.call1((value, 3))?.extract()?;
         output.insert(
             key,
@@ -140,7 +148,7 @@ fn prepare_angles(py: Python<'_>, glyphs: &[snapshot::Glyph]) -> PyResult<HashMa
     }
     Ok(output)
 }
-/// 普通 PDF 数值准入在任何 canonical 算法前完成；异常量级必须明确选择参考实现。
+/// 在计算前拒绝无法可靠处理的原始页面数值。
 fn supported(records: &[Record], frame: [f64; 4]) -> bool {
     let ordinary = |value: f64| value.is_finite() && value.abs() <= 1e12;
     frame.into_iter().all(ordinary)
@@ -169,26 +177,43 @@ pub struct NativeTextSnapshot {
 }
 
 /// 仅保留最终几何中未修复的单来源字符；不等长去重组还可能引用其他保留字符的索引。
-fn retained_map_errors(chars: &[Character], mut raw_errors: HashMap<usize, u32>) -> Vec<usize> {
+fn retained_map_errors<'a>(
+    chars: impl Iterator<Item = (usize, &'a str, &'a [usize])> + Clone,
+    mut raw_errors: HashMap<usize, u32>,
+) -> Vec<usize> {
     if raw_errors.is_empty() {
         return Vec::new();
     }
-    for ch in chars.iter().filter(|ch| ch.sources.len() > 1) {
-        for source in &ch.sources {
+    for (_, _, sources) in chars.clone().filter(|(_, _, sources)| sources.len() > 1) {
+        for source in sources {
             raw_errors.remove(source);
         }
     }
     let mut indices = Vec::new();
-    for ch in chars {
-        if let Some(&code) = raw_errors.get(&ch.index) {
-            if ch.sources == [ch.index] && code != 2 && ch.text.chars().map(u32::from).eq([code]) {
-                indices.push(ch.index);
+    for (index, text, sources) in chars {
+        if let Some(&code) = raw_errors.get(&index) {
+            if sources == [index] && code != 2 && text.chars().map(u32::from).eq([code]) {
+                indices.push(index);
             }
         }
     }
     indices.sort_unstable();
     indices.dedup();
     indices
+}
+
+/// 结构树认领后的残余字流仍按原生快照的规则核对单来源映射错误。
+#[pyfunction]
+pub(super) fn unicode_map_errors(
+    chars: Vec<(usize, String, Vec<usize>)>,
+    raw_errors: HashMap<usize, u32>,
+) -> Vec<usize> {
+    retained_map_errors(
+        chars
+            .iter()
+            .map(|(i, text, sources)| (*i, text.as_str(), sources.as_slice())),
+        raw_errors,
+    )
 }
 
 struct GeometryRecord {
@@ -250,7 +275,7 @@ pub fn read_pdfium_text_snapshot(
     }
     let mut raw_errors = HashMap::new();
     let (mut records, raw_fonts) = unsafe {
-        docvortex_pdfium::read_characters(addresses, handle, count, extended, Some(&mut raw_errors))
+        docvortex_pdfium::read_characters(addresses, handle, count, extended, &mut raw_errors)
     }
     .map_err(read_error)?;
     super::pdfium::apply_unicode_fallback(py, &mut records, &raw_fonts, unicode_fallback)?;
@@ -402,6 +427,31 @@ pub fn read_pdfium_text_snapshot(
         }
     }
     let chars = snapshot::restore_surrogates(chars, count).map_err(snapshot_error)?;
+    let glyphs = deduplicated_glyphs(py, chars, properties)?;
+    let chars: Vec<_> = glyphs.into_iter().flat_map(|glyph| glyph.chars).collect();
+    Ok(Some(NativeTextSnapshot {
+        raw_count: count,
+        unicode_map_error_indices: retained_map_errors(
+            chars
+                .iter()
+                .map(|ch| (ch.index, ch.text.as_str(), ch.sources.as_slice())),
+            raw_errors,
+        ),
+        data: Arc::new(TextSnapshot {
+            chars,
+            fonts,
+            extended,
+            visible_only: visibility.is_some(),
+        }),
+    }))
+}
+
+/// 所有输入共用完整的映射保护、叠印归并、隐藏文本抑制和来源合并。
+pub(super) fn deduplicated_glyphs(
+    py: Python<'_>,
+    chars: Vec<Character>,
+    mut properties: HashMap<String, Properties>,
+) -> PyResult<Vec<snapshot::Glyph>> {
     prepare_mapping_properties(py, &chars, &mut properties)?;
     let glyphs = snapshot::mapping_groups(chars, &properties);
     let angles = prepare_angles(py, &glyphs)?;
@@ -427,17 +477,7 @@ pub fn read_pdfium_text_snapshot(
             }
         }
     }
-    let chars = py.detach(|| snapshot::suppress_hidden(glyphs, pairs, &normalized, &properties));
-    Ok(Some(NativeTextSnapshot {
-        raw_count: count,
-        unicode_map_error_indices: retained_map_errors(&chars, raw_errors),
-        data: Arc::new(TextSnapshot {
-            chars,
-            fonts,
-            extended,
-            visible_only: visibility.is_some(),
-        }),
-    }))
+    Ok(py.detach(|| snapshot::suppress_hidden(glyphs, pairs, &normalized, &properties)))
 }
 
 impl NativeTextSnapshot {
@@ -875,8 +915,6 @@ impl NativeTextSnapshot {
         let category = unicode.getattr(pyo3::intern!(unicode.py(), "category"))?;
         let normalize = unicode.getattr(pyo3::intern!(unicode.py(), "normalize"))?;
         let mut spaces = HashSet::new();
-        let mut ordinary = HashSet::new();
-        let mut decimals = HashSet::new();
         let mut seen_chars = HashSet::new();
         for ch in &self.data.chars {
             for value in ch.text.chars() {
@@ -889,17 +927,9 @@ impl NativeTextSnapshot {
                 {
                     spaces.insert(value);
                 }
-                if !value.is_ascii() && !docvortex_core::text_spacing::is_cjk(value) {
-                    let kind: String = category.call1((value.to_string(),))?.extract()?;
-                    if kind.starts_with('L') || kind == "Nd" {
-                        ordinary.insert(value);
-                    }
-                    if kind == "Nd" {
-                        decimals.insert(value);
-                    }
-                }
             }
         }
+        let (ordinary, decimals) = super::characters::categories(py, seen_chars.into_iter())?;
         let mut compositions = HashMap::new();
         let mut seen_pairs = HashSet::new();
         for group in &groups {
@@ -967,26 +997,10 @@ impl NativeTextSnapshot {
     }
     /// 在自有字符上计算可靠词界，仅返回源编号，避免 Flash 逐字符重复跨语言判定。
     fn tight_space_indices(&self, py: Python<'_>) -> PyResult<Vec<usize>> {
-        let category = py.import("unicodedata")?.getattr("category")?;
-        let mut ordinary = HashSet::new();
-        let mut decimals = HashSet::new();
-        let mut seen = HashSet::new();
-        for ch in &self.data.chars {
-            for value in ch.text.chars() {
-                if !value.is_ascii()
-                    && !docvortex_core::text_spacing::is_cjk(value)
-                    && seen.insert(value)
-                {
-                    let kind: String = category.call1((value.to_string(),))?.extract()?;
-                    if kind.starts_with('L') || kind == "Nd" {
-                        ordinary.insert(value);
-                    }
-                    if kind == "Nd" {
-                        decimals.insert(value);
-                    }
-                }
-            }
-        }
+        let (ordinary, decimals) = super::characters::categories(
+            py,
+            self.data.chars.iter().flat_map(|ch| ch.text.chars()),
+        )?;
         Ok(py.detach(|| {
             (1..self.data.chars.len())
                 .filter(|&index| {
@@ -1018,202 +1032,6 @@ impl NativeTextSnapshot {
             self.data.extended,
             self.data.visible_only,
         )
-    }
-    /// 整页一次筛选普通 ASCII 字符，随后复用完整的快照字段校验，不保留旧认领结果。
-    fn glyph_line_font_groups(
-        &self,
-        py: Python<'_>,
-        lines: &Bound<'_, PyAny>,
-        tight: &Bound<'_, PyDict>,
-        identities: &Bound<'_, PyDict>,
-        line_type: &Bound<'_, PyAny>,
-        font_bold: &Bound<'_, PyAny>,
-    ) -> PyResult<Option<Vec<docvortex_core::rule_graphics::GlyphFontGroup>>> {
-        use pyo3::types::{PyInt, PyString};
-        if !lines.is_exact_instance_of::<PyList>() {
-            return Ok(None);
-        }
-        let mut rows = Vec::new();
-        for line in lines.try_iter()? {
-            let line = line?;
-            if !line.get_type().is(line_type) {
-                return Ok(None);
-            }
-            let angle = line.getattr(pyo3::intern!(line.py(), "angle"))?;
-            let chars = line.getattr(pyo3::intern!(line.py(), "chars"))?;
-            if !angle.is_exact_instance_of::<PyInt>() || !chars.is_exact_instance_of::<PyList>() {
-                return Ok(None);
-            }
-            let Ok(angle) = angle.extract::<i64>() else {
-                return Ok(None);
-            };
-            if angle != 0 {
-                continue;
-            }
-            let mut members = Vec::new();
-            for ch in chars.try_iter()? {
-                let ch = ch?;
-                if !ch.is_exact_instance_of::<PyDict>() {
-                    return Ok(None);
-                }
-                let Some(text) = ch.cast::<PyDict>()?.get_item("char")? else {
-                    return Ok(None);
-                };
-                if !text.is_exact_instance_of::<PyString>() {
-                    return Ok(None);
-                }
-                let Ok(text) = text.extract::<String>() else {
-                    return Ok(None);
-                };
-                if text.len() == 1 && text.as_bytes()[0].is_ascii_alphabetic() {
-                    let Some(index) = identities.get_item(ch.as_ptr() as usize)? else {
-                        return Ok(None);
-                    };
-                    let Ok(index) = index.extract::<usize>() else {
-                        return Ok(None);
-                    };
-                    members.push((index, ch));
-                }
-            }
-            rows.push(members);
-        }
-        self.glyph_font_groups(py, rows, tight, font_bold)
-    }
-
-    /// 字形分组先核验所有使用字段；任何文字、字体或几何变化都完整选择参考路径。
-    fn glyph_font_groups(
-        &self,
-        py: Python<'_>,
-        rows: Vec<Vec<(usize, Bound<'_, PyAny>)>>,
-        tight: &Bound<'_, PyDict>,
-        font_bold: &Bound<'_, PyAny>,
-    ) -> PyResult<Option<Vec<docvortex_core::rule_graphics::GlyphFontGroup>>> {
-        use pyo3::types::{PyFloat, PyInt, PyString};
-        let mut indices = Vec::new();
-        // 本次读取在 GIL 内不执行自定义转换；共享字体字典只核验一次，不跨调用保留状态。
-        let mut checked_fonts = HashMap::<usize, usize>::new();
-        for row in rows {
-            let mut members = Vec::new();
-            for (index, value) in row {
-                let Some(ch) = self.data.chars.get(index) else {
-                    return Ok(None);
-                };
-                if !value.is_exact_instance_of::<PyDict>() {
-                    return Ok(None);
-                }
-                let value = value.cast::<PyDict>()?;
-                let Some(text) = value.get_item(pyo3::intern!(value.py(), "char"))? else {
-                    return Ok(None);
-                };
-                if !text.is_exact_instance_of::<PyString>()
-                    || text.extract::<String>().ok().as_deref() != Some(ch.text.as_str())
-                {
-                    return Ok(None);
-                }
-                if ch.text.len() == 1 && ch.text.as_bytes()[0].is_ascii_alphabetic() {
-                    let font = &self.data.fonts[ch.font];
-                    let Some(actual) = value.get_item(pyo3::intern!(value.py(), "font"))? else {
-                        return Ok(None);
-                    };
-                    if !actual.is_exact_instance_of::<PyDict>() {
-                        return Ok(None);
-                    }
-                    let identity = actual.as_ptr() as usize;
-                    if let Some(&previous) = checked_fonts.get(&identity) {
-                        let previous = &self.data.fonts[previous];
-                        if previous.name != font.name
-                            || previous.flags != font.flags
-                            || previous.weight != font.weight
-                        {
-                            return Ok(None);
-                        }
-                    } else {
-                        let actual = actual.cast::<PyDict>()?;
-                        let Some(name) = actual.get_item(pyo3::intern!(actual.py(), "name"))?
-                        else {
-                            return Ok(None);
-                        };
-                        let Some(flags) = actual.get_item(pyo3::intern!(actual.py(), "flags"))?
-                        else {
-                            return Ok(None);
-                        };
-                        let Some(weight) = actual.get_item(pyo3::intern!(actual.py(), "weight"))?
-                        else {
-                            return Ok(None);
-                        };
-                        if !name.is_exact_instance_of::<PyString>()
-                            || name.extract::<String>().ok().as_deref() != Some(font.name.as_str())
-                            || !flags.is_exact_instance_of::<PyInt>()
-                            || flags.extract::<i32>().ok() != Some(font.flags)
-                            || !weight.is_exact_instance_of::<PyInt>()
-                            || weight.extract::<i32>().ok() != Some(font.weight)
-                        {
-                            return Ok(None);
-                        }
-                        checked_fonts.insert(identity, ch.font);
-                    }
-                    let Some(source) = value.get_item(pyo3::intern!(value.py(), "char_idx"))?
-                    else {
-                        return Ok(None);
-                    };
-                    if !source.is_exact_instance_of::<PyInt>()
-                        || source.extract::<usize>().ok() != Some(ch.index)
-                    {
-                        return Ok(None);
-                    }
-                    let actual = tight.get_item(ch.index)?;
-                    let actual = match actual {
-                        Some(box_obj) if !box_obj.is_none() => {
-                            if (!box_obj.is_exact_instance_of::<PyTuple>()
-                                && !box_obj.is_exact_instance_of::<PyList>())
-                                || box_obj.len()? != 4
-                                || box_obj.try_iter()?.any(|v| {
-                                    v.is_err() || !v.unwrap().is_exact_instance_of::<PyFloat>()
-                                })
-                            {
-                                return Ok(None);
-                            }
-                            box_obj.extract::<[f64; 4]>().ok()
-                        }
-                        _ => None,
-                    };
-                    if actual != ch.tight {
-                        return Ok(None);
-                    }
-                    // 侧表为空时参考算法还会读取字符字段，必须同时确认该字段没有被修改。
-                    if actual.is_none()
-                        && value
-                            .get_item(pyo3::intern!(value.py(), "tight_bbox"))?
-                            .is_some_and(|v| !v.is_none())
-                    {
-                        return Ok(None);
-                    }
-                }
-                members.push(index);
-            }
-            indices.push(members);
-        }
-        if indices.iter().all(Vec::is_empty) {
-            return Ok(Some(Vec::new()));
-        }
-        let mut bold = Vec::new();
-        let mut known = HashMap::new();
-        for font in &self.data.fonts {
-            let key = (font.name.clone(), font.flags, font.weight);
-            let value = if let Some(&value) = known.get(&key) {
-                value
-            } else {
-                let value: bool = font_bold
-                    .call1((&font.name, font.flags, font.weight))?
-                    .extract()?;
-                known.insert(key, value);
-                value
-            };
-            bold.push(value);
-        }
-        Ok(Some(py.detach(|| {
-            docvortex_core::rule_graphics::glyph_font_groups(&self.data, &indices, &bold)
-        })))
     }
     /// 直接以快照字符及行成员 ID 生成粗体和装饰线证据，不逐字符往返 Python。
     fn detect_style_lines(

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import math
 from functools import lru_cache
 from typing import Any, Iterable, cast
 
+from ....._compute_backend import get_native
 from .....schema import BBox
 from .types import (
     _LIGATURE_REPLACEMENTS,
@@ -29,18 +29,7 @@ def _style_line_reading_order_key(
 def _coerce_bbox(value: Any) -> BBox | None:
     """把 list、tuple 或 pdftext bbox 对象收敛为合法有限 bbox。"""
 
-    raw_bbox = getattr(value, "bbox", value)
-    try:
-        if raw_bbox is None or len(raw_bbox) != 4:
-            return None
-        bbox = tuple(float(item) for item in raw_bbox)
-    except (TypeError, ValueError):
-        return None
-    if not all(math.isfinite(item) for item in bbox):
-        return None
-    if bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:
-        return None
-    return bbox  # type: ignore[return-value]
+    return get_native().normalize_box(value, True)
 
 
 def _ordered_line_chars(line: Any) -> list[dict[str, Any]]:
@@ -105,18 +94,14 @@ def _canonical_styles(styles: Iterable[str]) -> tuple[PDFTextStyle, ...]:
 def _bbox_intersection_area(first: BBox, second: BBox) -> float:
     """返回两个合法 bbox 的相交面积。"""
 
-    width = max(0.0, min(first[2], second[2]) - max(first[0], second[0]))
-    height = max(0.0, min(first[3], second[3]) - max(first[1], second[1]))
-    return width * height
+    return get_native().box_intersection_area(first, second)
 
 
 def _bbox_overlap_ratio(first: BBox, second: BBox) -> float:
     """返回 first 面积中落入 second 的比例。"""
 
-    intersection_width = max(0.0, min(first[2], second[2]) - max(first[0], second[0]))
-    intersection_height = max(0.0, min(first[3], second[3]) - max(first[1], second[1]))
     first_area = max(0.01, (first[2] - first[0]) * (first[3] - first[1]))
-    return intersection_width * intersection_height / first_area
+    return _bbox_intersection_area(first, second) / first_area
 
 
 __all__ = [

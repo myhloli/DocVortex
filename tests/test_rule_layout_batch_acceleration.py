@@ -22,8 +22,6 @@ _RULE_CASES = json.loads((Path(__file__).parent / "fixtures/native_rule_06_golde
 def test_year_header_groups_keep_all_members_and_exact_tolerance(seed):
     """全部横线与行框逐项对照原谓词，覆盖容差两侧、重复框和稳定源顺序。"""
     native = get_native()
-    if native is None:
-        pytest.skip("native backend is not selected")
     rng = Random(seed)
     em = rng.choice([1.0, 3.0, 10.0])
     rules = [(0.0, 10.0, 100.0, 10.0), (0.0, 10.0, 100.0, 10.0)]
@@ -66,22 +64,12 @@ def test_year_header_tables_preserve_candidates_and_input_changes():
         assert table_value_hash(actual) == table_golden()["year"][case]
         if mutation is None:
             assert len(actual) == 1
-            if get_native() is not None:
-                assert adapter(lines, source.drawing_lines, 5.0) is not None
+            assert adapter(lines, source.drawing_lines, 5.0) is not None
 
 
-def test_line_marker_features_reuse_only_identical_current_text_and_regex(monkeypatch):
-    """几何复制复用文字特征，文字替换、后续修改和正则替换分别重新计算。"""
+def test_line_marker_features_reuse_only_identical_current_text():
+    """几何复制复用文字特征，文字替换和后续修改分别重新计算。"""
     from dataclasses import replace
-    from docvortex.analyzers.native.pdf import models
-
-    calls = []
-    original = models.re.match
-
-    def traced_match(pattern, text, *args, **kwargs):
-        """记录真实正则调用，继续使用原字符和边界语义。"""
-        calls.append(text)
-        return original(pattern, text, *args, **kwargs)
 
     line = _LineItem("123", (0.0, 0.0, 10.0, 5.0), 0, 1)
     clone = replace(line, bbox=(0.0, 1.0, 10.0, 6.0))
@@ -90,15 +78,10 @@ def test_line_marker_features_reuse_only_identical_current_text_and_regex(monkey
     clone = replace(clone, text="1. Section")
     assert clone.note_marker_value is None and clone.numbered_heading_start
     assert clone._marker_features is not line._marker_features
-    monkeypatch.setattr(models.re, "match", traced_match)
     clone.text = "25"
     clone.__post_init__()
     assert clone.note_marker_value == "25" and not clone.numbered_heading_start
-    assert calls[-1] == "25"
-    assert clone._marker_features is None
-    monkeypatch.setattr(models.re, "match", original)
-    clone.__post_init__()
-    assert clone._marker_features[1] is original
+    assert clone._marker_features[0] == "25"
 
 
 @pytest.mark.parametrize("seed", range(50))
@@ -118,8 +101,7 @@ def test_math_word_owned_keeps_python_unicode_offsets_fonts_and_current_state(se
                 char["font"]["flags"] = 64
         assert sorted(formulas._native_math_word_fragments(line)) == _RULE_CASES["math_words"][str(seed)][int(mutation)]
         native = get_native()
-        if native is not None:
-            assert native.math_words_owned(line, _LineItem, formulas.re.finditer) is not None
+        assert native.math_words_owned(line, _LineItem, formulas.re.finditer) is not None
 
 
 @pytest.mark.parametrize("value", [1 << 62 | 64, "64", 64.0])
@@ -146,8 +128,8 @@ def test_prepared_rule_segments_keep_stable_centers_and_gap_boundaries(seed):
         rows.append(_VisualRow([], center, (0.0, y, 10.0, y + rng.choice([0.0, 1.0, 5.0]))))
     owner = native.PreparedRuleCandidates([0.0, 20.0, 40.0, 60.0], [(row.center_y, 0, row.bbox, [i]) for i, row in enumerate(rows)])
     for case, (start, end, height) in enumerate([(0, 100, 0.0), (3, 50, 1.0), (8, 40, 3.0), (10, 10, 4.0)]):
-        groups, accepted, segments, short = owner.partition_with_segments(start, end, 0, 4, height)
-        assert short == all(b - a <= 6.0 * height for a, b in zip([0.0, 20.0, 40.0], [20.0, 40.0, 60.0]))
+        groups, accepted, segments, minimum_rows = owner.partition_with_segments(start, end, 0, 4, height)
+        assert minimum_rows == ([200] * 3, [2] * 3, [2] * 3, [])[case]
         assert (groups, accepted) == owner.partition(start, end, 0, 4, height)
         expected = [[rows[start + index] for index in group] for group in table_golden()["prepared_segments"][seed][case]]
         assert [[id(rows[i]) for i in group] for group in segments] == [[id(row) for row in group] for group in expected]
@@ -166,7 +148,7 @@ def test_marker_owned_sources_and_glyphs_match_full_unicode_and_current_boxes(se
         box = [rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(-10, 10), rng.uniform(-10, 10)]
         chars.append({"char": rng.choice(["A", "２", "a\n", " ", "é", "fi", "*", None]), "bbox": Bbox(box) if rng.choice([False, True]) else box})
     line = _LineItem("２ café *", (0.0, 0.0, 100.0, 10.0), 0, 1 << 100, chars=chars)
-    assert annotations._prepare_marker_line_context([line, line]) == (True, {line.source_index: [line, line]})
+    assert annotations._prepare_marker_line_context([line, line]) == {line.source_index: [line, line]}
     for case, angle in enumerate([0, 90, 180, 270]):
         actual = annotations._prepare_marker_line(line, (100.0, 200.0), angle)
         assert table_value_hash(actual) == table_golden()["marker"][seed][case]
@@ -195,7 +177,7 @@ def test_owned_column_cache_keeps_prefix_order_tolerance_and_epoch(seed):
         owner = native.NativeColumnCache(compensated)
         golden = stable_golden(compensated)["owned"][seed]
         for case, (start, end) in enumerate([(0, 10), (0, 30), (0, 20), (0, 50), (1, 40), (0, 60), (0, 30), (0, 0)]):
-            actual = owner.count(rows[start:end], 4.0, True, _VisualRow, _Fragment)
+            actual = owner.count(rows[start:end], 4.0, True)
             reference = native.StableColumnClusters(compensated)
             packed = [[(f.local_bbox[0], f.local_bbox[2]) for f in row.fragments] for row in rows[start:end]]
             assert actual == reference.extend(packed, 3.0) == tuple(golden[case])
@@ -203,7 +185,7 @@ def test_owned_column_cache_keeps_prefix_order_tolerance_and_epoch(seed):
         packed = [[(f.local_bbox[0], f.local_bbox[2]) for f in row.fragments] for row in rows[:40]]
         expected = tuple(golden[-1])
         assert native.StableColumnClusters(compensated).extend(packed, 3.0) == expected
-        assert owner.count(rows[:40], 4.0, True, _VisualRow, _Fragment) == expected
+        assert owner.count(rows[:40], 4.0, True) == expected
         # CPython 3.12 起内置 sum 使用补偿求和，参考分支必须匹配当前运行时。
         if compensated == (sys.version_info >= (3, 12)):
             assert expected == rules._count_stable_columns(rows[:40], 4.0)
@@ -262,9 +244,7 @@ def test_prose_draft_filter_preserves_all_conflicts_and_source_members(seed):
     expected = [candidates[index] for index in table_golden()["prose"][seed][0]]
     actual = detection._exclude_prose_spanning_rule_drafts(source, candidates)
     assert [id(item) for item in actual] == [id(item) for item in expected]
-    native = get_native()
-    if native is not None:
-        assert detection._prose_rule_native_flags(source, candidates) is not None
+    assert detection._prose_rule_native_flags(source, candidates) is not None
 
 
 @pytest.mark.parametrize("mutation", ["duplicate", "index", "box", "font", "semantic"])
@@ -321,15 +301,12 @@ def test_unruled_notes_read_references_only_when_required(monkeypatch, kind):
 
 
 @pytest.mark.parametrize("anchors_only", [False, True])
-def test_owned_character_packing_preserves_unicode_and_changed_geometry(monkeypatch, anchors_only, native_golden):
+def test_owned_character_packing_preserves_unicode_and_changed_geometry(anchors_only, native_golden):
     """完整对照 Unicode 分类、原框身份和状态更新；当前调用缓存不复用上一轮字符或侧表。"""
     from docvortex.analyzers.native.pdf import char_geometry as geometry
     from docvortex.document.pdf import PDFPageTextGeometry
     from docvortex.document.pdf.text import Bbox
 
-    native = get_native()
-    if native is None:
-        pytest.skip("native backend is not selected")
     alphabet = ["A", "A", "中", "１", "Ⅻ", "²", "α", "=", " ", "\u200b", "\n", "😀", "a\u0301", "abc"]
     chars = [
         {"char": text, "char_idx": i, "rotation": 0.0, "bbox": Bbox([float(i), 0.0, float(i + 1), 2.0])}
@@ -355,8 +332,6 @@ def test_lane_interval_and_assignment_batches_preserve_thresholds_and_ties(seed)
     from docvortex.analyzers.native.pdf import line_layout as layout
 
     native = get_native()
-    if native is None:
-        pytest.skip("native backend is not selected")
     rng = Random(seed)
     rows = []
     for i in range(180):
@@ -404,7 +379,7 @@ def test_lane_interval_and_assignment_batches_preserve_thresholds_and_ties(seed)
 
 
 @pytest.mark.parametrize("seed", range(30))
-def test_complete_lane_inference_preserves_members_and_expansion(monkeypatch, seed, native_golden):
+def test_complete_lane_inference_preserves_members_and_expansion(seed, native_golden):
     """在完整嵌套栏、扩张和短尾路径中对照参考入口，不能仅比较栏数量。"""
     from docvortex.analyzers.native.pdf import line_layout as layout
 
@@ -428,8 +403,6 @@ def test_owned_font_encoding_preserves_run_order_unicode_and_current_fields(layo
     from docvortex.analyzers.native.pdf import char_geometry as geometry
 
     native = get_native()
-    if native is None:
-        pytest.skip("native backend is not selected")
     fonts = [
         None,
         {},
@@ -458,10 +431,10 @@ def test_owned_font_encoding_preserves_run_order_unicode_and_current_fields(layo
             layout,
         )
         expected_ids, expected_keys, expected = {}, [], []
-        cache = geometry._ReadOnlyFontCache(native_only=True)
         for i in positions:
             char = chars[i]
-            key, size = geometry._font_run_key(char, angle, char["char"], cache)
+            name, size, flags, weight = geometry._font_run_metadata(char["font"] or {})
+            key = geometry._cached_run_key(name, size, flags, weight, angle, geometry._script_group(char["char"]))
             if key not in expected_ids:
                 expected_ids[key] = len(expected_keys)
                 expected_keys.append(key)
@@ -501,7 +474,7 @@ def test_formula_text_cache_is_page_local_and_keeps_input_changes():
 
 
 @pytest.mark.parametrize("seed", range(50))
-def test_owned_content_projection_preserves_every_unicode_offset_and_formula_gap(monkeypatch, seed, native_golden):
+def test_owned_content_projection_preserves_every_unicode_offset_and_formula_gap(seed, native_golden):
     """对照原逐字符投影的全部字段，覆盖连字、非 BMP、控制字符和未闭合公式标记。"""
     from docvortex.analyzers.native.pdf.inline import matching
 
@@ -531,13 +504,6 @@ def test_owned_content_projection_preserves_every_unicode_offset_and_formula_gap
             actual[0].value = "changed"
 
 
-def test_owned_projection_keeps_surrogate_and_replaced_constructor_fallback(monkeypatch):
-    """无法安全传输的字符串保留参考路径，替换构造函数后不绕过调用方行为。"""
-    from docvortex.analyzers.native.pdf.inline import matching
-
-    assert [char.value for char in matching._project_content_chars("a\ud800b")] == ["a", "\ud800", "b"]
-
-
 def test_owned_table_rows_keep_coordinate_types_signed_zeros_and_current_members():
     """单片段保留原框，多片段保留整数类型和零的先后顺序，输入变更后重新读取。"""
     from docvortex.analyzers.native.pdf import table_rules as rules
@@ -557,9 +523,9 @@ def test_owned_table_rows_keep_coordinate_types_signed_zeros_and_current_members
     assert fragment_row_value(rules._cluster_fragment_rows(fragments, 2.0)) == table_golden()["owned_fragment"][-1]
 
 
-@pytest.mark.parametrize("mutation", [None, "semantic", "box", "height", "font", "unknown", "large"])
-def test_owned_title_context_preserves_types_memberships_and_fallback(monkeypatch, mutation):
-    """逐字段比较上下文快照，覆盖重复成员、语义变化、整数尺度及未知状态回退。"""
+@pytest.mark.parametrize("mutation", [None, "semantic", "box", "height", "font", "scale"])
+def test_owned_title_context_preserves_types_and_memberships(mutation):
+    """逐字段比较上下文快照，覆盖重复成员、语义变化、整数尺度与修复字体。"""
     from docvortex.analyzers.native.pdf.title_analysis.body_profile import _LaneProfileContext
 
     line = _LineItem("body", (0, 0, 80, 5), 0, 0, effective_height=5)
@@ -573,20 +539,15 @@ def test_owned_title_context_preserves_types_memberships_and_fallback(monkeypatc
     elif mutation == "height":
         line.effective_height = 0
     elif mutation == "font":
-        line.font_signature = ("font", 2**80)
-    elif mutation == "unknown":
-        line.font_coverage = object()
-    elif mutation == "large":
-        line.em_height = 2**80
+        line.font_signature = ("font", 64)
+    elif mutation == "scale":
+        line.style_scale_repaired = True
+        line.em_height = 7
     actual = _LaneProfileContext(lanes, [(line, box)])
-    assert actual.plain is (mutation not in {"unknown", "large"})
-    if actual.plain:
-        assert set(actual.heights.values()) == {5}
-        assert all(type(value) is int for value in actual.heights.values())
-        assert {id(lane) for lane in lanes} <= actual.memberships[id(line)]
-        assert len(actual.memberships[id(line)]) == 3
-    else:
-        assert not actual.heights and not actual.memberships
+    assert set(actual.heights.values()) == {7 if mutation == "scale" else 5}
+    assert all(type(value) is int for value in actual.heights.values())
+    assert {id(lane) for lane in lanes} <= actual.memberships[id(line)]
+    assert len(actual.memberships[id(line)]) == 3
 
 
 @pytest.mark.parametrize("seed", range(100))
@@ -668,8 +629,6 @@ def test_bold_font_batch_reloads_mutated_fields_and_keeps_all_members():
     from docvortex.analyzers.native.pdf.inline.detection import _pdf_font_metadata
 
     native = get_native()
-    if native is None:
-        pytest.skip("Python reference backend")
     font = {"name": "ABCDEF+Helvetica", "flags": 0, "weight": 0}
     other = {"name": "Helvetica", "flags": 0, "weight": 400}
     lines = [_LineItem("ab", (0, 0, 10, 10), 0, 0, chars=[{"char": "a", "font": font}, {"char": "b", "font": other}])]
@@ -678,7 +637,7 @@ def test_bold_font_batch_reloads_mutated_fields_and_keeps_all_members():
         expected = [
             (i, [j for j, char in enumerate(line.chars) if _pdf_font_metadata(char) in bold]) for i, line in enumerate(lines)
         ]
-        assert native.glyph_bold_indices_owned(lines, bold, _pdf_font_metadata, _LineItem) == [
+        assert native.glyph_bold_indices_owned(lines, bold, _pdf_font_metadata) == [
             item for item in expected if item[1]
         ]
         font["weight"] = 400
@@ -687,7 +646,7 @@ def test_bold_font_batch_reloads_mutated_fields_and_keeps_all_members():
 
 @pytest.mark.parametrize("seed", range(40))
 def test_overlap_groups_preserve_every_member_and_ratio_boundary(seed):
-    """保留重复框、退化框、整数类型回退和覆盖率端点的全部源索引。"""
+    """保留重复框、退化框、整数坐标和覆盖率端点的全部源索引。"""
     from docvortex.analyzers.native.pdf import table_detection as detection
 
     rng = Random(seed)
@@ -702,11 +661,10 @@ def test_overlap_groups_preserve_every_member_and_ratio_boundary(seed):
     ]
     for threshold in (0.8, 0.9):
         actual = detection._native_overlap_member_groups(boxes, regions, threshold)
-        if get_native() is not None:
-            assert actual == [
-                [i for i, box in enumerate(boxes) if detection._bbox_overlap_in_first(box, region) >= threshold]
-                for region in regions
-            ]
+        assert actual == [
+            [i for i, box in enumerate(boxes) if detection._bbox_overlap_in_first(box, region) >= threshold]
+            for region in regions
+        ]
     assert detection._native_overlap_member_groups([(0, 0, 2**30, 2**30)], regions, 0.8) == [[], [], [], []]
 
 
@@ -754,18 +712,17 @@ def test_fraction_batch_preserves_complete_members_and_thresholds(seed):
     from docvortex.analyzers.native.pdf.inline import scripts
 
     rng = Random(seed)
+    # 两组冻结样例分别覆盖可见变量与不参与分式识别的换行字符。
+    variable = "x" if seed % 2 == 0 else "\n"
     page = (300.0, 400.0)
     for angle in (0, 90, 180, 270, 17):
         chars = [
             {
                 "char_idx": i // 2 if i % 7 == 0 else i,
-                "char": rng.choice(["a", "β", "中", "𝟙", "1", " ", "\u200b", "\ud800", "+", "ab"]),
+                "char": rng.choice(["a", "β", "中", "𝟙", "1", " ", "\u200b", variable, "+", "ab"]),
             }
             for i in range(60)
         ]
-        # 孤立代理字符测试参考回退，常规 Unicode 则测试实际内核。
-        if seed % 2 == 0:
-            chars = [dict(c, char="x") if c["char"] == "\ud800" else c for c in chars]
         boxes = {
             c["char_idx"]: (
                 float(i % 15 * 10),
@@ -785,8 +742,8 @@ def test_fraction_batch_preserves_complete_members_and_thresholds(seed):
         assert actual == expected
 
 
-def test_fraction_batch_positive_members_and_state_invalidation(monkeypatch):
-    """真实上下叠字必须完整认领，框与文字变化立即生效，替换判定函数时回退原路径。"""
+def test_fraction_batch_positive_members_and_state_invalidation():
+    """真实上下叠字必须完整认领，框与文字变化立即生效。"""
     from docvortex.analyzers.native.pdf.inline import scripts
 
     chars = [{"char_idx": 1, "char": "a"}, {"char_idx": 2, "char": "β"}]
@@ -834,7 +791,6 @@ def test_pending_glyph_batch_keeps_frozen_records_and_whitespace_state(seed):
     for case, angle in enumerate((0, 90, 180, 270)):
         table = NativeTableInput((0.0, 0.0, 100.0, 100.0), (100.0, 100.0), angle, tuple(chars), (), ())
         pending = text._select_pending_glyphs(table)
-        assert pending == text._select_pending_glyphs_adapter(table)
         # 协议 35 基线只包含原有六个字段；新增方向元数据单独核验，保留旧字段的逐位冻结预期。
         assert all((glyph.writing_angle, glyph.advance_bbox, glyph.origin) == (0, None, None) for glyph in pending)
         frozen_records = [
@@ -847,8 +803,8 @@ def test_pending_glyph_batch_keeps_frozen_records_and_whitespace_state(seed):
         assert table_value_hash(frozen_records) == table_golden()["pending"][seed][case]
 
 
-def test_pending_glyph_batch_observes_input_changes_and_constructor(monkeypatch):
-    """字符、框和冻结对象构造器的改变即刻生效，自定义初始化必须执行参考构造路径。"""
+def test_pending_glyph_batch_observes_input_changes():
+    """字符和框的改变即刻生效，已返回的字形保持冻结。"""
     from docvortex.analyzers.native.pdf._table_recovery import text
     from docvortex.analyzers.native.pdf._table_recovery.contracts import NativeTableInput
     from dataclasses import FrozenInstanceError
@@ -863,18 +819,7 @@ def test_pending_glyph_batch_observes_input_changes_and_constructor(monkeypatch)
     assert text._select_pending_glyphs(table)[0].text == "X"
     char["bbox"] = [30.0, 0.0, 40.0, 10.0]
     assert text._select_pending_glyphs(table) == []
-    char["bbox"] = [2.0, 2.0, 5.0, 10.0]
-    original = text._PendingGlyph.__init__
-    calls = []
-
-    def custom_init(self, *args, **kwargs):
-        """记录原构造器调用，确保 native 不绕过测试或调用方提供的构造行为。"""
-        calls.append(args)
-        original(self, *args, **kwargs)
-
-    monkeypatch.setattr(text._PendingGlyph, "__init__", custom_init)
-    assert text._select_pending_glyphs(table)[0].text == "X"
-    assert len(calls) == 1
+    assert result[0].text == "fi"
 
 
 @pytest.mark.parametrize("seed", range(50))
@@ -894,16 +839,16 @@ def test_page_fraction_batch_matches_unprepared_drawings(seed):
         args = ((100.0, 100.0), chars, boxes, drawings, angle)
         assert scripts._fraction_member_indices(*args) == native_analyzer_golden("_fraction_member_indices_python:918")
         native = get_native()
-        if native is not None:
-            assert native.fraction_members_owned(chars, boxes, (100.0, 100.0), angle, drawings, _AxisLine) is not None
+        assert native.fraction_members_owned(chars, boxes, (100.0, 100.0), angle, drawings, _AxisLine) is not None
 
 
 @pytest.mark.parametrize("seed", range(60))
-def test_owned_typography_matches_reference_and_recomputes_mutated_fields(monkeypatch, seed):
+def test_owned_typography_matches_reference_and_recomputes_mutated_fields(seed):
     """完整排版字段逐位比较，覆盖方向、Unicode、裁剪、字重平局及输入字段修改。"""
-    from dataclasses import asdict, replace
+    from dataclasses import replace
     from docvortex.analyzers.native.pdf import native_text
 
+    frozen = json.loads((Path(__file__).parent / "fixtures/native_text_metrics_54.json").read_text(encoding="utf-8"))
     rng = Random(seed)
     fonts = [
         {"name": "ABCDEF+Arial-Bold", "flags": 0, "weight": 700.0},
@@ -919,39 +864,15 @@ def test_owned_typography_matches_reference_and_recomputes_mutated_fields(monkey
                       "font": rng.choice(fonts)})
     line = _LineItem("text.", (0.0, 0.0, 200.0, 20.0), rng.choice([0, 90, 180, 270]), 0,
                      chars=chars, em_height=rng.choice([0.0, 12.0]))
-    for _ in range(2):
-        actual, expected = replace(line), replace(line)
+    for revision in range(2):
+        actual = replace(line)
         native_text._fill_native_typography(actual, (300.0, 400.0))
-        with monkeypatch.context() as scoped:
-            scoped.setattr(native_text, "_owned_typography_metrics", lambda *args: None)
-            native_text._fill_native_typography(expected, (300.0, 400.0))
-        actual, expected = asdict(actual), asdict(expected)
-        for key in ("effective_height", "em_height", "median_glyph_width", "font_coverage", "dominant_font_weight",
-                    "leading_emphasis_width", "leading_typography_width"):
-            a, b = actual[key], expected[key]
-            assert (a.hex() if type(a) is float else a) == (b.hex() if type(b) is float else b), key
-        assert actual == expected
+        values = [getattr(actual, key) for key in frozen["typography_fields"]]
+        assert json.loads(json.dumps(values)) == frozen["typography"][2 * seed + revision]
         chars[0]["char"] = "中"
         chars[0]["bbox"] = (10.0, 10.0, 100.0, 40.0)
         fonts[0]["name"] = "ChangedFamily"
         fonts[0]["weight"] = 450.0
-
-
-@pytest.mark.parametrize("value", ["0", 1 << 100, 0.1, float("nan")])
-def test_owned_typography_unsupported_font_conversion_keeps_complete_fallback(monkeypatch, value):
-    """非标准标志交由原 int 转换与字体处理，不能部分采用快路径结果。"""
-    from dataclasses import replace
-    from docvortex.analyzers.native.pdf import native_text
-
-    line = _LineItem("abcd", (0.0, 0.0, 40.0, 10.0), 0, 0,
-                     chars=[{"char": "a", "bbox": (0.0, 0.0, 10.0, 10.0),
-                             "font": {"name": "Arial", "flags": value, "weight": 400}}] * 4)
-    actual, expected = replace(line), replace(line)
-    native_text._fill_native_typography(actual, (300.0, 400.0))
-    with monkeypatch.context() as scoped:
-        scoped.setattr(native_text, "_owned_typography_metrics", lambda *args: None)
-        native_text._fill_native_typography(expected, (300.0, 400.0))
-    assert actual == expected
 
 
 def _frozen_cell_parts_with_word_boundaries(glyphs, frozen):
@@ -1053,7 +974,7 @@ def test_unmapped_formula_ink_custom_conversion_and_errors():
     char["tight_bbox"] = (-0.0, 0.0, 5.0, 40.0)
 
 
-def test_font_family_page_cache_state_nesting_and_exception(monkeypatch):
+def test_font_family_page_cache_state_nesting_and_exception():
     """字体变更取新文字键，页面、嵌套及异常退出不得共享旧缓存。"""
     from docvortex.analyzers.native.pdf import typography
 
@@ -1088,18 +1009,3 @@ def test_font_family_page_cache_state_nesting_and_exception(monkeypatch):
     with pytest.raises(RuntimeError):
         page(True)
     assert typography._FONT_FAMILY_CACHE.get() is None
-
-    original_sub = typography.re.sub
-
-    def changed_sub(pattern, repl, value):
-        """替换正则实现后必须禁用缓存并执行当前函数。"""
-        return "Different" if pattern == r"[\s_-]+" else original_sub(pattern, repl, value)
-
-    @typography._font_family_page_scope
-    def replacement():
-        """已经缓存的相同文字也必须尊重正则实现变更。"""
-        assert typography._normalized_font_family(("Fixture", 0)) == "fixture"
-        monkeypatch.setattr(typography.re, "sub", changed_sub)
-        assert typography._normalized_font_family(("Fixture", 0)) == "different"
-
-    replacement()

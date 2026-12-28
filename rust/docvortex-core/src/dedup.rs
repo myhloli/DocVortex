@@ -6,8 +6,6 @@ use std::collections::HashMap;
 pub type PaintRecord = (Option<Box4>, Option<Size>, usize, usize, bool);
 pub type Pair = (usize, usize);
 pub type Offset = (usize, usize, f64, f64);
-pub type MappingRecord = (Option<i64>, i64, i64, usize, f64, Option<Size>, Box4, bool);
-
 /// 用浮点整数位型表示桶号，覆盖超出 i64 的有限 PDF 坐标并合并正负零。
 fn bucket(value: f64) -> u64 {
     let value = value.floor();
@@ -31,49 +29,11 @@ fn neighbors(key: u64) -> Vec<u64> {
     keys
 }
 
-/// 批量识别连续的一对多来源映射，只返回范围，Unicode 合并仍由 Python 执行。
-pub fn mapping_runs(records: Vec<MappingRecord>) -> Option<Vec<(usize, usize)>> {
-    let mut groups = Vec::new();
-    let mut start = 0;
-    for i in 1..records.len() {
-        let a = &records[i - 1];
-        let b = &records[i];
-        let same = a.0.is_some()
-            && a.0 == b.0
-            && a.2.checked_add(1) == Some(b.1)
-            && a.3 == b.3
-            && a.4 == b.4
-            && a.7
-            && b.7
-            && matches!((a.5, b.5), (Some(x), Some(y)) if close(x, y, 0.001))
-            && close(a.6, b.6, 0.001);
-        if !same {
-            groups.push((start, i));
-            start = i;
-        }
-    }
-    if !records.is_empty() {
-        groups.push((start, records.len()));
-    }
-    Some(groups)
-}
-
 /// 数值缺失、非有限或超出容差时不得作为相同位置的证据。
 fn close<const N: usize>(a: [f64; N], b: [f64; N], epsilon: f64) -> bool {
     a.iter()
         .zip(b)
         .all(|(x, y)| x.is_finite() && y.is_finite() && (*x - y).abs() <= epsilon)
-}
-
-/// 计算覆盖较小矩形的比例，与 Python 的减法、乘除次序一致。
-fn overlap(a: Box4, b: Box4) -> f64 {
-    let area = ((a[2] - a[0]) * (a[3] - a[1])).min((b[2] - b[0]) * (b[3] - b[1]));
-    if area > 0.0 {
-        0.0_f64.max(a[2].min(b[2]) - a[0].max(b[0])) * 0.0_f64.max(a[3].min(b[3]) - a[1].max(b[1]))
-            / area
-    } else {
-        0.0
-    }
 }
 
 /// 按签名和相邻九桶生成精确重复与平移候选，保留每桶最多 64 项。
@@ -116,7 +76,7 @@ pub fn paint_pairs(records: Vec<PaintRecord>) -> Option<(Vec<Pair>, Vec<Offset>)
                             .iter()
                             .zip([dx, dy, dx, dy])
                             .all(|(d, t)| (*d - t).abs() <= 0.1)
-                            && overlap(a, *b) >= 0.45
+                            && crate::geometry::overlap(a, *b, true) >= 0.45
                         {
                             offsets.push((j, i, dx, dy));
                         }

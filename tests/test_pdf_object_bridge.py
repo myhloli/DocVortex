@@ -53,7 +53,7 @@ def nested_pdf():
 
 
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
-def test_visibility_collects_only_root_paths(native, monkeypatch, rotation):
+def test_visibility_collects_only_root_paths(native, rotation):
     """同次遍历的额外记录与参考树顶层路径完全相同，Form 中的路径不能作为遮挡证据。"""
     stream = BytesIO()
     canvas = Canvas(stream)
@@ -86,7 +86,7 @@ def test_visibility_collects_only_root_paths(native, monkeypatch, rotation):
 
 
 @pytest.mark.parametrize("kind", ["early", "stroke", "transparent", "late"])
-def test_cover_prefilter_preserves_visibility_and_skips_impossible_bounds(native, monkeypatch, kind):
+def test_cover_prefilter_preserves_visibility_and_skips_impossible_bounds(native, kind):
     """早绘制、仅描边及透明路径不读文字外框；后绘制覆盖保留全量成员及原资源审计。"""
     from pypdf import PdfReader
 
@@ -116,27 +116,6 @@ def test_cover_prefilter_preserves_visibility_and_skips_impossible_bounds(native
             assert list(actual.values()) == list(expected.values())
 
 
-def test_replaced_cover_rule_keeps_complete_native_root_evidence(native, monkeypatch):
-    """遮挡规则被替换时禁用必要条件裁剪，原可见性接口仍可返回全部路径和文字外框。"""
-    from docvortex.document.pdf import text_occlusion
-
-    stream = BytesIO()
-    canvas = Canvas(stream)
-    canvas.rect(0, 0, 100, 100, fill=0)
-    canvas.drawString(10, 10, "later")
-    canvas.save()
-
-    def rectangle(*args):
-        """模拟调用方替换的规则，必须使原生预筛选失效。"""
-        return None
-
-    monkeypatch.setattr(text_occlusion, "_opaque_rectangle", rectangle)
-    with pdfium_guard(), pdfium.PdfDocument(stream.getvalue()) as document:
-        with closing(document[0]) as page:
-            _, roots, paint = bridge.read_text_visibility(page, page.get_bbox(), 0, 15, with_roots=True)
-            assert len(roots) == len(paint) == 1
-
-
 @pytest.mark.parametrize("mode", ["RGB", "RGBA"])
 def test_full_page_image_evidence_reuses_decode_without_changing_pixels(monkeypatch, mode):
     """真实嵌入图片逐项比较背景与白边裁决，同时确认两项检查只借用一次位图。"""
@@ -156,10 +135,7 @@ def test_full_page_image_evidence_reuses_decode_without_changing_pixels(monkeypa
                 item for item in _walk_clipped_objects(page) if raw.FPDFPageObj_GetType(item.raw) == raw.FPDF_PAGEOBJ_IMAGE
             )
             box = (0.0, 0.0, 300.0, 300.0)
-            expected = (
-                native_objects._is_smooth_page_background(member.raw, page, box, box),
-                native_objects._native_image_blank_top_bbox(member.raw, page, member.matrix, box, box, 0),
-            )
+            expected = (False, (0.0, 15.0, 300.0, 300.0))
             getter = raw.FPDFImageObj_GetBitmap
             calls = []
 
@@ -187,7 +163,7 @@ def test_object_bridge_matches_reference(native, kind):
 
 
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
-def test_text_visibility_bridge_matches_reference(native, monkeypatch, rotation):
+def test_text_visibility_bridge_matches_reference(native, rotation):
     """Rust 同批读取 TEXT 状态/裁剪，并与 Python 属性读取逐字段一致。"""
     with pdfium_guard(), pdfium.PdfDocument(nested_pdf()) as document:
         with closing(document[0]) as page:

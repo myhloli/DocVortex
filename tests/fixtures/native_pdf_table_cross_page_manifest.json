@@ -6483,18 +6483,12 @@
         0.674
       ],
       "expected_output": "html",
-      "review_status": "legacy_unverified",
-      "rows": 4,
+      "review_status": "target_verified",
+      "target_reason": "outer_edge_duplicate_track",
+      "rows": 3,
       "cols": 4,
-      "span_signature": [
-        [
-          0,
-          0,
-          2,
-          4
-        ]
-      ],
-      "text_sha256": "d03cbdbbbb77e5d8dc54829f1734fa03999fb37c156187bc307d8c0623d0a714"
+      "span_signature": [],
+      "text_sha256": "6834b9e038da124fde5cd9706ca7bce93994b54755e9fb270293749397514b51"
     },
     {
       "file": "pollutant_discharge_tables.pdf",
@@ -8384,6 +8378,6 @@
     }
   ],
   "accuracy_scope": "targeted_only",
-  "target_verified_tables": 41,
-  "legacy_unverified_tables": 92
+  "target_verified_tables": 42,
+  "legacy_unverified_tables": 91
 }

@@ -914,6 +914,44 @@ def test_deferred_rule_candidates_match_eager_merge(monkeypatch, centered):
     assert pickle.dumps((rows, lines, rules)) == before
 
 
+@pytest.mark.parametrize("with_notes", [False, True])
+def test_owned_rule_candidate_reuses_core_geometry(monkeypatch, with_notes):
+    """原生核心保留溢出横线的表体行，只需将表题和表注合入外框。"""
+    rows, lines, rules = _rule_table_fixture()
+    rows[0].bbox = (4.0, 6.0, 112.0, 15.0)
+    index = table_rules._prepare_rule_band_index(rows, rules)
+    assert index is not None
+    bounds = [rules[0], rules[-1]]
+    if with_notes:
+        notes, _, _ = _rule_table_fixture()
+        for row, top in ((notes[0], 0.0), (notes[-1], 65.0)):
+            row.bbox = (10.0, top, 100.0, top + 5.0)
+            for fragment in row.fragments:
+                fragment.line_index += 100
+                fragment.bbox = fragment.local_bbox = row.bbox
+        monkeypatch.setattr(table_rules, "_collect_caption_rows", MagicMock(return_value=notes[:1]))
+        monkeypatch.setattr(table_rules, "_collect_footnote_rows", MagicMock(return_value=notes[-1:]))
+    args = (bounds, rows, rows, lines, (150.0, 100.0), 0, 5.0, None, with_notes)
+    expected = table_rules._expand_rule_table_candidate(*args)
+    original = table_rules._native_union_boxes
+    calls = []
+
+    def record(boxes):
+        """记录跨入通用几何入口的框数，仍按原接口求并集。"""
+        calls.append(len(boxes))
+        return original(boxes)
+
+    monkeypatch.setattr(table_rules, "_native_union_boxes", record)
+    bbox, local, core, members, annotations = table_rules._expand_rule_table_candidate(
+        *args, prepared_candidate=(index, 0, len(rows)), owned=True
+    )
+    assert (bbox, local, core) == (expected.bbox, expected.local_bbox, expected.core_bbox)
+    assert set(members) == expected.line_indices
+    assert annotations == expected.annotations
+    assert [a.kind for a in annotations] == (["caption", "footnote"] if with_notes else [])
+    assert calls == ([2, 3] if with_notes else [2])
+
+
 def test_deferred_rule_candidates_share_frozen_grid_components(monkeypatch):
     """确认延迟候选冻结的网格分量可被闭合网格检测复用而不重复扫描。"""
     rows, lines, axis_lines = _rule_table_fixture()
@@ -1316,7 +1354,7 @@ def test_stable_column_prefix_reuse_matches_full_recomputation() -> None:
     """验证严格前缀续算在每个增长阶段都与从头聚类完全一致。"""
 
     rows, _lines, _axis_lines = _rule_table_fixture()
-    cache = table_rules._StableColumnCache()
+    cache = table_rules._new_stable_column_cache()
 
     for end_index in range(1, len(rows) + 1):
         current_rows = rows[:end_index]
@@ -1329,8 +1367,10 @@ def test_stable_column_prefix_reuse_matches_full_recomputation() -> None:
         )
         assert actual == expected
 
-    assert len(cache.prefixes) == 1
-    assert next(iter(cache.prefixes.values())).row_ids == tuple(id(row) for row in rows)
+    cache.clear_prefixes()
+    assert table_rules._count_stable_columns(
+        rows[1:], 5.0, cache, allow_prefix_reuse=True
+    ) == table_rules._count_stable_columns(rows[1:], 5.0)
 
 
 def test_nearest_rule_pair_excludes_header_line_from_table_bbox() -> None:

@@ -93,13 +93,13 @@ def test_separator_cache_does_not_cross_rule_sets() -> None:
 
 @pytest.mark.parametrize("angle", (0, 90, 180, 270))
 def test_character_preparation_keeps_source_order_and_explicit_boundaries(angle: int) -> None:
-    """重复及异常来源索引保持稳定排序，空格换行不占用可见字符索引。"""
+    """重复来源索引保持稳定排序，空格换行不占用可见字符索引。"""
     chars = (
         {"char": "A", "bbox": Bbox([1.0, 1.0, 3.0, 9.0]), "char_idx": 2},
         {"char": " ", "bbox": (3.0, 1.0, 4.0, 9.0), "char_idx": 2},
-        {"char": "B", "bbox": (4.0, 1.0, 6.0, 9.0), "char_idx": "bad"},
+        {"char": "B", "bbox": (4.0, 1.0, 6.0, 9.0), "char_idx": 2},
         {"char": "\n", "bbox": (6.0, 1.0, 7.0, 9.0)},
-        {"char": "C", "bbox": (7.0, 1.0, 9.0, 9.0), "char_idx": None},
+        {"char": "C", "bbox": (7.0, 1.0, 9.0, 9.0), "char_idx": 4},
         {"char": "outside", "bbox": (50.0, 50.0, 60.0, 60.0)},
         {"char": "invalid", "bbox": None},
     )
@@ -123,39 +123,22 @@ def test_character_preparation_keeps_source_order_and_explicit_boundaries(angle:
     (
         (5, 8, 1, 2),
         (-0.0, 1.0, 3.0, 4.0),
-        ("1", "2", "3", "4"),
-        (math.nan, 1.0, 3.0, 4.0),
-        (1.0, 2.0, math.nan, 4.0),
-        (-math.inf, 1.0, math.inf, 4.0),
         (1, 2, 1, 4),
     ),
 )
 def test_bbox_normalization_preserves_stable_pair_order(values: tuple) -> None:
-    """固定旧两元素排序的退化框、NaN 和带符号零语义。"""
+    """普通端点逆序时恢复正向矩形，零面积框不进入表格。"""
     x0, y0, x1, y1 = map(float, values)
     left, right = sorted((x0, x1))
     top, bottom = sorted((y0, y1))
     expected = None if right <= left or bottom <= top else (left, top, right, bottom)
-    actual = normalize_bbox(values)
-    if expected is None:
-        assert actual is None
-    else:
-        assert actual is not None
-        assert tuple(value.hex() for value in actual) == tuple(value.hex() for value in expected)
+    assert normalize_bbox(values) == expected
 
 
-def test_owned_bbox_fast_read_preserves_subclass_protocol() -> None:
-    """自有框可直接读取数组，第三方子类仍保留覆盖后的下标语义。"""
-
-    class ShiftedBbox(Bbox):
-        """模拟读取时转换坐标的外部框子类。"""
-
-        def __getitem__(self, index):
-            """在原下标协议上平移坐标，确认快路径不会忽略覆盖。"""
-            return super().__getitem__(index) + 100.0
-
-    assert normalize_bbox(Bbox([4.0, 5.0, 1.0, 2.0])) == (1.0, 2.0, 4.0, 5.0)
-    assert normalize_bbox(ShiftedBbox([4.0, 5.0, 1.0, 2.0])) == (101.0, 102.0, 104.0, 105.0)
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+def test_nonfinite_bbox_has_no_membership(value: float) -> None:
+    """损坏的字符坐标不提供入表证据。"""
+    assert normalize_bbox(Bbox([value, 1.0, 3.0, 4.0])) is None
 
 
 def test_indexed_assignment_preserves_ties_and_outside_glyphs() -> None:
@@ -204,7 +187,7 @@ def test_lazy_typography_keeps_cell_script_roles(monkeypatch: pytest.MonkeyPatch
         NativeTableGlyph(index, index, chars[index]["char"], bbox, second_visual_row if index else 0)
         for index, bbox in enumerate(bboxes)
     ]
-    args = glyphs, chars, (100.0, 100.0), 0, dict(enumerate(bboxes)), {0: (10.0, 49.0), 1: (20.0, 40.0)}, set()
+    size = (100.0, 100.0)
     filled_rows = []
     original_fill = table_text_styles._fill_native_typography
 
@@ -214,5 +197,10 @@ def test_lazy_typography_keeps_cell_script_roles(monkeypatch: pytest.MonkeyPatch
         return original_fill(line, page_size)
 
     monkeypatch.setattr(table_text_styles, "_fill_native_typography", observed_fill)
-    assert table_text_styles._cell_script_roles(*args) == dict(_PERFORMANCE_GOLDEN["cell_scripts"][str(second_visual_row)])
+    lines = table_text_styles._cell_visual_lines(glyphs, chars, size, 0)
+    lines = table_text_styles._merge_overlapping_inline_text_clusters(lines, size, [])
+    roles = table_text_styles._cell_script_roles(
+        lines, size, dict(enumerate(bboxes)), {0: (10.0, 49.0), 1: (20.0, 40.0)}, set(), {}
+    )
+    assert roles == dict(_PERFORMANCE_GOLDEN["cell_scripts"][str(second_visual_row)])
     assert filled_rows == ([] if second_visual_row == 0 else [0, 1])
