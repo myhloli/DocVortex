@@ -44,6 +44,7 @@ DocVortex 是一个独立的 Python 文档解析与转换引擎。它读取文�
 
 ## 版本更新
 
+- **0.11** — 直接解析现代 WPS 文字、表格和演示文件（`.wps`、`.et`、`.dps`），无需安装 WPS 或提前转格式。解析 LaTeX 时会展开支持的数学宏，方便在多种导出格式中复用公式，并在 JSON 中保留原式。
 - **0.10** — 直接解析 Apple Pages、Numbers、Keynote 和 LaTeX 文档。[Middle JSON 2.1](https://github.com/myhloli/DocVortex/blob/main/docs/JSON_PROTOCOL.md#visual-block-coordinates) 支持将图片、表格、图表和代码连同题注、脚注一起定位，也可单独裁取主体。
 - **0.9** — 宽幅折页可从左到右拆成多页，超大基线 JPEG 可降采样处理。印章压住表头或末行时，仍能识别并合并跨页续表。
 - **0.8** — 支持将长截图和含超长页面的 PDF 拆为常规分页的 PDF，便于后续 OCR 处理。
