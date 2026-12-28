@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc" lang="zh-CN">
   <title id="title">DocVortex · 原生文档解析与转换</title>
-  <desc id="desc">DocVortex 用统一的中间格式 Middle JSON 表示 21 种文档的页面和内容块。将结构和图片保存为 Bundle，无需原文件即可导出 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 或结构化 JSON。</desc>
+  <desc id="desc">DocVortex 支持 21 种输入格式、28 个扩展名，包括 WPS Office（.wps、.et、.dps）和 Apple iWork（.pages、.numbers、.key）。所有文档都以 Middle JSON 统一表示页面和内容块。将结构和图片保存为 Bundle，无需原文件即可导出 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 或结构化 JSON。</desc>
   <style>
     svg{max-width:100%;height:auto;--bg:#f4f9ff;--paper:#fff;--pane:#f7faff;--stroke:#cfdef1;--ink:#102953;--mid:#405d80;--soft:#718bac;--blue:#096ded;--aqua:#007f96;--plum:#7951c9;--green:#0c8a65;--coral:#ce4f45;--line:#9ccdfc;--rear:#dfedfe;--glow:#a2dbff;--shelf:#ffffff;--nav:#edf5ff}
     @media(prefers-color-scheme:dark){
@@ -102,8 +102,9 @@
     </g>
     <g id="lines" class="icon"><path d="M5 7H28M5 16H22M5 25H26"/></g>
     <g id="image" class="icon"><rect x="2" y="4" width="28" height="24" rx="4"/><circle cx="21" cy="11" r="2.5"/><path d="M3 23l8-8 8 8 5-4 5 5"/></g>
+    <g id="iwork" class="icon"><rect x="2" y="3" width="28" height="26" rx="5"/><path d="M9 22v-5m7 5V10m7 12v-9"/></g>
+    <g id="wps" class="icon"><rect x="2" y="3" width="28" height="26" rx="5"/><path d="M7 10l5 13 4-10 4 10 5-13"/></g>
     <g id="sheets" class="icon"><rect x="7" y="3" width="22" height="22" rx="3"/><path d="M2 9v18q0 3 3 3h17M13 10h10M13 16h6"/></g>
-    <g id="delimited" class="icon"><path d="M3 6h8m10 0h8M3 16h8m10 0h8M3 26h8m10 0h8M16 4v4m0 6v4m0 6v4"/></g>
     <g id="archive" class="icon"><path d="M2 4h28v7H2Zm3 7v17h22V11M12 17h8"/></g>
     <g id="in" class="icon"><path d="M2 8h14m-6-6 6 6-6 6M2 24h14m-6-6 6 6-6 6M22 4h7v24h-7"/></g>
     <g id="out" class="icon"><path d="M10 4H3v24h7m4-20h16m-6-6 6 6-6 6m-10 10h16m-6-6 6 6-6 6"/></g>
@@ -149,16 +150,23 @@
       <text x="640" y="107" class="subtitle" text-anchor="middle">用命令行或 Python SDK 本地解析，无需下载模型。</text>
       <g transform="translate(42 144)">
         <use xlink:href="#in" color="var(--blue)" x="27" y="17"/>
-        <text x="79" y="43" class="section">21 种输入格式</text>
-        <g transform="translate(29 98)"><use xlink:href="#pdf" transform="translate(0 -14) scale(.86)" color="var(--coral)"/><text x="50" y="8" class="group">PDF · OFD</text></g>
-        <g transform="translate(29 138)"><use xlink:href="#doc" transform="translate(0 -14) scale(.86)" color="var(--blue)"/><text x="50" y="8" class="group">DOC · DOCX · RTF · Pages</text></g>
-        <g transform="translate(29 178)"><use xlink:href="#grid" transform="translate(0 -14) scale(.86)" color="var(--green)"/><text x="50" y="8" class="group">XLS · XLSX · Numbers</text></g>
-        <g transform="translate(29 218)"><use xlink:href="#deck" transform="translate(0 -14) scale(.86)" color="#eb8626"/><text x="50" y="8" class="group">PPT · PPTX · Keynote</text></g>
-        <g transform="translate(29 258)"><use xlink:href="#sheets" transform="translate(0 -14) scale(.86)" color="var(--plum)"/><text x="50" y="8" class="group">ODT · ODS · ODP</text></g>
-        <g transform="translate(29 298)"><use xlink:href="#web" transform="translate(0 -14) scale(.86)" color="var(--aqua)"/><text x="50" y="8" class="group">HTML · MHTML</text></g>
-        <g transform="translate(29 338)"><use xlink:href="#book" transform="translate(0 -14) scale(.86)" color="var(--green)"/><text x="50" y="8" class="group">EPUB</text></g>
-        <g transform="translate(29 378)"><use xlink:href="#equation" transform="translate(0 -14) scale(.86)" color="var(--plum)"/><text x="50" y="8" class="group">LaTeX</text></g>
-        <g transform="translate(29 418)"><use xlink:href="#delimited" transform="translate(0 -14) scale(.86)" color="var(--aqua)"/><text x="50" y="8" class="group">CSV · TSV</text></g>
+        <text x="79" y="43" class="section">21 种输入格式<tspan class="mid" dx="12" font-size="21" font-weight="550"> 28 个扩展名</tspan></text>
+        <g transform="translate(29 95)"><use xlink:href="#pdf" transform="translate(0 -14) scale(.86)" color="var(--coral)"/><text x="50" y="8" class="group">PDF · OFD</text></g>
+        <g transform="translate(29 131)"><use xlink:href="#doc" transform="translate(0 -14) scale(.86)" color="var(--blue)"/><text x="50" y="8" class="group">DOC · DOCX · RTF</text></g>
+        <g transform="translate(29 167)"><use xlink:href="#grid" transform="translate(0 -14) scale(.86)" color="var(--green)"/><text x="50" y="8" class="group">XLS · XLSX · CSV · TSV</text></g>
+        <g transform="translate(29 203)"><use xlink:href="#deck" transform="translate(0 -14) scale(.86)" color="#eb8626"/><text x="50" y="8" class="group">PPT · PPTX</text></g>
+        <g transform="translate(29 239)">
+          <use xlink:href="#wps" transform="translate(0 -14) scale(.86)" color="var(--coral)"/>
+          <text x="50" y="8" class="group">WPS<tspan x="128" class="mid" font-size="21" textLength="139" lengthAdjust="spacingAndGlyphs"> .wps · .et · .dps</tspan></text>
+        </g>
+        <g transform="translate(29 275)">
+          <use xlink:href="#iwork" transform="translate(0 -14) scale(.86)" color="var(--blue)"/>
+          <text x="50" y="8" class="group">iWork<tspan x="128" class="mid" font-size="21" textLength="216" lengthAdjust="spacingAndGlyphs"> .pages · .numbers · .key</tspan></text>
+        </g>
+        <g transform="translate(29 311)"><use xlink:href="#sheets" transform="translate(0 -14) scale(.86)" color="var(--plum)"/><text x="50" y="8" class="group">ODT · ODS · ODP</text></g>
+        <g transform="translate(29 347)"><use xlink:href="#web" transform="translate(0 -14) scale(.86)" color="var(--aqua)"/><text x="50" y="8" class="group">HTML · MHTML</text></g>
+        <g transform="translate(29 383)"><use xlink:href="#book" transform="translate(0 -14) scale(.86)" color="var(--green)"/><text x="50" y="8" class="group">EPUB</text></g>
+        <g transform="translate(29 419)"><use xlink:href="#equation" transform="translate(0 -14) scale(.86)" color="var(--plum)"/><text x="50" y="8" class="group">LaTeX</text></g>
       </g>
       <g transform="translate(840 144)">
         <use xlink:href="#out" color="var(--blue)" x="27" y="17"/>
