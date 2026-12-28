@@ -29,12 +29,12 @@ DocVortex 是一个独立的 Python 文档解析与转换引擎。它读取文�
 <summary>DocVortex 如何解析和复用文档</summary>
 <br>
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@f2c5fe53bef4883e6744042bd30f689ba9236ac7/docs/images/docvortex-overview-zh-still.svg">
-  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@f2c5fe53bef4883e6744042bd30f689ba9236ac7/docs/images/docvortex-overview-zh.svg" width="100%" alt="DocVortex 将 21 种格式的文档统一解析为 Middle JSON，按页和内容块组织。将结构和图片存为 Bundle 后，无需原文件即可导出七种格式。">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-zh-still.svg">
+  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-zh.svg" width="100%" alt="图中展示了 21 种输入格式、28 个扩展名，其中包括仍在开发中的 WPS Office 文件解析功能。解析结果以 Middle JSON 按页和内容块组织。将结构和图片存为 Bundle 后，无需原文件即可导出七种格式。">
 </picture>
 </details>
 
-- **多格式输入** — 支持 PDF、Word、RTF、演示文稿、电子表格、OpenDocument、Apple iWork、LaTeX 源文档、EPUB、HTML/MHTML、OFD 及 CSV/TSV。
+- **多格式输入** — 支持 PDF、Word、RTF、演示文稿、电子表格、OpenDocument、Apple iWork、LaTeX 源文档、EPUB、HTML/MHTML、OFD 及 CSV/TSV。我们正在开发对图中 WPS Office 文件（`.wps`、`.et`、`.dps`）的支持。
 - **一次解析，多种导出** — 同一份结果可生成 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 和结构化 JSON。
 - **解析结果可携带** — 将文档结构和图像素材保存为 Bundle，离开源文件也能继续导出。
 - **按需调用 API** — 可以运行完整流程，也可以单独调用分析、后处理或渲染接口。

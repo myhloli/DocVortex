@@ -29,12 +29,12 @@ DocVortex is a standalone Python engine for parsing and converting documents. It
 <summary>How DocVortex parses and reuses documents</summary>
 <br>
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@f2c5fe53bef4883e6744042bd30f689ba9236ac7/docs/images/docvortex-overview-en-still.svg">
-  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@f2c5fe53bef4883e6744042bd30f689ba9236ac7/docs/images/docvortex-overview-en.svg" width="100%" alt="DocVortex organizes 21 input formats into pages and blocks using Middle JSON. A Bundle stores the structure and images for export to seven formats without the source file.">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-en-still.svg">
+  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-en.svg" width="100%" alt="The overview shows 21 formats and 28 extensions, including a preview of WPS Office support. Middle JSON organizes pages and blocks. A Bundle stores the structure and images for export to seven formats without the source file.">
 </picture>
 </details>
 
-- **Multi-format input** — read PDFs, Word and RTF files, presentations, spreadsheets, OpenDocument files, Apple iWork, LaTeX sources, EPUB, HTML/MHTML, OFD and delimited text.
+- **Multi-format input** — read PDFs, Word and RTF files, presentations, spreadsheets, OpenDocument files, Apple iWork, LaTeX sources, EPUB, HTML/MHTML, OFD and delimited text. Support for the three WPS Office extensions shown above (`.wps`, `.et`, `.dps`) is in development.
 - **Parse once, export many times** — use one result for Markdown, HTML, LaTeX, DOCX, EPUB, PDF and structured JSON.
 - **Portable results** — package the document structure and image assets in a Bundle for reuse without the source file.
 - **Composable APIs** — run the full pipeline or use analysis, postprocessing and rendering separately.
