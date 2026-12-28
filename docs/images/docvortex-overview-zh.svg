@@ -242,11 +242,11 @@
         <g transform="translate(29 203)"><use xlink:href="#deck" transform="translate(0 -14) scale(.86)" color="#eb8626"/><text x="50" y="8" class="group">PPT · PPTX</text></g>
         <g transform="translate(29 239)">
           <use xlink:href="#wps" transform="translate(0 -14) scale(.86)" color="var(--coral)"/>
-          <text x="50" y="8" class="group">WPS<tspan x="128" class="mid" font-size="21" textLength="139" lengthAdjust="spacingAndGlyphs"> .wps · .et · .dps</tspan></text>
+          <text x="50" y="8" class="group"><tspan textLength="155" lengthAdjust="spacingAndGlyphs">WPS · ET · DPS</tspan><tspan x="213" class="mid" font-size="18" font-weight="550"> WPS Office</tspan></text>
         </g>
         <g transform="translate(29 275)">
           <use xlink:href="#iwork" transform="translate(0 -14) scale(.86)" color="var(--blue)"/>
-          <text x="50" y="8" class="group">iWork<tspan x="128" class="mid" font-size="21" textLength="216" lengthAdjust="spacingAndGlyphs"> .pages · .numbers · .key</tspan></text>
+          <text x="50" y="8" class="group"><tspan textLength="235" lengthAdjust="spacingAndGlyphs">PAGES · NUMBERS · KEY</tspan><tspan x="293" class="mid" font-size="18" font-weight="550"> iWork</tspan></text>
         </g>
         <g transform="translate(29 311)"><use xlink:href="#sheets" transform="translate(0 -14) scale(.86)" color="var(--plum)"/><text x="50" y="8" class="group">ODT · ODS · ODP</text></g>
         <g transform="translate(29 347)"><use xlink:href="#web" transform="translate(0 -14) scale(.86)" color="var(--aqua)"/><text x="50" y="8" class="group">HTML · MHTML</text></g>
