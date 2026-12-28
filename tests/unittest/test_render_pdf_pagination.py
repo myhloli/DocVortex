@@ -256,6 +256,23 @@ def test_pdf_reflow_splits_only_rowspans_too_tall_for_a_page(count: int) -> None
     assert re.findall(r"R\d{3}", "".join(pages)) == [f"R{i:03}" for i in range(count)]
 
 
+def test_pdf_reflow_moves_tall_inner_rowspan_to_next_page() -> None:
+    """预算表外层合并格跨页，内层多行文字切开后过高时须保留整组内容。"""
+    rows = "<tr><th>LEVEL</th><th>GROUP</th><th>VALUE</th></tr>"
+    for index in range(38):
+        cells = '<td rowspan="38">Main</td>' if index == 0 else ""
+        if index == 30:
+            cells += '<td rowspan="4">' + "<br/>".join(f"X{i:02}" for i in range(8)) + "</td>"
+        elif index < 30 or index >= 34:
+            cells += "<td>item</td>"
+        rows += f"<tr>{cells}<td>R{index:03}</td></tr>"
+    pages = _reflow_table_pages(rows)
+    text = "".join(pages)
+    assert text.count("Main") == 1
+    assert re.findall(r"R\d{3}", text) == [f"R{i:03}" for i in range(38)]
+    assert re.findall(r"X\d{2}", text) == [f"X{i:02}" for i in range(8)]
+
+
 @pytest.mark.parametrize("headers", [499, 501])
 def test_pdf_reflow_preserves_headers_taller_than_a_page(headers: int) -> None:
     """分片表头本身超过一页时按普通行分页，表头和后续数据均应恰好输出一次。"""

@@ -151,7 +151,10 @@ def read_ole_properties(data: bytes, suffix: str) -> tuple[DocumentProperties, l
 
 def _ole_text(value: object, encoding: str) -> str | None:
     """优先使用 OLE 代码页，不让未解码字节进入共享 JSON。"""
-    if isinstance(value, bytes):
+    if isinstance(value, str):
+        # 部分 WPS 的宽字符串经 olefile 读取后会带上终止符之后的相邻属性。
+        value = value.partition("\x00")[0]
+    elif isinstance(value, bytes):
         try:
             value = value.decode(encoding, errors="replace")
         except LookupError:

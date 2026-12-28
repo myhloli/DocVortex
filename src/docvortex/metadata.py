@@ -6,9 +6,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from .document.filetypes import IWORK_EXTENSIONS
-from .errors import DocumentError, InvalidRequestError
+from .document.source import InputFileSuffix, resolve_input_suffix
+from .errors import DocumentError
 from .result import Diagnostic, MetadataResult
-from .schema import FILE_SUFFIXES, DocumentMetadata, DocumentProperties, FileSuffix, Producer
+from .schema import DocumentMetadata, DocumentProperties, FileSuffix, Producer
 from .version import __version__
 
 _OOXML_SUFFIXES = frozenset({"docx", "pptx", "xlsx"})
@@ -22,7 +23,7 @@ if TYPE_CHECKING:
 def extract_metadata(
     source: str | Path | bytes | PDFDocument,
     *,
-    file_suffix: FileSuffix | None = None,
+    file_suffix: InputFileSuffix | None = None,
     source_context: HtmlSourceContext | None = None,
 ) -> MetadataResult:
     """仅读取文档属性；未知格式和打不开的输入使用稳定错误码。"""
@@ -51,14 +52,7 @@ def extract_metadata(
         elif path is None or data is not None:
             if data is None:
                 raise AssertionError("metadata source bytes are missing")
-            if file_suffix is not None:
-                suffix = file_suffix
-            else:
-                from .document.detection import guess_suffix_by_bytes
-
-                suffix = guess_suffix_by_bytes(data, str(path) if path else None)
-        if suffix not in FILE_SUFFIXES:
-            raise InvalidRequestError("file_type_unsupported", f"Unsupported native input format: {suffix}", "file_suffix")
+            suffix = resolve_input_suffix(data, path, file_suffix)
         if data is not None and len(data) > _METADATA_INPUT_LIMIT and suffix not in _OOXML_SUFFIXES:
             raise DocumentError("resource_limit", "Metadata input exceeds 512 MiB")
         if path is not None and suffix in _OOXML_SUFFIXES and data is None:

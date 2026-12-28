@@ -99,10 +99,21 @@ class _PdfLongTable(LongTable):
         return parts
 
     def _split_rowspans(self, width: float, height: float) -> list[Flowable]:
-        """整页放不下合并行组时，仅沿最后可容纳的行边界切开跨页合并格。"""
+        """首选最后可见行边界，若切开的内层合并格撑高首段，则退到该组开始处。"""
         cut = self._getFirstPossibleSplitRowPosition(height, ignoreSpans=True)
         if cut <= self.repeatRows:
             return []
+        parts = self._split_rowspans_at(width, height, cut)
+        if parts:
+            return parts
+        group_start = max(
+            (top for _, (_, top), (_, bottom) in self._spanCmds if self.repeatRows < top < cut <= bottom),
+            default=0,
+        )
+        return self._split_rowspans_at(width, height, group_start) if group_start else []
+
+    def _split_rowspans_at(self, width: float, height: float, cut: int) -> list[Flowable]:
+        """在分页副本中切开跨越指定行的合并格，重新测量后交给原生表格分页。"""
         spans = []
         for command, (left, top), (right, bottom) in self._spanCmds:
             if top < cut <= bottom:

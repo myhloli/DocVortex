@@ -517,6 +517,14 @@ def _materialize_table_rows(raw_rows: list[_RawTableRow], budget: DocBudget) -> 
                     vertical_origins[key] = cell
             index += 1
             budget.charge(col_span)
+        # DOC/WPS 允许各行起止位置不同，保留网格两端省略的空位，避免短行错列或无法导出。
+        leading = edge_index[boundaries[0]]
+        trailing = len(edges) - 1 - edge_index[boundaries[-1]]
+        budget.charge(leading + trailing)
+        if leading:
+            cells.insert(0, DocTableCell(col_span=leading))
+        if trailing:
+            cells.append(DocTableCell(col_span=trailing))
         rows.append(
             DocTableRow(
                 cells=cells,

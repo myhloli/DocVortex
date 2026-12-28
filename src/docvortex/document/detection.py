@@ -23,6 +23,7 @@ from .filetypes import (
     IMAGE_EXTENSIONS,
     IWORK_EXTENSIONS,
     TEX_EXTENSIONS,
+    WPS_FORMATS,
     has_mhtml_header,
     rtf_header_offset,
 )
@@ -465,8 +466,22 @@ def _has_jpeg_header(header: bytes) -> bool:
         return False
 
 
+def guess_wps_suffix(source: bytes | Path, extension: str) -> str:
+    """只接受与 WPS 输入类型匹配的 Office 主流或主部件，避免把旧私有格式当作文本文档。"""
+    header = source[:8] if isinstance(source, bytes) else _read_signature_header_by_path(source)
+    if header.startswith(OLE2_SIG_BYTES):
+        suffix = _guess_ole2_suffix_by_bytes(source) if isinstance(source, bytes) else _guess_ole2_suffix_by_path(source)
+    elif header.startswith(b"PK\x03\x04"):
+        suffix = _guess_ooxml_suffix_by_bytes(source) if isinstance(source, bytes) else _guess_ooxml_suffix_by_path(source)
+    else:
+        return "unknown"
+    return suffix if suffix in WPS_FORMATS[extension] else "unknown"
+
+
 def guess_suffix_by_bytes(file_bytes: bytes, file_path: str | None = None) -> str:
     """优先依据强签名与容器头识别格式，再使用通用识别器。"""
+    if file_path and (extension := Path(file_path).suffix.lower().lstrip(".")) in WPS_FORMATS:
+        return guess_wps_suffix(file_bytes, extension)
     if file_bytes[: len(PDF_SIG_BYTES)] == PDF_SIG_BYTES:
         return "pdf"
     if rtf_header_offset(file_bytes[:128]) is not None:
@@ -513,6 +528,8 @@ def guess_suffix_by_path(file_path: str | Path) -> str:
     """读取有界文件头与容器身份，保留路径入口既有的强签名优先级。"""
     if not isinstance(file_path, Path):
         file_path = Path(file_path)
+    if (extension := file_path.suffix.lower().lstrip(".")) in WPS_FORMATS:
+        return guess_wps_suffix(file_path, extension)
 
     header = _read_signature_header_by_path(file_path)
     if rtf_header_offset(header) is not None:

@@ -214,6 +214,18 @@ def test_doc_table_grid_materializes_colspan_and_rowspan() -> None:
     assert rows[0].cells[0].row_span == 2
 
 
+def test_doc_table_preserves_omitted_grid_columns() -> None:
+    """不等宽的 WPS 表格行按原位置补齐两端空格，保留已有单元格的跨度。"""
+    from docvortex.analyzers.native.office.doc.models import DocTableFormat
+
+    raw_rows = [
+        _RawTableRow([DocTableCell()], DocTableFormat(boundaries=edges))
+        for edges in [(0, 300), (100, 200), (0, 100), (200, 300)]
+    ]
+    rows = _materialize_table_rows(raw_rows, DocBudget())
+    assert [[cell.col_span for cell in row.cells] for row in rows] == [[3], [1, 1, 1], [1, 2], [2, 1]]
+
+
 def test_doc_rejects_word95_encryption_rtf_and_missing_word_stream() -> None:
     """验证不支持版本、加密、RTF 冒充和缺失核心 stream 使用稳定错误。"""
 

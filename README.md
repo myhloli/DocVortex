@@ -30,11 +30,11 @@ DocVortex is a standalone Python engine for parsing and converting documents. It
 <br>
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-en-still.svg">
-  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-en.svg" width="100%" alt="The overview shows 21 formats and 28 extensions, including a preview of WPS Office support. Middle JSON organizes pages and blocks. A Bundle stores the structure and images for export to seven formats without the source file.">
+  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-en.svg" width="100%" alt="DocVortex reads 21 formats across 28 file extensions, including WPS Office and Apple iWork files. Middle JSON organizes pages and blocks. A Bundle stores the structure and images for export to seven formats without the source file.">
 </picture>
 </details>
 
-- **Multi-format input** — read PDFs, Word and RTF files, presentations, spreadsheets, OpenDocument files, Apple iWork, LaTeX sources, EPUB, HTML/MHTML, OFD and delimited text. Support for the three WPS Office extensions shown above (`.wps`, `.et`, `.dps`) is in development.
+- **Multi-format input** — read PDFs, Word and RTF files, presentations, spreadsheets, OpenDocument files, WPS Office, Apple iWork, LaTeX sources, EPUB, HTML/MHTML, OFD and delimited text.
 - **Parse once, export many times** — use one result for Markdown, HTML, LaTeX, DOCX, EPUB, PDF and structured JSON.
 - **Portable results** — package the document structure and image assets in a Bundle for reuse without the source file.
 - **Composable APIs** — run the full pipeline or use analysis, postprocessing and rendering separately.
@@ -86,7 +86,7 @@ Subsequent exports reuse the parsed result without reopening the source, and acc
 
 ## Supported formats
 
-### Inputs · 21 formats, 25 extensions
+### Inputs · 21 formats, 28 extensions
 
 | Document family | File extensions |
 | --- | --- |
@@ -94,6 +94,7 @@ Subsequent exports reuse the parsed result without reopening the source, and acc
 | Word & rich text | `.doc`, `.docx`, `.rtf` |
 | Presentations | `.ppt`, `.pptx` |
 | Spreadsheets | `.xls`, `.xlsx`, `.csv`, `.tsv` |
+| WPS Writer, Spreadsheets and Presentation | `.wps`, `.et`, `.dps` |
 | OpenDocument | `.odt`, `.ods`, `.odp` |
 | Apple iWork | `.pages`, `.numbers`, `.key` |
 | LaTeX source | `.tex`, `.latex` |
@@ -101,6 +102,8 @@ Subsequent exports reuse the parsed result without reopening the source, and acc
 | Web documents | `.html`, `.htm`, `.shtml` |
 | Web archives | `.mhtml`, `.mht` |
 | Open Fixed-layout Document | `.ofd` |
+
+Open modern WPS Office files directly without installing WPS or converting them first. DocVortex reads unencrypted files with matching Office binary or OOXML structures. Early proprietary formats are unsupported, and some WPS-specific objects may be omitted. [See format mapping](docs/USAGE.md#wps-office-input).
 
 Use modern, unencrypted single-file iWork documents and UTF-8 LaTeX sources. DocVortex converts supported math macros to portable formulas and keeps the originals in JSON. It never compiles TeX or opens referenced files. [See input limits](docs/USAGE.md#apple-iwork-and-latex-input).
 

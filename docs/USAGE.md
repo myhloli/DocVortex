@@ -54,6 +54,25 @@ The stage functions live in `docvortex.api`. Root-level aliases include
 The `docvortex.render` package provides lower-level renderers whose return values
 can be strings, bytes, dictionaries or lists, rather than `RenderArtifact` objects.
 
+## WPS Office input
+
+Pass a modern WPS Office file directly to `docvortex.parse("budget.et")`. For
+bytes, you can also give an input hint such as `file_suffix="et"`. The engine
+checks the main OLE stream or OOXML part before selecting an Office reader.
+Both JSON stages and `extract_metadata()` report the underlying format.
+
+| Input | OLE main stream | `metadata.file_suffix` for binary / OOXML |
+| --- | --- | --- |
+| WPS Writer (`.wps`) | `WordDocument` | `doc` / `docx` |
+| WPS Spreadsheets (`.et`) | `Workbook` or `Book` | `xls` / `xlsx` |
+| WPS Presentation (`.dps`) | `PowerPoint Document` | `ppt` / `pptx` |
+
+Use unencrypted files. Older proprietary formats and mismatched containers
+are unsupported. The Office readers handle ordinary text, tables, saved cell
+values, slides and pictures. WPS-specific objects can be missing or appear as
+preview images. Pictures containing text remain images. These extensions are
+input-only.
+
 ## Word comments and tracked changes
 
 DOC and DOCX parsing keeps the final text of tracked edits. By default, a

@@ -33,7 +33,12 @@ EPUB_EXTENSIONS: frozenset[str] = frozenset({"epub"})
 
 OFD_EXTENSIONS: frozenset[str] = frozenset({"ofd"})
 
-OFFICE_EXTENSIONS: frozenset[str] = frozenset({"doc", "docx", "ppt", "pptx", "xls", "xlsx", "rtf"}) | ODF_EXTENSIONS
+# WPS 扩展名仅用于输入，输出格式由对应的 OLE 主流或 OOXML 主部件确定。
+WPS_FORMATS = {"wps": ("doc", "docx"), "et": ("xls", "xlsx"), "dps": ("ppt", "pptx")}
+WPS_EXTENSIONS: frozenset[str] = frozenset(WPS_FORMATS)
+OFFICE_EXTENSIONS: frozenset[str] = (
+    frozenset({"doc", "docx", "ppt", "pptx", "xls", "xlsx", "rtf"}) | ODF_EXTENSIONS | WPS_EXTENSIONS
+)
 
 HTML_EXTENSIONS: frozenset[str] = frozenset({"html", "htm", "shtml"})
 MHTML_EXTENSIONS: frozenset[str] = frozenset({"mhtml", "mht"})
@@ -104,6 +109,7 @@ MIME_TYPE_BY_EXTENSION: dict[str, str] = {
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "xls": "application/vnd.ms-excel",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    **{ext: f"application/wps-office.{ext}" for ext in WPS_EXTENSIONS},
     "rtf": "application/rtf",
     "odt": "application/vnd.oasis.opendocument.text",
     "ods": "application/vnd.oasis.opendocument.spreadsheet",

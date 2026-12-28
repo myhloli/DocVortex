@@ -4,12 +4,23 @@ import struct
 from io import BytesIO
 
 import pytest
-from _legacy_ppt_test_utils import build_deep_nested_ppt, build_multimaster_ppt, build_sparse_notes_ppt
+from _legacy_ppt_test_utils import (
+    _ppt_container,
+    _ppt_record,
+    build_deep_nested_ppt,
+    build_equation_ppt,
+    build_multimaster_ppt,
+    build_sparse_notes_ppt,
+)
 from _span_test_utils import inline
 
 from docvortex.analyzers.native import PptModel
 from docvortex.analyzers.native._shared.hyperlink import sanitize_hyperlink_target
-from docvortex.analyzers.native.office.errors import LegacyOfficeEncryptedError, LegacyOfficeResourceLimitError
+from docvortex.analyzers.native.office.errors import (
+    LegacyOfficeEncryptedError,
+    LegacyOfficeMalformedError,
+    LegacyOfficeResourceLimitError,
+)
 from docvortex.analyzers.native.office.ppt import parser as ppt_parser
 from docvortex.analyzers.native.office.ppt.models import PptPresentation, PptSlide
 from docvortex.analyzers.native.office.ppt.ppt_converter import PptConverter
@@ -37,6 +48,39 @@ def test_ppt_converter_preserves_empty_slide_positions() -> None:
     presentation = PptPresentation(slides=[PptSlide(slide_id=1), PptSlide(slide_id=2, hidden=True)])
 
     assert PptConverter._presentation_to_pages(presentation) == [[], []]
+
+
+@pytest.mark.parametrize("missing_slide", [False, True])
+def test_ppt_blank_wps_presentation(missing_slide: bool) -> None:
+    """只有母版的空白演示保留一个空页，有幻灯片引用却无法解析时仍报错。"""
+    master_ref = _ppt_record(0, 0x03F3, struct.pack("<IIIII", 2, 0, 0, 0x80000000, 0))
+    content = _ppt_container(1, 0x0FF0, master_ref)
+    if missing_slide:
+        content += _ppt_container(0, 0x0FF0, _ppt_record(0, 0x03F3, struct.pack("<IIIII", 3, 0, 0, 256, 0)))
+    document = _ppt_container(0, 0x03E8, content)
+    stream = document + _ppt_container(0, 0x03F8, b"")
+    directory_offset = len(stream)
+    stream += _ppt_record(0, 0x1772, struct.pack("<III", 1 | (2 << 20), 0, len(document)))
+    current_user = _ppt_record(0, 0x0FF6, struct.pack("<III", 20, 0xE391C05F, len(stream)))
+    stream += _ppt_record(0, 0x0FF5, struct.pack("<IIIIIIHH", 0, 0, 0, directory_offset, 1, 3, 0, 0))
+    if missing_slide:
+        with pytest.raises(LegacyOfficeMalformedError):
+            ppt_parser.parse_ppt_document(stream, current_user=current_user)
+    else:
+        presentation = ppt_parser.parse_ppt_document(stream, current_user=current_user)
+        assert PptConverter._presentation_to_pages(presentation) == [[]]
+
+
+def test_ppt_keeps_small_picture_when_it_is_the_only_content(monkeypatch: pytest.MonkeyPatch) -> None:
+    """仅有一张窄幅图片的演示页不能因装饰图过滤变成空页。"""
+
+    def small_picture(*args: object) -> bool:
+        """将样例中的对象预览图视为小图。"""
+        return True
+
+    monkeypatch.setattr(ppt_parser, "_is_small_picture", small_picture)
+    pages = PptModel().predict(BytesIO(build_equation_ppt([b"invalid MTEF"])))
+    assert pages[0][0]["type"] == BlockType.IMAGE
 
 
 def test_ppt_model_applies_per_slide_master_styles() -> None:

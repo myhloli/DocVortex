@@ -32,7 +32,7 @@ from docvortex.analyzers.native.office.errors import (
 )
 from docvortex.analyzers.native.office.limits import MAX_RECORDS
 from docvortex.analyzers.native.office.xls import xls_converter as xls_converter_module
-from docvortex.analyzers.native.office.xls.number_format import format_number, format_text
+from docvortex.analyzers.native.office.xls.number_format import builtin_number_format, format_number, format_text
 from docvortex.analyzers.native.office.xls.records import RecordBudget
 from docvortex.schema import BlockType
 
@@ -122,6 +122,9 @@ def test_xls_sst_character_data_can_cross_continue_records() -> None:
 @pytest.mark.parametrize(
     ("format_code", "value", "expected"),
     [
+        ("@", 2079903.0, "2079903"),
+        ("@", -2.25, "-2.25"),
+        ("@", 0.0, "0"),
         ("0.0%", 0.075, "7.5%"),
         ("#,##0.00", 1234.5, "1,234.50"),
         ('"$"#,##0.00', 1234.5, "$1,234.50"),
@@ -145,6 +148,11 @@ def test_xls_number_formats_match_expected_visible_semantics(
     """验证关键数值格式符合预期的稳定显示语义。"""
 
     assert format_number(value, format_code, date1904=False) == expected
+
+
+def test_xls_localized_date_format() -> None:
+    """金山表格的内建月日格式须输出日期，不能显示底层序列号。"""
+    assert format_number(46024, builtin_number_format(58), date1904=False) == "2026-01-02"
 
 
 def test_xls_text_format_and_unsafe_hyperlink_fallback() -> None:

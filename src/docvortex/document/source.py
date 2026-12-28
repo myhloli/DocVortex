@@ -4,16 +4,35 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, TypeAlias, cast
 
 from docvortex.document.contracts import HtmlSourceContext
-from docvortex.document.filetypes import IWORK_EXTENSIONS
+from docvortex.document.filetypes import IWORK_EXTENSIONS, WPS_FORMATS
 
 from ..errors import InvalidRequestError
 from ..schema import FILE_SUFFIXES, DocumentProperties, FileSuffix
 
 if TYPE_CHECKING:
     from .pdf._document import PDFDocument
+
+InputFileSuffix: TypeAlias = FileSuffix | Literal["wps", "et", "dps"]
+
+
+def resolve_input_suffix(data: bytes, path: Path | None, file_suffix: InputFileSuffix | None) -> FileSuffix:
+    """正文和元数据共用输入判型，显式传入的 WPS 别名也必须校验容器。"""
+    if file_suffix is not None and file_suffix in WPS_FORMATS:
+        from .detection import guess_wps_suffix
+
+        suffix = guess_wps_suffix(data, file_suffix)
+    elif file_suffix:
+        suffix = file_suffix
+    else:
+        from .detection import guess_suffix_by_bytes
+
+        suffix = guess_suffix_by_bytes(data, str(path) if path else None)
+    if suffix not in FILE_SUFFIXES:
+        raise InvalidRequestError("file_type_unsupported", f"Unsupported native input format: {suffix}", "file_suffix")
+    return cast(FileSuffix, suffix)
 
 
 @dataclass(slots=True)
@@ -49,7 +68,7 @@ class PreparedSource:
 def prepare_source(
     source: str | Path | bytes | PDFDocument,
     *,
-    file_suffix: FileSuffix | None = None,
+    file_suffix: InputFileSuffix | None = None,
     page_range: str = "",
     source_context: HtmlSourceContext | None = None,
     preserve_pdf_structure: bool = False,
@@ -71,21 +90,14 @@ def prepare_source(
         if not isinstance(source, PDFDocument):
             raise TypeError("source must be a path, bytes, or PDFDocument")
         document, data, file_suffix = source, source.bytes, "pdf"
-    if file_suffix:
-        suffix = file_suffix
-    else:
-        from .detection import guess_suffix_by_bytes
-
-        suffix = guess_suffix_by_bytes(data, str(path) if path else None)
-    if suffix not in FILE_SUFFIXES:
-        raise InvalidRequestError("file_type_unsupported", f"Unsupported native input format: {suffix}", "file_suffix")
+    suffix = resolve_input_suffix(data, path, file_suffix)
     page_range = normalize_page_range_input(page_range)
     if suffix != "pdf" and page_range:
         raise InvalidRequestError("page_range_invalid", "Page ranges are supported only for PDF input", "page_range")
     if suffix == "html" and source_context is None and path is not None:
         absolute = path.resolve()
         source_context = HtmlSourceContext(source_uri=absolute.as_uri(), local_resource_root=absolute.parent)
-    prepared = PreparedSource(data, cast(FileSuffix, suffix), source_context=source_context, document=document)
+    prepared = PreparedSource(data, suffix, source_context=source_context, document=document)
     if suffix == "pdf":
         from .pdf._document import PDFDocument
         from .pdf.pdfium import safe_rewrite_pdf_bytes_with_pdfium_result

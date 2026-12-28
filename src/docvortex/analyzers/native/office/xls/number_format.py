@@ -38,6 +38,8 @@ BUILTIN_NUMBER_FORMATS: dict[int, str] = {
     47: "mmss.0",
     48: "##0.0E+0",
     49: "@",
+    # 中日韩内建格式 58 的写法随地区变化，均为日期，沿用现有的 ISO 日期输出。
+    58: "mm-dd",
 }
 
 _COLOR_NAMES = {
@@ -486,7 +488,8 @@ def _render_pattern(pattern: str, value: float, auto_minus: bool) -> str:
 def format_number(value: float, format_code: str | None, *, date1904: bool) -> str:
     """使用 Excel format code 渲染数值，无法解析时退回 General。"""
 
-    if format_code is None or not math.isfinite(value):
+    # WPS 表格的文本列也可能存放数值记录，单独的 @ 占位符不能把这些值渲染为空。
+    if format_code is None or format_code == "@" or not math.isfinite(value):
         return format_general(value)
     sections = _parse_sections(format_code)
     if sections is None:

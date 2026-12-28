@@ -30,11 +30,11 @@ DocVortex 是一个独立的 Python 文档解析与转换引擎。它读取文�
 <br>
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-zh-still.svg">
-  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-zh.svg" width="100%" alt="图中展示了 21 种输入格式、28 个扩展名，其中包括仍在开发中的 WPS Office 文件解析功能。解析结果以 Middle JSON 按页和内容块组织。将结构和图片存为 Bundle 后，无需原文件即可导出七种格式。">
+  <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-zh.svg" width="100%" alt="DocVortex 支持 21 种输入格式、28 个扩展名，包括 WPS Office 和 Apple iWork 文档。解析结果以 Middle JSON 按页和内容块组织。将结构和图片存为 Bundle 后，无需原文件即可导出七种格式。">
 </picture>
 </details>
 
-- **多格式输入** — 支持 PDF、Word、RTF、演示文稿、电子表格、OpenDocument、Apple iWork、LaTeX 源文档、EPUB、HTML/MHTML、OFD 及 CSV/TSV。我们正在开发对图中 WPS Office 文件（`.wps`、`.et`、`.dps`）的支持。
+- **多格式输入** — 支持 PDF、Word、RTF、演示文稿、电子表格、OpenDocument、WPS Office、Apple iWork、LaTeX 源文档、EPUB、HTML/MHTML、OFD 及 CSV/TSV。
 - **一次解析，多种导出** — 同一份结果可生成 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 和结构化 JSON。
 - **解析结果可携带** — 将文档结构和图像素材保存为 Bundle，离开源文件也能继续导出。
 - **按需调用 API** — 可以运行完整流程，也可以单独调用分析、后处理或渲染接口。
@@ -86,7 +86,7 @@ result.export("output/report.docx", output_format="docx")
 
 ## 格式支持
 
-### 输入 · 21 种格式，25 个扩展名
+### 输入 · 21 种格式，28 个扩展名
 
 | 文档类别 | 文件后缀 |
 | --- | --- |
@@ -94,6 +94,7 @@ result.export("output/report.docx", output_format="docx")
 | Word 与富文本 | `.doc`, `.docx`, `.rtf` |
 | 演示文稿 | `.ppt`, `.pptx` |
 | 电子表格 | `.xls`, `.xlsx`, `.csv`, `.tsv` |
+| WPS 文字、表格与演示 | `.wps`, `.et`, `.dps` |
 | OpenDocument | `.odt`, `.ods`, `.odp` |
 | Apple iWork | `.pages`, `.numbers`, `.key` |
 | LaTeX 源文档 | `.tex`, `.latex` |
@@ -101,6 +102,8 @@ result.export("output/report.docx", output_format="docx")
 | 网页文档 | `.html`, `.htm`, `.shtml` |
 | 网页归档 | `.mhtml`, `.mht` |
 | 开放版式文档 | `.ofd` |
+
+现代 WPS Office 文件可直接解析，无需安装 WPS 或另存为其他格式。支持采用对应 Office 二进制或 OOXML 结构的未加密文档。早期私有格式不在支持范围内，部分专有对象可能省略。[查看格式映射](docs/USAGE.md#wps-office-input)
 
 iWork 支持未加密的现代单文件文档。LaTeX 直接读取 UTF-8 源码，将支持的数学宏转换为通用公式，并在 JSON 中保留原式。解析时不编译 TeX，也不打开引用的文件。[查看支持范围](docs/USAGE.md#apple-iwork-and-latex-input)
 

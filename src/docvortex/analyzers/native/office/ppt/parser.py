@@ -1558,6 +1558,7 @@ def _slide_elements(
         consumed_keys.update(shape.key for shape in group.shapes)
 
     elements: list[PptTextElement | PptImageElement | PptEquationElement | PptChartElement | PptTableElement] = list(tables)
+    small_pictures: list[PptImageElement] = []
     for shape in collection.shapes:
         if shape.key in consumed_keys or _is_background_shape(shape.record, budget):
             continue
@@ -1617,12 +1618,11 @@ def _slide_elements(
         )
         if isinstance(image_or_equation, PptEquationElement):
             elements.append(image_or_equation)
-        elif image_or_equation is not None and not _is_small_picture(
-            image_or_equation.bbox,
-            slide_width,
-            slide_height,
-        ):
-            elements.append(image_or_equation)
+        elif image_or_equation is not None:
+            if not _is_small_picture(image_or_equation.bbox, slide_width, slide_height):
+                elements.append(image_or_equation)
+            elif not elements:
+                small_pictures.append(image_or_equation)
     if not any(isinstance(element, PptTextElement) for element in elements):
         # Handmade、早期生产器或恢复路径可能把文本直接放在 SlideContainer 中。
         raw_contents = _parse_text_contents(
@@ -1648,6 +1648,9 @@ def _slide_elements(
                     shape_offset=len(elements) + offset,
                 )
             )
+    # 部分演示整页由窄幅文字图片拼成。仅在连原始文本也没有时保留这些图片。
+    if not elements:
+        elements.extend(small_pictures)
     return elements
 
 
@@ -1912,6 +1915,17 @@ def parse_ppt_document(
         if fallback_slide is not None:
             logger.warning("PPT_SINGLE_PAGE_RECOVERY: slide boundaries were not recoverable")
             slides.append(fallback_slide)
+    # WPS 新建的空白演示只有母版。须有有效保存链和已解析的母版，不能掩盖幻灯片引用损坏。
+    if (
+        not slides
+        and not layout.recovered
+        and master_map
+        and not any(
+            child.record_type == RT_SLIDE_LIST_WITH_TEXT and child.instance == 0
+            for child in _direct_children(layout.document, budget)
+        )
+    ):
+        slides.append(PptSlide(slide_id=None))
     if not slides:
         raise LegacyOfficeMalformedError("PPT contains no recoverable slides or text")
     return PptPresentation(slides=slides, width=width, height=height)

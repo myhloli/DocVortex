@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Literal
 
 from .assets import AssetStore
 from .document.filetypes import IWORK_EXTENSIONS
-from .document.source import HtmlSourceContext, prepare_source
+from .document.source import HtmlSourceContext, InputFileSuffix, prepare_source
 from .render.contracts import DocxRenderOptions, EpubRenderOptions, PdfRenderOptions, RenderFormat, RenderOptions
 from .result import AnalysisResult, Diagnostic, DocumentResult, ExportResult, MetadataResult, RenderArtifact
 from .schema import DocumentMetadata, FileSuffix, MiddleJson, ModelJson, PageInfo, Producer
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 def extract_metadata(
     source: str | Path | bytes | PDFDocument,
     *,
-    file_suffix: FileSuffix | None = None,
+    file_suffix: InputFileSuffix | None = None,
     source_context: HtmlSourceContext | None = None,
 ) -> MetadataResult:
     """读取完整源文档的声明属性，不运行正文分析或 PDF 分类。"""
@@ -37,7 +37,7 @@ def extract_metadata(
 def analyze(
     source: str | Path | bytes | PDFDocument,
     *,
-    file_suffix: FileSuffix | None = None,
+    file_suffix: InputFileSuffix | None = None,
     page_range: str = "",
     source_context: HtmlSourceContext | None = None,
     parse_mode: Literal["auto", "txt", "ocr"] = "auto",
@@ -203,7 +203,7 @@ def postprocess(
 def parse(
     source: str | Path | bytes | PDFDocument,
     *,
-    file_suffix: FileSuffix | None = None,
+    file_suffix: InputFileSuffix | None = None,
     page_range: str = "",
     source_context: HtmlSourceContext | None = None,
     keep_model_json: bool = False,
@@ -291,7 +291,7 @@ def convert(
     output_path: str | Path,
     *,
     output_format: RenderFormat | str = RenderFormat.MARKDOWN,
-    file_suffix: FileSuffix | None = None,
+    file_suffix: InputFileSuffix | None = None,
     page_range: str = "",
     source_context: HtmlSourceContext | None = None,
     options: RenderOptions | None = None,

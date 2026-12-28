@@ -65,6 +65,7 @@ use `python -m docvortex.cli` with the same arguments.
 | Word and rich text | `doc`, `docx`, `rtf` |
 | Presentations | `ppt`, `pptx` |
 | Spreadsheets and delimited tables | `xls`, `xlsx`, `csv`, `tsv` |
+| Modern WPS Office with matching Office binary or OOXML content | `wps`, `et`, `dps` |
 | OpenDocument | `odt`, `ods`, `odp` |
 | Books, HTML documents and fixed-layout documents | `epub`, `html`, `ofd` |
 
