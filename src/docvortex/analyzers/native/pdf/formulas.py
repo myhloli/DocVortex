@@ -49,6 +49,7 @@ from .layout_diagnostics import block_glyphs, combined_line_ranges, retain_glyph
 
 # 部分嵌入字体使用私用区字形排印小数点，仅在两组十进制数字之间接受。
 _NUMBER_SEPARATOR = r"[.．\-－\ue000-\uf8ff\U000f0000-\U000ffffd\U00100000-\U0010fffd]"
+_CYRILLIC_WORD = r"[А-Яа-яЁё][а-яё]+"
 _FORMULA_NUMBER = (
     rf"[(（﹙]\s*(?:(?:[A-Za-z]\s*\.?\s*)?\d+(?:\s*{_NUMBER_SEPARATOR}\s*\d+)*\s*[a-z]?"
     r"|[ivx]{1,4}|[IVX]{1,4}|[Ⅰ-Ⅻⅰ-ⅻ]|\*)\s*[)）﹚]"
@@ -3312,6 +3313,8 @@ def _formula_line_has_math_operator(text: str) -> bool:
 @_formula_text_feature
 def _display_math_has_prose(text: str) -> bool:
     """变量、函数调用及常见数学连接词不构成说明正文，其余完整词和汉字建立屏障。"""
+    if re.search(rf"\b{_CYRILLIC_WORD}\b", text):
+        return True
     if len(re.findall(r"[\u3400-\u9fff]", text)) >= 2:
         return True
     # 带数字后缀的完整自然语言词仍是术语，不能因连字符被数学词法器整体消去。
@@ -4194,7 +4197,7 @@ def _find_formula_spatial_anchors(
         ]
         if is_short_right_anchor and not has_formula_number_suffix:
             if (
-                re.fullmatch(r"[A-Za-z]{3,}[.,]?", line.text.strip())
+                re.fullmatch(rf"(?:[A-Za-z]{{3,}}|{_CYRILLIC_WORD})[.,]?", line.text.strip())
                 and line.font_coverage >= 0.75
                 and left_peers
                 and all(
