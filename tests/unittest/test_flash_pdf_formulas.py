@@ -1765,3 +1765,43 @@ def test_punctuated_number_anchor_protects_stacked_formula_member() -> None:
         lane,
         median_height=10.0,
     )
+
+
+def test_cyrillic_prose_with_short_right_edge_word_is_not_a_formula() -> None:
+    """右缘短词不能把带粗体开头的西里尔文正文行变成公式图片。"""
+    lines = [
+        _text_line(
+            "Обычная строка текста",
+            (0.0, top, 100.0, top + 10.0),
+            index,
+            effective_height=10.0,
+            font_signature=("Body", 0),
+            font_coverage=1.0,
+        )
+        for index, top in enumerate((0.0, 12.0, 24.0))
+    ]
+    for index, (text, left, right) in enumerate(
+        [("Пример:", 0, 21), ("он", 26, 35), ("не", 40, 49), ("влияет", 54, 80), ("на", 88, 100)],
+        start=3,
+    ):
+        lines.append(
+            _text_line(
+                text,
+                (left, 36.0, right, 46.0),
+                index,
+                effective_height=10.0,
+                font_signature=("Heading", 1) if index == 3 else ("Body", 0),
+                font_coverage=1.0,
+            )
+        )
+
+    blocks, remaining = formulas._build_formula_like_blocks(lines, [], (100.0, 100.0))
+
+    assert blocks == []
+    assert {line.source_index for line in remaining} == set(range(8))
+
+
+def test_display_math_distinguishes_cyrillic_prose_from_variables() -> None:
+    assert formulas._display_math_has_prose("Частота событий")
+    assert not formulas._display_math_has_prose("а + б = в")
+    assert not formulas._display_math_has_prose("АБ = ВГ")
