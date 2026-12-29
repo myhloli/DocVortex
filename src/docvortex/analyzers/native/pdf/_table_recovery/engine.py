@@ -15,6 +15,7 @@ from .body_tracks import build_body_track_candidate
 from .centered_values import build_centered_value_candidate
 from .collapsed_rows import _collapsed_body_rows_reason
 from .column_groups import build_column_group_candidate
+from .column_seams import refine_column_seams
 from .banded_rowspan import build_banded_rowspan_candidate, refine_repeated_body_bands
 from .aligned_numeric import build_aligned_numeric_candidate, regroup_numeric_text
 from .contracts import (
@@ -602,6 +603,19 @@ def _evaluate_native_pdf_table(
     ):
         refined = refine_repeated_body_bands(table_input, text, selected)
         if refined is not None:
+            selected = refined
+            candidates.append(refined)
+            generated_candidates.append(refined)
+    # 只细分独立线框。矩形晶格也已证实原格时，不能用横线接缝推翻实体边界。
+    if (
+        selected is not None
+        and _is_verified_line_candidate(selected)
+        and not nested_evidence
+        and not physical_topology_conflict
+        and not any(_is_verified_rect_candidate(candidate) for candidate in candidates)
+    ):
+        refined = refine_column_seams(table_input, text, selected)
+        if refined is not None and _passes_verified_threshold(refined):
             selected = refined
             candidates.append(refined)
             generated_candidates.append(refined)
