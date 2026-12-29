@@ -95,7 +95,7 @@ Subsequent exports reuse the parsed result without reopening the source, and acc
 | Word & rich text | `.doc`, `.docx`, `.rtf` |
 | Presentations | `.ppt`, `.pptx` |
 | Spreadsheets | `.xls`, `.xlsx`, `.csv`, `.tsv` |
-| WPS Writer, Spreadsheets and Presentation | `.wps`, `.et`, `.dps` |
+| WPS Office | `.wps`, `.et`, `.dps` |
 | OpenDocument | `.odt`, `.ods`, `.odp` |
 | Apple iWork | `.pages`, `.numbers`, `.key` |
 | LaTeX source | `.tex`, `.latex` |
