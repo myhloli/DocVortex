@@ -7,8 +7,125 @@ from _flash_pdf_test_utils import (
     _text_line,
 )
 
-from docvortex.analyzers.native.pdf import formulas, geometry, line_merging, models
+from docvortex.analyzers.native.pdf import formulas, geometry, line_merging, models, text_roles
 from docvortex.document.pdf._document import PDFPathInfo
+
+
+@pytest.mark.parametrize("text", ["Частота", "два дня", "он не ел", "Частота событий (≥1/10), редко (≥1/100, но <1/10)"])
+def test_cyrillic_prose_blocks_display_math(text):
+    """一个长词、两个中等词或三个短词都可阻止正文被行内运算符提升为公式。"""
+    assert formulas._display_math_has_prose(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "m = 5 мг",
+        "m = 10 кг",
+        "F_тр = μN",
+        "v_ср = s / t",
+        "Q = mcΔT при t > 0",
+        "а + б = в",
+        "АБ = ВГ",
+        "АБ ВГ ДЕ",
+        "функция[x]",
+    ],
+)
+def test_cyrillic_math_is_not_prose(text):
+    """单位、下标、孤立连接词、全大写变量和函数调用不能独立构成正文。"""
+    assert not formulas._display_math_has_prose(text)
+    assert not formulas._formula_prefix_has_prose(text)
+    assert not text_roles.has_prose(text)
+
+
+def test_cyrillic_words_count_outside_expressions():
+    """去掉带西里尔字母的表达式，只合计剩余的拉丁和西里尔正文词。"""
+    for expression in ("F_тр = μN", "v_ср = s / t", "а + б = в", "АБ = ВГ"):
+        assert not text_roles.prose_residue(expression).strip()
+    assert text_roles.has_prose("обычный text рядом")
+    assert text_roles.has_prose("он не", minimum_words=2)
+    assert not text_roles.has_prose("он не")
+    assert formulas._substantial_formula_prose("он не ел")
+    assert formulas._formula_prefix_has_prose("очень часто (")
+    assert formulas._formula_prefix_has_prose("очень часто (≥1/10)")
+
+
+@pytest.mark.parametrize(
+    "left,edge,expected_anchor",
+    [
+        ("Данные: проверены", "на", False),
+        ("A summary of results", "by,", False),
+        ("Данные: проверены", "а", True),
+        ("Данные: проверены", "АБ", True),
+        ("A summary of results", "AB", True),
+        ("A summary of results", "x", True),
+        ("значение = x", "на", True),
+    ],
+)
+def test_short_right_word_needs_prose_across_row(left, edge, expected_anchor):
+    """异字体的同行短末词要结合整行判断，同时保留运算符、单字母和大写变量锚点。"""
+    body = ("Body", 0)
+    lines = [
+        _text_line("body text", (0, y, 100, y + 10), i, font_signature=body, font_coverage=1) for i, y in enumerate((0, 12, 24))
+    ]
+    lines.append(_text_line(left, (0, 40, 65, 50), 3, font_signature=("Bold", 1), font_coverage=1))
+    edge_line = _text_line(edge, (90, 40, 100, 50), 4, font_signature=body, font_coverage=1)
+    lane = models._TextLane(left=0, right=100, lines=[(line, line.bbox) for line in [*lines, edge_line]])
+    anchors = formulas._find_formula_spatial_anchors(lane, 10, body)
+    assert any(anchor.line is edge_line for anchor in anchors) is expected_anchor
+
+
+@pytest.mark.parametrize(
+    ("candidate", "is_equation"),
+    [
+        ("Patients ≥ 18 years", False),
+        ("Пациенты ≥ 18 года", False),
+        ("F_тр = μN", True),
+    ],
+)
+def test_mixed_body_keeps_prose_comparisons_text_and_short_equations(candidate, is_equation):
+    """混排正文间保留自然语言比较句为正文，短西里尔下标公式仍识别为公式。"""
+    lines = [
+        _text_line("Mixed body text above", (0, 10, 100, 20), 0, font_coverage=0.6),
+        _text_line(candidate, (20, 34, 80, 44), 1, font_coverage=1),
+        _text_line("Mixed body text below", (0, 60, 100, 70), 2, font_coverage=0.6),
+    ]
+    blocks, remaining = formulas._build_formula_like_blocks(lines, [], (100, 120))
+    if is_equation:
+        assert [(block["type"], block["content"]) for block in blocks] == [("equation", candidate)]
+        assert [line.source_index for line in remaining] == [0, 2]
+    else:
+        assert blocks == []
+        assert remaining == lines
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        ("dx", "dy", "dz"),
+        ("dx", "dy", "dphi"),
+        ("Пример:", "он не влияет", "на"),
+        ("Example:", "it is not affected", "by"),
+    ],
+)
+def test_split_differentials_keep_integral_but_justified_prose_stays_text(row):
+    """三段微分量仍应与上方积分连成公式，两端对齐的俄英正文则保留为文字。"""
+    body = ("Body", 0)
+    lines = [
+        _text_line("body text here", (0, y, 100, y + 10), i, font_signature=body, font_coverage=1)
+        for i, y in enumerate((0, 12, 24))
+    ]
+    if row[0] == "dx":
+        lines.append(_text_line("∭ f", (20, 44, 64, 54), 3, font_signature=("Math", 0), font_coverage=1))
+    for i, (text, (left, right)) in enumerate(zip(row, [(12, 30), (37, 52), (90, 100)], strict=True)):
+        lines.append(_text_line(text, (left, 56, right, 66), i + 4, font_signature=body if i else ("Bold", 1), font_coverage=1))
+    blocks, remaining = formulas._build_formula_like_blocks(lines, [], (100, 120))
+    if row[0] == "dx":
+        assert [(block["type"], block["content"].split()) for block in blocks] == [("equation", ["∭", "f", *row])]
+        assert [line.source_index for line in remaining] == [0, 1, 2]
+    else:
+        assert blocks == []
+        assert remaining == lines
 
 
 def _formula_member(

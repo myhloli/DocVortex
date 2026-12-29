@@ -587,6 +587,14 @@ class PDFDocument:
                 self._page_char_counts[page_idx] = n_chars
         return cast(int, n_chars)
 
+    def _count_unoccluded_drawn_chars(self, page_idx: int) -> int:
+        """按绘制模式、透明度和裁剪统计非空白字符，跳过后绘遮挡以复核空页。"""
+        with pdfium_guard(), self._open_page(page_idx) as page:
+            snapshot = _extract_page_text_geometry(
+                page, include_extended_geometry=True, visible_only=True, compact=True, paint_page_reader=None
+            )
+        return sum(1 for char in snapshot.materialize_geometry().chars if char["char"].strip())
+
     def get_page_chars(self, page_idx: int, *, visible_only: bool = False) -> list[Char]:
         """读取指定页字符，默认保留隐藏、裁剪和遮挡的文字。"""
         if not visible_only:

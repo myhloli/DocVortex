@@ -107,8 +107,27 @@ class PdfModel:
             normalize_pdf_model_text(pages)
             if collect_layout_diagnostics:
                 from ...document.pdf.native_contracts import PDFPageVectorGeometry
-                from .pdf.layout_diagnostics import discard_block_glyphs
+                from ...result import Diagnostic
+                from .pdf import TEXT_OWNERSHIP
+                from .pdf.layout_diagnostics import _pairs, discard_block_glyphs
                 from .pdf.layout_risk_scoring import assess_layout_pages
+
+                # 遮挡筛选可能连诊断依赖的源行也一并丢失，仅复核有足量原始字符的空页。
+                ownership_pages = {d.page_index for d in self.diagnostics if d.code == TEXT_OWNERSHIP}
+                for index, blocks in enumerate(pages):
+                    if blocks or index in ownership_pages:
+                        continue
+                    if tagged is not None:
+                        body_glyphs = sum(end - start for start, end in _pairs(tagged.layout_body_glyphs.get(index, b"")))
+                        if body_glyphs < 50:
+                            continue
+                    if pdf_doc.page_char_count(index) < 50:
+                        continue
+                    drawn_chars = pdf_doc._count_unoccluded_drawn_chars(index)
+                    if drawn_chars >= 50:
+                        self.diagnostics += (
+                            Diagnostic(TEXT_OWNERSHIP, f"页面含 {drawn_chars} 个绘制原生字符但未产出任何版面块", index),
+                        )
 
                 empty_vector_geometry = PDFPageVectorGeometry((), ())
 

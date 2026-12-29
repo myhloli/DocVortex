@@ -29,6 +29,14 @@ def _safe_paint_resources(page):
         if node.get("/Group"):
             return False
         resources = node.get("/Resources", {})
+        if hasattr(resources, "get_object"):
+            resources = resources.get_object()
+        # 平铺和渐变路径填充均引用 Pattern，独立的 sh 渐变不参与矩形遮挡。
+        patterns = resources.get("/Pattern")
+        if hasattr(patterns, "get_object"):
+            patterns = patterns.get_object()
+        if patterns:
+            return False
         for state in resources.get("/ExtGState", {}).values():
             state = state.get_object()
             if (

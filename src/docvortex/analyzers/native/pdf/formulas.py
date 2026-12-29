@@ -43,7 +43,7 @@ from .line_layout import (
 from .line_merging import _merge_dense_split_visual_row, _join_formula_visual_row, _merge_overlapping_inline_cluster
 from .models import _AxisLine, _FormulaAnchor, _LineItem, _PageSource, _TextLane
 from .native_text import _sanitize_pdf_control_text
-from .text_roles import has_prose, prose_residue, publication_text
+from .text_roles import cyrillic_words, has_prose, prose_residue, publication_text
 from .layout_evidence import build_layout_evidence
 from .layout_diagnostics import block_glyphs, combined_line_ranges, retain_glyph_members, retain_line_members
 
@@ -1753,6 +1753,12 @@ def _attach_formula_domain_suffixes(blocks, lines, claimed, barriers, page_size)
             retain_line_members(block, parts, enabled=any(line.layout_glyph_ranges for line in parts))
 
 
+def _prose_word_count(text: str, minimum_length: int) -> int:
+    """按相同长度门槛统计独立拉丁词和含小写字母的西里尔词。"""
+    latin = re.findall(rf"\b[A-Za-z]{{{minimum_length},}}\b", text)
+    return len(latin) + sum(len(word) >= minimum_length for word in cyrillic_words(text))
+
+
 def _build_spatial_numbered_bands(lines, table_bboxes, page_size, rules):
     """在成员被拆散认领前，用正文栏右缘的短编号与独立数学带恢复完整公式。"""
     prose = [line for line in lines if line.angle == 0 and len(line.text) >= 25 and _has_sentence_words(line.text)]
@@ -1765,13 +1771,13 @@ def _build_spatial_numbered_bands(lines, table_bboxes, page_size, rules):
             """短数学簇的拉丁变量不等同于正文词行，实际正文宽度及词组提供屏障。"""
             if not _display_math_has_prose(line.text):
                 return False
-            words = re.findall(r"\b[A-Za-z]{3,}\b", line.text)
-            if len(words) >= 2 and line.font_coverage >= 0.75 and not _formula_line_has_math_operator(line.text):
+            word_count = _prose_word_count(line.text, 3)
+            if word_count >= 2 and line.font_coverage >= 0.75 and not _formula_line_has_math_operator(line.text):
                 # 短说明句不足半栏宽仍是正文；不得借由邻近数学带吸收进公式裁图。
                 return True
             return _has_sentence_words(line.text) and (
                 line.bbox[2] - line.bbox[0] >= 0.6 * (lane.right - lane.left)
-                or len(re.findall(r"\b[A-Za-z]{3,}\b", line.text)) >= 3
+                or word_count >= 3
                 or len(re.findall(r"[\u3400-\u9fff]", line.text)) >= 3
                 or re.search(r"\b(?:where|with|when|which|the|this|these|is|are|from|that|then)\b", line.text, re.I)
             )
@@ -2489,7 +2495,7 @@ def _substantial_formula_prose(text):
     """只用含连续说明文字的物理行判定行内归属，排除短连接词和题号。"""
     residue = prose_residue(text)
     return _has_sentence_words(text) and (
-        len(re.findall(r"[\u3400-\u9fff]", residue)) >= 4 or len(re.findall(r"\b[a-zA-Z]{2,}\b", residue)) >= 3
+        len(re.findall(r"[\u3400-\u9fff]", residue)) >= 4 or _prose_word_count(residue, 2) >= 3
     )
 
 
@@ -3224,7 +3230,11 @@ def _build_mixed_body_display_formulas(
                 (line, bbox)
                 for line, bbox in geometry
                 if _formula_prefix_has_prose(line.text)
-                and (bbox[2] - bbox[0] >= 0.5 * body_width or len(re.findall(r"[\u3400-\u9fff]", line.text)) >= 2)
+                and (
+                    bbox[2] - bbox[0] >= 0.5 * body_width
+                    or len(re.findall(r"[\u3400-\u9fff]", line.text)) >= 2
+                    or len(cyrillic_words(prose_residue(line.text))) >= 2
+                )
             ],
             key=lambda item: item[1][1],
         )
@@ -3249,7 +3259,7 @@ def _build_mixed_body_display_formulas(
             if (
                 not any(char in "=∑∫√≤≥<>" for char in text)
                 or len(re.findall(r"[\u3400-\u9fff]", text)) >= 2
-                or len(re.findall(r"\b[A-Za-z]{4,}\b", text)) >= 2
+                or _prose_word_count(text, 4) >= 2
                 or not 0.15 * body_width <= bbox[2] - bbox[0] <= 0.8 * body_width
                 or abs(_bbox_center_x(bbox) - 0.5 * (body_left + body_right)) > 0.1 * body_width
                 or any(
@@ -3318,8 +3328,13 @@ def _display_math_has_prose(text: str) -> bool:
     if any(len(re.findall(r"[a-z]", word)) >= 3 for word in re.findall(r"\b([A-Za-z]{4,})-\d+\b", text)):
         return True
     mathematical_words = {"lim", "sin", "cos", "tan", "log", "exp", "min", "max", "with", "and", "for"}
-    words = re.findall(r"\b([A-Za-z]{3,})\b(?!\s*[(\[])", prose_residue(text))
-    return any(word.lower() not in mathematical_words and not re.fullmatch(r"[a-z]{0,2}[A-Z]{2,}", word) for word in words)
+    residue = prose_residue(text)
+    words = re.findall(r"\b([A-Za-z]{3,})\b(?!\s*[(\[])", residue)
+    if any(word.lower() not in mathematical_words and not re.fullmatch(r"[a-z]{0,2}[A-Z]{2,}", word) for word in words):
+        return True
+    # 单个短词常是单位、下标或连接词，需要较长词或多个词共同证明正文。
+    cyrillic = cyrillic_words(residue, exclude_calls=True)
+    return len(cyrillic) >= 3 or any(len(word) >= 4 for word in cyrillic) or sum(len(word) >= 3 for word in cyrillic) >= 2
 
 
 @_formula_text_feature
@@ -3333,8 +3348,7 @@ def _formula_prefix_has_prose(prefix: str) -> bool:
     )
     if len(re.findall(r"[\u3400-\u9fff]", prose_prefix)) >= 2:
         return True
-    latin_word_count = sum(re.search(r"[A-Za-z]{2,}", token) is not None for token in prose_prefix.split())
-    return latin_word_count >= 2
+    return sum(1 for token in prose_prefix.split() if re.search(r"[A-Za-z]{2,}", token) or cyrillic_words(token)) >= 2
 
 
 def _formula_component_has_left_prose(
@@ -4207,6 +4221,26 @@ def _find_formula_spatial_anchors(
             ):
                 # 页号与同字体普通词语构成边缘排版行，空间分离不提供数学证据。
                 continue
+            if (
+                left_peers
+                and line.font_coverage >= 0.75
+                and re.fullmatch(r"(?:[A-Za-z]{2,}|[\u0400-\u04ff]{2,})[.,;:]?", line.text.strip())
+                and any(ch.islower() for ch in line.text)
+                and all(
+                    peer.font_coverage >= 0.75
+                    and not _formula_line_has_math_operator(peer.text)
+                    and (
+                        re.fullmatch(r"\d+[.,]?", peer.text.strip())
+                        and peer.font_signature == line.font_signature
+                        or re.fullmatch(r"[A-Za-z\u0400-\u04ff][A-Za-z\u0400-\u04ff\s:.,;-]*", peer.text.strip())
+                    )
+                    for peer, _ in left_peers
+                )
+            ):
+                # 两端对齐的正文可能以异字体开头，左侧同排需已有明确正文词证据。
+                left_text = " ".join(peer.text for peer, _ in left_peers)
+                if _display_math_has_prose(left_text):
+                    continue
             # 非编号短锚点必须与左侧主体真正分离；分母字符与正文横向重叠时不能扩张成公式。
             if any(_bbox_axis_overlap_ratio(bbox, other_bbox, axis="x") >= 0.5 for _other_line, other_bbox in left_peers):
                 continue
@@ -4245,7 +4279,7 @@ def _split_visual_row_has_prose_continuation(
         return False
     if (
         abs(row_bbox[0] - lane.left) <= 0.75 * median_height
-        and re.fullmatch(r"[A-Za-z]{4,}[.,]?", anchor_line.text.strip())
+        and re.fullmatch(r"(?:[A-Za-z]{4,}|[\u0400-\u04ff]{4,})[.,]?", anchor_line.text.strip())
         and _display_math_has_prose(anchor_line.text)
         and not any(_formula_line_has_math_operator(line.text) for line, _ in fragment_geometry)
     ):
@@ -4253,7 +4287,7 @@ def _split_visual_row_has_prose_continuation(
         word_centers = [
             _bbox_center_y(bbox)
             for line, bbox in fragment_geometry
-            if re.fullmatch(r"[A-Za-z]{4,}[.,]?", line.text.strip())
+            if re.fullmatch(r"(?:[A-Za-z]{4,}|[\u0400-\u04ff]{4,})[.,]?", line.text.strip())
             and _display_math_has_prose(line.text)
             and 0.75 * median_height <= _line_effective_height(line, bbox) <= 1.3 * median_height
         ]

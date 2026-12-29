@@ -7,11 +7,19 @@ import re
 
 import pytest
 from bs4 import BeautifulSoup
+from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject, read_object
+from reportlab.lib.colors import black, white
 from reportlab.pdfgen.canvas import Canvas
 
 from _flash_pdf_test_utils import _visible_text
+from _tagged_pdf_fixtures import TaggedPdfBuilder, pdf_dictionary
 from docvortex import parse
+from docvortex.analyzers.native import PdfModel
+from docvortex.analyzers.native.pdf import TEXT_OWNERSHIP
 from docvortex.document.pdf import PDFDocument
+from docvortex.document.pdf.text_occlusion import _safe_paint_resources
+from docvortex.document.source import prepare_source
 
 # 根据原页逐项抄录，固定续行归属与全文，不能从候选列表生成期望。
 LETTERED_ITEMS = [
@@ -171,12 +179,21 @@ def _occlusion_pdf(kind, scale, shift):
     c = Canvas(stream, pagesize=(300 * scale, 220 * scale))
     c.translate(shift, shift)
     c.scale(scale, scale)
+    if kind == "shading":
+        c.saveState()
+        corner = c.beginPath()
+        corner.rect(230, 10, 30, 30)
+        c.clipPath(corner, stroke=0)
+        c.linearGradient(230, 10, 260, 10, [black, white])
+        c.restoreState()
     if kind == "before":
         c.rect(10, 80, 180, 50, fill=1, stroke=0)
     c.setFont("Helvetica", 10)
     c.drawString(20, 100, "KEEP_OR_COVER")
     if kind != "before":
         c.setFillColorRGB(0.2, 0.2, 0.2)
+        if kind == "shading":
+            c.setFillColor(white)
         if kind == "transparent":
             c.setFillAlpha(0.3)
         if kind == "nearly_opaque":
@@ -189,22 +206,138 @@ def _occlusion_pdf(kind, scale, shift):
             c.ellipse(10, 80, 190, 130, fill=1, stroke=0)
         else:
             c.rect(10, 80, 180, 50, fill=1, stroke=0)
-    c.setFillColorRGB(1, 1, 1)
+    c.setFillColor(black if kind == "shading" else white)
     c.drawString(20, 110, "AFTER")
     c.save()
     return stream.getvalue()
 
 
 @pytest.mark.parametrize("scale,shift", [(0.7, 0), (1, 23), (1.6, 47)])
-@pytest.mark.parametrize("kind", ["covered", "before", "transparent", "nearly_opaque", "partial", "ellipse", "blend"])
+@pytest.mark.parametrize(
+    "kind", ["covered", "before", "transparent", "nearly_opaque", "partial", "ellipse", "blend", "shading"]
+)
 def test_complete_opaque_rectangle_is_required_for_text_occlusion(kind, scale, shift):
     """只有后绘制的完整不透明矩形可排除旧文字，其他情况保守保留。"""
     with PDFDocument(_occlusion_pdf(kind, scale, shift)) as document:
         raw = "".join(c["char"] for c in document.get_page_chars(0))
         visible = "".join(c["char"] for c in document._extract_native_page(0).text_geometry.chars)
     assert "KEEP_OR_COVER" in raw
-    assert ("KEEP_OR_COVER" in visible) == (kind != "covered")
+    assert ("KEEP_OR_COVER" in visible) == (kind not in {"covered", "shading"})
     assert "AFTER" in visible
+
+
+@pytest.mark.parametrize("pattern_type", [1, 2])
+def test_pattern_filled_rectangle_preserves_text(pattern_type):
+    """稀疏平铺和局部渐变都不能用矩形路径的外框证明文字完全被覆盖。"""
+    builder = TaggedPdfBuilder()
+    body = builder.node("P", [builder.text("KEEP", y=100)])
+    if pattern_type == 1:
+        pattern = DecodedStreamObject()
+        tiling = (
+            b"<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 "
+            b"/BBox [0 0 20 20] /XStep 20 /YStep 20 /Resources <<>> >>"
+        )
+        pattern.update(read_object(BytesIO(tiling), None))
+        pattern.set_data(b"0 0 1 1 re f")
+    else:
+        shading = (
+            b"<< /Type /Pattern /PatternType 2 /Shading << /ShadingType 2 /ColorSpace /DeviceGray "
+            b"/Coords [150 0 180 0] /Function << /FunctionType 2 /Domain [0 1] /N 1 >> >> >>"
+        )
+        pattern = read_object(BytesIO(shading), None)
+    builder.pages[0]["/Resources"][NameObject("/Pattern")] = pdf_dictionary(P=builder.writer._add_object(pattern))
+    builder.commands[0].extend(b"q /Pattern cs /P scn 10 80 180 50 re f Q")
+    with PDFDocument(builder.finish([body])) as doc:
+        assert "KEEP" in "".join(c["char"] for c in doc.get_page_chars(0, visible_only=True))
+
+
+def test_indirect_form_paint_resources_require_solid_fill_evidence():
+    """嵌套 Form 间接引用的空资源不影响实心遮挡，有图案时则不能确认遮挡。"""
+    writer = PdfWriter()
+    paints = DictionaryObject()
+    resources = pdf_dictionary(Pattern=writer._add_object(paints))
+    form = DictionaryObject(
+        {NameObject("/Subtype"): NameObject("/Form"), NameObject("/Resources"): writer._add_object(resources)}
+    )
+    page = {"/Resources": {"/XObject": {"/Fm": writer._add_object(form)}}}
+    assert _safe_paint_resources(page)
+    paints[NameObject("/Paint")] = DictionaryObject()
+    assert not _safe_paint_resources(page)
+
+
+def test_empty_layout_requires_substantial_drawn_text_for_ownership_diagnostic():
+    """只给丢失至少 50 个非空绘制字符的空页降分，忽略空白、隐藏 OCR 和仅裁剪文字。"""
+    stream = BytesIO()
+    canvas = Canvas(stream, pagesize=(600, 200))
+    for mode, text in [(0, ""), (0, "a" * 49), (0, "a " * 49), (3, "b" * 60), (7, "c" * 60), (0, "d" * 50)]:
+        if text:
+            line = canvas.beginText(10, 100)
+            line.setTextRenderMode(mode)
+            line.textOut(text)
+            canvas.drawText(line)
+            if mode == 0:
+                canvas.rect(0, 0, 600, 200, fill=1, stroke=0)
+        canvas.showPage()
+    canvas.save()
+    with PDFDocument(stream.getvalue()) as doc:
+        model = PdfModel()
+        assert model.predict(doc, collect_layout_diagnostics=True) == [[]] * 6
+    ownership = [d for d in model.diagnostics if d.code == TEXT_OWNERSHIP]
+    assert [(d.page_index, d.message) for d in ownership] == [(5, "页面含 50 个绘制原生字符但未产出任何版面块")]
+    assert model.layout_page_confidences == (1.0, 1.0, 1.0, 1.0, 1.0, 0.4)
+
+
+@pytest.mark.parametrize("kind", ["transparent", "artifact", "mixed_artifact"])
+def test_empty_layout_ignores_transparent_and_artifact_text(kind):
+    """全透明填充文字与结构树排除的装饰文字都不应触发正文丢失诊断。"""
+    if kind == "transparent":
+        stream = BytesIO()
+        canvas = Canvas(stream, pagesize=(300, 400))
+        canvas.setFillAlpha(0)
+        canvas.drawString(20, 100, "i" * 60)
+        canvas.save()
+        data = stream.getvalue()
+    elif kind == "artifact":
+        builder = TaggedPdfBuilder()
+        data = builder.finish([builder.node("Artifact", [builder.text("i" * 60, artifact=True)])])
+    else:
+        builder = TaggedPdfBuilder()
+        p = builder.node("P", [builder.text("ab")])
+        art = builder.node("Artifact", [builder.text("i" * 60, artifact=True)])
+        builder.commands[0].extend(b"1 1 1 rg 0 0 300 400 re f")
+        data = builder.finish([p, art])
+    with PDFDocument(data) as doc:
+        model = PdfModel()
+        if kind == "mixed_artifact":
+            tagged = model._prepare_structure(doc, collect_layout_diagnostics=True)
+            tagged.blocks[0].clear()
+        assert model.predict(doc, collect_layout_diagnostics=True) == [[]]
+    assert not any(d.code == TEXT_OWNERSHIP for d in model.diagnostics)
+    assert model.layout_page_confidences == (1.0,)
+
+
+@pytest.mark.parametrize("warm_cache", [False, True])
+def test_selected_tagged_page_detects_lost_body_with_or_without_cached_count(warm_cache):
+    """选页副本无论是否预读字符数，都要发现结构正文块丢失且后绘矩形遮住源行的情况。"""
+    builder = TaggedPdfBuilder(pages=2)
+    first = builder.node("P", [builder.text("First")])
+    second = builder.node("P", [builder.text("i" * 60, page=1)], page=1)
+    builder.commands[1].extend(b"1 1 1 rg 0 0 300 400 re f")
+    prepared = prepare_source(builder.finish([first, second]), file_suffix="pdf", page_range="2", preserve_pdf_structure=True)
+    try:
+        doc = prepared.document
+        if warm_cache:
+            assert doc.page_char_count(0) == 60
+        model = PdfModel()
+        tagged = model._prepare_structure(doc, collect_layout_diagnostics=True)
+        assert tagged.layout_body_glyphs[0] and tagged.blocks[0]
+        tagged.blocks[0].clear()  # 模拟结构组装后丢块，保留真实的正文归属和选页映射。
+        assert model.predict(doc, collect_layout_diagnostics=True) == [[]]
+    finally:
+        prepared.close()
+    ownership = [d for d in model.diagnostics if d.code == TEXT_OWNERSHIP]
+    assert [(d.page_index, d.message) for d in ownership] == [(0, "页面含 60 个绘制原生字符但未产出任何版面块")]
+    assert model.layout_page_confidences == (0.4,)
 
 
 @pytest.mark.parametrize("scale,left,font", [(0.6, 20, "GenericA"), (1, 100, "Subset+B"), (1.8, 250, "OtherFamily")])

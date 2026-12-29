@@ -3,10 +3,12 @@
 import re
 import unicodedata
 
-_IDENTIFIER = r"[A-Za-z\u00c0-\u02af\u0370-\u03ff][A-Za-z0-9_\u00c0-\u02af\u0370-\u03ff]*"
+_IDENTIFIER = r"[A-Za-z\u00c0-\u02af\u0370-\u04ff][A-Za-z0-9_\u00c0-\u02af\u0370-\u04ff]*"
+_CYRILLIC_WORD = r"\b[\u0400-\u04ff]{2,}\b"
 _ATOM = r"(?:" + _IDENTIFIER + r"|\d+(?:\.\d+)?)(?:\s*[(\[{][^()\[\]{}\n]*[)\]}])*"
 _EXPRESSION = re.compile(rf"{_ATOM}(?:\s*[+−\-*/=<>≤≥≠≈∝∈×÷^_]\s*{_ATOM})+")
-_CALL = re.compile(rf"{_IDENTIFIER}\s*\([^()\n]*\)")
+# 括号以比较符开头时是对前文的范围说明，保留括号前的词。
+_CALL = re.compile(rf"{_IDENTIFIER}\s*\((?!\s*[<>≤≥])[^()\n]*\)")
 _ROLES = {
     "metadata": {"articleinfo", "articleinformation", "文章信息", "论文信息"},
     "abstract": {"abstract", "summary", "摘要", "内容摘要"},
@@ -50,11 +52,19 @@ def prose_residue(text: str) -> str:
     return _CALL.sub(" ", normalized)
 
 
+def cyrillic_words(text: str, *, exclude_calls: bool = False) -> list[str]:
+    """只计含小写字母的西里尔词，排除全大写变量，按需忽略函数名。"""
+    pattern = _CYRILLIC_WORD + (r"(?!\s*[(\[])" if exclude_calls else "")
+    return [word for word in re.findall(pattern, text) if word.isalpha() and any(ch.islower() for ch in word)]
+
+
 def has_prose(text: str, *, minimum_words: int = 3) -> bool:
     """数学表达式外的连续自然语言才构成正文证据；孤立标识符仍需空间分类。"""
     residue = prose_residue(text)
+    if re.search(r"\b(?:where|with|when|from|that|then|the|this|these|which|is|are)\b", residue, re.IGNORECASE):
+        return True
+    latin_count = len(re.findall(r"(?<![A-Za-z\d])[A-Za-z]{2,}(?![A-Za-z\d])", residue))
     return (
-        bool(re.search(r"\b(?:where|with|when|from|that|then|the|this|these|which|is|are)\b", residue, re.IGNORECASE))
-        or len(re.findall(r"(?<![A-Za-z\d])[A-Za-z]{2,}(?![A-Za-z\d])", residue)) >= minimum_words
+        latin_count + len(cyrillic_words(residue)) >= minimum_words
         or len(re.findall(r"[\u3400-\u9fff]", residue)) >= minimum_words
     )
