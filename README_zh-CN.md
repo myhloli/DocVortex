@@ -44,7 +44,7 @@ DocVortex 是一个独立的 Python 文档解析与转换引擎。它读取文�
 
 ## 版本更新
 
-- **0.11** — 直接解析现代 WPS 文字、表格和演示文件（`.wps`、`.et`、`.dps`），无需安装 WPS 或提前转格式。解析 LaTeX 时会展开支持的数学宏，方便在多种导出格式中复用公式，并在 JSON 中保留原式。
+- **0.11** — 直接解析现代 WPS 文字、表格和演示文件（`.wps`、`.et`、`.dps`），无需安装 WPS 或提前转格式。解析 LaTeX 时会展开支持的数学宏，方便在多种导出格式中复用公式。
 - **0.10** — 直接解析 Apple Pages、Numbers、Keynote 和 LaTeX 文档。[Middle JSON 2.1](https://github.com/myhloli/DocVortex/blob/main/docs/JSON_PROTOCOL.md#visual-block-coordinates) 支持将图片、表格、图表和代码连同题注、脚注一起定位，也可单独裁取主体。
 - **0.9** — 宽幅折页可从左到右拆成多页，超大基线 JPEG 可降采样处理。印章压住表头或末行时，仍能识别并合并跨页续表。
 - **0.8** — 支持将长截图和含超长页面的 PDF 拆为常规分页的 PDF，便于后续 OCR 处理。
@@ -106,7 +106,7 @@ result.export("output/report.docx", output_format="docx")
 
 现代 WPS Office 文件可直接解析，无需安装 WPS 或另存为其他格式。支持采用对应 Office 二进制或 OOXML 结构的未加密文档。早期私有格式不在支持范围内，部分专有对象可能省略。[查看格式映射](docs/USAGE.md#wps-office-input)
 
-iWork 支持未加密的现代单文件文档。LaTeX 直接读取 UTF-8 源码，将支持的数学宏转换为通用公式，并在 JSON 中保留原式。解析时不编译 TeX，也不打开引用的文件。[查看支持范围](docs/USAGE.md#apple-iwork-and-latex-input)
+iWork 支持未加密的现代单文件文档。LaTeX 直接读取 UTF-8 源码，将支持的数学宏转换为通用公式。解析时不编译 TeX，也不打开引用的文件。[查看支持范围](docs/USAGE.md#apple-iwork-and-latex-input)
 
 需要 OCR 的 PDF 在解析时会返回 `pdf_ocr_unsupported`，可将这类文件交给 [MinerU](https://github.com/opendatalab/MinerU) 处理。`docvortex classify` 可用于快速离线预检。
 

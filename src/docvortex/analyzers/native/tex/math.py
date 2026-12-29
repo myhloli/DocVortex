@@ -260,24 +260,23 @@ class MathMacros:
                 if isinstance(group, LatexGroupNode):
                     self._collect(group.nodelist, direct=False)
 
-    def normalize(self, latex: str, pos: int, *, display: bool) -> tuple[str, str | None]:
-        """返回兼容式和需要恢复的展示环境，任一步不确定就整体保持原式。"""
+    def normalize(self, latex: str, pos: int, *, display: bool) -> str:
+        """返回转换后的公式，任一步不确定就整体保持原式。"""
         project = display and (r"\label" in latex or latex.startswith((r"\begin{eqnarray", r"\begin{multline")))
         if not project and not any(m[1] in self.definitions or m[1] in _PLAIN_TEXT for m in _COMMAND.finditer(latex)):
-            return latex, None
+            return latex
         self.position = pos
         self.steps = 0
         try:
             result = self._render(self._parse(latex), (), ()).strip()
             if project:
-                portable = portable_display(result)
-                return (portable, result) if portable else (latex, None)
-            return result or latex, None
+                return portable_display(result) or latex
+            return result or latex
         except (_Preserve, *PARSE_ERRORS):
-            return latex, None
+            return latex
         except (_Limit, RecursionError):
             self.warn("tex_math_limit", "Math expansion limit reached; the original formula was retained.")
-            return latex, None
+            return latex
 
     def _parse(self, source: str) -> list[Any]:
         """在分配语法树之前扣除文档预算，禁止短模板的指数级调用。"""

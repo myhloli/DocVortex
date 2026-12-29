@@ -787,8 +787,6 @@ from docvortex import parse
 
 paper = parse(rb"\newcommand{\vx}{\mathrm{x}}$\vx_i$", file_suffix="tex")
 assert paper.middle_json.pages[0].blocks[0].content[0].content == r"\mathrm{x}_i"
-originals = paper.middle_json.extensions["docvortex_tex"]["originals"]
-assert originals[0]["latex"] == r"\vx_i"
 ```
 
 The parser uses only declarations visible before the formula. It can expand
@@ -804,15 +802,15 @@ digits are kept as written because a viewer can display them as ordinary
 digits. Missing definitions and ambiguous arguments leave the formula intact.
 Rendering then depends on the target viewer.
 
-Display formulas can separate a simple outer `\label` from the math,
-represent `eqnarray` as a three-column array and center the lines of
-`multline` inside one equation. The LaTeX exporter restores the original
-environment and label position when the recorded formula still matches.
-Multiple labels in one display and dynamic tags stay in place. Text styles,
-spacing and alignment can differ from the source. DocVortex does not resolve
-project-wide numbering or references.
+For display math, DocVortex can remove a single outer `\label`, convert
+`eqnarray` to a three-column array and center the lines of `multline` inside
+one equation. Multiple labels in one display and dynamic tags stay in place.
 
-Only changed formulas have [originals in the JSON](JSON_PROTOCOL.md#original-latex-formulas).
+All exports, including LaTeX, use the [formula stored in JSON](JSON_PROTOCOL.md#latex-formulas).
+DocVortex does not save the previous formula or restore removed labels and
+environments. Keep the source file if you need its original layout or
+cross-references.
+
 Check `paper.diagnostics` for `tex_math_recursive`, `tex_math_conflict`
 and `tex_math_limit`. Each is reported at most once per document. An unknown
 command alone does not trigger a warning. Metadata extraction still reads

@@ -100,49 +100,17 @@ strict. Successfully converted batches can be cached and compacted when their
 metadata/extensions/full-document flags agree; ordinary reads never rewrite files.
 Unknown or damaged formats still require source reparse.
 
-## Original LaTeX formulas
+## LaTeX formulas
 
 For [LaTeX input](USAGE.md#portable-latex-formulas), Model and Middle JSON
-store the portable formula directly in the content. If any formulas were
-rewritten, `extensions.docvortex_tex.originals` contains one entry per changed
-occurrence. For example, given `$\vx_i$` followed by `$\mathrm{x}_i$` in the
-first paragraph and a matching definition for `\vx`, both spans can contain
-`\mathrm{x}_i`. Only the first has an entry.
+store the converted formula in the content. For example, if the document
+defines `\vx` as `\mathrm{x}`, both `$\vx_i$` and `$\mathrm{x}_i$` produce
+the same inline content, `\mathrm{x}_i`. If the parser cannot safely convert
+a formula, it keeps that formula as written.
 
-```json
-{
-  "docvortex_tex": {
-    "originals": [
-      {"page_idx": 0, "block_index": 0, "formula_index": 0, "latex": "\\vx_i"}
-    ]
-  }
-}
-```
-
-The indices refer to the original parsed document and start at zero.
-
-- `page_idx` is the logical page index, currently `0` for single-file TeX.
-- `block_index` is the source block's position in the Model page. In Middle
-  JSON, match the block's `index`. For a grouped table, look up the caption
-  and table body separately by their own indices.
-- `formula_index` counts **all** formulas within that source block in reading
-  order, including unchanged ones. Descend into links and nested lists.
-  Count table `<eq>` elements in cell order. A display equation has index `0`.
-- `latex` is the parsed formula before rewriting, with paired math delimiters
-  stripped. Named equation environments retain their wrappers.
-- `display_latex` is optional. When a display needs both macro expansion and
-  a layout change, it contains the expanded math in the source environment
-  with its label still in place. A layout-only change uses `latex` directly.
-  For example, a labeled equation that uses a local vector macro can have
-  `\mathbf{x}` in its portable content and `\label{eq:v}\mathbf{x}` inside
-  the recorded display environment. The LaTeX exporter uses this record only
-  when projecting it produces the current formula. Read the formula content
-  itself for an independent math viewer.
-
-The record survives Bundle reload with or without Model JSON. Structured
-Content copies the extension, but the indices still refer to the source
-blocks. If you reorder blocks or edit formulas, update or remove the affected
-records before reusing them.
+New results contain no separate copy of the source formula. LaTeX export
+uses the current content even when an older document has a
+`docvortex_tex` extension. Loading the document leaves its extensions intact.
 
 ## Table continuation relationships
 

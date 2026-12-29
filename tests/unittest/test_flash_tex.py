@@ -58,15 +58,7 @@ def test_tex_native_source_and_formula_roundtrip(tmp_path: Path) -> None:
     assert section.anchor == "sec:methods" and section.level == 2 and subsection.level == 3
     assert section.content[-1].styles == ["bold"]
     assert [s.content for s in text.content if s.type == "equation_inline"] == [r"\mathbf{x} + \frac12", "a"]
-    assert (
-        middle.extensions
-        == parsed.model_json.extensions
-        == {
-            "docvortex_tex": {
-                "originals": [{"page_idx": 0, "block_index": text.index, "formula_index": 0, "latex": r"\custom{x} + \frac12"}]
-            }
-        }
-    )
+    assert middle.extensions == parsed.model_json.extensions == {}
     assert equation.content == "a^2+b^2=c^2"
     assert aligned.content == "\\begin{align*}\na&=b\\\\c&=d\n\\end{align*}"
     assert note.type == "page_footnote" and note.content[0].content == "保留脚注"
@@ -234,8 +226,8 @@ def test_tex_rejects_invalid_or_excessive_sources(monkeypatch: pytest.MonkeyPatc
 
 
 @pytest.mark.parametrize("keep_model", [False, True])
-def test_tex_originals_survive_projection_and_reload(tmp_path: Path, keep_model: bool) -> None:
-    """同形公式须区分来源，同一实例的表格归组、补号、重载不会让原式错位。"""
+def test_tex_portable_formulas_survive_projection_and_reload(tmp_path: Path, keep_model: bool) -> None:
+    """表格归组、列表补号和 Bundle 重载后只保留转换后的公式。"""
     data = rb"""\documentclass{article}
 \newcommand{\vx}{\mathrm{x}}
 \newcommand{\valueX}[1]{\mathrm{#1}}
@@ -269,20 +261,7 @@ Text\footnote{See $\valueX{x}$.}
     assert body.content.count(r"<eq>\mathrm{x}</eq>") == 3
     assert display.content == r"\mathrm{x}_i"
     assert equation.content == r"\begin{equation}\mathrm{x}\end{equation}"
-    records = middle.extensions["docvortex_tex"]["originals"]
-    assert [(r["page_idx"], r["block_index"], r["formula_index"], r["latex"]) for r in records] == [
-        (0, title.index, 0, r"\vx"),
-        (0, heading.index, 0, r"\valueX{x}"),
-        (0, items.index, 0, r"\vx"),
-        (0, items.index, 2, r"\valueX{x}"),
-        (0, items.index, 3, r"\vx"),
-        (0, caption.index, 0, r"\vx"),
-        (0, body.index, 0, r"\valueX{x}"),
-        (0, body.index, 2, r"\vx"),
-        (0, display.index, 0, r"\vx_i"),
-        (0, equation.index, 0, r"\begin{equation}\valueX{x}\end{equation}"),
-        (0, note.index, 0, r"\valueX{x}"),
-    ]
+    assert not middle.extensions
     result.save_bundle(tmp_path / "bundle")
     file.unlink()
     restored = load_bundle(tmp_path / "bundle")
@@ -292,7 +271,8 @@ Text\footnote{See $\valueX{x}$.}
         model = ModelJson.from_dict(restored.model_json.to_dict())
         assert model.extensions == middle.extensions
         assert postprocess_document(model).middle_json == middle
-    assert b"\\vx" not in render_artifact(restored.middle_json, "markdown").content
+    markdown = render_artifact(restored.middle_json, "markdown").content
+    assert b"\\vx" not in markdown and b"\\valueX" not in markdown
 
 
 def test_tex_math_conflicts_cycles_and_unknown_calls_are_local(tmp_path: Path) -> None:
@@ -400,7 +380,7 @@ $\C+\dup{0123456789}$ $\A$ $\C$"""
         r"\A",
         "z",
     ]
-    assert len(result.middle_json.extensions["docvortex_tex"]["originals"]) == 1
+    assert not result.middle_json.extensions
 
 
 def test_tex_expansion_budgets_are_local(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -433,7 +413,7 @@ def _math_document(declarations: str, original: str) -> bytes:
 
 
 def test_tex_math_is_independent_of_renderer_registration(monkeypatch: pytest.MonkeyPatch) -> None:
-    """先前的导出器是否向共享库注册 arg 不应影响当前文档的公式与原式记录。"""
+    """先前的导出器是否向共享库注册 arg 不应影响当前文档的公式。"""
     raw = _math_document(r"\newcommand{\vx}{\mathrm{x}}", r"\arg\min_i \vx_i")
     without_arg = tuple(name for name in math.commands.FUNCTIONS if name != r"\arg")
     monkeypatch.setattr(math.commands, "FUNCTIONS", without_arg)
@@ -454,7 +434,7 @@ def test_tex_portable_math_reloads_for_all_exports() -> None:
         assert expected in text and original not in text
     structured = json.loads(render_artifact(middle, "structured_content").content)
     assert structured["pages"][0]["blocks"][0]["content"] == f"${expected}$"
-    assert structured["extensions"]["docvortex_tex"]["originals"][0]["latex"] == original
+    assert not structured.get("extensions")
     for target, part, tag in (("docx", "word/document.xml", "f"), ("epub", "EPUB/text/content.xhtml", "mfrac")):
         with ZipFile(BytesIO(render_artifact(middle, target).content)) as archive:
             root = etree.fromstring(archive.read(part), parser=etree.XMLParser(resolve_entities=False, no_network=True))
@@ -529,7 +509,7 @@ def test_tex_portable_math_templates(declarations: str, original: str, expected:
     result = parse(_math_document(declarations, original), file_suffix="tex")
     assert not result.diagnostics
     assert result.middle_json.pages[0].blocks[0].content[0].content == expected
-    assert result.middle_json.extensions["docvortex_tex"]["originals"][0]["latex"] == original
+    assert not result.middle_json.extensions
     assert render_artifact(result.middle_json, "markdown").content.decode().strip() == "$" + expected + "$"
 
 
@@ -612,52 +592,65 @@ $\qty{1}{\metre}$ $\qty(a)$ {\renewcommand{\vx}{z}$\vx$}
 
 
 @pytest.mark.parametrize(
-    ("source", "portable", "exported"),
+    ("source", "portable"),
     [
         (
             r"\begin{equation}\label{eq:example} A = \pi r^2\end{equation}",
             r"\begin{equation}  A = \pi r^2\end{equation}",
-            r"\begin{equation}\label{eq:example} A = \pi r^2\end{equation}",
         ),
         (
             r"\begin{align}a &= \vx\\b &= \alpha\label{eq:b_2}x\end{align}",
             r"\begin{align}a &= \mathbf{x}\\b &= \alpha x\end{align}",
-            r"\begin{align}a &= \mathbf{x}\\b &= \alpha\label{eq:b_2}x\end{align}",
         ),
         (
             r"\begin{eqnarray*}x&=&a+b\\y&=&c\end{eqnarray*}",
             r"\begin{array}{rcl}x&=&a+b\\y&=&c\end{array}",
-            r"\begin{eqnarray*}x&=&a+b\\y&=&c\end{eqnarray*}",
         ),
         (
             r"\begin{multline}a+b\\+c=d\label{eq: split}\end{multline}",
             r"\begin{equation}\begin{gathered}a+b\\+c=d \end{gathered}\end{equation}",
-            r"\begin{multline}a+b\\+c=d\label{eq: split}\end{multline}",
         ),
     ],
 )
-def test_tex_display_projection_roundtrip(tmp_path: Path, source: str, portable: str, exported: str) -> None:
-    """检查实际兼容式和原始定位，并在脱离源文件后恢复含标签的 LaTeX 排版。"""
+def test_tex_display_exports_use_portable_content(tmp_path: Path, source: str, portable: str) -> None:
+    """重载后 Markdown 和 LaTeX 共用转换结果，不补回标签或原环境。"""
     data = (r"\newcommand{\vx}{\mathbf{x}}" + source).encode()
     result = parse(data, file_suffix="tex", keep_model_json=True)
     assert result.middle_json.pages[0].blocks[0].content == portable
-    assert result.model_json.extensions == result.middle_json.extensions
-    assert result.middle_json.extensions["docvortex_tex"]["originals"][0]["latex"] == source
+    assert result.model_json.extensions == result.middle_json.extensions == {}
     result.save_bundle(tmp_path / "bundle")
     middle = load_bundle(tmp_path / "bundle").middle_json
     assert portable in render_artifact(middle, "markdown").content.decode()
-    assert exported in render_artifact(middle, "latex").content.decode()
-    middle.pages[0].blocks[0].content = "x+y"
-    assert exported not in render_artifact(middle, "latex").content.decode()
+    exported = render_artifact(middle, "latex").content.decode()
+    assert portable in exported and source not in exported and r"\label{" not in exported
 
 
-def test_tex_restored_inner_display_keeps_math_mode() -> None:
-    """恢复内层 aligned 标签后仍要补回解析时剥离的数学环境。"""
+def test_tex_inner_display_keeps_math_mode() -> None:
+    """内层 aligned 去除标签后仍要补回外层数学环境。"""
     inner = r"\begin{aligned}a&=1\label{a}\\b&=2\end{aligned}"
     middle = parse((r"\[" + inner + r"\]").encode(), file_suffix="tex").middle_json
-    assert r"\label{a}" not in middle.pages[0].blocks[0].content
-    expected = "\n".join((r"\begin{equation*}", inner, r"\end{equation*}"))
+    portable = middle.pages[0].blocks[0].content
+    assert r"\label{a}" not in portable
+    expected = "\n".join((r"\begin{equation*}", portable, r"\end{equation*}"))
     assert expected in render_artifact(middle, "latex").content.decode()
+
+
+def test_tex_export_ignores_legacy_display_record() -> None:
+    """即使旧记录与当前内容完全匹配，导出也只读取公式块。"""
+    source = r"\begin{equation}\label{eq:v}\vx\end{equation}"
+    middle = parse((r"\newcommand{\vx}{\mathbf{x}}" + source).encode(), file_suffix="tex").middle_json
+    record = {
+        "page_idx": 0,
+        "block_index": 0,
+        "formula_index": 0,
+        "latex": source,
+        "display_latex": r"\begin{equation}\label{eq:v}\mathbf{x}\end{equation}",
+    }
+    middle.extensions["docvortex_tex"] = {"originals": [record]}
+    exported = render_artifact(middle, "latex").content.decode()
+    assert r"\begin{equation} \mathbf{x}\end{equation}" in exported and r"\label{eq:v}" not in exported
+    middle.pages[0].blocks[0].content = "x+y"
+    assert "x+y" in render_artifact(middle, "latex").content.decode()
 
 
 @pytest.mark.parametrize(

@@ -1,10 +1,10 @@
 # DocVortex 单文件 LaTeX 兼容性执行计划
 
-用户只提供一份 LaTeX 源文档时，DocVortex 应尽可能把依赖自定义宏或扩展包的公式转换为常见渲染器能直接使用的写法，并保留数学含义。直接读取 JSON 和导出文档的用户都能得到兼容公式，也能找回改写前的原式。
+本文记录最初的单文件 LaTeX 兼容性方案和验收结果。自 0.11.1 起，解析只保存转换结果，所有导出直接使用当前公式。下文有关另存、定位和恢复原式的验收要求仅适用于当时的版本。
 
 ## 本轮执行结果
 
-已完成实现与本地验收，基线为 `9ef40b47`。转换由 [MathMacros](../../src/docvortex/analyzers/native/tex/math.py) 复用 pylatexenc 节点和现有数学词典完成，未新增运行依赖。使用说明见[公式兼容性](../USAGE.md#portable-latex-formulas)和[原式定位](../JSON_PROTOCOL.md#original-latex-formulas)。
+已完成实现与本地验收，基线为 `9ef40b47`。转换由 [MathMacros](../../src/docvortex/analyzers/native/tex/math.py) 复用 pylatexenc 节点和现有数学词典完成，未新增运行依赖。使用说明见[公式兼容性](../USAGE.md#portable-latex-formulas)和[公式存储](../JSON_PROTOCOL.md#latex-formulas)。
 
 - 同一批 56 份单文件共 10,588 处公式。两端均成功的数量由 9,473 增至 10,011，比例由 89.47% 增至 94.55%。按来源隔离并排除迭代用例后，独立组 12 份中由 498/557 增至 522/557。
 - 改写 550 处，全部还原对应原式。XeLaTeX 可信片段逐式排版中，547 对图像完全相同，3 对仅有定义等号的冒号位置差异。其余 577 处未能同时通过两端的公式均保留原式。

@@ -44,7 +44,7 @@ DocVortex is a standalone Python engine for parsing and converting documents. It
 
 ## What's new
 
-- **0.11** — Parse modern WPS Office files (`.wps`, `.et`, `.dps`) without installing WPS or converting them first. For LaTeX, DocVortex expands supported math macros so formulas work across exports and keeps the originals in JSON.
+- **0.11** — Parse modern WPS Office files (`.wps`, `.et`, `.dps`) without installing WPS or converting them first. For LaTeX, DocVortex expands supported math macros so you can reuse the same formulas across exports.
 - **0.10** — Parse Apple Pages, Numbers, Keynote and LaTeX files directly. [Middle JSON 2.1](https://github.com/myhloli/DocVortex/blob/main/docs/JSON_PROTOCOL.md#visual-block-coordinates) lets you highlight a figure, table, chart or code block with its captions and footnotes, or crop just the body.
 - **0.9** — Split wide foldouts into pages from left to right and process oversized baseline JPEGs by downsampling. Tables can continue across pages even when a stamp overlaps the header or the last row.
 - **0.8** — Prepare long screenshots and PDFs with very tall pages as multipage PDFs for downstream OCR.
@@ -106,7 +106,7 @@ Subsequent exports reuse the parsed result without reopening the source, and acc
 
 Open modern WPS Office files directly without installing WPS or converting them first. DocVortex reads unencrypted files with matching Office binary or OOXML structures. Early proprietary formats are unsupported, and some WPS-specific objects may be omitted. [See format mapping](docs/USAGE.md#wps-office-input).
 
-Use modern, unencrypted single-file iWork documents and UTF-8 LaTeX sources. DocVortex converts supported math macros to portable formulas and keeps the originals in JSON. It never compiles TeX or opens referenced files. [See input limits](docs/USAGE.md#apple-iwork-and-latex-input).
+Use modern, unencrypted single-file iWork documents and UTF-8 LaTeX sources. DocVortex converts supported math macros to portable formulas. It never compiles TeX or opens referenced files. [See input limits](docs/USAGE.md#apple-iwork-and-latex-input).
 
 PDFs that need OCR raise `pdf_ocr_unsupported` during parsing; send those files to [MinerU](https://github.com/opendatalab/MinerU). `docvortex classify` offers a quick offline preflight.
 

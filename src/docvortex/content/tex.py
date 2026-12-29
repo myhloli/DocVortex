@@ -1,4 +1,4 @@
-"""复用展示公式的结构转换，标签位置和三列对齐均与原有 MathML 导出一致。"""
+"""解析与 MathML 导出共用的展示公式结构转换。"""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def _without_labels(latex: str, single_label: bool) -> str:
 
 
 def portable_display(latex: str) -> str | None:
-    """只生成可回放的展示形式，动态编号或结构不明时交由调用方保留原式。"""
+    """生成通用展示公式，动态编号或结构不明时交由调用方保留原式。"""
     if not latex.startswith(r"\begin{") or r"\tag" in latex or len(latex) > 20_000:
         return None
     try:
