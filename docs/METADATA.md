@@ -55,7 +55,11 @@ are outside this interface.
 
 ## Errors and protocol
 
-`MetadataResult` contains `metadata: DocumentMetadata` and `diagnostics: tuple[Diagnostic, ...]`.
+`MetadataResult` contains `metadata: DocumentMetadata`, `diagnostics: tuple[Diagnostic, ...]`
+and `source_file_suffix: str | None`. For `report.WPS`, `inspection.source_file_suffix`
+is `wps` and `inspection.metadata.file_suffix` is `doc` or `docx` depending on the container.
+The source extension is `None` for unnamed input. The corresponding optional
+[JSON field](JSON_PROTOCOL.md#original-file-extension) is `extensions.source_file_suffix`.
 An unreadable source raises `DocumentError` with `open_failed`; unsupported inputs use
 `file_type_unsupported`. Optional property-part failures produce `read_metadata_failed` diagnostics
 and retain other successfully extracted fields. Ordinary native analysis can continue if optional

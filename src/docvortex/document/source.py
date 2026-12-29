@@ -18,6 +18,11 @@ if TYPE_CHECKING:
 InputFileSuffix: TypeAlias = FileSuffix | Literal["wps", "et", "dps"]
 
 
+def source_file_suffix(path: Path | None) -> str | None:
+    """只记录原始文件名中的扩展名，不从内容或调用方的解析提示反推。"""
+    return (path.suffix[1:].lower() or None) if path is not None else None
+
+
 def resolve_input_suffix(data: bytes, path: Path | None, file_suffix: InputFileSuffix | None) -> FileSuffix:
     """正文和元数据共用输入判型，显式传入的 WPS 别名也必须校验容器。"""
     if file_suffix is not None and file_suffix in WPS_FORMATS:
@@ -50,6 +55,7 @@ class PreparedSource:
     metadata_warnings: tuple[str, ...] = ()
     structure_document: PDFDocument | None = None
     owns_structure_document: bool = False
+    source_file_suffix: str | None = None
 
     def close(self) -> None:
         """按独立所有权释放原件与选页副本，调用方借出的文档继续由其管理。"""
@@ -97,7 +103,9 @@ def prepare_source(
     if suffix == "html" and source_context is None and path is not None:
         absolute = path.resolve()
         source_context = HtmlSourceContext(source_uri=absolute.as_uri(), local_resource_root=absolute.parent)
-    prepared = PreparedSource(data, suffix, source_context=source_context, document=document)
+    prepared = PreparedSource(
+        data, suffix, source_context=source_context, document=document, source_file_suffix=source_file_suffix(path)
+    )
     if suffix == "pdf":
         from .pdf._document import PDFDocument
         from .pdf.pdfium import safe_rewrite_pdf_bytes_with_pdfium_result

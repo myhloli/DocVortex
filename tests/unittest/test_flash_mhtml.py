@@ -42,7 +42,9 @@ def test_detection_public_api_cli_and_schema(extension: str, tmp_path: Path) -> 
     result = docvortex.parse(source, keep_model_json=True)
     assert result.middle_json.metadata.file_suffix == "mhtml"
     assert len(result.middle_json.pages) == 1 and len(result.assets) == 1
-    assert docvortex.parse(data, file_suffix="mhtml").to_dict() == result.to_dict()
+    named = result.to_dict()
+    assert named["extensions"].pop("source_file_suffix") == extension.lower()
+    assert docvortex.parse(data, file_suffix="mhtml").to_dict() == named
     for document, kind in [(result.model_json, ModelJson), (result.middle_json, MiddleJson)]:
         Draft202012Validator(kind.model_json_schema()).validate(document.to_dict())
     output = tmp_path / "result.md"

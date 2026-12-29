@@ -278,7 +278,9 @@ def test_latex_filename_hint_and_auxiliary_files(tmp_path: Path) -> None:
         path = tmp_path / f"formula.{ext}"
         path.write_bytes(b"$x^2$")
         assert detection.guess_suffix_by_path(path) == detection.guess_suffix_by_bytes(path.read_bytes(), path.name) == "tex"
-        assert docvortex.parse(path).middle_json == docvortex.parse(path.read_bytes(), file_suffix="tex").middle_json
+        document = docvortex.parse(path).middle_json
+        assert document.extensions.pop("source_file_suffix") == ext
+        assert document == docvortex.parse(path.read_bytes(), file_suffix="tex").middle_json
     assert detection.guess_suffix_by_bytes(b"%PDF-1.7", "disguised.tex") == "pdf"
     assert detection.guess_suffix_by_bytes(b"\x00\x01", "binary.tex") != "tex"
     assert detection.guess_suffix_by_bytes(rb"\relax\newlabel{a}{{1}{2}}", "paper.aux") != "tex"

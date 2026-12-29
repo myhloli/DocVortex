@@ -69,6 +69,27 @@ and `producer` attributes have no aliases. Parsing entrypoint arguments such as
 `file_suffix=` are unchanged. Native analyzers explicitly record DocVortex as
 producer; applications provide their own genuine identity when creating documents.
 
+## Original file extension
+
+`metadata.file_suffix` identifies the format used for parsing and rendering.
+When the original filename is known, Model JSON and Middle JSON also record
+`extensions.source_file_suffix`, the last filename extension in lowercase
+without a leading dot. It is present even when the two values match.
+
+| Input | `extensions.source_file_suffix` | `metadata.file_suffix` |
+| --- | --- | --- |
+| `report.PDF` | `pdf` | `pdf` |
+| `budget.et` | `et` | `xls` or `xlsx` |
+| `paper.LaTeX` | `latex` | `tex` |
+| `site.mht` | `mht` | `mhtml` |
+| `photo.JPEG` through MinerU | `jpeg` | `pdf` |
+
+This optional field describes the filename only. Never use it to select a
+parser or validate the file's contents. Bare bytes, a caller-owned
+`PDFDocument`, extensionless paths and older results can lack the field.
+A `file_suffix=` hint alone does not establish a source filename.
+Structured Content and bundles preserve the extension when present.
+
 ## Product information and exports
 
 DocVortex preserves `extensions` as JSON and does not depend on MinerU enums.

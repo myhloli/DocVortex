@@ -36,6 +36,8 @@ def test_iwork_path_bytes_and_explicit_metadata_agree(tmp_path: Path, suffix: st
     path.write_bytes(data)
     assert guess_suffix_by_path(path) == guess_suffix_by_bytes(data) == guess_suffix_by_bytes(data, "wrong.tex") == suffix
     document = docvortex.parse(path).middle_json
+    assert document.metadata.file_suffix == suffix
+    assert document.extensions.pop("source_file_suffix") == "csv"
     assert document == docvortex.parse(data).middle_json == docvortex.parse(data, file_suffix=suffix).middle_json
     assert docvortex.extract_metadata(data).metadata == document.metadata
     wrong = "numbers" if suffix != "numbers" else "key"

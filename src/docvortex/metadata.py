@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from .document.filetypes import IWORK_EXTENSIONS
-from .document.source import InputFileSuffix, resolve_input_suffix
+from .document.source import InputFileSuffix, resolve_input_suffix, source_file_suffix
 from .errors import DocumentError
 from .result import Diagnostic, MetadataResult
 from .schema import DocumentMetadata, DocumentProperties, FileSuffix, Producer
@@ -72,6 +72,7 @@ def extract_metadata(
             document=properties,
         ),
         tuple(Diagnostic("read_metadata_failed", message) for message in messages),
+        source_file_suffix=source_file_suffix(path),
     )
 
 

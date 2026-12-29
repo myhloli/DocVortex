@@ -154,6 +154,8 @@ def analyze(
                 "odp": models.OdpModel,
             }
             pages = model_types[prepared.file_suffix]().predict(BytesIO(prepared.data))
+        if prepared.source_file_suffix:
+            extensions["source_file_suffix"] = prepared.source_file_suffix
         model = ModelJson(
             pages=pages,
             extensions=extensions,

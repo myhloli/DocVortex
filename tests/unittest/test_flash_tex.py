@@ -43,7 +43,8 @@ def test_tex_native_source_and_formula_roundtrip(tmp_path: Path) -> None:
     parsed = parse(file, keep_model_json=True)
     middle = parsed.middle_json
     assert parsed.diagnostics == ()
-    assert middle == parse(data).middle_json == parse(data, file_suffix="tex").middle_json
+    unnamed = middle.model_copy(update={"extensions": {}})
+    assert unnamed == parse(data).middle_json == parse(data, file_suffix="tex").middle_json
     assert MiddleJson.from_dict(middle.to_dict()) == middle
     assert middle.metadata.file_suffix == "tex"
     props = middle.metadata.document
@@ -58,7 +59,7 @@ def test_tex_native_source_and_formula_roundtrip(tmp_path: Path) -> None:
     assert section.anchor == "sec:methods" and section.level == 2 and subsection.level == 3
     assert section.content[-1].styles == ["bold"]
     assert [s.content for s in text.content if s.type == "equation_inline"] == [r"\mathbf{x} + \frac12", "a"]
-    assert middle.extensions == parsed.model_json.extensions == {}
+    assert middle.extensions == parsed.model_json.extensions == {"source_file_suffix": "tex"}
     assert equation.content == "a^2+b^2=c^2"
     assert aligned.content == "\\begin{align*}\na&=b\\\\c&=d\n\\end{align*}"
     assert note.type == "page_footnote" and note.content[0].content == "保留脚注"
@@ -251,7 +252,7 @@ Text\footnote{See $\valueX{x}$.}
     middle = result.middle_json
     assert result.diagnostics == ()
     assert extract_metadata(file).metadata.document == middle.metadata.document
-    assert middle == parse(data, file_suffix="tex").middle_json
+    assert middle.model_copy(update={"extensions": {}}) == parse(data, file_suffix="tex").middle_json
     title, heading, items, table, _, display, equation, note = middle.pages[0].blocks
     assert title.content[-1].content == heading.content[-1].content == note.content[1].content == r"\mathrm{x}"
     assert items.content[0].content[0].content == "1. "
@@ -261,7 +262,7 @@ Text\footnote{See $\valueX{x}$.}
     assert body.content.count(r"<eq>\mathrm{x}</eq>") == 3
     assert display.content == r"\mathrm{x}_i"
     assert equation.content == r"\begin{equation}\mathrm{x}\end{equation}"
-    assert not middle.extensions
+    assert middle.extensions == {"source_file_suffix": "latex"}
     result.save_bundle(tmp_path / "bundle")
     file.unlink()
     restored = load_bundle(tmp_path / "bundle")
@@ -359,7 +360,7 @@ $\missing$ $\readit$ $\optional$ $\op$ \verb|$\vx$| \texttt{$\vx$}
 \begin{tabular}{ll}$\vx$ & y\\z\end{tabular}
 \end{document}""")
     result = parse(file)
-    assert result.middle_json.extensions == {}
+    assert result.middle_json.extensions == {"source_file_suffix": "tex"}
     assert [d.code for d in result.diagnostics] == ["tex_table_preserved"]
     md = render_artifact(result.middle_json, "markdown").content.decode()
     assert "PRIVATE" not in md and md.count(r"\vx") == 4

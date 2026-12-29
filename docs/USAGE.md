@@ -866,6 +866,9 @@ see [rendering ownership](RENDER_OWNERSHIP.md).
 DocVortex document JSON uses `docvortex.model` 2.0 or `docvortex.middle` 2.1,
 with required `metadata.file_suffix` and
 `metadata.producer`. Application-specific metadata belongs in `extensions`.
+Read `result.middle_json.extensions.get("source_file_suffix")` for the
+[original filename extension](JSON_PROTOCOL.md#original-file-extension), when known.
+For example, `paper.latex` records `latex` there and `tex` in `metadata.file_suffix`.
 For visual blocks, use `block.bbox` to locate the group including its captions
 and notes. Use `block.body.bbox` to crop the original body. PDF and OFD
 documents require both boxes, even for manually constructed groups.

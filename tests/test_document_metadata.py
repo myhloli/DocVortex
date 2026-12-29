@@ -152,9 +152,13 @@ def test_bad_optional_xml_preserves_count_and_application() -> None:
 def test_pdf_selection_ownership_and_bundle(tmp_path: Path) -> None:
     """原生解析空白样本时选页保留整本属性，调用方句柄和结果包往返均保持有效。"""
     with PDFDocument(pdf_payload()) as document:
-        original = docvortex.extract_metadata(document).metadata.document
+        inspection = docvortex.extract_metadata(document)
+        assert inspection.source_file_suffix is None
+        original = inspection.metadata.document
         result = docvortex.parse(document, page_range="2", keep_model_json=True, parse_mode="txt")
         assert document.page_count == 2
+        assert "source_file_suffix" not in result.model_json.extensions
+        assert "source_file_suffix" not in result.middle_json.extensions
         assert result.middle_json.metadata.document == original
         assert result.model_json.metadata.document == original
         assert original.created_at == "2024-03-04T05:06:07+08:00"
@@ -163,6 +167,7 @@ def test_pdf_selection_ownership_and_bundle(tmp_path: Path) -> None:
     result.save_bundle(bundle)
     restored = docvortex.load_bundle(bundle)
     assert restored.middle_json.metadata.document == original
+    assert "source_file_suffix" not in restored.middle_json.extensions
     structured = restored.middle_json.to_dict()
     assert MiddleJson.from_dict(structured).metadata.document == original
 

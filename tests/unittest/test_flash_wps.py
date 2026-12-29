@@ -26,9 +26,15 @@ def test_wps_office_containers(tmp_path: Path, alias: str, binary: str, variant:
     result = docvortex.parse(source, keep_model_json=True)
     assert result.middle_json.pages and result.model_json is not None
     assert result.model_json.metadata.file_suffix == result.middle_json.metadata.file_suffix == suffix
-    assert docvortex.extract_metadata(source) == docvortex.extract_metadata(data, file_suffix=alias)
-    assert docvortex.extract_metadata(source).metadata == result.middle_json.metadata
-    assert docvortex.parse(data, file_suffix=alias).middle_json == result.middle_json
+    assert result.model_json.extensions == result.middle_json.extensions == {"source_file_suffix": alias}
+    named = docvortex.extract_metadata(source)
+    unnamed = docvortex.extract_metadata(data, file_suffix=alias)
+    assert named.source_file_suffix == alias and unnamed.source_file_suffix is None
+    assert named.metadata == unnamed.metadata == result.middle_json.metadata
+    assert named.diagnostics == unnamed.diagnostics
+    anonymous = docvortex.parse(data, file_suffix=alias).middle_json
+    assert "source_file_suffix" not in anonymous.extensions
+    assert anonymous == result.middle_json.model_copy(update={"extensions": {}})
 
 
 @pytest.mark.parametrize("alias,other", [("wps", "xls"), ("et", "pptx"), ("dps", "doc")])

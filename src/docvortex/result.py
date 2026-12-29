@@ -26,6 +26,7 @@ class MetadataResult:
 
     metadata: DocumentMetadata
     diagnostics: tuple[Diagnostic, ...] = ()
+    source_file_suffix: str | None = None
 
 
 @dataclass(slots=True)
