@@ -155,8 +155,15 @@ def _normalize_notes(members: dict[str, bytes], comments: WordComments) -> bool:
             # python-docx 会主动解析批注部件，损坏的可选批注不能阻断正文加载。
             members[part] = f'<w:comments xmlns:w="{WORDPROCESSINGML_NS}"/>'.encode()
             changed = True
-    footnotes = read_footnotes(members[parts["footnotes"]]) if "footnotes" in parts else {}
-    body = replace_note_references(members[main], messages, footnotes, comments)
+    footnotes = {}
+    if part := parts.get("footnotes"):
+        try:
+            footnotes = read_footnotes(members[part])
+        except etree.XMLSyntaxError:
+            # 用空部件保留原关系，避免损坏的脚注中断 Mammoth 表格预解析。
+            members[part] = f'<w:footnotes xmlns:w="{WORDPROCESSINGML_NS}"/>'.encode()
+            changed = True
+    body = replace_note_references(members[main], messages, footnotes, comments, has_footnotes="footnotes" in parts)
     if body is not None:
         members[main] = body
         changed = True

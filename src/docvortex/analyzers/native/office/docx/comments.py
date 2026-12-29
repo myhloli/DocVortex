@@ -62,10 +62,7 @@ def _paragraph_text(paragraph: etree._Element) -> str:
 
 def read_footnotes(xml: bytes) -> dict[int, str]:
     """按关系部件中的 ID 关联普通脚注，排除分隔符和续页提示。"""
-    try:
-        root = parse_xml(xml)
-    except etree.XMLSyntaxError:
-        return {}
+    root = parse_xml(xml)
     notes = {}
     for element in root.findall(_W + "footnote"):
         key = _note_id(element)
@@ -150,10 +147,15 @@ def _replace_marker(marker: etree._Element, label: str, anchor: str) -> None:
 
 
 def replace_note_references(
-    main_xml: bytes, messages: dict[int, WordComment], footnotes: dict[int, str], comments: WordComments
+    main_xml: bytes,
+    messages: dict[int, WordComment],
+    footnotes: dict[int, str],
+    comments: WordComments,
+    *,
+    has_footnotes: bool = False,
 ) -> bytes | None:
     """按正文引用顺序输出上标，两个表格解析路径共用规范化后的 XML。"""
-    if not messages and not footnotes:
+    if not messages and not footnotes and not has_footnotes:
         return None
     root = etree.fromstring(main_xml, etree.XMLParser(resolve_entities=False))
     # Mammoth 不展开 moveTo，python-docx 也只读取超链接的直属 run。
@@ -176,8 +178,14 @@ def replace_note_references(
         visible, _ = _visible_references(root, "footnoteReference")
         for key, marker in visible.items():
             if key in footnotes:
-                _replace_marker(marker, *comments.footnote_reference(key, footnotes[key]))
+                _replace_marker(marker, *comments.footnote_reference(footnotes[key]))
                 changed = True
+    # 清除未替换的引用，避免 Mammoth 为隐藏或无有效正文的脚注另行编号。
+    for marker in list(root.iter(_W + "footnoteReference")):
+        parent = marker.getparent()
+        if parent is not None:
+            parent.remove(marker)
+            changed = True
     if not changed:
         return None
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)

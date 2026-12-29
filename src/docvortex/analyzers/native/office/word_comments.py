@@ -100,7 +100,7 @@ class WordComments:
         self._groups: dict[int, list[WordComment]] = {}
         self._reserved: set[str] = set()
         self._pending_comments: dict[str, list[WordComment]] = {}
-        self._pending_footnotes: dict[str, tuple[int, str]] = {}
+        self._pending_footnotes: dict[str, str] = {}
 
     def load(self, comments: dict[int, WordComment]) -> None:
         """预先关联回复，使正文只需按主批注键取一次上标。"""
@@ -130,22 +130,22 @@ class WordComments:
         self._pending_comments[f"#{anchor}"] = group
         return f"[C{number}]", anchor
 
-    def footnote_reference(self, key: int, text: str) -> tuple[str, str]:
-        """普通脚注独立编号，最终目标沿用 Mammoth 的 footnote-ID 命名。"""
+    def footnote_reference(self, text: str) -> tuple[str, str]:
+        """暂存普通脚注，待正文投影后按可见引用顺序分配编号和锚点。"""
         anchor = f"footnote-pending-{uuid4().hex}"
-        self._pending_footnotes[f"#{anchor}"] = key, text
+        self._pending_footnotes[f"#{anchor}"] = text
         return f"[{len(self._pending_footnotes)}]", anchor
 
     def is_reference(self, url: str) -> bool:
         """按本次转换登记的地址判断链接是否为脚注或批注上标。"""
         return url in self._pending_comments or url in self._pending_footnotes
 
-    def _comment_target(self, block: dict[str, Any], number: int) -> str | None:
-        """沿用原书签，只有能公开锚点的正文块才建立批注回链。"""
+    def _note_target(self, block: dict[str, Any], prefix: str, number: int) -> str | None:
+        """只有能公开锚点的正文块才建立回链，同段脚注和批注共用已有锚点。"""
         if block["type"] not in (BlockType.TEXT, BlockType.DOC_TITLE, BlockType.PARAGRAPH_TITLE, RAW_CAPTION):
             return None
         if not block.get("anchor"):
-            block["anchor"] = self._anchor(f"word-comment-ref-{number}")
+            block["anchor"] = self._anchor(f"{prefix}-{number}")
         return sanitize_hyperlink_target(f"#{block['anchor']}", allow_fragment=True)
 
     def append_notes(self, pages: list[list[dict[str, Any]]]) -> None:
@@ -163,16 +163,20 @@ class WordComments:
         comment_number = 0
         footnote_number = 0
         for page in pages:
-            notes = []
+            footnotes: list[dict[str, Any]] = []
+            comment_notes: list[dict[str, Any]] = []
             for block in page:
                 for url, link in _block_links(block):
-                    footnote = self._pending_footnotes.pop(url, None)
-                    if footnote is not None:
-                        key, text = footnote
+                    text = self._pending_footnotes.pop(url, None)
+                    if text is not None:
                         footnote_number += 1
-                        destination = "#" + self._anchor(f"footnote-{key}")
+                        destination = "#" + self._anchor(f"footnote-{footnote_number}")
                         label = f"[{footnote_number}]"
-                        content = text_spans(f"{label} {text}")
+                        target = self._note_target(block, "footnote-ref", footnote_number)
+                        content: list[dict[str, Any]] = []
+                        append_hyperlink_span(content, text_spans(label), target)
+                        append_text_span(content, f" {text}")
+                        notes = footnotes
                     else:
                         group = self._pending_comments.pop(url, None)
                         if group is None:
@@ -180,11 +184,14 @@ class WordComments:
                         comment_number += 1
                         destination = "#" + self._anchor(f"word-comment-{comment_number}")
                         label = f"[C{comment_number}]"
-                        content = _note_content(label, self._comment_target(block, comment_number), group)
+                        target = self._note_target(block, "word-comment-ref", comment_number)
+                        content = _note_content(label, target, group)
+                        notes = comment_notes
                     if isinstance(link, dict):
                         link.update(url=destination, content=text_spans(label, ["superscript"]))
                     else:
                         link["href"] = destination
                         link.string.replace_with(label)
                     notes.append({"type": BlockType.PAGE_FOOTNOTE, "anchor": destination[1:], "content": content})
-            page.extend(notes)
+            page.extend(footnotes)
+            page.extend(comment_notes)

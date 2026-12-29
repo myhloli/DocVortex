@@ -77,9 +77,13 @@ input-only.
 
 DOCX parsing turns ordinary footnote references into numbered superscript links
 such as `[1]`. Each link points to a `page_footnote` at the end of the logical
-page containing the reference. Notes retain visible text and paragraph breaks.
-Numbers follow reading order across the document, including tables. Custom
-number formats and page-level restarts are not reproduced.
+page containing the reference. Ordinary footnotes appear before comments on
+the same page. Notes retain visible text and paragraph breaks.
+
+The footnote number links back to the paragraph or heading when it has a usable
+anchor. References in list items and table cells link only to the note. Numbers
+follow reading order across the document, including tables. Custom number
+formats and page-level restarts are not reproduced.
 
 ## Word comments and tracked changes
 
