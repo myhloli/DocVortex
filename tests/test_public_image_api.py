@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import subprocess
 import sys
 from dataclasses import FrozenInstanceError
@@ -12,8 +13,9 @@ import pytest
 from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 
-from docvortex.assets import ImageArtifact, ImageFormat, parse_image_data_uri_strict, transcode_image
+from docvortex.assets import ImageArtifact, ImageFormat, parse_image_data_uri_strict, transcode_image, validate_image_payload
 from docvortex.content.tree import iter_image_payloads
+from docvortex.document import filetypes
 from docvortex.document.pdf import PDFDocument
 from docvortex.document.pdf.native_contracts import PDFPageImage
 from docvortex.foundation._image import crop_pil_image
@@ -151,6 +153,35 @@ def test_public_asset_validation() -> None:
             parse_image_data_uri_strict(invalid)
     with pytest.raises(OSError):
         transcode_image(b"broken")
+
+
+@pytest.mark.parametrize("extension", ["tif", "tiff"])
+def test_tiff_filetypes(extension: str) -> None:
+    """两种 TIFF 后缀均支持分档解析，并沿用图片不参与目录扫描的规则。"""
+    assert extension in filetypes.IMAGE_EXTENSIONS
+    assert filetypes.FILE_TYPE_BY_EXTENSION[extension] == "image"
+    assert filetypes.MIME_TYPE_BY_EXTENSION[extension] == "image/tiff"
+    assert extension in filetypes.TIERED_PARSE_EXTENSIONS
+    assert extension not in filetypes.DISCOVERABLE_EXTENSIONS
+
+
+@pytest.mark.parametrize("extension", ["tif", ".tif", ".TIF", "tiff"])
+def test_tiff_payload_signatures(extension: str) -> None:
+    """两种字节序均通过 TIFF 签名校验，其他格式仍被拒绝。"""
+    validate_image_payload(b"II*\x00", extension)
+    validate_image_payload(b"MM\x00*", extension)
+    with pytest.raises(ValueError, match="Image signature does not match"):
+        validate_image_payload(b"\x89PNG\r\n\x1a\n", extension)
+
+
+def test_tiff_data_uri_requires_standard_mime_subtype() -> None:
+    """TIFF 文件后缀别名不能用作 data URI 的 MIME 子类型。"""
+    payload = b"II*\x00"
+    encoded = base64.b64encode(payload).decode()
+    assert parse_image_data_uri_strict(f"data:image/tiff;base64,{encoded}") == (payload, "tiff")
+    for subtype in ("tif", ".tif", "tif+xml"):
+        with pytest.raises(ValueError, match="Unsupported image MIME subtype"):
+            parse_image_data_uri_strict(f"data:image/{subtype};base64,{encoded}")
 
 
 def test_payload_order_and_tree_immutability() -> None:

@@ -144,6 +144,21 @@ def test_callbacks_receive_original_page_and_validated_relative_path() -> None:
     validate_materialized_assets(saved, assets)
 
 
+def test_tif_sidecar_preserves_extension_and_bytes() -> None:
+    """外部 TIFF 素材保留短后缀，内嵌图片沿用 MIME 对应的长后缀。"""
+    with Image.new("RGB", (2, 3), "blue") as image, BytesIO() as buffer:
+        image.save(buffer, "TIFF")
+        payload = buffer.getvalue()
+    uri = "data:image/tiff;base64," + base64.b64encode(payload).decode()
+    middle = _document('<img src="scan.TIF">', uri)
+    saved, assets = materialize_middle(middle, asset_resolver={"scan.TIF": payload}.__getitem__)
+    body = saved.pages[0].blocks[0].content[0]
+    assert body.image_path == "images/page_5_table_3.tiff"
+    assert body.content == '<img src="images/page_5_table_image_3_1.tif">'
+    assert assets[body.image_path] == assets["images/page_5_table_image_3_1.tif"] == payload
+    validate_materialized_assets(saved, assets)
+
+
 def test_callback_none_preserves_payload_without_default_fallback() -> None:
     """宿主获取失败不会隐式回退，由调用者的交付边界负责校验保留载荷。"""
     middle = _document(image_base64="invalid")

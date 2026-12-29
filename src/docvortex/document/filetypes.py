@@ -25,7 +25,7 @@ from typing import Final
 
 PDF_EXTENSIONS: frozenset[str] = frozenset({"pdf"})
 
-IMAGE_EXTENSIONS: frozenset[str] = frozenset({"png", "jpg", "jpeg", "webp", "gif", "bmp", "tiff", "jp2"})
+IMAGE_EXTENSIONS: frozenset[str] = frozenset({"png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff", "jp2"})
 
 ODF_EXTENSIONS: frozenset[str] = frozenset({"odt", "ods", "odp"})
 
@@ -131,6 +131,7 @@ MIME_TYPE_BY_EXTENSION: dict[str, str] = {
     "webp": "image/webp",
     "gif": "image/gif",
     "bmp": "image/bmp",
+    "tif": "image/tiff",
     "tiff": "image/tiff",
     "txt": "text/plain",
     "text": "text/plain",

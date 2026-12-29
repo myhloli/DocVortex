@@ -9,6 +9,7 @@ from typing import Final
 from urllib.parse import urlsplit
 
 INLINE_IMAGE_DATA_URI_RE = re.compile(r"data:image/([^;\"']+);base64,([^\"']+)", re.DOTALL)
+_IMAGE_EXTENSION_ALIASES = {"jpeg": "jpg", "tif": "tiff"}
 _SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 _METAFILE_SVG_MARKER = "wmf-emf"
 _METAFILE_SVG_FALLBACK_ID = "metafile-render-raster-fallback"
@@ -69,7 +70,7 @@ class _RejectingSvgTreeBuilder(ElementTree.TreeBuilder):
 def normalize_image_extension(fmt: str) -> str:
     """规范化图片扩展名，保证同一图片格式生成稳定文件名。"""
     normalized = fmt.lower().split("+", 1)[0]
-    return "jpg" if normalized in {"jpeg", "jpg"} else normalized
+    return _IMAGE_EXTENSION_ALIASES.get(normalized, normalized)
 
 
 def validate_decoded_raster_size(width: int, height: int) -> None:
@@ -117,9 +118,12 @@ def parse_image_data_uri_strict(data_uri: str) -> tuple[bytes, str]:
     if len(encoded_payload) > max_encoded_bytes:
         payload_kind = "SVG" if extension == "svg" else "Raster"
         raise ValueError(f"{payload_kind} image payload exceeds its byte limit")
-    if extension == "svg":
-        if mime_subtype != "svg+xml":
-            raise ValueError(f"Unsupported image MIME subtype: {mime_subtype}")
+    if (
+        mime_subtype.startswith(".")
+        or (extension == "svg" and mime_subtype != "svg+xml")
+        or (extension == "tiff" and mime_subtype != "tiff")
+    ):
+        raise ValueError(f"Unsupported image MIME subtype: {mime_subtype}")
     try:
         payload = base64.b64decode(encoded_payload, validate=True)
     except (binascii.Error, ValueError) as exc:

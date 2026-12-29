@@ -32,7 +32,7 @@ _HTML_IMAGE_SOURCE_RE = re.compile(
     r"(?:(?P<quote>[\"'])(?P<quoted>.*?)(?P=quote)|(?P<unquoted>[^\s>]+))",
     re.IGNORECASE | re.DOTALL,
 )
-_IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "gif", "webp", "bmp", "tiff", "svg"})
+_IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "svg"})
 
 
 def _register_image(
