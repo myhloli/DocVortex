@@ -11,7 +11,7 @@ from loguru import logger
 
 from .candidate import serialize_candidate_html
 from .banded_numeric import build_banded_numeric_candidate
-from .body_tracks import build_body_track_candidate
+from .body_tracks import build_body_track_candidate, refine_single_column_grid
 from .centered_values import build_centered_value_candidate
 from .collapsed_rows import _collapsed_body_rows_reason
 from .column_groups import build_column_group_candidate
@@ -615,6 +615,8 @@ def _evaluate_native_pdf_table(
         and not any(_is_verified_rect_candidate(candidate) for candidate in candidates)
     ):
         refined = refine_column_seams(table_input, text, selected)
+        if refined is None and selected.cols == 1:
+            refined = refine_single_column_grid(table_input, text, selected)
         if refined is not None and _passes_verified_threshold(refined):
             selected = refined
             candidates.append(refined)

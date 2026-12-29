@@ -7,6 +7,8 @@ from bs4 import BeautifulSoup
 from reportlab.pdfgen.canvas import Canvas
 
 from docvortex import parse
+from docvortex.analyzers.pdf import prepare_table_page, recover_table_region
+from docvortex.document.pdf import PDFDocument
 from docvortex.analyzers.native.pdf._table_recovery.body_tracks import build_body_track_candidate
 from docvortex.analyzers.native.pdf._table_recovery.contracts import NativeTableInput, NativeTableRule
 from docvortex.analyzers.native.pdf._table_recovery.text import build_native_table_text
@@ -194,3 +196,65 @@ def test_partial_horizontal_header_rule_preserves_wrapped_unit(separated):
     assert cells is not None
     assert next(c for c in cells if c.row == 0 and c.col == 0).rowspan == (1 if separated else 2)
     assert next(c for c in cells if c.row == 0 and c.col == 1).colspan == 2
+
+
+def _framed_rows(width: int, left: int, size: int, mode: str) -> list:
+    """画只有外框和横线的规格表，最后一条分组标题与数据之间缺少横线。"""
+    buf = BytesIO()
+    pdf = Canvas(buf, pagesize=(420, 280))
+    rows = [
+        ("", "Method", "Value"),
+        ("Finish", "", "Blue"),
+        ("Dimensions", "", ""),
+        ("Height", "", ""),
+        ("Depth", "Scale", "2.5"),
+        ("Capacity", "", ""),
+        ("Cold", "Check", "12"),
+        ("Warm", "Probe", "14"),
+        ("Dry", "Air", "11"),
+    ]
+    pdf.setLineWidth(0.5)
+    pdf.rect(left, 50, width, 180)
+    for i, (name, method, value) in enumerate(rows):
+        top = 230 - 20 * i
+        if i and (i != 6 or mode == "complete"):
+            pdf.line(left, top, left + width, top)
+        bold = i in (0, 2, 5) and not (mode == "wrapped" and i == 5)
+        pdf.setFont("Helvetica-Bold" if bold else "Helvetica", size)
+        pdf.drawString(left + 5, top - 14, name)
+        if mode != "single":
+            offset = (i % 3 - 1) * 18 if mode == "drift" else 0
+            pdf.drawCentredString(left + width * 0.46 + offset, top - 14, method)
+            pdf.drawCentredString(left + width * 0.83, top - 14, value)
+    pdf.save()
+    with PDFDocument(buf.getvalue()) as doc:
+        result = recover_table_region(prepare_table_page(doc[0]), (left, 50, left + width, 230))
+    assert result is not None
+    return BeautifulSoup(result.html, "html.parser").select("tr")
+
+
+@pytest.mark.parametrize("width,left,size,mode", [(280, 18, 10, "complete"), (340, 18, 10, "gap"), (280, 72, 12, "gap")])
+def test_framed_rows_recover_aligned_columns_and_section_titles(width: int, left: int, size: int, mode: str) -> None:
+    """连续横线不代表只有一列，保留表头空格、分组跨度及普通标签后的空值。"""
+    rows = _framed_rows(width, left, size, mode)
+    assert [[cell.get_text() for cell in row.select("td")] for row in rows] == [
+        ["", "Method", "Value"],
+        ["Finish", "", "Blue"],
+        ["Dimensions"],
+        ["Height", "", ""],
+        ["Depth", "Scale", "2.5"],
+        ["Capacity"],
+        ["Cold", "Check", "12"],
+        ["Warm", "Probe", "14"],
+        ["Dry", "Air", "11"],
+    ]
+    assert [row.td.get("colspan") for row in (rows[2], rows[5])] == ["3", "3"]
+
+
+@pytest.mark.parametrize("mode", ["single", "drift", "wrapped"])
+def test_framed_rows_keep_uncertain_single_column(mode: str) -> None:
+    """真单列、文字没有对齐及可能的普通折行都保留原线框。"""
+    rows = _framed_rows(280, 18, 10, mode)
+    assert len(rows) == 8
+    assert all(len(row.select("td")) == 1 for row in rows)
+    assert "Capacity" in rows[5].get_text() and "Cold" in rows[5].get_text()

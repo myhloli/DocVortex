@@ -7,11 +7,19 @@ from bisect import bisect_left, bisect_right
 from math import ceil
 from statistics import median
 
-from .candidate import GridCellSpec, build_candidate
-from .contracts import NativeTableCandidate, NativeTableInput, NativeTableText
+from ..inline.detection import _char_font_styles
+from .candidate import GridCellSpec, build_candidate, build_fully_assigned_table
+from .contracts import NativeTableCandidate, NativeTableInput, NativeTableText, NativeTableToken
 from .geometry import normalize_angle, table_local_size
 from .sparse_common import _local_rules, cluster_members
-from .sparse_multiline import _build_column_hypothesis, _local_rectangles, _separator_coverage
+from .sparse_multiline import (
+    _build_column_hypothesis,
+    _infer_target_columns,
+    _infer_text_tracks,
+    _local_rectangles,
+    _separator_coverage,
+)
+from .vector import MAX_TRACKS_PER_AXIS
 
 
 def _token_slots(row, tracks):
@@ -78,10 +86,8 @@ def _paired_continuation_boundaries(rows, slots, cols, rails):
     return [(a.bbox[3] + b.bbox[1]) / 2 for a, b in zip(rows[1:-1:2], rows[2::2])]
 
 
-def _anchored_body_boundaries(rows, slots, cols, rails, em):
-    """由多栏同步基线确认行锚，再为单栏换行选择唯一的邻近主行。"""
-    if not rails and _parallel_wrapped_prose(slots, cols, em):
-        return None
+def _aligned_body_anchors(slots: list[dict[int, NativeTableToken]], cols: int, em: float) -> list[int] | None:
+    """找出多列同时填值且各列反复左齐、右齐或居中的行。"""
     anchors = [i for i, s in enumerate(slots) if len(s) >= max(2, ceil(0.65 * cols))]
     if len(anchors) < 3 or sum(len(slots[i]) == cols for i in anchors) < 2:
         return None
@@ -96,6 +102,16 @@ def _anchored_body_boundaries(rows, slots, cols, rails, em):
             sum(abs(x - center) <= 0.35 * em for x in axis) < 0.75 * len(values) for axis, center in zip(alignments, centers)
         ):
             return None
+    return anchors
+
+
+def _anchored_body_boundaries(rows, slots, cols, rails, em):
+    """由多栏同步基线确认行锚，再为单栏换行选择唯一的邻近主行。"""
+    if not rails and _parallel_wrapped_prose(slots, cols, em):
+        return None
+    anchors = _aligned_body_anchors(slots, cols, em)
+    if anchors is None:
+        return None
     centers = [(row.bbox[1] + row.bbox[3]) / 2 for row in rows]
     bounds = [[rows[i].bbox[1], rows[i].bbox[3]] for i in anchors]
     anchored = set(anchors)
@@ -273,3 +289,56 @@ def build_body_track_candidate(table_input: NativeTableInput, text: NativeTableT
     ):
         return None
     return candidate
+
+
+def refine_single_column_grid(
+    table_input: NativeTableInput, text: NativeTableText, grid: NativeTableCandidate
+) -> NativeTableCandidate | None:
+    """只有外框和横线时，用反复对齐的正文列与独立粗体分组行核对单列判定。"""
+    if len(text.rows) >= MAX_TRACKS_PER_AXIS or grid.text_capture < 1.0:
+        return None
+    cols = _infer_target_columns(text)
+    if cols is None or cols < 3:
+        return None
+    left, _, right, _ = grid.cells[0].bbox
+    tracks = _infer_text_tracks(text, right, cols)
+    if tracks is None:
+        return None
+    tracks = (left, *tracks[1:])
+    slots = [_token_slots(row, tracks) for row in text.rows]
+    if any(s is None for s in slots):
+        return None
+    anchors = _aligned_body_anchors(slots, cols, text.median_glyph_height)
+    if anchors is None:
+        return None
+    sections = {
+        i
+        for i, row in enumerate(slots)
+        if row.keys() == {0} and all("bold" in _char_font_styles(table_input.chars[j]) for j in row[0].source_char_indices)
+    }
+    if len(sections) < 2:
+        return None
+
+    # 保留实体横隔；只在已确认的分组标题和下一条独立记录之间补缺失的行界。
+    visual_row = {g.source_index: g.visual_row for g in text.glyphs}
+    edges = [grid.cells[0].bbox[1]]
+    for cell in grid.cells:
+        i = len(edges) - 1
+        lines = {visual_row[j] for j in cell.source_char_indices}
+        if lines == {i, i + 1} and i in sections and i + 1 in anchors:
+            bottom, top = text.rows[i].bbox[3], text.rows[i + 1].bbox[1]
+            if bottom >= top:
+                return None
+            edges.append((bottom + top) / 2)
+        elif lines != {i}:
+            return None
+        edges.append(cell.bbox[3])
+
+    specs = []
+    for i, (top, bottom) in enumerate(zip(edges, edges[1:])):
+        if i in sections:
+            specs.append(GridCellSpec(i, 0, 1, cols, (left, top, right, bottom)))
+        else:
+            for j, (x0, x1) in enumerate(zip(tracks, tracks[1:])):
+                specs.append(GridCellSpec(i, j, 1, 1, (x0, top, x1, bottom)))
+    return build_fully_assigned_table(specs, text, "framed_body_tracks")
