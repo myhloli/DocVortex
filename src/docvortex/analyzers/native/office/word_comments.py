@@ -1,4 +1,4 @@
-"""将 Word 正文中的批注线程投影为带引用的页面脚注。"""
+"""将 Word 正文中的普通脚注和批注线程投影为带引用的页面脚注。"""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _block_links(block: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any] | 
     """枚举实际输出的可更新链接，表格只在编号变化时回写单元格 HTML。"""
     content = block.get("content")
     if block["type"] == BlockType.TABLE:
-        if isinstance(content, str) and "#word-comment-" in content:
+        if isinstance(content, str) and ("#word-comment-" in content or "#footnote-" in content):
             from bs4 import BeautifulSoup
 
             soup = BeautifulSoup(content, "html.parser")
@@ -93,13 +93,14 @@ def _note_content(label: str, target: str | None, group: list[WordComment]) -> l
 
 
 class WordComments:
-    """在一份 Word 文档内分配批注编号、脚注锚点和正文回链。"""
+    """为普通脚注和批注独立编号，共用文档内的锚点和上标链接。"""
 
     def __init__(self) -> None:
         """各文档独立保存已占用的书签和等待挂载的批注。"""
         self._groups: dict[int, list[WordComment]] = {}
         self._reserved: set[str] = set()
-        self._pending: dict[str, list[WordComment]] = {}
+        self._pending_comments: dict[str, list[WordComment]] = {}
+        self._pending_footnotes: dict[str, str] = {}
 
     def load(self, comments: dict[int, WordComment]) -> None:
         """预先关联回复，使正文只需按主批注键取一次上标。"""
@@ -124,18 +125,32 @@ class WordComments:
         group = self._groups.pop(key, None)
         if not group:
             return None
-        number = len(self._pending) + 1
+        number = len(self._pending_comments) + 1
         anchor = f"word-comment-pending-{uuid4().hex}"
-        self._pending[f"#{anchor}"] = group
+        self._pending_comments[f"#{anchor}"] = group
         return f"[C{number}]", anchor
 
+    def footnote_reference(self, text: str) -> tuple[str, str]:
+        """暂存普通脚注，待正文投影后按可见引用顺序分配编号和锚点。"""
+        anchor = f"footnote-pending-{uuid4().hex}"
+        self._pending_footnotes[f"#{anchor}"] = text
+        return f"[{len(self._pending_footnotes)}]", anchor
+
     def is_reference(self, url: str) -> bool:
-        """按本次转换登记的地址判断链接是否为批注上标。"""
-        return url in self._pending
+        """按本次转换登记的地址判断链接是否为脚注或批注上标。"""
+        return url in self._pending_comments or url in self._pending_footnotes
+
+    def _note_target(self, block: dict[str, Any], prefix: str, number: int) -> str | None:
+        """只有能公开锚点的正文块才建立回链，同段脚注和批注共用已有锚点。"""
+        if block["type"] not in (BlockType.TEXT, BlockType.DOC_TITLE, BlockType.PARAGRAPH_TITLE, RAW_CAPTION):
+            return None
+        if not block.get("anchor"):
+            block["anchor"] = self._anchor(f"{prefix}-{number}")
+        return sanitize_hyperlink_target(f"#{block['anchor']}", allow_fragment=True)
 
     def append_notes(self, pages: list[list[dict[str, Any]]]) -> None:
         """只在实际保留引用的逻辑页末尾追加脚注，列表及表格不生成回链。"""
-        if not self._pending:
+        if not self._pending_comments and not self._pending_footnotes:
             return
         # 复杂域的目标到投影完成才全部可见，先预留原有地址，再为可见上标分配稳定编号。
         self.reserve(
@@ -143,29 +158,40 @@ class WordComments:
             for page in pages
             for block in page
             for url, _ in _block_links(block)
-            if url.startswith("#word-comment-") and not self.is_reference(url)
+            if url.startswith(("#word-comment-", "#footnote-")) and not self.is_reference(url)
         )
-        number = 0
+        comment_number = 0
+        footnote_number = 0
         for page in pages:
-            notes = []
+            footnotes: list[dict[str, Any]] = []
+            comment_notes: list[dict[str, Any]] = []
             for block in page:
                 for url, link in _block_links(block):
-                    group = self._pending.pop(url, None)
-                    if group is None:
-                        continue
-                    number += 1
-                    destination = "#" + self._anchor(f"word-comment-{number}")
-                    label = f"[C{number}]"
+                    text = self._pending_footnotes.pop(url, None)
+                    if text is not None:
+                        footnote_number += 1
+                        destination = "#" + self._anchor(f"footnote-{footnote_number}")
+                        label = f"[{footnote_number}]"
+                        target = self._note_target(block, "footnote-ref", footnote_number)
+                        content: list[dict[str, Any]] = []
+                        append_hyperlink_span(content, text_spans(label), target)
+                        append_text_span(content, f" {text}")
+                        notes = footnotes
+                    else:
+                        group = self._pending_comments.pop(url, None)
+                        if group is None:
+                            continue
+                        comment_number += 1
+                        destination = "#" + self._anchor(f"word-comment-{comment_number}")
+                        label = f"[C{comment_number}]"
+                        target = self._note_target(block, "word-comment-ref", comment_number)
+                        content = _note_content(label, target, group)
+                        notes = comment_notes
                     if isinstance(link, dict):
                         link.update(url=destination, content=text_spans(label, ["superscript"]))
                     else:
                         link["href"] = destination
                         link.string.replace_with(label)
-                    target = None
-                    if block["type"] in (BlockType.TEXT, BlockType.DOC_TITLE, BlockType.PARAGRAPH_TITLE, RAW_CAPTION):
-                        if not block.get("anchor"):
-                            block["anchor"] = self._anchor(f"word-comment-ref-{number}")
-                        target = sanitize_hyperlink_target(f"#{block['anchor']}", allow_fragment=True)
-                    content = _note_content(label, target, group)
                     notes.append({"type": BlockType.PAGE_FOOTNOTE, "anchor": destination[1:], "content": content})
-            page.extend(notes)
+            page.extend(footnotes)
+            page.extend(comment_notes)
