@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import statistics
+from bisect import bisect_left
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -449,6 +450,48 @@ def _infer_grid_tracks(
         cluster_positions(y_values, snap_tolerance),
         removed_horizontal_tracks,
     )
+
+
+def _shared_fill_boundary(
+    table: NativeTableInput, text: NativeTableText, xs: list[float], ys: list[float], tolerance: float
+) -> float | None:
+    """单行格与跨行格在同一高度起始，且每列上、下底色都在此交接时，恢复漏画的整行分界。"""
+    cols = len(xs) - 1
+    if cols < 2 or len(ys) < 3 or len(table.rectangles) < 2 * cols:
+        return None
+    angle = normalize_angle(table.angle)
+    bottoms: list[list[float]] = [[] for _ in range(cols)]
+    starts: list[list[tuple[float, int]]] = [[] for _ in range(cols)]
+    for rect in table.rectangles:
+        if not rect.fill_visible or rect.segment_count != 5:
+            continue
+        box = page_bbox_to_table_local(rect.bbox, table.table_bbox, angle)
+        if box is None:
+            continue
+        left, top, right, bottom = box
+        col = bisect_left(xs, left - tolerance)
+        if col >= cols or abs(xs[col] - left) > tolerance or abs(xs[col + 1] - right) > tolerance:
+            continue
+        if bottom - top < text.median_glyph_height:
+            continue
+        bottoms[col].append(bottom)
+        # 下方色块必须落在已有行底，排除文字行自身的背景与装饰。
+        end = bisect_left(ys, bottom - tolerance)
+        if end < len(ys) and abs(ys[end] - bottom) <= tolerance:
+            starts[col].append((top, end))
+
+    boundaries = []
+    for y, _ in min(starts, key=len):
+        row = bisect_left(ys, y)
+        if not 0 < row < len(ys) - 1 or min(y - ys[row - 1], ys[row] - y) < text.median_glyph_height:
+            continue
+        if not all(any(abs(b - y) <= tolerance for b in column) for column in bottoms):
+            continue
+        ends = [max((end for top, end in column if abs(top - y) <= tolerance), default=-1) for column in starts]
+        if min(ends) == row and max(ends) > row and not any(g.bbox[1] < y < g.bbox[3] for g in text.glyphs):
+            boundaries.append(y)
+    cuts = cluster_positions(boundaries, tolerance)
+    return cuts[0] if len(cuts) == 1 else None
 
 
 def _filter_horizontal_track_creators(
@@ -1368,6 +1411,13 @@ def _build_vector_tracks(
         if prune_unsupported_horizontal
         else prepared.inferred
     )
+    if include_drawing and not include_rectangles:
+        boundary = _shared_fill_boundary(table_input, text, inferred_x_tracks, inferred_y_tracks, snap_tolerance)
+        if boundary is not None:
+            # 不修改共享的原始线段缓存，仍由后续网格流程校验跨度和字符归属。
+            separator = _MergedRule("horizontal", boundary, inferred_x_tracks[0], inferred_x_tracks[-1])
+            rules = _IndexedRules([*rules, separator])
+            inferred_y_tracks = sorted([*inferred_y_tracks, boundary])
     if diagnostics is not None:
         diagnostics["track_hypothesis"] = "supported" if prune_unsupported_horizontal else "raw"
         diagnostics["evidence_halo"] = evidence_halo
