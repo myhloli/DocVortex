@@ -17,6 +17,7 @@ from ....foundation._image_payload import (
     validate_decoded_raster_size,
     validate_image_sidecar_path,
 )
+from ....foundation.image_encoding import encode_webp_for_export
 from ....schema import ImagePayloadBlock
 from ...contracts import AssetResolver
 
@@ -83,7 +84,7 @@ def prepare_html_image(
 
 
 def prepare_image_bytes(data: bytes, *, declared_extension: str | None = None) -> PreparedImage:
-    """严格解码图片字节，并把 WebP 与安全 SVG fallback 转成 PNG。"""
+    """严格解码图片字节，将 WebP 转为 JPEG 或 PNG，保留安全 SVG 的 PNG 后备图。"""
     if not isinstance(data, bytes):
         raise PdfAssetError("Image resolver must return bytes")
     if not data:
@@ -119,7 +120,8 @@ def prepare_image_bytes(data: bytes, *, declared_extension: str | None = None) -
                     f"Image bytes do not match declared format: expected {expected_extension}, detected {detected_extension}"
                 )
             if detected_extension == "webp":
-                return _convert_webp_to_png(image, width_px, height_px)
+                artifact = encode_webp_for_export(image, data)
+                return PreparedImage(artifact.data, artifact.extension, artifact.width, artifact.height)
     except PdfAssetError:
         raise
     except (Image.DecompressionBombError, UnidentifiedImageError, OSError, ValueError) as exc:
@@ -174,18 +176,6 @@ def _normalize_extension(extension: str | None) -> str | None:
 def _looks_like_svg(data: bytes) -> bool:
     """识别带可选 BOM 与 XML 声明的 SVG 字节。"""
     return _SVG_START_RE.match(data[:4096]) is not None
-
-
-def _convert_webp_to_png(image: Image.Image, width_px: int, height_px: int) -> PreparedImage:
-    """在内存中把已解码 WebP 转成 ReportLab 可稳定读取的 PNG。"""
-    output = BytesIO()
-    image.save(output, format="PNG")
-    return PreparedImage(
-        data=output.getvalue(),
-        extension="png",
-        width_px=width_px,
-        height_px=height_px,
-    )
 
 
 __all__ = [

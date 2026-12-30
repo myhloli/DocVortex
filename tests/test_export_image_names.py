@@ -5,9 +5,11 @@ from __future__ import annotations
 import base64
 from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 from PIL import Image
+from pypdf import PdfReader
 
 from docvortex.api import render
 from docvortex.assets import AssetStore
@@ -39,6 +41,36 @@ def _document(content: str = "", image_base64: str | None = None) -> MiddleJson:
         metadata={"file_suffix": "docx", "producer": {"name": "test", "version": "1"}},
         is_full_document=False,
     )
+
+
+def test_lossy_webp_uses_same_jpeg_in_all_four_exports() -> None:
+    """四种导出对表格内有损 WebP 采用相同 JPEG，保留原图并避开已有同名文件。"""
+    with Image.new("RGB", (32, 24), (20, 80, 150)) as image, BytesIO() as buffer:
+        image.save(buffer, "WEBP", quality=90, method=0)
+        webp = buffer.getvalue()
+    with Image.open(BytesIO(webp)) as decoded, BytesIO() as expected:
+        decoded.save(expected, "JPEG", quality=92, subsampling=0, optimize=True)
+        jpeg = expected.getvalue()
+    path = "images/figure.webp"
+    assets = AssetStore({path: webp, "images/figure.JPG": b"occupied"})
+    middle = _document(f'<table><tr><td><img src="{path}"></td></tr></table>')
+    before = middle.to_json()
+    latex = render(middle, "latex", assets=assets)
+    converted = "images/figure_duplicate_1.jpg"
+    assert converted.encode() in latex.content and latex.assets[converted] == jpeg
+    assert latex.assets["images/figure.JPG"] == b"occupied" and path not in latex.assets
+    with ZipFile(BytesIO(render(middle, "docx", assets=assets).content)) as docx:
+        (name,) = [n for n in docx.namelist() if n.startswith("word/media/")]
+        assert name.endswith(".jpg") and docx.read(name) == jpeg
+    with ZipFile(BytesIO(render(middle, "epub", assets=assets).content)) as epub:
+        (name,) = [n for n in epub.namelist() if n.startswith("EPUB/assets/")]
+        assert name.endswith(".jpg") and epub.read(name) == jpeg
+        assert b"image/jpeg" in epub.read("EPUB/package.opf")
+    pdf = PdfReader(BytesIO(render(middle, "pdf", assets=assets).content))
+    (reference,) = pdf.pages[0]["/Resources"]["/XObject"].values()
+    stream = reference.get_object()
+    assert "/DCTDecode" in stream["/Filter"] and stream.get_data() == jpeg
+    assert middle.to_json() == before and assets[path] == webp and converted not in assets
 
 
 @pytest.mark.parametrize("existing", ["images/figure.png", "images/figure.PNG"])

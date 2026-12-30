@@ -161,17 +161,19 @@ def test_html_data_uri_and_relative_sidecar_use_the_expected_source() -> None:
 
 
 @pytest.mark.skipif(not features.check("webp"), reason="Pillow build does not support WebP")
-def test_webp_is_converted_to_png_in_memory() -> None:
-    """验证 WebP 会转为可嵌入 Word 的 PNG，且尺寸和像素保持有效。"""
-    webp_data = _image_bytes("WEBP", size=(9, 7))
+@pytest.mark.parametrize("options", [{"lossless": True}, {"xmp": b"<xmp/>"}])
+def test_lossless_and_extended_rgb_webp_keep_pixels_in_png(options: dict[str, bool | bytes]) -> None:
+    """即使没有透明通道，无损和扩展 WebP 也不经过有损 JPEG 编码。"""
+    with Image.new("RGB", (9, 7), (20, 40, 60)) as source, BytesIO() as buffer:
+        source.save(buffer, "WEBP", **options)
+        webp_data = buffer.getvalue()
     prepared = prepare_html_image(_data_uri("webp", webp_data))
 
     assert prepared.extension == "png"
-    assert prepared.data.startswith(b"\x89PNG\r\n\x1a\n")
     assert (prepared.width_px, prepared.height_px) == (9, 7)
-    with Image.open(BytesIO(prepared.data)) as image:
+    with Image.open(BytesIO(prepared.data)) as image, Image.open(BytesIO(webp_data)) as original:
         assert image.format == "PNG"
-        assert image.size == (9, 7)
+        assert image.size == original.size and image.tobytes() == original.tobytes()
 
 
 @pytest.mark.parametrize(

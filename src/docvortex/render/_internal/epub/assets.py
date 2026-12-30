@@ -20,6 +20,7 @@ from ....foundation._image_payload import (
     validate_decoded_raster_size,
     validate_image_sidecar_path,
 )
+from ....foundation.image_encoding import encode_webp_for_export
 from ....schema import ImagePayloadBlock
 from ...contracts import AssetResolver
 
@@ -138,7 +139,7 @@ class EpubAssetRegistry:
 
 
 def _prepare_epub_image(data: bytes, *, declared_extension: str | None) -> tuple[bytes, str]:
-    """校验图片字节，并把非 PNG/JPEG/GIF 栅格统一转为 PNG。"""
+    """校验图片字节，按共享策略转码 WebP，其余非 PNG/JPEG/GIF 栅格转为 PNG。"""
     if not isinstance(data, bytes) or not data:
         raise ValueError("Image payload must contain bytes")
     if len(data) > MAX_IMAGE_PAYLOAD_BYTES:
@@ -161,6 +162,9 @@ def _prepare_epub_image(data: bytes, *, declared_extension: str | None) -> tuple
                 raise ValueError("Image bytes do not match the declared format")
             if detected in _PASSTHROUGH_FORMATS:
                 return data, detected
+            if detected == "webp":
+                artifact = encode_webp_for_export(image, data)
+                return artifact.data, artifact.extension
             has_alpha = "A" in image.getbands() or (image.mode == "P" and "transparency" in image.info)
             converted = image.convert("RGBA" if has_alpha else "RGB")
             output = BytesIO()

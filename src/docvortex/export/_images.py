@@ -12,6 +12,7 @@ from urllib.parse import unquote
 from ..assets import AssetStore, parse_image_data_uri_strict, validate_image_payload, validate_image_sidecar_path
 from ..content.tree import iter_child_blocks, iter_image_payloads
 from ..foundation._image_payload import validate_decoded_raster_size
+from ..foundation.image_encoding import encode_webp_for_export
 from ..schema import (
     AlgorithmBodyBlock,
     BlockBase,
@@ -100,19 +101,19 @@ def _prepare_latex_images(document: MiddleJson, assets: AssetStore) -> AssetStor
     from PIL import Image
 
     result = AssetStore({path: data for path, data in assets.items() if path not in webp})
-    # 导出文件或解压到大小写不敏感的卷时，新增 PNG 也不能覆盖已有素材。
+    # 导出文件或解压到大小写不敏感的卷时，转码副本也不能覆盖已有素材。
     occupied = {path.casefold() for path in result}
     paths: dict[str, str] = {}
 
-    def png_path(path: str) -> str:
-        """按需转码本地 WebP，同一素材的多处引用共用一份 PNG。"""
+    def converted_path(path: str) -> str:
+        """按需转码本地 WebP，同一素材的多处引用共用一份 JPEG 或 PNG。"""
         if path not in paths:
             data = assets[path]
             validate_image_payload(data, "webp")
-            with BytesIO(data) as source, Image.open(source, formats=["WEBP"]) as image, BytesIO() as output:
+            with BytesIO(data) as source, Image.open(source, formats=["WEBP"]) as image:
                 validate_decoded_raster_size(*image.size)
-                image.save(output, format="PNG")
-                paths[path] = _add_image(result, path.rsplit(".", 1)[0], "png", output.getvalue(), occupied=occupied)
+                artifact = encode_webp_for_export(image, data)
+            paths[path] = _add_image(result, path.rsplit(".", 1)[0], artifact.extension, artifact.data, occupied=occupied)
         return paths[path]
 
     def resolve_source(source: str, _ordinal: int) -> str | None:
@@ -123,13 +124,13 @@ def _prepare_latex_images(document: MiddleJson, assets: AssetStore) -> AssetStor
             path = validate_image_sidecar_path(unquote(source))
         except ValueError:
             return None
-        return png_path(path) if path in webp else None
+        return converted_path(path) if path in webp else None
 
     for page in document.pages:
         for block in page.blocks:
             for image in iter_image_payloads(block):
                 if image.image_path and image.image_path in webp:
-                    image.image_path = png_path(image.image_path)
+                    image.image_path = converted_path(image.image_path)
                 if isinstance(image, (ImageBodyBlock, TableBodyBlock, ChartBodyBlock)):
                     image.content = _rewrite_markup_sources(image.content, resolve_source)
     return result

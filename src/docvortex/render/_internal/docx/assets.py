@@ -15,6 +15,7 @@ from ....foundation._image_payload import (
     parse_image_data_uri_strict,
     validate_image_sidecar_path,
 )
+from ....foundation.image_encoding import encode_webp_for_export
 from ....schema import ImagePayloadBlock
 from ...contracts import AssetResolver
 
@@ -85,7 +86,7 @@ def prepare_image_bytes(
     *,
     declared_extension: str | None = None,
 ) -> PreparedImage:
-    """严格解码图片字节，并将 Word 不直接支持的 WebP 在内存中转为 PNG。"""
+    """严格解码图片字节，并将 WebP 转为 Word 可嵌入的 JPEG 或 PNG。"""
     if not isinstance(data, bytes):
         raise DocxAssetError("Image resolver must return bytes")
     if not data:
@@ -118,7 +119,8 @@ def prepare_image_bytes(
                     f"Image bytes do not match declared format: expected {expected_extension}, detected {detected_extension}"
                 )
             if detected_extension == "webp":
-                return _convert_webp_to_png(image, width_px, height_px)
+                artifact = encode_webp_for_export(image, data)
+                return PreparedImage(artifact.data, artifact.extension, artifact.width, artifact.height)
     except DocxAssetError:
         raise
     except (UnidentifiedImageError, OSError, ValueError) as exc:
@@ -178,18 +180,6 @@ def _normalize_extension(extension: str | None) -> str | None:
 def _looks_like_svg(data: bytes) -> bool:
     """识别带可选 BOM/XML 声明的 SVG 字节，以便给出明确的不支持错误。"""
     return _SVG_START_RE.match(data[:4096]) is not None
-
-
-def _convert_webp_to_png(image: Image.Image, width_px: int, height_px: int) -> PreparedImage:
-    """在内存中把已解码 WebP 转换为 PNG，保留透明通道与像素尺寸。"""
-    output = BytesIO()
-    image.save(output, format="PNG")
-    return PreparedImage(
-        data=output.getvalue(),
-        extension="png",
-        width_px=width_px,
-        height_px=height_px,
-    )
 
 
 __all__ = [

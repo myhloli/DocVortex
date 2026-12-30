@@ -57,6 +57,17 @@ def encode_image(image: Image.Image, *, image_format: ImageFormat = "jpeg") -> I
             output_image.close()
 
 
+def encode_webp_for_export(image: Image.Image, source: bytes) -> ImageArtifact:
+    """将已打开的 WebP 转为文档兼容图片，保持原始像素尺寸。"""
+    # 只有简单有损 WebP 的首块是 VP8（末尾有空格）。无损 VP8L 和扩展 VP8X 继续用 PNG。
+    if image.mode != "RGB" or source[8:16] != b"WEBPVP8 ":
+        return encode_image(image, image_format="png")
+    with BytesIO() as output:
+        # 保留全部色度采样，减少二次编码对彩色小字和细线的影响。
+        image.save(output, format="JPEG", quality=92, subsampling=0, optimize=True)
+        return ImageArtifact(output.getvalue(), "jpeg", image.width, image.height)
+
+
 def transcode_image(data: bytes, *, image_format: ImageFormat = "jpeg") -> ImageArtifact:
     """解码内存图片并转为目标格式，在成功或失败时均释放解码图像。"""
     from PIL import Image

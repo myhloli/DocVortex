@@ -525,11 +525,15 @@ Pass `assets=result.assets` when rendering `result.middle_json` directly.
 write any required sidecar assets; DOCX, EPUB and PDF package their assets inside
 the main output.
 
-PDF visual crops use lossy WebP by default (`quality=90`, `method=0`). LaTeX export converts local WebP
-assets to PNG and updates the references in the TeX source, including images
-inside tables. The original document and its WebP assets remain available for
-other formats. Use `result.export("output/report.tex", output_format="latex")`
-to write the source and images together.
+PDF visual crops use lossy WebP by default (`quality=90`, `method=0`). To keep
+image-heavy documents small, DOCX, PDF, EPUB and LaTeX exports convert simple
+lossy RGB WebP images to JPEG (quality 92, 4:4:4). This adds a lossy encoding
+step without changing pixel dimensions. Lossless, transparent and extended
+WebP images use PNG. The original WebP assets remain available for other formats.
+
+LaTeX export updates the image paths in the TeX source, including images inside
+tables. Use `result.export("output/report.tex", output_format="latex")` to write
+the source and images together.
 
 Existing files with identical bytes are reused. Replacing a file with different
 content requires an explicit opt-in:
