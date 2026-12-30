@@ -64,7 +64,8 @@ def encode_webp_for_export(image: Image.Image, source: bytes) -> ImageArtifact:
         return encode_image(image, image_format="png")
     with BytesIO() as output:
         # 保留全部色度采样，减少二次编码对彩色小字和细线的影响。
-        image.save(output, format="JPEG", quality=92, subsampling=0, optimize=True)
+        # 不开启 optimize，避免高噪点图片超过 Pillow 为优化编码预分配的缓冲区。
+        image.save(output, format="JPEG", quality=92, subsampling=0)
         return ImageArtifact(output.getvalue(), "jpeg", image.width, image.height)
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from io import BytesIO
 from pathlib import Path
+from random import Random
 from zipfile import ZipFile
 
 import pytest
@@ -45,11 +46,13 @@ def _document(content: str = "", image_base64: str | None = None) -> MiddleJson:
 
 def test_lossy_webp_uses_same_jpeg_in_all_four_exports() -> None:
     """四种导出对表格内有损 WebP 采用相同 JPEG，保留原图并避开已有同名文件。"""
-    with Image.new("RGB", (32, 24), (20, 80, 150)) as image, BytesIO() as buffer:
+    # 固定噪点使 JPEG 超过每像素一字节，覆盖优化编码缓冲区不足的场景。
+    pixels = Random(0).randbytes(320 * 240 * 3)
+    with Image.frombytes("RGB", (320, 240), pixels) as image, BytesIO() as buffer:
         image.save(buffer, "WEBP", quality=90, method=0)
         webp = buffer.getvalue()
     with Image.open(BytesIO(webp)) as decoded, BytesIO() as expected:
-        decoded.save(expected, "JPEG", quality=92, subsampling=0, optimize=True)
+        decoded.save(expected, "JPEG", quality=92, subsampling=0)
         jpeg = expected.getvalue()
     path = "images/figure.webp"
     assets = AssetStore({path: webp, "images/figure.JPG": b"occupied"})
