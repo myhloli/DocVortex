@@ -25,14 +25,10 @@
 
 DocVortex 是一个独立的 Rust 文档解析与转换引擎。它读取文档中的原生文字和结构，生成统一的解析结果，可通过命令行、Python 接口或 Rust SDK 导出。
 
-<details open>
-<summary>DocVortex 如何解析和复用文档</summary>
-<br>
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-zh-still.svg">
   <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-zh.svg" width="100%" alt="DocVortex 支持 21 种输入格式、28 个扩展名，包括 WPS Office 和 Apple iWork 文档。解析结果以 Middle JSON 按页和内容块组织。将结构和图片存为 Bundle 后，无需原文件即可导出七种格式。">
 </picture>
-</details>
 
 - **多格式输入** — 支持 PDF、Word、RTF、演示文稿、电子表格、OpenDocument、WPS Office、Apple iWork、LaTeX 源文档、EPUB、HTML/MHTML、OFD 及 CSV/TSV。
 - **一次解析，多种导出** — 同一份结果可生成 Markdown、HTML、LaTeX、DOCX、EPUB、PDF 和结构化 JSON。

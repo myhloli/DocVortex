@@ -25,14 +25,10 @@
 
 DocVortex is a standalone Rust engine for parsing and converting documents. It reads native text and document structure into a single representation that you can export through the CLI, Python API or Rust SDK.
 
-<details open>
-<summary>How DocVortex parses and reuses documents</summary>
-<br>
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-en-still.svg">
   <img src="https://gcore.jsdelivr.net/gh/myhloli/DocVortex@7531d229e5001643266cd3b27da13a890d05fe9c/docs/images/docvortex-overview-en.svg" width="100%" alt="DocVortex reads 21 formats across 28 file extensions, including WPS Office and Apple iWork files. Middle JSON organizes pages and blocks. A Bundle stores the structure and images for export to seven formats without the source file.">
 </picture>
-</details>
 
 - **Multi-format input** — read PDFs, Word and RTF files, presentations, spreadsheets, OpenDocument files, WPS Office, Apple iWork, LaTeX sources, EPUB, HTML/MHTML, OFD and delimited text.
 - **Parse once, export many times** — use one result for Markdown, HTML, LaTeX, DOCX, EPUB, PDF and structured JSON.
