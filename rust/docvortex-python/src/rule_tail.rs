@@ -172,7 +172,7 @@ pub(super) fn short_tail_lane_events(
                 .getattr(pyo3::intern!(line.py(), "semantic_type"))
                 .ok()?;
             if !semantic.is_none() {
-                if !semantic.is_exact_instance_of::<PyString>() {
+                if !semantic.is_instance_of::<PyString>() {
                     return None;
                 }
                 continue;
@@ -253,10 +253,7 @@ fn lane_geometry(
         let semantic = if semantic.is_none() {
             String::new()
         } else {
-            if !semantic.is_exact_instance_of::<PyString>() {
-                return None;
-            }
-            semantic.extract::<String>().ok()?
+            semantic.cast::<PyString>().ok()?.to_str().ok()?.to_owned()
         };
         let scale = if need_scale {
             number(&super::profile_context::line_style_scale(&line, &box_obj, false).ok()?)?

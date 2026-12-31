@@ -1009,3 +1009,53 @@ def test_font_family_page_cache_state_nesting_and_exception():
     with pytest.raises(RuntimeError):
         page(True)
     assert typography._FONT_FAMILY_CACHE.get() is None
+
+
+def test_native_lane_and_short_tail_accept_block_type_strenum_semantic_type():
+    """原生分栏与短尾入口须接受 BlockType(StrEnum) 语义标签，同时继续拒绝非字符串对象。"""
+    from docvortex.analyzers.native.pdf import line_layout as layout
+    from docvortex.schema import BlockType
+
+    native = get_native()
+    specs = [
+        ((10.0, 10.0, 210.0, 20.0), BlockType.HEADER, "header"),
+        ((10.0, 30.0, 210.0, 40.0), BlockType.INDEX, "index"),
+        ((10.0, 50.0, 210.0, 60.0), BlockType.INDEX, "index"),
+        ((10.0, 70.0, 210.0, 80.0), BlockType.PAGE_FOOTNOTE, "page_footnote"),
+        ((10.0, 90.0, 210.0, 100.0), None, None),
+    ]
+    enum_rows = []
+    str_rows = []
+    for idx, (box, enum_sem, str_sem) in enumerate(specs):
+        enum_line = _LineItem(f"line {idx}", box, 0, idx, effective_height=10.0, em_height=10.0)
+        enum_line.semantic_type = enum_sem
+        enum_rows.append((enum_line, box))
+
+        str_line = _LineItem(f"line {idx}", box, 0, idx, effective_height=10.0, em_height=10.0)
+        str_line.semantic_type = str_sem
+        str_rows.append((str_line, box))
+
+    enum_intervals = native.supported_lane_intervals_owned(enum_rows, 300.0, 10.0, _LineItem)
+    str_intervals = native.supported_lane_intervals_owned(str_rows, 300.0, 10.0, _LineItem)
+    assert enum_intervals is not None and enum_intervals == str_intervals
+
+    lanes = [_TextLane(10.0, 210.0)]
+    for nested in (None, (25.0, 85.0)):
+        assert native.lane_assignments_owned(enum_rows, lanes, 7.5, nested, _LineItem, _TextLane) == (
+            native.lane_assignments_owned(str_rows, lanes, 7.5, nested, _LineItem, _TextLane)
+        )
+
+    inferred = layout._infer_text_lanes(enum_rows, 300.0, 10.0, recalculate_intervals=False)
+    assert len(inferred) >= 1
+
+    enum_lane = _TextLane(10.0, 210.0, lines=list(enum_rows))
+    str_lane = _TextLane(10.0, 210.0, lines=list(str_rows))
+    assert native.short_tail_lane_events([enum_lane], 10.0, _TextLane, _LineItem) == (
+        native.short_tail_lane_events([str_lane], 10.0, _TextLane, _LineItem)
+    )
+
+    bad_line = _LineItem("bad", (10.0, 110.0, 210.0, 120.0), 0, 99, effective_height=10.0, em_height=10.0)
+    bad_line.semantic_type = object()
+    assert native.supported_lane_intervals_owned([(bad_line, bad_line.bbox)], 300.0, 10.0, _LineItem) is None
+    bad_lane = _TextLane(10.0, 210.0, lines=[(bad_line, bad_line.bbox)])
+    assert native.short_tail_lane_events([bad_lane], 10.0, _TextLane, _LineItem) is None
