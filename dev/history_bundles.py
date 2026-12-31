@@ -113,7 +113,13 @@ def render_public_map(middle,fmt,*,assets):
     run(WORK,CLI,WORKER,'export',folder/'bundle','--format',fmt,'-o',main)
     old=dv.render_artifact(middle,fmt,assets=assets)
     actual={f.relative_to(out).as_posix():f.read_bytes() for f in out.rglob('*') if f.is_file()}
-    assert actual=={main.name:old.content,**dict(old.assets)}
+    # SANDAG 的 12 个逻辑名称对应 6 份素材。正文逐字节相等，且不能遗漏引用或引入新路径。
+    assert actual[main.name] == old.content
+    written = {k:v for k,v in actual.items() if k != main.name}
+    assert len(old.assets) == 12 and len(written) == 6
+    assert all(old.assets[k] == v for k,v in written.items())
+    assert set(written.values()) == set(old.assets.values())
+    assert all((k.encode() in old.content) == (k in written) for k in old.assets)
     ROWS[key]['exports'][fmt]={f:sha256(v).hexdigest() for f,v in actual.items()}
     shutil.copytree(out,EVIDENCE/key/fmt)
     return replace(old,content=actual[main.name])

@@ -26,9 +26,9 @@ The Rust CLI is named `docvortex-rs` and can coexist with the Python `docvortex`
 Download the CLI archive and SHA256SUMS from the same release. Verify the archive before extracting it. The binaries are ad hoc signed and have no Apple notarization. macOS may ask you to approve them. Keep the directory together, including the PDF worker, libraries and fonts.
 
 ```sh
-grep '  docvortex-rs-0.12.0-alpha.1-macos-arm64.tar.gz$' SHA256SUMS | shasum -a 256 -c -
-tar -xzf docvortex-rs-0.12.0-alpha.1-macos-arm64.tar.gz
-cd docvortex-rs-0.12.0-alpha.1-macos-arm64
+grep '  docvortex-rs-0.12.0-macos-arm64.tar.gz$' SHA256SUMS | shasum -a 256 -c -
+tar -xzf docvortex-rs-0.12.0-macos-arm64.tar.gz
+cd docvortex-rs-0.12.0-macos-arm64
 ./bin/docvortex-rs convert ../report.docx --formats markdown,html,docx -o output
 ./bin/docvortex-rs bundle ../report.docx -o analysis
 ./bin/docvortex-rs export analysis --formats pdf,latex,epub,structured_content -o exports

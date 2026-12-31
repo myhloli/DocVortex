@@ -15,7 +15,7 @@
 
 ## 快速上手
 
-下载离线包并对照同一版本的 SHA256SUMS 校验后，解压 `docvortex-rs-0.12.0-alpha.1-macos-arm64.tar.gz`，进入解压目录，在终端运行。示例假设当前目录中有 `report.docx`。
+下载离线包并对照同一版本的 SHA256SUMS 校验后，解压 `docvortex-rs-0.12.0-macos-arm64.tar.gz`，进入解压目录，在终端运行。示例假设当前目录中有 `report.docx`。
 
 ```sh
 ./bin/docvortex-rs convert report.docx -o out/md/report.md
