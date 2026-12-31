@@ -2,6 +2,10 @@
 
 Install the Python package and CLI together with `python -m pip install docvortex`. DocVortex 0.12 targets GIL-enabled CPython 3.11 through 3.15. The Rust extension and CLI use the native runtime and model packaged in the wheel. The standalone SDK has no Python dependency.
 
+## Smaller wheels in 0.12.1
+
+The `docvortex` command and `python -m docvortex.cli` now use the same Rust extension as the Python API. The wheel still contains its PDF worker, PDFium, native ONNX Runtime, model and fonts. Scripts that used the private `_runtime/bin/docvortex-rs` path should call `docvortex`. For a standalone executable without Python, follow the [Rust build instructions](../README.md#build-from-source-on-apple-silicon).
+
 ## Existing Python deployments
 
 Use a separate environment for the upgrade. Keep MinerU’s supported dependency range. To reproduce the previous version use `python -m pip install "docvortex==0.11.5"` in a compatible environment. The [interface map](../migration/api-matrix.json) lists equivalent Rust APIs.

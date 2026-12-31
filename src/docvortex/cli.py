@@ -1,20 +1,24 @@
-"""从已安装的 wheel 启动同版 Rust 命令行。"""
+"""复用 Python 扩展中的 Rust 命令行实现。"""
 
-import os
-import subprocess
+import signal
 import sys
-from pathlib import Path
+from threading import current_thread, main_thread
+
+from ._compute_backend import get_native
 
 
 def main() -> int:
-    """保留标准流、信号和退出码，禁止从 PATH 查找同名程序。"""
-    root = Path(__file__).resolve().parent / "_runtime"
-    executable = root / "bin" / ("docvortex-rs.exe" if os.name == "nt" else "docvortex-rs")
-    args = [str(executable), *sys.argv[1:]]
-    env = dict(os.environ, DOCVORTEX_RUNTIME_DIR=str(root))
-    if os.name == "nt":
-        return subprocess.call(args, env=env)
-    os.execve(executable, args, env)
+    """保留 Rust 命令的参数、退出码和中断行为，不覆盖宿主自定义的信号处理器。"""
+    native = get_native()
+    args = ["docvortex-rs", *sys.argv[1:]]
+    if current_thread() is not main_thread() or signal.getsignal(signal.SIGINT) is not signal.default_int_handler:
+        return native.cli_run(args)
+    # Python 的默认回调要等 Rust 返回才能抛出异常，命令执行期间沿用独立进程的中断语义。
+    previous = signal.signal(signal.SIGINT, signal.SIG_DFL)
+    try:
+        return native.cli_run(args)
+    finally:
+        signal.signal(signal.SIGINT, previous)
 
 
 if __name__ == "__main__":

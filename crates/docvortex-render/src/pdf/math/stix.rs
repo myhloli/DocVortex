@@ -32,13 +32,8 @@ static DATA: LazyLock<Dictionary> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../../../resources/pdf/math.json"))
         .expect("STIX dictionary")
 });
-static FONT: LazyLock<Face<'static>> = LazyLock::new(|| {
-    Face::parse(
-        include_bytes!("../../../../../resources/pdf/STIXTwoMath-Regular.ttf"),
-        0,
-    )
-    .expect("STIX Two Math")
-});
+static FONT: LazyLock<Face<'static>> =
+    LazyLock::new(|| Face::parse(crate::STIX_DATA, 0).expect("STIX Two Math"));
 static MATH: LazyLock<Table<'static>> = LazyLock::new(|| FONT.tables().math.expect("MATH table"));
 static C: LazyLock<Constants<'static>> = LazyLock::new(|| MATH.constants.expect("MATH constants"));
 

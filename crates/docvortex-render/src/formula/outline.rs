@@ -3,11 +3,7 @@ use std::{fmt::Write, sync::LazyLock};
 use ttf_parser::{Face, OutlineBuilder};
 static FONTS: LazyLock<[Face<'static>; 2]> = LazyLock::new(|| {
     [
-        Face::parse(
-            include_bytes!("../../../../resources/pdf/STIXTwoMath-Regular.ttf"),
-            0,
-        )
-        .expect("STIX Two Math"),
+        Face::parse(crate::STIX_DATA, 0).expect("STIX Two Math"),
         Face::parse(
             include_bytes!("../../../../resources/pdf/DejaVuSans.ttf"),
             0,

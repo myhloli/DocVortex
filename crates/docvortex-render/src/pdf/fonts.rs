@@ -58,12 +58,8 @@ static UNICODE: LazyLock<Embedded> = LazyLock::new(|| {
         include_bytes!("../../../../resources/pdf/DejaVuSans.ttf"),
     )
 });
-static MATH: LazyLock<Embedded> = LazyLock::new(|| {
-    Embedded::new(
-        "DVRSTU+STIXTwoMath",
-        include_bytes!("../../../../resources/pdf/STIXTwoMath-Regular.ttf"),
-    )
-});
+static MATH: LazyLock<Embedded> =
+    LazyLock::new(|| Embedded::new("DVRSTU+STIXTwoMath", crate::STIX_DATA));
 static CJK: LazyLock<Embedded> = LazyLock::new(|| {
     Embedded::new(
         "DVRSTU+DroidSansFallback",

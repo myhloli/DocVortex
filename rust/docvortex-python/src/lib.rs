@@ -27,12 +27,20 @@ fn check_process() -> PyResult<()> {
     Ok(())
 }
 
+/// 使用现有 Rust 命令处理参数，避免解析错误直接退出宿主解释器。
+#[pyfunction]
+fn cli_run(py: Python<'_>, args: Vec<std::ffi::OsString>) -> PyResult<u8> {
+    check_process()?;
+    Ok(py.detach(|| docvortex_cli::run(args)))
+}
+
 /// 注册同一版本的 SDK 接口与私有调用协议。
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     check_process()?;
     module.add("OWNER_PID", std::process::id())?;
     module.add("PROTOCOL_VERSION", 56u32)?;
+    module.add_function(wrap_pyfunction!(cli_run, module)?)?;
     sdk::register(module)?;
     models::register(module)?;
     evidence::register(module)?;

@@ -127,7 +127,7 @@ def sources(dest):
     workspace=dest/'docvortex-rs'
     workspace.mkdir(parents=True)
     shutil.copy2(ROOT/'rust-toolchain.toml',dest)
-    guide=(ROOT/'docs/sdk.md').read_text().replace('docvortex-rs-sdk-0.12.0-macos-arm64',SDK)
+    guide=(ROOT/'docs/sdk.md').read_text().replace('docvortex-rs-sdk-0.12.1-macos-arm64',SDK)
     assert SDK in guide
     (dest/'README.md').write_text(guide)
     shutil.copytree(DIST/NAME,dest/'runtime')

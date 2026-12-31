@@ -143,3 +143,19 @@ assert [event["pid"] for event in render.worker_diagnostics]==[worker]
 doc.close()
 """
     subprocess.run([sys.executable, "-IB", "-c", code, str(src)], check=True, timeout=30)
+
+
+def test_cli_restores_log_level_for_sdk(pdf_bytes):
+    """共享入口提前报错后，后续 SDK 渲染仍保持默认静默。"""
+    code = """
+import sys
+from docvortex import cli
+from docvortex.document.pdf import PDFRenderSession
+sys.argv = ['docvortex', '--log-level', 'debug', 'classify', 'missing-input.pdf']
+assert cli.main() == 2
+with PDFRenderSession(sys.stdin.buffer.read()) as session:
+    assert session.render(dpi=72)
+"""
+    result = subprocess.run([sys.executable, "-IB", "-c", code], input=pdf_bytes, capture_output=True)
+    assert result.returncode == 0, result.stderr
+    assert b"DEBUG PDF render worker" not in result.stderr

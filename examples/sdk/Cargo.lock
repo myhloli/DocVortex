@@ -455,7 +455,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "aho-corasick",
  "docvortex-common",
@@ -482,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-common"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-core"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "serde_json",
 ]
@@ -532,7 +532,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-flash"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "base64 0.22.1",
  "docvortex-common",
@@ -557,7 +557,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-formats"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "base64 0.22.1",
  "cfb",
@@ -590,7 +590,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-image"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "base64 0.22.1",
  "bytemuck",
@@ -607,7 +607,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-ofd"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "base64 0.22.1",
  "docvortex-common",
@@ -631,7 +631,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-office"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "base64 0.22.1",
  "cfb",
@@ -661,7 +661,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-pagination"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "crc32fast",
  "docvortex-common",
@@ -685,7 +685,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-pdf"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "base64 0.22.1",
  "docvortex-common",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-pdfium"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "docvortex-core",
  "encoding_rs",
@@ -730,7 +730,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-render"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "ammonia",
  "base64 0.22.1",
@@ -769,7 +769,7 @@ dependencies = [
 
 [[package]]
 name = "docvortex-schema"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "serde",
  "serde_json",

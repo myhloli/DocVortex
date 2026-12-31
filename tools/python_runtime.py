@@ -79,7 +79,7 @@ def extract(spec: dict, output: Path, licenses: Path) -> None:
 
 
 def assemble(destination: Path) -> None:
-    """为当前解释器平台构建 CLI 与 PDF 子进程，模型由 Rust 静态嵌入。"""
+    """仅打包独立 PDF 工作进程，CLI 与 Python API 共用原生扩展。"""
     system = {"darwin": "macos", "win32": "windows", "linux": "linux"}[sys.platform]
     machine = platform.machine().lower()
     arch = {"arm64": "aarch64", "amd64": "x86_64"}.get(machine, machine)
@@ -88,14 +88,19 @@ def assemble(destination: Path) -> None:
     suffix = {"macos": ".dylib", "linux": ".so", "windows": ".dll"}[system]
     prefix = "" if system == "windows" else "lib"
     ext = ".exe" if system == "windows" else ""
+    # 旧版构建目录会残留独立 CLI 和已嵌入的字体，组装前重建本次生成的运行目录。
+    if destination.exists():
+        shutil.rmtree(destination)
     for part in ("bin", "lib"):
         (destination / part).mkdir(parents=True, exist_ok=True)
     for name, spec in sources.items():
         extract(spec, destination / "lib" / f"{prefix}{name}{suffix}", destination / "licenses" / name)
-    for folder in ("resources", "licenses"):
+    # 仅 PDFium 的中文字体提供器仍需从磁盘读取字库、清单和声明。
+    for folder in ("resources/fonts", "licenses"):
         shutil.copytree(ROOT / folder, destination / folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".DS_Store"))
     subprocess.run(
-        ["cargo", "build", "--locked", "--release", "--bin", "docvortex-rs", "--bin", "docvortex-pdf-worker"],
+        ["cargo", "build", "--locked", "--release", "--bin", "docvortex-pdf-worker"],
+        env=dict(os.environ, CARGO_PROFILE_RELEASE_STRIP="symbols"),
         cwd=ROOT,
         check=True,
     )
@@ -112,5 +117,5 @@ def assemble(destination: Path) -> None:
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
     if os.environ.get("CARGO_BUILD_TARGET"):
         target /= os.environ["CARGO_BUILD_TARGET"]
-    for name in ("docvortex-rs", "docvortex-pdf-worker"):
-        shutil.copy2(target / "release" / (name + ext), destination / "bin" / (name + ext))
+    worker = "docvortex-pdf-worker" + ext
+    shutil.copy2(target / "release" / worker, destination / "bin" / worker)

@@ -59,9 +59,16 @@ def verify(path):
         win = target.startswith("windows")
         runtime = "docvortex/_runtime/"
         assert ("docvortex/_native.pyd" if win else "docvortex/_native.abi3.so") in files
-        for name in ("docvortex-rs", "docvortex-pdf-worker"):
-            exe = archive.getinfo(runtime + "bin/" + name + (".exe" if win else ""))
-            assert win or (exe.external_attr >> 16) & 0o111
+        # 仅 PDF 工作进程需要独立执行，CLI 不应再次打包完整引擎。
+        worker = runtime + "bin/docvortex-pdf-worker" + (".exe" if win else "")
+        assert {f for f in files if f.startswith(runtime + "bin/") and not f.endswith("/")} == {worker}
+        assert win or (archive.getinfo(worker).external_attr >> 16) & 0o111
+        resources = {f for f in files if f.startswith(runtime + "resources/") and not f.endswith("/")}
+        assert resources == {
+            runtime + "resources/fonts/" + name for name in ("DroidSansFallbackFull.ttf", "manifest.json", "NOTICE")
+        }
+        for f in resources:
+            assert archive.read(f) == (ROOT / f.removeprefix(runtime)).read_bytes(), f
         suffix = ".dll" if win else (".so" if target.startswith("linux") else ".dylib")
         for key, spec in SOURCES[target].items():
             lib = runtime + "lib/" + ("" if win else "lib") + key + suffix

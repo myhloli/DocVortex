@@ -18,11 +18,11 @@ cargo run --manifest-path docvortex-rs/examples/sdk/Cargo.toml --offline --locke
 
 ## 引入现有项目
 
-使用相对于应用 Cargo.toml 的实际路径。下例中应用位于 SDK 的同级目录，解压后的 SDK 目录名为 docvortex-rs-sdk-0.12.0-macos-arm64。
+使用相对于应用 Cargo.toml 的实际路径。下例中应用位于 SDK 的同级目录，解压后的 SDK 目录名为 docvortex-rs-sdk-0.12.1-macos-arm64。
 
 ```toml
 [dependencies]
-docvortex = { path = "../docvortex-rs-sdk-0.12.0-macos-arm64/docvortex-rs/crates/docvortex" }
+docvortex = { path = "../docvortex-rs-sdk-0.12.1-macos-arm64/docvortex-rs/crates/docvortex" }
 ```
 
 编译时保留 docvortex-rs 和 registry 两个目录。离线 SDK 从 registry/metafile-render-1.0.0 读取固定版本的独立图元库，来源提交见 runtime/BUILD.json。WMF、EMF 和 EMF+ 由独立库负责。顶层 .cargo/config.toml 将 crates.io 解析到自带的 registry 目录。从包外离线构建时，Cargo 要从消费项目的工作目录定位该配置。第三方源归档保留各自的原始测试与开发脚本，不参与产品运行。运行时只需应用与 runtime 目录。
@@ -30,7 +30,7 @@ docvortex = { path = "../docvortex-rs-sdk-0.12.0-macos-arm64/docvortex-rs/crates
 在示例所示的同级应用目录运行下列命令。应用的其他依赖也需要在本地可用。已存在 Cargo.lock 的应用可加 `--locked`，避免隐式更新版本。
 
 ```sh
-cargo build --release --offline --config ../docvortex-rs-sdk-0.12.0-macos-arm64/.cargo/config.toml
+cargo build --release --offline --config ../docvortex-rs-sdk-0.12.1-macos-arm64/.cargo/config.toml
 ```
 
 下面的函数以进程工作目录为准查找 `runtime` 和 `sample.pdf`。把运行目录复制到应用所在目录，或将 `set_runtime_dir` 的参数改为实际位置。

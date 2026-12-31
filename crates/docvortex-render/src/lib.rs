@@ -1,5 +1,8 @@
 //! 从同一份 Middle 文档派生多格式输出，只在需要合并时复制具体块。
 #![forbid(unsafe_code)]
+/// PDF 字体子集和公式轮廓共享一个 STIX 字体。
+static STIX_DATA: &[u8] = include_bytes!("../../../resources/pdf/STIXTwoMath-Regular.ttf");
+
 pub mod contracts;
 pub use contracts::*;
 pub mod fragments;
