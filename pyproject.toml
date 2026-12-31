@@ -63,8 +63,8 @@ skip = "*-musllinux*"
 [tool.cibuildwheel.linux]
 manylinux-x86_64-image = "manylinux_2_28"
 manylinux-aarch64-image = "manylinux_2_28"
-before-all = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.0 --component rust-docs"
-environment = { PATH = "$HOME/.cargo/bin:$PATH", CARGO_NET_GIT_FETCH_WITH_CLI = "true" }
+before-all = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.0 --component rust-docs --component rustfmt --component clippy"
+environment = { PATH = "$HOME/.cargo/bin:$PATH", RUSTUP_TOOLCHAIN = "1.100.0", CARGO_NET_GIT_FETCH_WITH_CLI = "true" }
 
 [tool.cibuildwheel.macos]
 # PDFium 和 ORT 按原始摘要动态加载，禁止改写原生库后再签名。

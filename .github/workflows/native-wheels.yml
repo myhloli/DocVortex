@@ -33,9 +33,10 @@ jobs:
           python-version: '3.14'
           architecture: ${{ matrix.python_arch }}
       - uses: dtolnay/rust-toolchain@stable
+        if: runner.os != 'Linux'
         with:
           toolchain: '1.100.0'
-          components: rust-docs
+          components: rust-docs,rustfmt,clippy
       - uses: ilammy/msvc-dev-cmd@v1
         if: matrix.os == 'windows-11-arm'
         with:
