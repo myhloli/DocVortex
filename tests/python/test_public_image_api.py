@@ -181,3 +181,20 @@ def test_owner_reusable_after_native_failure():
         assert first == doc.render_image(0, image_format="png")
     with Image.open(BytesIO(transcode_image(first.data).data)) as result:
         assert result.size == (first.width, first.height)
+
+
+@pytest.mark.parametrize("dtype", ["uint8", "int16", "float32"])
+def test_morphology_dispatch_and_pixels(dtype):
+    """公开入口应把形态学子操作传给 Rust，并保持默认膨胀、像素值和位深。"""
+    import numpy as np
+
+    from docvortex.image import morphology
+
+    source = np.array([[0, 0, 9, 0, 7, 0, 0]], dtype=dtype)
+    kernel = (3, 1)
+    dilated = morphology(source, kernel)
+    np.testing.assert_array_equal(dilated, [[0, 9, 9, 9, 7, 7, 0]])
+    np.testing.assert_array_equal(morphology(source, kernel, operation="dilate"), dilated)
+    np.testing.assert_array_equal(morphology(source, kernel, operation="erode"), np.zeros_like(source))
+    np.testing.assert_array_equal(morphology(source, kernel, operation="close"), [[0, 0, 9, 7, 7, 0, 0]])
+    assert dilated.dtype == source.dtype and not np.shares_memory(dilated, source)

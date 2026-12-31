@@ -21,15 +21,15 @@ def _array(pair, dtype):
     return np.frombuffer(raw, dtype=dtype).reshape(shape).copy()
 
 
-def pixels(image, operation, **options):
+def pixels(image, op, **options):
     """传递原始像素与少量参数，保留不同位深和返回类型。"""
     a = np.asarray(image)
     if not a.dtype.isnative:
         a = a.astype(a.dtype.newbyteorder("="))
-    pair = invoke("pixels", a.tobytes(), _dims(a), a.dtype.name, json.dumps(dict(op=operation, **options)))
-    if operation == "contrast":
+    pair = invoke("pixels", a.tobytes(), _dims(a), a.dtype.name, json.dumps(dict(op=op, **options)))
+    if op == "contrast":
         return struct.unpack("=d", pair[0])[0]
-    if operation == "uri":
+    if op == "uri":
         return pair[0].decode("ascii")
     return _array(pair, a.dtype)
 
