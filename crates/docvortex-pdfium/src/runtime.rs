@@ -11,7 +11,6 @@ use std::{
 };
 use thiserror::Error;
 
-const LIB_SHA: &str = "33c98063af28c0b7cbf8227f4422bf5c15942df2455cf7f0a5dce3dc601d52b0";
 const FONT_SHA: &str = "8a4dea0899424438af25a6f1f6eb61e5d111d85367eece0a5d30170861ae6b2e";
 pub const PDFIUM_VERSION: &str = "153.0.7999.0";
 pub const FONT_POLICY: &str = "droid-cjk-v1";
@@ -268,8 +267,9 @@ pub(crate) fn addresses(library: &Library, symbols: &[&str]) -> Result<Vec<usize
 fn load_runtime() -> Result<Runtime> {
     let root =
         docvortex_core::runtime::runtime_dir().map_err(|e| PdfError::Runtime(e.to_string()))?;
-    let path = root.join("lib/libpdfium.dylib");
-    checked_file(&path, LIB_SHA)?;
+    let (path, digest) = docvortex_core::runtime::library(root, "pdfium")
+        .map_err(|e| PdfError::Runtime(e.to_string()))?;
+    checked_file(&path, &digest)?;
     let fonts = root.join("resources/fonts");
     let manifest: serde_json::Value = serde_json::from_slice(
         &std::fs::read(fonts.join("manifest.json")).map_err(|e| PdfError::Font(e.to_string()))?,

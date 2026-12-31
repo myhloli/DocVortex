@@ -1,0 +1,71 @@
+{
+  "macos-aarch64": {
+    "pdfium": {
+      "url": "https://files.pythonhosted.org/packages/08/99/1fe58428b69d2722dcbcfaa08ce71834a332c5b518fd58874bcef936b823/pypdfium2-5.13.0-py3-none-macosx_13_0_arm64.whl",
+      "sha256": "da5c7b74eebf40b5c1fbe1de01aa1edc8827a79fb1efd999616bc20dcaf77ba4",
+      "member": "pypdfium2_raw/libpdfium.dylib",
+      "digest": "33c98063af28c0b7cbf8227f4422bf5c15942df2455cf7f0a5dce3dc601d52b0"
+    },
+    "onnxruntime": {
+      "file": "vendor/onnxruntime-macos-arm64/libonnxruntime.dylib.gz",
+      "sha256": "9a3f7f6fec2990b915038bdc1df06a2244f0efe2fab34ab4e07e6776e94b5193",
+      "digest": "6c67d723c0d8dfda6c527bc51d8d31bc3dda2f8f9f516068c350f63ee95b1e29"
+    }
+  },
+  "linux-x86_64": {
+    "pdfium": {
+      "url": "https://files.pythonhosted.org/packages/d3/7c/74a2fb48e5b0d2402d9ca64b39074c722d67e9a8a2c58449a843a8c2329a/pypdfium2-5.13.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+      "sha256": "81df25c1ab4c13ff773102d3cbea1967511d079123b067fc077bd0c4d57d91d8",
+      "member": "pypdfium2_raw/libpdfium.so",
+      "digest": "224f8ece41f7e35891f11c10073b7b7062d7a18e9ef870586162a85c46130f7d"
+    },
+    "onnxruntime": {
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-linux-x64-1.30.0.tgz",
+      "sha256": "a5ed5a3cac51fbb2e90da632ae43d19212faaa20e76484e62bcb7c23ddb3b3fd",
+      "member": "onnxruntime-linux-x64-1.30.0/lib/libonnxruntime.so.1.30.0",
+      "digest": "245a6f8c38127551057a1cd1ffd59f0a186a227ade4f3492dea2494eb565542e"
+    }
+  },
+  "linux-aarch64": {
+    "pdfium": {
+      "url": "https://files.pythonhosted.org/packages/fe/31/f8210d53775f142be934336665b1d60e800c3f176f28c29b4908d945c518/pypdfium2-5.13.0-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+      "sha256": "9ee8c2bb2e68b396ab4a763215ac100dacb6b96d0da5bebeb239a021aecc3a7e",
+      "member": "pypdfium2_raw/libpdfium.so",
+      "digest": "95a4d8cde3500f57f486478d27795d411b531a14712df08379f4793538a24a88"
+    },
+    "onnxruntime": {
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-linux-aarch64-1.30.0.tgz",
+      "sha256": "e16a27a8ed330bbc698df7330b0cf56e722f354e3bcc92118682c74ef3c3e3da",
+      "member": "onnxruntime-linux-aarch64-1.30.0/lib/libonnxruntime.so.1.30.0",
+      "digest": "64e903a43a041240fd6bcffe0ac6d4fea47ef87bf24b9d097801bd00a9612a4b"
+    }
+  },
+  "windows-x86_64": {
+    "pdfium": {
+      "url": "https://files.pythonhosted.org/packages/5d/99/a37b6b902457569468ed5908c94e56cb6c4032541f02cf89f723d42a9148/pypdfium2-5.13.0-py3-none-win_amd64.whl",
+      "sha256": "47dcca2a8d507b5fd24f94c3c9d48fb379430f097bc20f01beff6c963ffbcedb",
+      "member": "pypdfium2_raw/pdfium.dll",
+      "digest": "fb898a1f5ace57805834f390407500bdb6ef93eff326a252ad334a8aae809d8e"
+    },
+    "onnxruntime": {
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-win-x64-1.30.0.zip",
+      "sha256": "c6ba983baf5681af108599675d2a89c2d145512d02de28aed0bff177cd0ba949",
+      "member": "onnxruntime-win-x64-1.30.0/lib/onnxruntime.dll",
+      "digest": "7e39e2bdbba836d98071ef28620735ba36a47c554cf794585269aecc50fab0da"
+    }
+  },
+  "windows-aarch64": {
+    "pdfium": {
+      "url": "https://files.pythonhosted.org/packages/50/7f/d39f6e64375c2ffd50ea100e3c73af79085c880c2791eb7203bc61d8913f/pypdfium2-5.13.0-py3-none-win_arm64.whl",
+      "sha256": "554a0b23376460af1410e3c915906895e2dac67a086b9e6ccde0643a795d3b0d",
+      "member": "pypdfium2_raw/pdfium.dll",
+      "digest": "8644d3b7e3d8999cef35de74ba8172ac0aeac75b90e6556b62e4dfadac2ca815"
+    },
+    "onnxruntime": {
+      "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.30.0/onnxruntime-win-arm64-1.30.0.zip",
+      "sha256": "e53db8a50b23ae35be901cc93428baf997dc8d420333b097b2eae53d3ea9f2d3",
+      "member": "onnxruntime-win-arm64-1.30.0/lib/onnxruntime.dll",
+      "digest": "46b7ec24a6ee2932bb315edb39d26d6b2d51eef21f02c8e1ceafe801fe991a89"
+    }
+  }
+}

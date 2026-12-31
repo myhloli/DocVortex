@@ -1,0 +1,115 @@
+name: Publish
+
+# 仅从正式标签手动发布，GitHub Release 的草稿或预览不会触发上传。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pypi-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install packaging
+      - name: Require the release tag and a successful main CI run on the same commit
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          python - <<'PY'
+          import os,sys
+          sys.path.insert(0,"tools")
+          from verify_release_artifacts import version
+          if os.environ["GITHUB_REF"] != "refs/tags/v"+version():
+              raise SystemExit("Requires an exact release tag")
+          PY
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=success" --jq '.workflow_runs[0].id // empty')
+          test -n "$run"
+          echo "run_id=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          pattern: native-*
+          merge-multiple: true
+          path: dist
+      - run: python -m pip install twine packaging
+      - run: python tools/verify_release_artifacts.py dist "$GITHUB_REF_NAME"
+      - run: python -m twine check dist/*.whl
+      - run: sha256sum dist/*.whl
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-distributions
+          path: dist/*.whl
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/docvortex/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-distributions
+          path: dist/
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  verify:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, arch: x64}
+          - {os: ubuntu-24.04-arm, arch: arm64}
+          - {os: windows-latest, arch: x64}
+          - {os: windows-11-arm, arch: arm64}
+          - {os: macos-15, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.15'
+          architecture: ${{ matrix.arch }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-distributions
+          path: approved/
+      - name: Download the public wheel and compare with the approved artifact
+        shell: bash
+        run: |
+          for _ in {1..12}; do
+            python -m pip download --no-deps --only-binary=:all: --no-cache-dir --index-url https://pypi.org/simple --dest public "docvortex==${GITHUB_REF_NAME#v}" && break
+            sleep 10
+          done
+          python - <<'PY'
+          from pathlib import Path
+          wheel, = Path("public").glob("*.whl")
+          assert wheel.read_bytes() == (Path("approved") / wheel.name).read_bytes()
+          PY
+      - name: Check the actual PyPI installation
+        shell: bash
+        run: |
+          python -m venv env
+          py=env/bin/python
+          if [[ "$RUNNER_OS" == "Windows" ]]; then py=env/Scripts/python.exe; fi
+          "$py" -m pip install --only-binary=:all: public/*.whl
+          "$py" -IBu tools/verify_installation.py

@@ -38,3 +38,6 @@ jobs:
           dev/build_release.sh
           python -IB dev/package.py
           python -IB dev/smoke_release.py
+
+  wheels:
+    uses: ./.github/workflows/native-wheels.yml

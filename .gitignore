@@ -6,3 +6,7 @@
 __pycache__/
 *.py[cod]
 .DS_Store
+
+/rust/docvortex-python/target/
+/build/
+/src/*.egg-info/

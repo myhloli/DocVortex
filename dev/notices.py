@@ -10,16 +10,20 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = 'aarch64-apple-darwin'
 
 
-def dependencies():
-    """只取两个可执行文件的普通、编译期和过程宏依赖，排除测试、xtask 和未启用特性。"""
+def dependencies(target=TARGET, *, binding=False):
+    """从锁定的目标依赖图收集普通、编译期和过程宏依赖，独立 SDK 不引入绑定。"""
     common=['--locked','--offline']
-    meta=json.loads(subprocess.check_output(['cargo','metadata',*common,'--filter-platform',TARGET,'--format-version=1'],cwd=ROOT))
+    if binding:
+        common.extend(['--manifest-path','rust/docvortex-python/Cargo.toml'])
+    products=['-p','docvortex-python'] if binding else ['-p','docvortex-cli','-p','docvortex-pdf']
+    meta=json.loads(subprocess.check_output(['cargo','metadata',*common,'--filter-platform',target,'--format-version=1'],cwd=ROOT))
     index={(p['name'],'v'+p['version']):p for p in meta['packages']}
-    lines=subprocess.check_output(['cargo','tree',*common,'--target',TARGET,'-p','docvortex-cli','-p','docvortex-pdf',
+    lines=subprocess.check_output(['cargo','tree',*common,'--target',target,*products,
                                    '--edges','normal,build','--prefix','none','--format','{p}'],cwd=ROOT,text=True)
     keys={tuple(l.split()[:2]) for l in lines.splitlines() if l.strip()}
     assert {('magika','v1.1.0'),('metafile-render','v1.0.0')} <= keys
-    assert not any(k[0].startswith(('pyo3','python','xtask')) for k in keys)
+    if not binding:
+        assert not any(k[0].startswith(('pyo3','python','xtask')) for k in keys)
     return [index[k] for k in sorted(keys)]
 
 
@@ -50,13 +54,19 @@ def extra(name,target,sources,rust):
     return f'{src.parent.name}/{src.name}'
 
 
-def notices(dest):
+def notices(dest, *, target=TARGET, wheel=False):
     """为每个依赖生成独立可查目录，并保留实际使用的 MPL 包原始源码和摘要。"""
-    packages=dependencies()
+    packages=dependencies(target)
+    if wheel:
+        combined={(p['name'],p['version']):p for p in packages+dependencies(target,binding=True)}
+        packages=[combined[k] for k in sorted(combined)]
     sources={p['name']:Path(p['manifest_path']).parent for p in packages}
     checksums={(p['name'],p['version']):p['checksum'] for p in tomllib.loads((ROOT/'Cargo.lock').read_text())['package'] if 'checksum' in p}
+    if wheel:
+        lock=ROOT/'rust/docvortex-python/Cargo.lock'
+        checksums.update({(p['name'],p['version']):p['checksum'] for p in tomllib.loads(lock.read_text())['package'] if 'checksum' in p})
     rust=Path(subprocess.check_output(['rustc','--print','sysroot'],text=True).strip())/'share/doc/rust'
-    shutil.copytree(rust/'licenses',dest/'rust/licenses')
+    shutil.copytree(rust/'licenses',dest/'rust/licenses',dirs_exist_ok=True)
     shutil.copy2(rust/'COPYRIGHT-library.html',dest/'rust')
     extra_files={'cfb':['PORT.md'],'lopdf':['DOCVORTEX.md'],'tex2word-latexwalker':['PATCHES.md'],
                  'metafile-render':['fonts/NOTICE','fonts/Pillow-LICENSE','fonts/Adobe-Symbol.txt']}
@@ -69,14 +79,14 @@ def notices(dest):
         label=f'{name}-{ver}'
         src=Path(pkg['manifest_path']).parent
         dst=dest/'crates'/label
-        dst.mkdir(parents=True)
+        dst.mkdir(parents=True,exist_ok=True)
         files=[f for f in src.iterdir() if f.name.lower().startswith(('license','licence','copyright','notice','copying','authors'))]
         record=dict(name=name,version=ver,license=pkg['license'],repository=pkg['repository'],authors=pkg['authors'])
         if not files:
             record['supplement']=extra(name,dst,sources,rust)
         for f in [*files,*(src/q for q in extra_files.get(name,[]))]:
             if f.is_dir():
-                shutil.copytree(f,dst/f.name)
+                shutil.copytree(f,dst/f.name,dirs_exist_ok=True)
             else:
                 shutil.copyfile(f,dst/f.name)
         if name=='metafile-render':
@@ -95,7 +105,7 @@ def notices(dest):
     model=sources['magika']/'src/model.onnx'
     digest=sha256(model.read_bytes()).hexdigest()
     assert digest==json.loads((ROOT/'migration/baseline.json').read_bytes())['runtime']['magika/models/standard_v3_3/model.onnx']
-    report=dict(compiler=subprocess.check_output(['rustc','-V'],text=True).strip(),platform=TARGET,magika_model_sha256=digest,
+    report=dict(compiler=subprocess.check_output(['rustc','-V'],text=True).strip(),platform=target,magika_model_sha256=digest,
                 categories=['normal','build'],third_party=entries)
     (dest/'crates.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
     print(len(packages),'packages,',len(entries),'third-party crates',flush=True)

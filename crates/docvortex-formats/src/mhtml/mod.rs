@@ -344,6 +344,34 @@ impl<'a> MhtmlArchive<'a> {
         result.html = result.decode(result.root())?;
         Ok(result)
     }
+    /// 供长生命周期的宿主持有归档，保留原索引、已解码内容和累计资源预算。
+    pub fn into_owned(self) -> MhtmlArchive<'static> {
+        MhtmlArchive {
+            message: self.message.into_owned(),
+            index: self.index,
+            root: self.root,
+            decoded: self.decoded,
+            source_context: self.source_context,
+            subject: self.subject,
+            html: self.html,
+        }
+    }
+    /// 返回当前归档中部件的稳定序号、作用域和未经转码的 MIME 头。
+    pub fn part_headers(&self, part: &ArchivePart) -> Option<(usize, usize, &[u8])> {
+        self.index
+            .parts
+            .get(&part.index)
+            .filter(|p| std::ptr::eq(*p, part))?;
+        Some((
+            part.index,
+            part.scope,
+            self.message.part(part.index as u32)?.raw_headers(),
+        ))
+    }
+    /// 根据当前归档的序号取回部件，跨语言传递无需裸指针。
+    pub fn part_by_index(&self, index: usize) -> Option<&ArchivePart> {
+        self.index.parts.get(&index)
+    }
     /// 返回最终选择的 HTML 部件句柄。
     pub fn root(&self) -> &ArchivePart {
         &self.index.parts[&self.root]

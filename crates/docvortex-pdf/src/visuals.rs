@@ -221,33 +221,44 @@ pub fn attach_visual_block_images(
         if specs.is_empty() {
             continue;
         }
-        let index = start + offset;
-        let PageImageData::Pixels(pixels) = &img.data else {
-            return Err(invalid(format!(
-                "PDF visual asset page image missing: page={index}, blocks={:?}",
-                specs.iter().map(|s| s.index).collect::<Vec<_>>()
-            )));
-        };
-        // 灰度和带透明通道的灰度页只转换一次，按原页图入口忽略透明度。RGB 与 RGBA 直接裁剪。
-        let rgb;
-        let pixels = if matches!(pixels.channels(), 1 | 2) {
-            let data = pixels
-                .pixels()
-                .chunks_exact(pixels.channels())
-                .flat_map(|v| [v[0]; 3])
-                .collect();
-            rgb = ImageArray::from_crop(pixels.width(), pixels.height(), 3, data)?;
-            &rgb
-        } else {
-            pixels
-        };
-        // 与调用方提供的可变模型同步，后续块失败时已生成的裁片仍可用。
-        for spec in &specs {
-            let block = &mut page[spec.index];
-            let (_, payload) =
-                render_crop(pixels, spec).map_err(|e| e.page_error(index, spec, block))?;
-            block.insert("image_base64".into(), Value::String(payload));
-        }
+        attach_prepared_visual_page(page, &specs, img, start + offset)?;
+    }
+    Ok(())
+}
+/// 只为包含待裁剪区域的页面接收像素。调用者须先通过 prepare_page_visual_blocks 建立对应计划。
+pub fn attach_prepared_visual_page(
+    page: &mut [RawBlock],
+    specs: &[CropSpec],
+    img: &RenderedPage,
+    index: usize,
+) -> Result<()> {
+    let PageImageData::Pixels(pixels) = &img.data else {
+        return Err(invalid(format!(
+            "PDF visual asset page image missing: page={index}, blocks={:?}",
+            specs.iter().map(|s| s.index).collect::<Vec<_>>()
+        )));
+    };
+    // 灰度和带透明通道的灰度页只转换一次，按原页图入口忽略透明度。RGB 与 RGBA 直接裁剪。
+    let rgb;
+    let pixels = if matches!(pixels.channels(), 1 | 2) {
+        let data = pixels
+            .pixels()
+            .chunks_exact(pixels.channels())
+            .flat_map(|v| [v[0]; 3])
+            .collect();
+        rgb = ImageArray::from_crop(pixels.width(), pixels.height(), 3, data)?;
+        &rgb
+    } else {
+        pixels
+    };
+    // 与调用方提供的可变模型同步，后续块失败时已生成的裁片仍可用。
+    for spec in specs {
+        let block = page
+            .get_mut(spec.index)
+            .ok_or_else(|| invalid("Visual crop index out of range"))?;
+        let (_, payload) =
+            render_crop(pixels, spec).map_err(|e| e.page_error(index, spec, block))?;
+        block.insert("image_base64".into(), Value::String(payload));
     }
     Ok(())
 }
@@ -274,14 +285,19 @@ pub fn visual_page_ranges(sizes: &[Option<u64>], window: usize) -> Result<Vec<(u
     }
     Ok(ranges)
 }
-/// 只为包含尚未就绪的视觉块的页申请工作进程，空模型不触发后端或运行库探测。
-pub fn attach_visual_block_images_from_pdf(
+/// 已折叠模型的块索引、闭区间和生成预算时采用的栅格参数。
+pub struct VisualPlan {
+    pub specs: Vec<Vec<CropSpec>>,
+    pub ranges: Vec<(usize, usize)>,
+    pub raster: RasterOptions,
+}
+
+/// 共享文档上的视觉页计划，空模型不触发渲染后端探测。
+pub fn plan_visual_pages(
     doc: &PdfDocument,
     model: &mut [Vec<RawBlock>],
     window_size: usize,
-    options: SessionOptions,
-    session: Option<&PdfRenderSession>,
-) -> Result<()> {
+) -> Result<VisualPlan> {
     if window_size == 0 {
         return Err(invalid("window_size must be a positive integer"));
     }
@@ -304,6 +320,36 @@ pub fn attach_visual_block_images_from_pdf(
         }
     }
     let ranges = visual_page_ranges(&sizes, window_size)?;
+    Ok(VisualPlan {
+        specs,
+        ranges,
+        raster,
+    })
+}
+
+/// 为没有显式会话的宿主按后端配置渲染一批已规划裁片。
+pub fn load_visual_crops(
+    data: &[u8],
+    request: RenderRequest,
+    options: SessionOptions,
+    specs: &[Vec<CropSpec>],
+) -> Result<Vec<Vec<CropResult>>> {
+    with_session(data, options, None, |s| s.render_crops(request, specs))
+}
+
+/// 只为包含尚未就绪的视觉块的页申请工作进程，空模型不触发后端或运行库探测。
+pub fn attach_visual_block_images_from_pdf(
+    doc: &PdfDocument,
+    model: &mut [Vec<RawBlock>],
+    window_size: usize,
+    options: SessionOptions,
+    session: Option<&PdfRenderSession>,
+) -> Result<()> {
+    let VisualPlan {
+        specs,
+        ranges,
+        raster,
+    } = plan_visual_pages(doc, model, window_size)?;
     if ranges.is_empty() {
         return Ok(());
     }

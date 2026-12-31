@@ -1,17 +1,17 @@
-# DocVortex-RS 离线转换工具
+# DocVortex 离线转换工具
 
 从 Office 文档、电子书、网页、PDF 等本地文件提取正文、表格、公式和图片。先保存一个 Bundle，之后就能离开原文件生成多种格式，免去反复解析大文件的时间。
 
-适用于 macOS 14 及以上的 Apple Silicon Mac。二进制采用本机临时签名，未经 Apple 公证。请从官方 Release 下载并核对 SHA256SUMS。系统可能要求手动确认来源，受管理的设备请遵循组织策略。目录中包含两个程序、PDFium、关闭遥测构建的 ONNX Runtime、内嵌 Magika 模型、字体和渲染资源。解压后保留目录结构，进入目录即可使用。转换不需要 Python、网络、Office 或 TeX 发行版。
+使用 `python -m pip install docvortex` 安装命令行和 Python 接口。0.12 的 wheel 内置 PDFium、ONNX Runtime、Magika 模型和字体。转换过程不需联网，也无需另装 Office 或 TeX 发行版。
 
 ## 第一次转换
 
 ```sh
-./bin/docvortex-rs --version
-./bin/docvortex-rs convert report.docx -o output/md/report.md
-./bin/docvortex-rs bundle report.docx -o output/report.bundle
-./bin/docvortex-rs export output/report.bundle --format html -o output/web/report.html
-./bin/docvortex-rs export output/report.bundle --format pdf -o output/print/report.pdf
+docvortex --version
+docvortex convert report.docx -o output/md/report.md
+docvortex bundle report.docx -o output/report.bundle
+docvortex export output/report.bundle --format html -o output/web/report.html
+docvortex export output/report.bundle --format pdf -o output/print/report.pdf
 ```
 
 单格式导出时建议使用单独目录。Markdown、HTML、LaTeX 和结构化输出可能带 images 目录，转移时需要一并复制。目标文件内容相同可以重复执行，内容不同时默认拒绝覆盖。确认要替换时加 `--overwrite`。成功后 `convert` 和 `export` 输出主文件路径，`bundle` 输出结果包内 `manifest.json` 的路径。诊断写入标准错误。
@@ -21,8 +21,8 @@
 ## 一次导出多种格式
 
 ```sh
-./bin/docvortex-rs convert report.docx --formats markdown,html,docx -o output/batch
-./bin/docvortex-rs export output/report.bundle --formats markdown,html,latex,structured_content,docx,epub,pdf -o output/all
+docvortex convert report.docx --formats markdown,html,docx -o output/batch
+docvortex export output/report.bundle --formats markdown,html,latex,structured_content,docx,epub,pdf -o output/all
 ```
 
 `--formats` 接受逗号分隔、无重复的格式名，`-o` 指定目录。主文件统一命名为 `document.md`、`document.html` 等，成功时按顺序逐行打印主文件路径。整批使用默认渲染选项，共享一份图片目录。发生冲突时默认保留原有内容，整批不写出。需要指定页面布局、完整模式、HTML 片段或来源定位时用单数 `--format`。
@@ -65,9 +65,9 @@ WPS 由内容确定是旧式复合文档还是对应的 OOXML。原版不支持�
 ## PDF 模式
 
 ```sh
-./bin/docvortex-rs classify report.pdf
-./bin/docvortex-rs bundle report.pdf --pages 1-3 --parse-mode auto -o output/first.bundle
-./bin/docvortex-rs export output/first.bundle --format pdf --pdf-layout reflow -o output/first.pdf
+docvortex classify report.pdf
+docvortex bundle report.pdf --pages 1-3 --parse-mode auto -o output/first.bundle
+docvortex export output/first.bundle --format pdf --pdf-layout reflow -o output/first.pdf
 ```
 
 `classify` 输出 txt 或 ocr。默认自动识别可提取的文本。需要 OCR 或显式传入 `--parse-mode ocr` 时，DocVortex 返回 pdf_ocr_unsupported，图像识别请使用 MinerU。`--parse-mode txt` 只提取已有文字层，不会识别扫描图像。`--pdf-structure off` 关闭作者提供的标签结构。`--pages` 从 1 编号，支持范围和倒计页码，如 r1 表示末页。默认处理全部页。
@@ -78,7 +78,7 @@ HTML 回读会加载资源根目录内的表格图片。出现 `Missing material
 
 定位 PDF 导出中的字体、公式和版面问题时，可在子命令前加入 `--log-level DEBUG`。日志写到标准错误，标准输出仍是目标路径。遇到 `Rendered partial EMF` 或 `Rendered partial WMF` 时，表示图元的部分效果采用近似绘制或无法还原，可按诊断码和输出尺寸核对原图。
 
-`--log-level` 放在子命令之前。使用 `./bin/docvortex-rs convert --help` 等命令查看选项。退出码 0 表示成功，1 表示处理失败，2 表示命令参数或输入路径错误。可在包根目录执行 `shasum -a 256 -c SHA256SUMS` 核对文件。该构建供本机验证，未经公证或发布。
+`--log-level` 放在子命令之前。使用 `docvortex convert --help` 等命令查看选项。退出码 0 表示成功，1 表示处理失败，2 表示命令参数或输入路径错误。
 
 自定义脚本可以设置 DOCVORTEX_RUNTIME_DIR 指向包含 bin、lib、resources 的完整目录。正常解压使用无需设置。如需切换版本，请确保未遗留其他版本的环境变量。保留 bin/docvortex-pdf-worker，PDF 渲染会按需通过本地管道调用它。PDF 子进程数量及超时可通过 DOCVORTEX_PDF_RENDER_THREADS 和 DOCVORTEX_PDF_RENDER_TIMEOUT 调整，单位分别为进程数和秒。
 

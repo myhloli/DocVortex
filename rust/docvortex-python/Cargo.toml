@@ -1,0 +1,30 @@
+[package]
+name = "docvortex-python"
+version = "0.12.0"
+edition = "2021"
+license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+docvortex-common = {path="../../crates/docvortex-common"}
+docvortex-core = { path = "../../crates/docvortex-core" }
+bytemuck = {version="1",features=["extern_crate_alloc"]}
+half = {version="2",features=["bytemuck"]}
+pyo3 = { version = "=0.28.2", features = ["abi3-py311","extension-module"] }
+serde_json = "1"
+docvortex = { path = "../../crates/docvortex" }
+serde = { version = "1", features = ["derive"] }
+
+[workspace]
+resolver = "3"
+
+[profile.release]
+codegen-units = 8
+strip = "debuginfo"
+overflow-checks = true
+
+[build-dependencies]
+pyo3-build-config = "=0.28.2"

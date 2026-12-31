@@ -8,19 +8,29 @@ pub fn extract_layout_geometry(
     document: &PdfDocument,
     page_indices: Option<&[usize]>,
 ) -> (Value, Vec<Diagnostic>) {
-    let mut pages = Vec::new();
-    let mut diagnostics = Vec::new();
-    for local in 0..page_indices.map_or(document.page_count(), <[usize]>::len) {
-        let page = page_indices.map_or(local, |v| v[local]);
-        let dim = document
+    geometry_from_sizes(document.page_count(), page_indices, |local| {
+        document
             .page_size(local)
             .map_err(|e| read_error(e).to_string())
-            .and_then(|size| {
-                match size.map(|value| round_layout_dimension(&json!(value)).filter(|&v| v != 0)) {
-                    [Some(w), Some(h)] => Ok((w, h)),
-                    _ => Err("page dimensions must round to positive integer points".into()),
-                }
-            });
+    })
+}
+
+/// 允许调用方复用已打开文档的逐页尺寸，统一舍入和读取失败的诊断。
+pub fn geometry_from_sizes(
+    count: usize,
+    page_indices: Option<&[usize]>,
+    mut read: impl FnMut(usize) -> std::result::Result<Size, String>,
+) -> (Value, Vec<Diagnostic>) {
+    let mut pages = Vec::new();
+    let mut diagnostics = Vec::new();
+    for local in 0..page_indices.map_or(count, <[usize]>::len) {
+        let page = page_indices.map_or(local, |v| v[local]);
+        let dim = read(local).and_then(|size| {
+            match size.map(|value| round_layout_dimension(&json!(value)).filter(|&v| v != 0)) {
+                [Some(w), Some(h)] => Ok((w, h)),
+                _ => Err("page dimensions must round to positive integer points".into()),
+            }
+        });
         match dim {
             Ok((w, h)) => pages.push(json!({"page_idx":page,"width_pt":w,"height_pt":h})),
             Err(e) => diagnostics.push(Diagnostic::new(

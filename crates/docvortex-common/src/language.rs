@@ -22,9 +22,10 @@ static LOADED: OnceLock<()> = OnceLock::new();
 /// 首次初始化先校验独立运行库，沿用 CPU 算子内四线程和算子间单线程策略。
 fn init() -> Result<magika::Session, DetectionError> {
     if LOADED.get().is_none() {
-        let file = crate::runtime_dir()?.join("lib/libonnxruntime.dylib");
+        let (file, digest) =
+            docvortex_core::runtime::library(crate::runtime_dir()?, "onnxruntime")?;
         let hash = hex::encode(Sha256::digest(std::fs::read(&file)?));
-        if hash != include_str!("ort.sha256").trim() {
+        if hash != digest {
             return Err(DetectionError::Checksum);
         }
         ort::init_from(file)?.with_telemetry(false).commit();

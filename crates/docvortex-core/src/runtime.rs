@@ -42,3 +42,21 @@ pub fn runtime_dir() -> io::Result<&'static Path> {
         bin
     })
 }
+
+/// 编译时固定各目标平台的原生库摘要，安装目录不能自行替换校验依据。
+pub fn library(root: &Path, name: &str) -> io::Result<(PathBuf, String)> {
+    use std::env::consts::{ARCH, DLL_PREFIX, DLL_SUFFIX, OS};
+    let sources: serde_json::Value = serde_json::from_str(include_str!("runtime.json"))?;
+    let target = format!("{OS}-{ARCH}");
+    let digest = sources[&target][name]["digest"].as_str().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::Unsupported,
+            format!("Unsupported {name} runtime for {target}"),
+        )
+    })?;
+    Ok((
+        root.join("lib")
+            .join(format!("{DLL_PREFIX}{name}{DLL_SUFFIX}")),
+        digest.to_owned(),
+    ))
+}

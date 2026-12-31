@@ -133,7 +133,52 @@ pub fn prepare_text_evidence(
         annotations = page.get_link_annotations()?;
         &annotations
     };
-    let items = lines::build(&g.chars, size, rotation, opts.supported_angles, s.is_some())?;
+    prepare_text_from_geometry(
+        TextPageGeometry {
+            size,
+            rotation,
+            geometry: g,
+            drawings,
+            labels,
+            vector,
+            from_snapshot: s.is_some(),
+        },
+        opts,
+    )
+}
+
+/// 已取得所有原语的宿主可以复用独立快照，避免为已关闭的文档重新打开页面。
+pub struct TextPageGeometry<'a> {
+    pub size: Size,
+    pub rotation: i32,
+    pub geometry: PdfPageTextGeometry,
+    pub drawings: &'a [PdfDrawingLine],
+    pub labels: &'a [PdfLinkAnnotation],
+    pub vector: Option<&'a PdfPageVectorGeometry>,
+    pub from_snapshot: bool,
+}
+
+/// 按同一套行、链接、样式及上下标规则处理已物化的页面。
+pub fn prepare_text_from_geometry(
+    page: TextPageGeometry<'_>,
+    opts: TextEvidenceOptions<'_>,
+) -> Result<PdfTextEvidence> {
+    let TextPageGeometry {
+        size,
+        rotation,
+        geometry: g,
+        drawings,
+        labels,
+        vector,
+        from_snapshot,
+    } = page;
+    let items = lines::build(
+        &g.chars,
+        size,
+        rotation,
+        opts.supported_angles,
+        from_snapshot,
+    )?;
     let styles = detection::styles(&items, drawings)?;
     let links = detection::links(&items, labels);
     let lines = if opts.include_lines {

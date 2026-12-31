@@ -31,6 +31,39 @@ pub struct TableMergeState {
     header_limit: usize,
 }
 
+impl TableMergeState {
+    /// 按原始行顺序提供表头签名和首批数据行，供需要可编辑 DOM 的宿主恢复公共类型。
+    pub fn front_cache(&self) -> serde_json::Value {
+        let headers: Vec<_> = self
+            .headers
+            .iter()
+            .enumerate()
+            .map(|(index, h)| {
+                let (widths, heights): (Vec<_>, Vec<_>) = h.spans.iter().copied().unzip();
+                serde_json::json!([
+                    self.row_effective_cols[index],
+                    widths,
+                    heights,
+                    h.texts,
+                    h.display
+                ])
+            })
+            .collect();
+        let count = self
+            .header_limit
+            .saturating_add(1)
+            .min(self.grid.metrics.len());
+        serde_json::json!([headers, self.grid.metrics[..count]])
+    }
+    /// 将跨末行的单元格以半开区间传递，避免根据未验证的跨度分配任意大小的集合。
+    pub fn tail_ranges(&self) -> impl Iterator<Item = (usize, usize, usize)> + '_ {
+        self.grid
+            .tail
+            .iter()
+            .map(|cell| (cell.until - self.rows.len(), cell.start, cell.end))
+    }
+}
+
 /// 单元格文本保留内部空格，规范全角英数和符号。
 fn display(doc: &Markup, n: NodeId) -> String {
     full_to_half(doc.text(n, "", false).trim_matches(is_space))

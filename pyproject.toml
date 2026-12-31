@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel", "setuptools-rust>=1.11,<2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docvortex"
+dynamic = ["version"]
+description = "A fast, multi-format document parsing and conversion engine"
+readme = "README.md"
+requires-python = ">=3.11,<3.16"
+license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+license-files = ["LICENSE.md", "licenses/iwork.txt"]
+classifiers = [
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+]
+dependencies = [
+    "beautifulsoup4>=4.12,<5",
+    "pydantic>=2.12.5,<3",
+    "numpy>=1.21.6",
+    "pillow>=13.0.0",
+]
+
+[project.optional-dependencies]
+# pytest-xdist 3.8 在 pytest 9.2 上会丢失 loadgroup 分组，见 pytest-dev/pytest-xdist#1407。
+test = ["pytest<9.2", "pytest-cov", "pytest-xdist>=3.8,<4", "markdown", "jsonschema>=4,<5", "packaging", "psutil", "scipy"]
+dev = ["ruff==0.14.2", "build", "twine"]
+
+[project.urls]
+Repository = "https://github.com/myhloli/DocVortex"
+Issues = "https://github.com/myhloli/DocVortex/issues"
+
+[project.scripts]
+docvortex = "docvortex.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "docvortex.version.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["docvortex*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+docvortex = ["resources/**"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests", "tests/unittest", "."]
+
+[tool.ruff]
+line-length = 128
+target-version = "py311"
+
+[tool.cibuildwheel]
+build = "cp311-*"
+skip = "*-musllinux*"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+before-all = "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.100.0 --component rust-docs"
+environment = { PATH = "$HOME/.cargo/bin:$PATH", CARGO_NET_GIT_FETCH_WITH_CLI = "true" }
+
+[tool.cibuildwheel.macos]
+# PDFium 和 ORT 按原始摘要动态加载，禁止改写原生库后再签名。
+repair-wheel-command = ""

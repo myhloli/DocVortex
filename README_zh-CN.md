@@ -4,25 +4,24 @@
 
 一次解析文档，保留页面、正文、表格、公式和图片。可以把结果直接写成 Markdown 用于检索，把带定位的 HTML 交给读者核对，或从保存的 Bundle 重新生成 Word、电子书和 PDF。原文件移动后仍可继续导出。
 
-本项目提供 Rust SDK 和命令行。首版在 macOS ARM64 上验证，以 DocVortex v0.11.2 为迁移基线，已同步至 v0.11.5 的表格、图片和公式修复。运行目录自带 PDFium、关闭遥测构建的 ONNX Runtime、内嵌的 Magika 模型、字体和渲染资源。转换可在断网环境运行，无需安装 Python 或 Office。
+## 安装和使用
 
-| 选择 | 版本和安装 |
-| --- | --- |
-| Apple Silicon Mac，离线转换或开发 Rust 应用 | 从 [GitHub Releases](https://github.com/myhloli/DocVortex/releases) 下载 0.12 系列的 CLI 或 SDK，要求 macOS 14 或更高版本 |
-| 原有 Python 应用、MinerU 和其他平台 | 使用 [Python 0.11.5](https://github.com/myhloli/DocVortex/blob/v0.11.5/README_zh-CN.md)，独立安装可执行 `python -m pip install "docvortex==0.11.5"` |
-
-0.12.0 的 CLI 名称是 `docvortex-rs`，可以与 Python 的 `docvortex` 共存。原 Python 公开接口和文档保留在 [0.11 维护分支](https://github.com/myhloli/DocVortex/tree/maintenance/0.11)。[迁移指南](docs/upgrade.md)包含两代结果包交换及回退方法。
-
-## 快速上手
-
-下载离线包并对照同一版本的 SHA256SUMS 校验后，解压 `docvortex-rs-0.12.0-macos-arm64.tar.gz`，进入解压目录，在终端运行。示例假设当前目录中有 `report.docx`。
+从 [PyPI](https://pypi.org/project/docvortex/) 安装一次即可使用 Python 接口和 `docvortex` 命令。0.12 面向开启 GIL 的标准 CPython 3.11 至 3.15，支持 Apple Silicon 上的 macOS 14 及以上、glibc 2.28 及以上的 Linux x86-64 和 ARM64，以及 Windows x64 和 ARM64。wheel 包含 Rust 引擎、PDFium、原生 ONNX Runtime、模型和字体，无需安装 Python 推理包。文档转换可离线执行，无需安装 Office。现有 MinerU 环境请沿用其声明的依赖范围。
 
 ```sh
-./bin/docvortex-rs convert report.docx -o out/md/report.md
-./bin/docvortex-rs convert report.docx --formats markdown,html,docx -o out/batch
-./bin/docvortex-rs bundle report.docx -o out/analysis
-./bin/docvortex-rs export out/analysis --format html --source-map -o out/web/report.html
-./bin/docvortex-rs export out/analysis --format epub -o out/book/report.epub
+python -m pip install docvortex
+docvortex convert report.docx --formats markdown,html,docx -o out/batch
+docvortex bundle report.docx -o out/analysis
+docvortex export out/analysis --format html --source-map -o out/web/report.html
+docvortex export out/analysis --format epub -o out/book/report.epub
+```
+
+```python
+from docvortex import parse, load_bundle
+
+document = parse("report.docx")
+document.save_bundle("report.bundle")
+load_bundle("report.bundle").export("report.md")
 ```
 
 一次生成多种格式时，`convert` 和 `export` 都可以使用 `--formats`，输出目录中的多份正文共用图片。需要以后再次导出时，直接从 `bundle` 那一步开始。复制带旁文件的产物时一起复制同目录下的 `images`。另有 `classify` 可判断 PDF 适合原生文本解析还是需要 OCR。详见[离线工具指南](docs/offline.md)。
@@ -39,11 +38,7 @@
 
 ## 作为 Rust 依赖
 
-[独立 SDK 示例](examples/sdk/src/main.rs)演示读取属性、获取 PDF 首页预览、保存和再次加载 Bundle。离线 SDK 包包含 Rust 源码、独立的图元库、第三方依赖和运行目录。准备 Apple 开发工具及 Rust 1.100.0 后，在解压后的 SDK 顶层运行下面的命令。
-
-```sh
-cargo run --offline --locked --release --manifest-path docvortex-rs/examples/sdk/Cargo.toml -- runtime report.docx result
-```
+[独立 SDK 示例](examples/sdk/src/main.rs)演示读取属性、获取 PDF 首页预览、保存和再次加载 Bundle。Rust SDK 独立运行，无需 Python。下文的源码构建步骤适用于 Apple Silicon Mac。
 
 [SDK 指南](docs/sdk.md)说明如何在已有项目中引入 `docvortex`，设置运行目录，以及使用分析、后处理、渲染、分页和图像接口。已知 PDF 中的表格框时，可用[区域示例](docs/sdk.md#从同一-pdf-页提取多张表格和预览)复用页面快照，获取每个框的 HTML、诊断与 PNG 裁片。原版调用路径可在[公开接口映射](migration/api-matrix.json)中查找。
 
@@ -70,17 +65,17 @@ dev/install_binary.sh output/release-target/release/docvortex-pdf-worker "$DOCVO
 output/release-target/release/docvortex-rs --version
 ```
 
-首次准备开发运行目录会下载并按摘要校验 PDFium 发行文件。构建后的使用者可以直接选用离线包。源代码和各项许可证分别见 [LICENSE.md](LICENSE.md) 和 [licenses](licenses/)。
+首次准备开发运行目录会下载并按摘要校验 PDFium 发行文件。源代码和各项许可证分别见 [LICENSE.md](LICENSE.md) 和 [licenses](licenses/)。
 
 ## 验证范围
 
-发布归档以 GitHub 对应版本的 SHA256SUMS 和 BUILD.json 为准。以下为迁移期间的历史资料。
+以下为迁移期间的历史资料。
 
 [本机验收摘要](migration/acceptance-macos-arm64.md)列出离线包位置、校验值、真实文档结果及已知限制。按[交付索引](migration/acceptance-macos-arm64.json)可进一步追到运行批次、源码与性能记录。
 
 - 自动识别为扫描件的 PDF 保留 `pdf_ocr_unsupported`。SDK 提供页面渲染和图像接口，OCR 识别由调用方安排。
 - HTML 沿用原模板的 MathJax、Prism 和 Mermaid 外部脚本地址。生成 HTML 可离线完成，断网浏览时部分动态增强可能不可用。LaTeX 生成的是源文件。
 - WMF、EMF 遇到不完整的绘制记录时可能只恢复部分图形，详见[独立图元库的验收记录](https://github.com/myhloli/metafile-render/blob/v1.0.0/docs/rust-migration.md)。缺少源字库的私用字符可能显示为空框。部分 EPUB 阅读器在窄屏下会裁切深层表格中的宽图，可用 PDF 或 DOCX 核实。
-- 首版交付 Rust SDK 和 CLI。跨平台验证、DocVortex 的 Python 绑定和 MinerU 切换另行安排。
+- 0.12 的 Python 接口和命令行使用同一 Rust 内核。MinerU 升级单独验证。
 - 开发验收使用独立的 v0.11.2 参照环境。详见[迁移方案](MIGRATION.md)、[迁移进度](migration/progress.json)、[决策和差异](migration/decisions.md)、[差分验收](docs/validation.md)、[原测试对应清单](migration/test-matrix.json)和[验收数量说明](migration/coverage.md)。
 - [性能对照](migration/performance.md)按同一批文档列出耗时、进程树内存、反序复测和优化记录。
