@@ -64,7 +64,7 @@ def _extract_index_blocks(
                 line.semantic_type = "paragraph_title"
             for row in candidate:
                 for line in row.members:
-                    line.semantic_type = BlockType.INDEX
+                    line.semantic_type = BlockType.INDEX.value
                     claimed_line_ids.add(id(line))
             blocks.append(
                 _index_rows_to_block(candidate, angle, page_size, collect_layout_diagnostics=collect_layout_diagnostics)
@@ -91,7 +91,7 @@ def _extract_index_blocks(
                     line.semantic_type = "paragraph_title"
             for row in candidate:
                 for line in row.members:
-                    line.semantic_type = BlockType.INDEX
+                    line.semantic_type = BlockType.INDEX.value
                     claimed_line_ids.add(id(line))
             blocks.append(
                 _index_rows_to_block(candidate, angle, page_size, collect_layout_diagnostics=collect_layout_diagnostics)
