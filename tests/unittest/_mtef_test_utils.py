@@ -18,8 +18,7 @@ def mtef_char(value: str, *, embellishments: tuple[int, ...] = ()) -> bytes:
     tag = 0x22 if embellishments else 0x02
     payload = bytes([tag, 131]) + struct.pack("<H", ord(value))
     if embellishments:
-        payload += b"".join(bytes([0x06, embellishment]) for embellishment in embellishments)
-        payload += b"\x00"
+        payload += b"\x06" + bytes(embellishments) + b"\x00\x00"
     return payload
 
 
@@ -156,6 +155,7 @@ def formula_corpus() -> list[tuple[str, bytes, str]]:
         ("integral", mtef_equation(integral), r"\int_{0}^{1}{x}"),
         ("matrix", mtef_equation(matrix), r"\begin{matrix}a&b\\c&d\end{matrix}"),
         ("embellishment", mtef_equation(mtef_char("x", embellishments=(9,))), r"\widehat{x}"),
+        ("multiple_marks", mtef_equation(mtef_char("x", embellishments=(9, 5)), mtef_text("+1")), r"\widehat{x}'+1"),
         ("greek_relation", mtef_equation(mtef_char("α"), mtef_char("≤"), mtef_char("β")), r"\alpha \leq \beta"),
     ]
 

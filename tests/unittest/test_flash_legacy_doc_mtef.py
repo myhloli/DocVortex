@@ -8,14 +8,17 @@ from _mtef_test_utils import (
     build_equation_object,
     equation_native,
     formula_corpus,
+    mtef_char,
     mtef_equation,
     mtef_line,
+    mtef_null_line,
     mtef_template,
     mtef_text,
 )
 
 from docvortex.analyzers.native import DocModel
 from docvortex.analyzers.native.office.equation.mtef import decode_equation_native, decode_equation_object, decode_mtef_v3
+from docvortex.analyzers.native.office.limits import MAX_RECORD_DEPTH
 from docvortex.schema import BlockType
 
 _CAPTURED_EQUATION_NATIVE = bytes.fromhex(
@@ -58,6 +61,18 @@ def test_captured_equation_editor_native_stream_decodes_independently() -> None:
     """验证独立采集的 Equation.3 stream 恢复上下标、减号和关系式。"""
 
     assert decode_equation_native(_CAPTURED_EQUATION_NATIVE) == "c_{v}^{2}-4mk<0"
+
+
+def test_mtef_v3_primes_preserve_fraction_and_following_terms() -> None:
+    """按 WPS 中的原始字符编码构造双撇号分子和带下标的单撇号，防止提前结束外层公式。"""
+
+    numerator = bytes.fromhex("32 83 49 00 06 06 00 00")
+    prime = bytes.fromhex("32 83 78 00 06 05 00 00")
+    fraction = mtef_template(14, mtef_line(numerator), mtef_line(mtef_text("n")))
+    subscript = mtef_template(15, mtef_line(mtef_text("i")), mtef_null_line(), variation=1)
+    formula = mtef_equation(fraction, mtef_text("-"), prime, subscript, mtef_text("+1"))
+
+    assert decode_mtef_v3(formula) == r"\frac{I''}{n}-x'_{i}+1"
 
 
 def test_equation_editor_object_doc_integrates_as_native_equation_blocks() -> None:
@@ -106,6 +121,8 @@ def test_native_equation_wins_over_preview_and_invalid_native_keeps_preview() ->
         b"",
         b"\x02\x01\x01\x03\x00\x00",
         mtef_equation(mtef_template(49, mtef_line(mtef_text("x")))),
+        mtef_equation(bytes.fromhex("32 83 49 00 06 06 00")),
+        mtef_equation(mtef_char("x", embellishments=(9,) * (MAX_RECORD_DEPTH + 1))),
         bytes([3, 1, 1, 3, 0, 5, 0, 0, 0, 255, 255]),
         bytes([3, 1, 1, 3, 0, 8, 131, 0x41]),
     ],

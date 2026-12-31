@@ -139,7 +139,12 @@ class _MtefReader:
                 raise _MtefError("MTEF embellishment list contains a non-EMBELL record")
             if flags & _XF_LMOVE:
                 self._skip_nudge()
-            values.append(self._u8())
+            # v3 的 EMBELL 修饰码序列以 0 结束，外层记录列表另有一个 END。
+            while mark := self._u8():
+                # 每个修饰码都可能再包一层 LaTeX，限制单个字符的嵌套深度。
+                if len(values) >= MAX_RECORD_DEPTH:
+                    raise _MtefError("too many MTEF embellishments on one character")
+                values.append(mark)
 
     def _parse_line(self, flags: int) -> _Node:
         """解析一个 LINE slot。"""
