@@ -5,6 +5,7 @@ import argparse
 import gzip
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -17,7 +18,9 @@ from notices import ROOT, notices
 
 DIST=ROOT/'dist'
 VERSION=tomllib.loads((ROOT/'Cargo.toml').read_text())['workspace']['package']['version']
-TRIPLE=f'{VERSION}-macos-arm64'
+LINUX=sys.platform=='linux' and platform.machine()=='x86_64'
+PLATFORM='linux-x86_64' if LINUX else 'macos-arm64'
+TRIPLE=f'{VERSION}-{PLATFORM}'
 NAME=f'docvortex-rs-{TRIPLE}'
 SDK=f'docvortex-rs-sdk-{TRIPLE}'
 RELEASE=ROOT/'output/release-target/release'
@@ -81,25 +84,38 @@ def archive(directory):
 
 
 def program(dest):
-    """固定模型、库和字体，核对两个 Mach-O 程序的架构、签名和动态链接。"""
+    """固定模型、库和字体，按目标平台核对架构、动态链接和 macOS 签名。"""
+    if not LINUX and (sys.platform,platform.machine())!=('darwin','arm64'):
+        raise SystemExit("离线打包仅支持 macOS ARM64 与 Linux x86-64")
     (dest/'bin').mkdir(parents=True)
     (dest/'lib').mkdir()
     for name in ('docvortex-rs','docvortex-pdf-worker'):
         shutil.copy2(RELEASE/name,dest/'bin'/name)
-    for name in ('libpdfium.dylib','libonnxruntime.dylib'):
-        shutil.copy2(CACHE/'lib'/name,dest/'lib'/name)
-    assert digest(dest/'lib/libpdfium.dylib')==BASE['runtime']['pypdfium2_raw/libpdfium.dylib']
-    assert digest(dest/'lib/libonnxruntime.dylib')==(ROOT/'crates/docvortex-common/src/ort.sha256').read_text().strip()
+    if LINUX:
+        specs=json.loads((ROOT/'crates/docvortex-core/src/runtime.json').read_bytes())[PLATFORM]
+        for name,spec in specs.items():
+            lib=dest/'lib'/f'lib{name}.so'
+            shutil.copy2(CACHE/'lib'/lib.name,lib)
+            assert digest(lib)==spec['digest']
+    else:
+        for name in ('libpdfium.dylib','libonnxruntime.dylib'):
+            shutil.copy2(CACHE/'lib'/name,dest/'lib'/name)
+        assert digest(dest/'lib/libpdfium.dylib')==BASE['runtime']['pypdfium2_raw/libpdfium.dylib']
+        assert digest(dest/'lib/libonnxruntime.dylib')==(ROOT/'crates/docvortex-common/src/ort.sha256').read_text().strip()
     assert digest(ROOT/'resources/fonts/DroidSansFallbackFull.ttf')==BASE['runtime']['docvortex/resources/fonts/DroidSansFallbackFull.ttf']
     for file in [*(dest/'bin').iterdir(),*(dest/'lib').iterdir()]:
-        subprocess.run(['codesign','--verify',file],check=True)
-        assert subprocess.check_output(['lipo','-archs',file],text=True).strip()=='arm64'
-        linked=subprocess.check_output(['otool','-L',file],text=True).splitlines()[1:]
-        for line in linked:
-            name=line.strip().split(' (')[0]
-            if file.suffix=='.dylib' and (name.startswith('@rpath/') or name.endswith(file.name)):
-                continue
-            assert name.startswith(('/usr/lib/','/System/Library/')) and 'python' not in name.lower(),(file,name)
+        if LINUX:
+            elf=subprocess.check_output(['readelf','-h','-d',file],env=dict(os.environ,LC_ALL='C'),text=True)
+            assert 'Advanced Micro Devices X86-64' in elf and 'libpython' not in elf.lower(),file
+        else:
+            subprocess.run(['codesign','--verify',file],check=True)
+            assert subprocess.check_output(['lipo','-archs',file],text=True).strip()=='arm64'
+            linked=subprocess.check_output(['otool','-L',file],text=True).splitlines()[1:]
+            for line in linked:
+                name=line.strip().split(' (')[0]
+                if file.suffix=='.dylib' and (name.startswith('@rpath/') or name.endswith(file.name)):
+                    continue
+                assert name.startswith(('/usr/lib/','/System/Library/')) and 'python' not in name.lower(),(file,name)
         raw=file.read_bytes()
         assert all(x not in raw for x in (os.fsencode(ROOT),b'pyo3',b'libpython'))
         # 上游 PDFium 的固定归档含构建机 /Users/runner 路径，恰与 CI 用户目录同名。
@@ -107,19 +123,23 @@ def program(dest):
             assert os.fsencode(Path.home()) not in raw
     shutil.copytree(ROOT/'resources',dest/'resources')
     shutil.copytree(ROOT/'licenses',dest/'licenses')
-    shutil.copytree(CACHE/'licenses/pypdfium2-5.13.0.dist-info/licenses',dest/'licenses/pdfium')
+    pdfium_license='pdfium' if LINUX else 'pypdfium2-5.13.0.dist-info/licenses'
+    shutil.copytree(CACHE/'licenses'/pdfium_license,dest/'licenses/pdfium')
     shutil.copytree(CACHE/'licenses/onnxruntime',dest/'licenses/onnxruntime')
-    shutil.copy2(ROOT/'vendor/onnxruntime-macos-arm64/README.md',dest/'licenses/onnxruntime')
+    if not LINUX:
+        shutil.copy2(ROOT/'vendor/onnxruntime-macos-arm64/README.md',dest/'licenses/onnxruntime')
     shutil.copy2(ROOT/'docs/offline.md',dest/'README.md')
     shutil.copy2(ROOT/'LICENSE.md',dest)
-    record=notices(dest/'licenses')
-    assert not any(p.suffix in ('.py','.pyc','.so','.pth','.whl') for p in dest.rglob('*'))
+    record=notices(dest/'licenses',target='x86_64-unknown-linux-gnu' if LINUX else 'aarch64-apple-darwin')
+    assert not any(p.suffix in ('.py','.pyc','.pth','.whl') for p in dest.rglob('*'))
+    expected_libs={'libpdfium.so','libonnxruntime.so'} if LINUX else set()
+    assert {str(p.relative_to(dest)) for p in dest.rglob('*.so')}=={'lib/'+n for n in expected_libs}
     (dest/'BUILD.json').write_text(json.dumps(dict(version=VERSION,baseline=BASE['commit'],platform=record['platform'],
         revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip() if (ROOT/'.git').exists() and not subprocess.check_output(['git','status','--porcelain'],cwd=ROOT) else None,
         metafile_render=next(p for p in record['third_party'] if p['name']=='metafile-render'),
         incremental_reference="6fb751d6a10ea9717252df7baf899c6420a66562",
         compiler=record['compiler'],model=record['magika_model_sha256'],lock=digest(ROOT/'Cargo.lock'),
-        onnxruntime={'version':'1.30.0','telemetry':False},pdfium='153.0.7999.0'),indent=2)+'\n')
+        onnxruntime={'version':'1.30.0'} if LINUX else {'version':'1.30.0','telemetry':False},pdfium='153.0.7999.0'),indent=2)+'\n')
 
 
 def sources(dest):

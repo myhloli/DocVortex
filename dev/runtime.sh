@@ -1,8 +1,27 @@
 #!/bin/sh
-# 提取 PDFium 和独立构建的无遥测 ONNX Runtime。校验通过后再原子替换动态库。
+# 读取对应平台已锁定的 PDFium 与 ONNX Runtime，先校验再安装。
 set -eu
 cd "$(dirname "$0")/.."
-test "$(uname -sm)" = "Darwin arm64" || { echo "当前运行包仅支持 macOS ARM64" >&2; exit 1; }
+if [ "$(uname -sm)" = "Linux x86_64" ]; then
+    # 与 Linux wheel 复用同一份原生库清单及逐文件校验，不安装 Python 运行依赖。
+    python3 -IB - <<'PY'
+import json
+from pathlib import Path
+import shutil
+import sys
+
+sys.path.insert(0, "tools")
+from python_runtime import SOURCES, extract
+
+out = Path("output/runtime")
+(out / "lib").mkdir(parents=True, exist_ok=True)
+for name, spec in json.loads(SOURCES.read_bytes())["linux-x86_64"].items():
+    extract(spec, out / "lib" / f"lib{name}.so", out / "licenses" / name)
+shutil.copytree("resources", out / "resources", dirs_exist_ok=True)
+PY
+    exit 0
+fi
+test "$(uname -sm)" = "Darwin arm64" || { echo "离线运行目录仅支持 macOS ARM64 与 Linux x86-64" >&2; exit 1; }
 out=$PWD/output/runtime
 mkdir -p "$out/lib" "$out/licenses" "$PWD/output/downloads"
 # 优先复用已校验缓存，下载中间文件在验证通过后才进入缓存。

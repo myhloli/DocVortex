@@ -10,9 +10,82 @@ permissions:
   contents: read
 
 jobs:
+  candidate:
+    name: Check for a tested release candidate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reused: ${{ steps.promote.outcome == 'success' }}
+    steps:
+      - name: Find successful release branch CI for this exact commit
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # 只在 main 快进到已经验收的提交时复用。PR、手动运行和发布候选都完整验收。
+          if [[ "$GITHUB_EVENT_NAME" != push || "$GITHUB_REF" != refs/heads/main ]]; then
+            exit 0
+          fi
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run=$(gh api "$api/workflows/ci.yml/runs?event=push&head_sha=$GITHUB_SHA&status=success" \
+            --jq '[.workflow_runs[] | select(.head_repository.id == .repository.id and (.head_branch | startswith("release/")))][0].id // empty') || exit 0
+          if [[ -n "$run" ]]; then
+            echo "run_id=$run" >> "$GITHUB_OUTPUT"
+            echo "Candidate CI: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v6
+        if: steps.source.outputs.run_id
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        if: steps.source.outputs.run_id
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v7
+        id: download
+        if: steps.source.outputs.run_id
+        continue-on-error: true
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          pattern: native-*
+          merge-multiple: true
+          path: dist
+      - name: Verify all five candidate wheels against main
+        id: verify
+        if: steps.download.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 产物可能已过期或只剩一部分。缺包时完整构建，包内容校验失败时阻断发布。
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          if (( ${#wheels[@]} < 5 )); then
+            echo "Candidate artifacts unavailable or incomplete. Running full CI."
+            exit 0
+          fi
+          python -m pip install packaging
+          version=$(PYTHONPATH=tools python -c 'from verify_release_artifacts import version; print(version())')
+          python tools/verify_release_artifacts.py dist "v$version"
+          sha256sum dist/*.whl
+          echo 'complete=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v6
+        id: promote
+        if: steps.verify.outputs.complete == 'true'
+        with:
+          name: native-tested
+          path: dist/*.whl
+          compression-level: 0
+          if-no-files-found: error
+
   rust:
-    name: Rust SDK and offline CLI (Apple Silicon)
-    runs-on: macos-15
+    needs: candidate
+    if: needs.candidate.outputs.reused != 'true'
+    name: Rust SDK and offline CLI (Linux x86-64)
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
@@ -40,4 +113,6 @@ jobs:
           python -IB dev/smoke_release.py
 
   wheels:
+    needs: candidate
+    if: needs.candidate.outputs.reused != 'true'
     uses: ./.github/workflows/native-wheels.yml

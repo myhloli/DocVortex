@@ -1,4 +1,4 @@
-"""在干净的 Apple Silicon 机器上仅使用随仓库分发的样本验收归档。"""
+"""在干净的 Linux x86-64 或 Apple Silicon 机器上仅使用随仓库分发的样本验收归档。"""
 import json
 import os
 from pathlib import Path

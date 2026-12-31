@@ -23,7 +23,7 @@ jobs:
           - {os: ubuntu-24.04-arm, arch: aarch64, name: linux-aarch64, python_arch: arm64, deployment: ''}
           - {os: windows-latest, arch: AMD64, name: windows-x86_64, python_arch: x64, deployment: ''}
           - {os: windows-11-arm, arch: ARM64, name: windows-arm64, python_arch: arm64, deployment: ''}
-          - {os: macos-15, arch: arm64, name: macos-arm64, python_arch: arm64, deployment: '14.0'}
+          - {os: macos-26, arch: arm64, name: macos-arm64, python_arch: arm64, deployment: '14.0'}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -55,6 +55,7 @@ jobs:
           if-no-files-found: error
 
   install:
+    name: Install (${{ matrix.platform.name }}, ${{ matrix.platform.os == 'macos-26' && '3.11 + 3.15' || matrix.python }})
     needs: build
     runs-on: ${{ matrix.platform.os }}
     strategy:
@@ -65,8 +66,13 @@ jobs:
           - {os: ubuntu-24.04-arm, name: linux-aarch64, python_arch: arm64}
           - {os: windows-latest, name: windows-x86_64, python_arch: x64}
           - {os: windows-11-arm, name: windows-arm64, python_arch: arm64}
-          - {os: macos-15, name: macos-arm64, python_arch: arm64}
-        python: ['3.11', '3.12', '3.13', '3.14', '3.15']
+        python: ['3.11', '3.15']
+        # 同一份 abi3 wheel 验证支持范围两端。两个版本共用一台 Mac，各建独立环境。
+        include:
+          - platform: {os: macos-26, name: macos-arm64, python_arch: arm64}
+            python: |-
+              3.11
+              3.15
     steps:
       - uses: actions/checkout@v6
         with:
@@ -85,13 +91,24 @@ jobs:
           path: wheelhouse
       - name: Install the exact wheel in an isolated environment
         shell: bash
+        env:
+          VERSIONS: ${{ matrix.python }}
         run: |
-          python -m venv env
-          py=env/bin/python
-          if [[ "$RUNNER_OS" == "Windows" ]]; then py=env/Scripts/python.exe; fi
-          "$py" -m pip install --upgrade pip
-          "$py" -m pip install --only-binary=:all: wheelhouse/*.whl
-          "$py" -m pip check
-          "$py" -IBu tools/verify_installation.py
-          "$py" -m pip install "pytest<9.2" reportlab
-          "$py" -IB -m pytest -q tests/python
+          set -euo pipefail
+          for version in $VERSIONS; do
+            echo "::group::CPython $version"
+            interpreter=python
+            if [[ "$RUNNER_OS" == macOS ]]; then interpreter="python$version"; fi
+            "$interpreter" -m venv "env-$version"
+            py="env-$version/bin/python"
+            if [[ "$RUNNER_OS" == Windows ]]; then py="env-$version/Scripts/python.exe"; fi
+            "$py" -IB -c 'import sys; assert "%d.%d" % sys.version_info[:2] == sys.argv[1], sys.version' "$version"
+            "$py" -m pip install --upgrade pip
+            "$py" -m pip install --only-binary=:all: wheelhouse/*.whl
+            "$py" -m pip check
+            "$py" -IBu tools/verify_installation.py
+            "$py" -m pip install "pytest<9.2" reportlab
+            "$py" -IB -m pytest -q tests/python
+            echo "Passed CPython $version on $RUNNER_OS / $RUNNER_ARCH" >> "$GITHUB_STEP_SUMMARY"
+            echo "::endgroup::"
+          done

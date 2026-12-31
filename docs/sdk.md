@@ -1,14 +1,14 @@
 # 在 Rust 程序中使用 DocVortex
 
-独立 SDK 项目可以在进程内解析本地文档，保留页面、正文、表格、公式和资源，再将同一份结果导出多次。使用 Rust 1.100.0，目标 aarch64-apple-darwin。SDK 目录提供编译所需的锁文件、源码和外部依赖，并包含预构建的原生运行目录。
+独立 SDK 项目可以在进程内解析本地文档，保留页面、正文、表格、公式和资源，再将同一份结果导出多次。使用 Rust 1.100.0，可在 `aarch64-apple-darwin` 或 `x86_64-unknown-linux-gnu` 上为本机构建。SDK 目录提供编译所需的锁文件、源码和外部依赖，并包含预构建的原生运行目录。
 
 ## 从仓库准备 SDK
 
-PyPI 提供 Python 包和命令行。以下示例使用从本地源码生成的离线 SDK 目录。按 [源码构建说明](../README_zh-CN.md) 准备工具链、运行库和两个可执行文件后，在项目根目录执行 `python3 -IB dev/package.py` 生成本地归档。打包工具使用 Python 3.11 或更新版本。交付的 Rust 程序独立运行。
+PyPI 提供 Python 包和命令行。以下示例使用从本地源码生成的离线 SDK 目录。安装工具链后，在项目根目录依次运行 `cargo fetch --locked`、`dev/runtime.sh`、`dev/build_release.sh` 和 `python3 -IB dev/package.py` 生成本机归档。打包工具使用 Python 3.11 或更新版本。交付的 Rust 程序独立运行。
 
 ## 运行独立示例
 
-在解压后的 SDK 顶层放入一份 sample.pdf。机器上需要已安装 Apple 开发工具与指定的 Rust 工具链。
+在解压后的 SDK 顶层放入一份 sample.pdf。需要安装指定的 Rust 工具链和平台编译工具。macOS ARM64 使用 Apple 命令行开发工具，Linux x86-64 使用 GCC 和 binutils。
 
 ```sh
 cargo run --manifest-path docvortex-rs/examples/sdk/Cargo.toml --offline --locked --release -- runtime sample.pdf result
