@@ -1,0 +1,478 @@
+{
+  "documents": {
+    "c382bef8e1f9364e51866738351d25915eb01b39409cff470b13389ab89f89a5": {
+      "after": "5ba261dddd6453abe1dc456d1eada91add7313f549489de5c5124c9b13b27cd9",
+      "changes": {
+        "tblW": 3,
+        "gridCol": 9,
+        "tcW": 21,
+        "inline": 5
+      },
+      "cases": [
+        "matrix-doc",
+        "named-doc-doc",
+        "named-wps-doc",
+        "real-doc"
+      ],
+      "reason": "表情图回到单元格中线，内层表格右边框与父格右边框分开。原有公式与正文位置保留。"
+    },
+    "90d26b823fa05b9f0f6cffac4aeb0fc77d4c88206c8beed6cb4d60ce974df9ee": {
+      "after": "8b8449fb339171f4035091f1ec79060c9f46dd5a54742dd4fa0d844b668eb7a6",
+      "changes": {
+        "tblW": 3,
+        "gridCol": 9,
+        "tcW": 21,
+        "inline": 3
+      },
+      "cases": [
+        "matrix-docx",
+        "named-docx-docx",
+        "named-wps-docx",
+        "real-docx"
+      ],
+      "reason": "核实表格内三张图片及子表，表情图片不再偏右，第二行文字与横线未发生碰撞。"
+    },
+    "c4ecaec5a066c6c8d3bd209b8f7bcf0a4054a54f51f904a8960949f7eb3b27f1": {
+      "after": "56462aaeb767d2b596e1952fffd134224569be02534a0ddf7f9f9e3a4e87af9f",
+      "changes": {
+        "inline": 1
+      },
+      "cases": [
+        "matrix-xlsx",
+        "named-et-xlsx",
+        "named-xlsx-xlsx",
+        "real-xlsx"
+      ],
+      "reason": "整页图片左右两侧留白对称，绿色标题条和下方内容离开单元格边线。"
+    },
+    "5839f20d7decae87e53e2daede99c769b774a8dda09a66df9278bdfe6130628b": {
+      "after": "ca3127551533f614380f86333b655459e1aa3fad87f049f1e8fc20fcf0fc02cb",
+      "changes": {
+        "tblW": 3,
+        "gridCol": 9,
+        "tcW": 21,
+        "inline": 3
+      },
+      "cases": [
+        "real-odt"
+      ],
+      "reason": "跨页子表右沿保留父格边距，原位表情图片居中，三张真实图均显示。"
+    },
+    "3c78896b4450f6e965e1c322e5d29ed3d3f9707ceeee1e28186f2bbdb1d3c85a": {
+      "after": "3fc48f669b830e947e2d5da949d34e9d9c095a87d5d1110aaf0de77dbaaddaaf",
+      "changes": {
+        "inline": 6
+      },
+      "cases": [
+        "real-ofd"
+      ],
+      "reason": "两列三行中六张图恢复对称边距，图像内容、下方文字和第二页保留。"
+    },
+    "3dc9b73af258f2d39d827c4262eb3fe06ad4765c561802c95e2952cae6bdb5be": {
+      "after": "927faaf7e2faf2c59f37c177dae28a81f533b82bd2cde35d85bd27319cf393e7",
+      "changes": {
+        "inline": 1
+      },
+      "cases": [
+        "case-0b1c66b3eb"
+      ],
+      "reason": "实色矩形右侧原与表格线重叠。修正后两侧留白一致，右栏数字位置不变。"
+    },
+    "9ec383c880190b226fdb3b27272bed58f555252e38c2c579f05dd3ea8877021a": {
+      "after": "0b0accbe32da55c603932adeecf7d1372011f4a28418d7b577182409faad2e5e",
+      "changes": {
+        "tblW": 1,
+        "gridCol": 1,
+        "tcW": 1
+      },
+      "cases": [
+        "case-5ca9e4cdcc"
+      ],
+      "reason": "子表右侧保留单元格 120 twip 边距，确认原来的共线边框已分开。"
+    },
+    "d2352fec23e8294c2f80223e78567d3e9aa19267abaac4f92c5b657dd247377b": {
+      "after": "1ff69673746289d287092c1b64471f45dc636ac34858d0fa50125095a2507372",
+      "changes": {
+        "inline": 1
+      },
+      "cases": [
+        "case-1b445793a3"
+      ],
+      "reason": "窄幅图片不触及单元格边界，显式水平间距为零后整页像素不变。"
+    },
+    "7f30c9a0a341a163269e223f899780b9e1fb7161dc3b01d79451562b9fd489dd": {
+      "after": "37ab2e62faea53b498be47702e4a183ba31de54cbb31e547fa4223ec1cdacdfd",
+      "changes": {
+        "tblW": 1,
+        "gridCol": 1,
+        "tcW": 1
+      },
+      "cases": [
+        "case-2b8cd6a113"
+      ],
+      "reason": "父格内容和顺序保持，子表由跨到右侧边线改为在边距内收尾。"
+    },
+    "7923f142a40abb2427fad96972a08d2e308ec66fd5ad23921f8a718eec701d95": {
+      "after": "0d268db0c8844888e062180f0cb32753d33ad736c336810aae6cd00e2dc829ee",
+      "changes": {
+        "tblW": 15,
+        "gridCol": 15,
+        "tcW": 15,
+        "inline": 15,
+        "extent": 14,
+        "ext": 14
+      },
+      "cases": [
+        "wmf-00"
+      ],
+      "reason": "五页核实。尺寸图、流程图说明、甘特图右边线、公式右括号和结构图末端恢复。等比缩放后第 2 至 4 页两处单元格标签随排版跨页。原始 XML 文字顺序及回读保持，图片没有替换。"
+    }
+  },
+  "pages": {
+    "matrix": {
+      "matrix-doc": [
+        {
+          "page": 6,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "08b50dde08b5538b1043d8461e3df2ebd5bbad4418ed4a7f4711cf44d02a113a",
+            "b4ce903f2ff7b801c63d5f65bf5b8e17636c625af177fdb3bd1bf468754c1c1d"
+          ],
+          "bbox": [
+            185,
+            507,
+            739,
+            1014
+          ]
+        },
+        {
+          "page": 7,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "5fd974b5e68ca0828641581d84791bed0573fc7c0609a1e86bfd548169bd0a65",
+            "339dae929d2615495974dc51242e5412ff6aa061b2c85cb059d6fe1dab81a09f"
+          ],
+          "bbox": [
+            149,
+            170,
+            739,
+            889
+          ]
+        },
+        {
+          "page": 8,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "b41a82272232e799b994ffb7cfdfd277cd20f5877216957d4480719e3a7364f9",
+            "4bfc387fd3364bd69410375fee61282a0dbe2efe3552b35e2cd6e8cc7056eb52"
+          ],
+          "bbox": [
+            625,
+            496,
+            729,
+            576
+          ]
+        }
+      ],
+      "matrix-docx": [
+        {
+          "page": 7,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "bfd193494d2e9497fd600ba74cfbad59e2680c08c4c943a1af57b5dd250fc4fb",
+            "6fe6e7a23415ecbf342c29aef27d044800959b13f49e8afdc07d3d20f45c7965"
+          ],
+          "bbox": [
+            185,
+            440,
+            739,
+            964
+          ]
+        },
+        {
+          "page": 8,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "176678d307e1cec05cb911054274c7c15efd82cfe193d7b314b764d0bf033aae",
+            "38e04aa1f2b0cc9e18505e47e7054ae2f5ce17fdb0c05278875fc5e7d0a93627"
+          ],
+          "bbox": [
+            149,
+            137,
+            739,
+            818
+          ]
+        },
+        {
+          "page": 9,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "669c0523508c9f541ca6a7844d9de1d2693b0b0890460e5f455f0db90f27d245",
+            "b820d05d3024f0b3f7f0b5259aab7cd1daa99d456ce1902ee8f2028877e1fd25"
+          ],
+          "bbox": [
+            625,
+            371,
+            729,
+            451
+          ]
+        }
+      ],
+      "matrix-xlsx": [
+        {
+          "page": 1,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "217b8458ea2c50fdd969d7492b08633cd7406120b34f263061c3666445613d0d",
+            "501c76b5e037b5eff064e315545b13ccb14fdea805f390daf8fcfa141ac377e9"
+          ],
+          "bbox": [
+            78,
+            540,
+            293,
+            826
+          ]
+        }
+      ],
+      "real-odt": [
+        {
+          "page": 5,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "e17b4604476ff993c922562b07a9bba29103f4bba2fdcc38db3e9980afc80529",
+            "0d8b9c2c7b11f694bd9b445a215fc88c33fe1bd7b5f68e2487c7fd6df9dedbf5"
+          ],
+          "bbox": [
+            185,
+            1046,
+            405,
+            1079
+          ]
+        },
+        {
+          "page": 6,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "c073d778ee45348a2ce9b6ec72dc6f9cf1837f31fd4c27a313b9a8dc86fddddf",
+            "a107df156aef05a848429a0c20ee9c30e58a7888e46a42a9f5a6572e7d8e7eaf"
+          ],
+          "bbox": [
+            149,
+            103,
+            739,
+            977
+          ]
+        },
+        {
+          "page": 7,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "df31b8ff8852b104b7921c491450435d6f8a6ac0637ee521e09d4d04fb5baed8",
+            "38557b5478c55c821d6a184639b23e6344d30bde05eff1565d147ce3e6a5f05e"
+          ],
+          "bbox": [
+            296,
+            328,
+            739,
+            997
+          ]
+        }
+      ],
+      "case-0b1c66b3eb": [
+        {
+          "page": 1,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "e73387fdf651e0381b06872e5eec77e7acfba4108953f6f55e6cfd60934cd643",
+            "282769be8ef7b762e8b48b0ae7aa951d3ca3694565394a5eb964b3274089d716"
+          ],
+          "bbox": [
+            78,
+            86,
+            137,
+            104
+          ]
+        }
+      ],
+      "case-5ca9e4cdcc": [
+        {
+          "page": 1,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "6fdc6121d2b2927844a37a9b3ac0b4c1f938828a52cbf5a37ff3323d2abe9d5a",
+            "165365506aa5b1456c097dd610a38efb322934231fa7bc8631f5a7ced81d35f6"
+          ],
+          "bbox": [
+            731,
+            103,
+            739,
+            136
+          ]
+        }
+      ],
+      "case-2b8cd6a113": [
+        {
+          "page": 1,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "b8908b09838636a04f46daa3f169f6d17dda869af88d6685487cb6f56e44f309",
+            "82b0ad77e073fa10149d94110fa87c433ada073e8ec4a9723c38e4ea1942d11e"
+          ],
+          "bbox": [
+            731,
+            120,
+            739,
+            152
+          ]
+        }
+      ],
+      "real-ofd": [
+        {
+          "page": 1,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "fa0e3043ff5110815d07953013c1b5a9df28a4acd8f1c1d1ae6f2af8cc4ee8ea",
+            "4e80385e27248370b64344e182ae46b698e28b80ceac9641b5949b55cae235b5"
+          ],
+          "bbox": [
+            78,
+            117,
+            739,
+            1047
+          ]
+        }
+      ]
+    },
+    "metafiles": {
+      "wmf-00": [
+        {
+          "page": 1,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "dfa441ed9300009ae75672cb6d68c560e71b51bd99aeb00b6fd98e48dfcd9e42",
+            "644e601a932a7cd10b19cf050badddc3675ace9fadcaf181773bdee4ed5375d9"
+          ],
+          "bbox": [
+            70,
+            120,
+            740,
+            1079
+          ]
+        },
+        {
+          "page": 2,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "861a4b3675e46e37bf2b90249e1a41886fb90ed269afb70097b5973fb3b0b9f0",
+            "2c828fdb133319422941f16b1d2e2b00d9ffd8d3687e294418499470b5a6b8c7"
+          ],
+          "bbox": [
+            70,
+            86,
+            740,
+            1086
+          ]
+        },
+        {
+          "page": 3,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "8ff89dc63894e0089918935de67871ed800d9884c09e02c9c9845c71ddc6242d",
+            "168ae5243986b91201a7cd41c7e896c54bd653550cb44dbd312c01e2f9a1082f"
+          ],
+          "bbox": [
+            70,
+            86,
+            740,
+            1084
+          ]
+        },
+        {
+          "page": 4,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "49776ba9d0ac47bf0865fc57789cdaac5494a1af2e7c989a8663fe90efbe7ed1",
+            "8ecaae8ec1f25302c7f4548488ffebfb79a5e00da733a7fa1d56c59cdbe72321"
+          ],
+          "bbox": [
+            70,
+            86,
+            740,
+            855
+          ]
+        },
+        {
+          "page": 5,
+          "size": [
+            827,
+            1170
+          ],
+          "rgb": [
+            "23672c587d536c1f41a114660fe110e6a80740e347020546ba5e8f75fe234431",
+            "5fdd7ee3e2e3d4cad0199cb76b85ee889c277c541176b37ed7d5757d3db09040"
+          ],
+          "bbox": [
+            70,
+            86,
+            740,
+            1053
+          ]
+        }
+      ]
+    }
+  }
+}

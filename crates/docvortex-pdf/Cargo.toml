@@ -1,0 +1,41 @@
+[package]
+name = "docvortex-pdf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+docvortex-core = { path = "../docvortex-core" }
+docvortex-schema = { path = "../docvortex-schema" }
+docvortex-common = { path = "../docvortex-common" }
+docvortex-image = { path = "../docvortex-image" }
+docvortex-pagination = { path = "../docvortex-pagination" }
+docvortex-pdfium = { path = "../docvortex-pdfium" }
+serde = {workspace=true, features=["rc"]}
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+lopdf.workspace = true
+indexmap.workspace = true
+ndarray = "=0.17.2"
+flate2.workspace = true
+libjpeg-turbo-rs.workspace = true
+regex.workspace = true
+roxmltree.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+unicode-normalization = "=0.1.26"
+ttf-parser = "=0.25.1"
+read-fonts = {version="=0.47.0",features=["type1"]}
+[features]
+validation = ["docvortex-pagination/validation"]
+
+[[example]]
+name="check_long"
+required-features=["validation"]
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "=1.1.7", features = ["process"] }

@@ -1,0 +1,167 @@
+{
+  "76c03285ec098438ba10c35ec1f7ae6c9734d771e1c6fca799e3529d6a50b77d": {
+    "project": "mineru-magika",
+    "source": "js/simple_examples/browser-esmodule-example/index.html",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "7bd20d09808026099ba1cc70d11df2358746039a5f9a85c5293359b01160e85b": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/csv/magika_test.csv",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "f632b0db14e4377bb11937a3a714206cded664e2a7e21b765973ff4725e3dc27": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/docx/doc.docx",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "8583aed714bff082dcb022de510cc609f700d261953ec76e751ced80b55c2ed0": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/docx/magika_test.docx",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "0a8ffd1ae20ce07019a4f8842080875278db49dfa50b1b035b48c7ac37aecb56": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/epub/doc.epub",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "13529032f0b148bb238f906389ff9058dc626e79bb54e3cb009a708ea5b270cd": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/epub/magika_test.epub",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "2e04a18ff185ba5b16f762a0538339bc4049aceaef9738edd43af77d2ceb788b": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/html/doc.html",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "e2c058fd93d5d58e49be4e354021fa70965d0ed4e75b7f052443256fc349a295": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/latex/sample.tex",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "ee732e62228cd51a1fa7c7c5a803f0a618f79e8a2b2e5a28c4c6fe5599005e6c": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/mht/sample.mht",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "6790f594526fefde6e755f525a9cababf5307dcea76962c33e2bd36cc33e5e27": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/odp/magika_test.odp",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "14ae34e1a6e934079dc520f44982a71e6c548209732a5febe5729b0b95d93edf": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/ods/magika_test.ods",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "47bac9164887f9572eb970af47ba655c1e01138340bbdecc826131912be84261": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/odt/doc.odt",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "8000dd0d0243754707962c4de4836e3d113aba62a8963ad98eeed2f246c6794a": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/odt/magika_test.odt",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "4aa2e6e7c6e77b2a1eae7c2bd9f02db52a8d5d2ea8ffbca2212b529612f90374": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/pptx/magika_test.pptx",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "5fe41d6f72477b55ed69e61622d9cc76b9ba3f9b29dc3f90fc78bd04e389dfc6": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/rtf/doc.rtf",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "e0a2ef1b1832dfe6e75ebcb2406304ca9185b219ad3867ebb44fed66a929f3b9": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/rtf/magika_test.rtf",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "0d15f1f5c64ffaf94c7442b25473f4c9ec11cc4db3f4c8877f8808ac55208d59": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/tsv/magika_test.tsv",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "fc302b9b7352c4316b73f60c065fd77f41cb721339c1f3bac4e0b824b2f28c11": {
+    "project": "mineru-magika",
+    "source": "tests_data/basic/xlsx/magika_test.xlsx",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "27e749f8741414331a210fb46794fb770348b9846c82afa51c49122763b6b919": {
+    "project": "mineru-magika",
+    "source": "tests_data/current_missdetections/html/malformed-html-gh-521.html",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "6d73083df21cfeebe5872eed09fd8b810bbc5dcd2eab3d3479e6e2ddbeea93c1": {
+    "project": "mineru-magika",
+    "source": "tests_data/current_missdetections/xls/password-protected-example.xls",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "f1b7d46a2d67ac565c84028b93471264e8b37d16e5ca08eca18ea31f05423721": {
+    "project": "mineru-magika",
+    "source": "tests_data/mitra/rtf/rich.rtf",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "de1031272563ec933a18789a83e43d55ccfb6b49b001b63c5c6ef36bc3d41c26": {
+    "project": "mineru-magika",
+    "source": "website/index.html",
+    "commit": "2e7b77afd973e86239808cb2dd25194462e39c7c"
+  },
+  "8d80877209d0549b7f98d22201679988ea65ae6e08c5e9c3831d24bfcf2488fc": {
+    "project": "Magic-PDF",
+    "source": "docs/.overrides/main.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "feeeb5f3c4b94647105b2f9d21471cabfbece2023d6221355bdff0d741bd7407": {
+    "project": "Magic-PDF",
+    "source": "docs/.overrides/partials/source.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "8505e0b243b0fa0bda452bb48a790033107b336ebb6ac378284e2775e888ada8": {
+    "project": "Magic-PDF",
+    "source": "webui/frontend/viewer.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "74900eb31c55f9369b676780877e36af48af44e284ed4fdcbfbb3f75f0c6a7a8": {
+    "project": "Magic-PDF",
+    "source": "webui/mineru_webui/resources/epub_preview/viewer.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "78213ce7d55efaf11a5da6415cef6c03df205b7ae6c7499435ee18e15dd1806b": {
+    "project": "Magic-PDF",
+    "source": "webui/mineru_webui/resources/gradio_header.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "c99d614e73365d86e10f7adc684724437a5439956086461b371c859e1cb1c40c": {
+    "project": "Magic-PDF",
+    "source": "webui/mineru_webui/resources/gradio_page_control.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "64e79e37724c7f6fca3638ac20ee0e3879248e2552a442d311dffa7230d59633": {
+    "project": "Magic-PDF",
+    "source": "webui/mineru_webui/resources/gradio_tier.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "efeca05c43968707e59b470f9dc16c4e179c97fe8e11d91a3654c11cb5139aab": {
+    "project": "Magic-PDF",
+    "source": "webui/mineru_webui/resources/gradio_upload.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "9dbd1d2ae970ed3140fb19b2b4ce0d1e7a5a731012e421b6795529700fee5c5b": {
+    "project": "Magic-PDF",
+    "source": "webui/mineru_webui/resources/office_preview/viewer.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "aa87173710c96456652ffa52be66aa5b5d333cec757b36eb5c76678e02c95050": {
+    "project": "Magic-PDF",
+    "source": "webui/mineru_webui/resources/pdf_preview/viewer.html",
+    "commit": "f6cc1d348d3ca138d05ea7f896aeeac9dd60c50c"
+  },
+  "51602434fd9b7ed5495ffe0d98f0c613da39777fd3ad61209cfe434fea22bc2f": {
+    "project": "word-render",
+    "source": "tests/data/synthetic.doc",
+    "commit": "dbcee9c9917ed8dfd22f9a98e9223879fd8b1dac"
+  }
+}

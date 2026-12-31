@@ -1,0 +1,192 @@
+{
+  "reference": "f92089f75d120f42763d81d5b61a071288025e72",
+  "records": {
+    "output/m8-final/shared.json": "f33121209aff57e0b815522987dd5df797a47b7309417b0ca08640664dfaa729",
+    "output/m8-delivery.json": "eaaaceea2c7874334a33ec964102413868a4dfad5f5ae1d640fa4aefd81aebd1",
+    "output/m8-consumer.json": "1046258f8107586576589a15f9347215e932454792d113521d7062b87b6b653a",
+    "output/m8-final/metafile_source.json": "6b47296a5aefd39cace73b369286caadc3729b6b70cc2c9a681138b10f03cb0c",
+    "output/m8-final/guide-uri.json": "56d47eeff534fc4ad49e397fd5f08f0ad0b328d9cdd80fd248d8326ce3e95028",
+    "output/m8-final/cli-pairs-uri/new/report.json": "ded653f1797c160d2fd87a25d9fe4abf48ae31dd70659ff763379d02e13f8529",
+    "output/m8-final/cli-pairs-uri/same.json": "ac05aa660fce0ac88de58f64694b45dcba4cf36bd9078e7bdff2ccb61cfc225c",
+    "output/m8-final/cli-pairs-uri/anchors.json": "6e5df29155f9ebd1eacbea7ee1fd7ee77768d838a54c36f8e9a8a123acdc061b",
+    "output/m8-cli-contract/uri.json": "775bd64412c7b6bcd71938bf0aa1ac4c2b9d8fa69b017400ec493c9610bb98d4",
+    "output/m8-cli-contract/uri-paths.json": "61dc6e337db66e5a38efdcda3777335bc0aca71d5f0749b31e6de8fd72fda8be",
+    "output/m8-cli-contract/fixed-paths.json": "61dc6e337db66e5a38efdcda3777335bc0aca71d5f0749b31e6de8fd72fda8be",
+    "output/m8-guides.json": "cfc5c43730efb8722d44231a7580d3a4c1fae485e0636dffc2849c6820357fbc",
+    "output/m8-filetypes/release-uri/verified.json": "9e3fe8fb044682e34190458dd1ecd67704b89244694ccca6d8cf808907cedcbd",
+    "output/m8-filetypes/release-uri/quality/actual.json": "60ff9046a1ab364cc5fd7b5f794fa187535930ff8bcb3b7ee05e0b5b87a05e51",
+    "output/m8-filetypes/release-uri/quality/reference.json": "b542ed836b67ee2239890bb350303be3c52861afd6343afd766b2b8b9991d0fc",
+    "output/m8-filetypes/release-uri/archive/actual.json": "2bb0018b82791f9862145a9d91a7017c17c50160dbcc2d54da31cf82df2e6294",
+    "output/m8-filetypes/release-uri/archive/reference.json": "2bb0018b82791f9862145a9d91a7017c17c50160dbcc2d54da31cf82df2e6294",
+    "output/m8-filetypes/release-uri/names/actual.json": "1ba66e3522b2c8158100f9e1793ad2d390537f63fb6bb19be5099521ec704744",
+    "output/m8-filetypes/release-uri/names/reference.json": "1ba66e3522b2c8158100f9e1793ad2d390537f63fb6bb19be5099521ec704744",
+    "output/m8-filetypes/release-uri/citations/original.json": "48fa551330cc7be03cb54f31a1cd74b04472e3c426f0766c91edb8d3f232c403",
+    "output/m8-filetypes/release-uri/citations/actual.json": "959511e1e2575f8252a85849886549ad63584799e7c66f3d72185ff3e75cfbcf",
+    "output/m8-filetypes/release-uri/identity/expected.json": "3c42a1255e17039d19f546075e7d2eb2d7aa95555f80b3775296326159b6c900",
+    "output/m8-filetypes/release-uri/identity/actual.json": "3c42a1255e17039d19f546075e7d2eb2d7aa95555f80b3775296326159b6c900",
+    "output/m8-filetypes/release-uri/sweep.json": "cfcc3b217073fb04b3a8f71b37c5a2d369cd2a50eaac70ccca091de94cedeef2",
+    "output/m8-markup-details/uri/results.json": "3459f4f83d0d3df31e3b866173a79c27fdd9178565647e9c7de2a1e7e39d3353",
+    "output/m8-markup-details/uri-expanded/results.json": "6c6014ac8c35319c6d6c6eb88590a640075e107bc54a43b12e3898e01959fb3f",
+    "output/m8-markup-details/names-uri/results.json": "a3fdf704cd40a8c9ee1327d8edf95c70fc189f7b4db1678994ffab07f5566333",
+    "output/m8-markup-details/products-uri/results.json": "5f9f44a9432bf5135dc57bab8d14fea8ca54958e03f0c9a03e65182df455f813",
+    "output/m8-markup-details/post-uri/records.json": "fa1bb782ed3b93a00df675ead34b860436bf53c070776eb83a55d4192bcb310c"
+  },
+  "archives": [
+    {
+      "file": "docvortex-rs-0.1.0-macos-arm64.tar.gz",
+      "bytes": 46098016,
+      "sha256": "267215824ea24bb57bc0c7f3f5bf6de141b1816690cb76c5b58e7323dc5c222d"
+    },
+    {
+      "file": "docvortex-rs-sdk-0.1.0-macos-arm64.tar.gz",
+      "bytes": 104827326,
+      "sha256": "b37b9ae75dc536ff5c9d25a607ce9d985e7910548593fda5dabcace825f20141"
+    },
+    {
+      "file": "metafile-render-0.4.2-local-macos-arm64.tar.gz",
+      "bytes": 29198550,
+      "sha256": "deba33764551889823f99df5cdf22467bcd75486566f177606adf7de5bc2dd74"
+    },
+    {
+      "file": "metafile-render-sdk-0.4.2.tar.gz",
+      "bytes": 24019756,
+      "sha256": "9ca60889a973f83481485c6c242543f696e089ac181fd7bd16deac276ac72d62"
+    }
+  ],
+  "executables": [
+    "docvortex-pdf-worker",
+    "docvortex-rs",
+    "metafile-render"
+  ],
+  "core_files": 45,
+  "cli": "ac1ade51e9f05c80edc05f6a6c49406a59db8edc296e920e5ca77502e98d09d5",
+  "worker": "6fbcd229c11bad10a1d21c15fe64c4b9c9802585220799a7fabb7b3d471a2676",
+  "metafile_binding": {
+    "files": 13,
+    "names": [
+      "MetafileBackend",
+      "MetafileDiagnostic",
+      "MetafileError",
+      "MetafileMalformedError",
+      "MetafileOutputFormat",
+      "MetafileRenderResult",
+      "MetafileResourceLimitError",
+      "MetafileUnsupportedError",
+      "render_metafile"
+    ],
+    "wheel": "16d7a00f7af8f774512ae11f5c95c64db31b49211132c7bc818be75d2f261057",
+    "outputs": {
+      "svg": "b3a5324403af9140464ab545be2c0382ff7a98142a204caae8c7a4565a4ecd82",
+      "png": "01655c675cfb137849f68bf523e656a1b1a81373619cc035a7cc115557455114",
+      "jpeg": "e665cc0e539d258b1b096f61869b9264521340b279d2777812cd8df23be24cfb",
+      "webp": "cff1fdc309bb38800b10b88389d967c7d7988bf9fc8e95f85d5b80b3d125cc6e"
+    }
+  },
+  "draw_guide": {
+    "cli": "ac1ade51e9f05c80edc05f6a6c49406a59db8edc296e920e5ca77502e98d09d5",
+    "worker": "6fbcd229c11bad10a1d21c15fe64c4b9c9802585220799a7fabb7b3d471a2676",
+    "input": "acc41bb2ddd44224d6baac834311cd92b254a8f59ed244a1eab55b97984fd5c4",
+    "pages": [
+      392,
+      392
+    ],
+    "bundle": 872,
+    "direct": 900,
+    "reused": 1740,
+    "unique": 420,
+    "copies": 840,
+    "test": "33740bf04f064067e3cfb77f25f6472534a84355214e0c1d383410a38e729c25",
+    "captions": 8,
+    "command": 1,
+    "parent": [
+      0.135,
+      0.738,
+      0.898,
+      0.886
+    ],
+    "body": [
+      0.136,
+      0.738,
+      0.898,
+      0.863
+    ],
+    "caption": [
+      0.135,
+      0.872,
+      0.426,
+      0.886
+    ],
+    "sample": "8bb329f662ba022af3e36bb890c830828c1191657235a4e7f7921744c225b490"
+  },
+  "pairs": {
+    "counts": {
+      ".docx members": 1407,
+      "time": 126,
+      ".epub members": 597,
+      "exact": 2626
+    },
+    "moved_files": 14,
+    "targets": 16
+  },
+  "commands": {
+    "cases": 170,
+    "same_exit": 169,
+    "additional": [
+      "convert",
+      "输入.csv",
+      "-o",
+      "out.md",
+      "--source-map"
+    ],
+    "paths": 8,
+    "guides": {
+      "README.md": 4,
+      "docs/offline.md": 8
+    }
+  },
+  "applications": {
+    "binaries": {
+      "identity": "ce9fef52a77a577cc523b09d1cc134056fce1877987fb0232e71d557003f5ba8",
+      "quality": "1db59a54ff78907670e46dd866ff7bae15b14fb75febfdad11f00b4b091b3a0f",
+      "citations": "5ef9246e3b7f518de523b080c9bf4489516c1ff39b41d5fe081d3b98d9eafda7",
+      "archive": "ba0f8a43594b12a44e4ac23782ee74c99794fb35ca6bc008b15328db3fa176a5",
+      "names": "97959c6d3461d4f8b40e976a005098727226c7d07dc3098128667de4e6340682",
+      "filetypes": "9f140ebe311cee4bc36835033e56119b77be6700d2a5c3fe04979137e64d8357"
+    },
+    "counts": {
+      "quality": 134,
+      "archive": 54,
+      "names": 40
+    },
+    "sweep": {
+      "names": 2562,
+      "headers": 84,
+      "delta": [],
+      "mime": []
+    },
+    "identity": 10,
+    "scripts": 139,
+    "anchors": 10
+  },
+  "html": {
+    "markup": 25,
+    "names": 38,
+    "linked": 30,
+    "products": 630,
+    "sidecars": 600,
+    "links": 360,
+    "images": 90,
+    "max_delta_pt": 9.999999997489795e-05
+  },
+  "postprocess": {
+    "documents": 5,
+    "products": 75,
+    "pdf_pixels": {
+      "boundary": 2,
+      "continuation": 0,
+      "duplicate": 0,
+      "linked": 138,
+      "missing": 0
+    }
+  }
+}

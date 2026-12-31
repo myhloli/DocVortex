@@ -1,0 +1,36 @@
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+sha2.workspace = true
+
+hex.workspace = true
+base64.workspace = true
+[dev-dependencies]
+url.workspace = true
+docvortex-common = {path="../docvortex-common"}
+docvortex-pdfium = {path="../docvortex-pdfium"}
+
+krilla = {version = "=0.8.2",default-features=false,features=["simple-text","raster-images"]}
+mathema = {version="=0.1.0",features=["render"]}
+mitex-parser = "=0.2.4"
+lopdf.workspace = true
+krilla-svg = "=0.8.1"
+usvg = "0.47"
+metafile-render.workspace = true
+docvortex-schema = { path = "../docvortex-schema" }
+docvortex = { path = "../docvortex",features=["validation"] }
+docvortex-formats = { path = "../docvortex-formats", features = ["validation"] }
+docvortex-render = { path = "../docvortex-render" }
+encoding_rs.workspace = true
+serde.workspace = true
+image.workspace = true
+docvortex-office = { path = "../docvortex-office", features = ["validation"] }

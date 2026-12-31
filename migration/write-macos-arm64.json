@@ -1,0 +1,133 @@
+{
+  "identity": {
+    "source": "03b7b5b75dcf85d9fe702343d6e3730e39d1e0d4f33a360af495dbaea2d7f47b",
+    "bin": "b011e1730916000be81e22278771c22388215cb16c62601fa7f085deb4e077e2",
+    "app": "1ec705047a36b0cc0c9156124d8ff44ec388d31568f04cd28301e6eef83daeb3",
+    "expectations": "b349e8dcfcb68a533571633ace28acee2a1f6ec70b9e5da6108e7ae2fd83bbb7"
+  },
+  "logs": {
+    "output/m8-write/runs-a/measurements.json": "8c5f4950bd992657b86fee6aa55beae012c75e6ff736f1abf365dc8ae2287bba",
+    "output/m8-write/runs-b/measurements.json": "903f972d97d8d0263fddcbd70ac48e57028fc428c26ecd4e1dff98a93cd02e6b"
+  },
+  "cases": {
+    "fixture-csv": {
+      "files": 1,
+      "bytes": 99,
+      "runs-a-forward": {
+        "pairs": 20,
+        "oracle_ms": 0.6373125,
+        "rust_ms": 0.615604,
+        "ratio": 0.9659374325782094,
+        "above": 8
+      },
+      "runs-a-reverse": {
+        "pairs": 20,
+        "oracle_ms": 0.245896,
+        "rust_ms": 0.1596455,
+        "ratio": 0.6492399225688908,
+        "above": 2
+      },
+      "runs-b-forward": {
+        "pairs": 20,
+        "oracle_ms": 0.1568125,
+        "rust_ms": 0.0987085,
+        "ratio": 0.6294683140693504,
+        "above": 0
+      },
+      "runs-b-reverse": {
+        "pairs": 20,
+        "oracle_ms": 0.1568335,
+        "rust_ms": 0.096625,
+        "ratio": 0.6160992390018715,
+        "above": 0
+      },
+      "combined": {
+        "pairs": 80,
+        "oracle_ms": 0.2023125,
+        "rust_ms": 0.128542,
+        "ratio": 0.6353636082792709,
+        "above": 10
+      }
+    },
+    "pdf-014": {
+      "files": 22,
+      "bytes": 397375,
+      "runs-a-forward": {
+        "pairs": 20,
+        "oracle_ms": 3.5300625,
+        "rust_ms": 2.247062,
+        "ratio": 0.6365502027230396,
+        "above": 3
+      },
+      "runs-a-reverse": {
+        "pairs": 20,
+        "oracle_ms": 2.795146,
+        "rust_ms": 1.787479,
+        "ratio": 0.6394939656103832,
+        "above": 0
+      },
+      "runs-b-forward": {
+        "pairs": 20,
+        "oracle_ms": 2.6899585,
+        "rust_ms": 1.6510205,
+        "ratio": 0.6137717366271636,
+        "above": 0
+      },
+      "runs-b-reverse": {
+        "pairs": 20,
+        "oracle_ms": 2.599479,
+        "rust_ms": 1.609688,
+        "ratio": 0.6192348543688947,
+        "above": 0
+      },
+      "combined": {
+        "pairs": 80,
+        "oracle_ms": 2.823104,
+        "rust_ms": 1.756979,
+        "ratio": 0.6223571643127566,
+        "above": 3
+      }
+    },
+    "pdf-027": {
+      "files": 91,
+      "bytes": 7537170,
+      "runs-a-forward": {
+        "pairs": 20,
+        "oracle_ms": 11.9544585,
+        "rust_ms": 8.738292,
+        "ratio": 0.7309651039400906,
+        "above": 0
+      },
+      "runs-a-reverse": {
+        "pairs": 20,
+        "oracle_ms": 12.69125,
+        "rust_ms": 8.924375,
+        "ratio": 0.7031911750221609,
+        "above": 0
+      },
+      "runs-b-forward": {
+        "pairs": 20,
+        "oracle_ms": 13.639042,
+        "rust_ms": 9.9417295,
+        "ratio": 0.7289169943167562,
+        "above": 2
+      },
+      "runs-b-reverse": {
+        "pairs": 20,
+        "oracle_ms": 12.98425,
+        "rust_ms": 9.895479,
+        "ratio": 0.7621140227583418,
+        "above": 3
+      },
+      "combined": {
+        "pairs": 80,
+        "oracle_ms": 12.8287295,
+        "rust_ms": 9.3878125,
+        "ratio": 0.7317803762250971,
+        "above": 5
+      }
+    }
+  },
+  "pairs": 240,
+  "file_checks": 18240
+}

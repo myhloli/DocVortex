@@ -1,12 +1,68 @@
 [workspace]
-members = ["rust/docvortex-core", "rust/docvortex-pdfium", "rust/docvortex-python"]
-resolver = "2"
-
-[profile.release]
-lto = "thin"
-codegen-units = 1
+resolver = "3"
+members = ["crates/*"]
+exclude = ["vendor/tex2word-latexwalker","vendor/cfb","vendor/lopdf"]
 
 [workspace.package]
-version = "0.1.0"
-edition = "2021"
-license = "MIT AND Apache-2.0 AND BSD-3-Clause"
+version = "0.12.0-alpha.1"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+libjpeg-turbo-rs = "=0.10.2"
+zlib-rs = "=0.6.10"
+image = { version = "=0.25.10", default-features = false, features=["jpeg","gif","png","tiff","bmp","webp"] }
+mime_guess = "=2.0.5"
+log = "0.4"
+zip = { version = "=2.6.1", default-features = false, features = ["deflate"] }
+flate2 = "1"
+cfb = {path="vendor/cfb"}
+iwork = "=0.4.0"
+snap = "1.1"
+quick-xml = { version = "0.42", features = ["encoding"] }
+mail-parser = { version = "1.1", features = ["full_encoding"] }
+zune-jpeg = "0.5"
+zune-core = "0.5"
+crc32fast = "1"
+base64 = "0.22"
+regex = "1"
+aho-corasick = "1"
+chrono = { version="0.4", default-features=false,features=["std"] }
+lopdf = {path="vendor/lopdf",version="=0.48.0",default-features=false}
+indexmap = { version = "2", features = ["serde"] }
+num-bigint = "0.4"
+percent-encoding = "2"
+roxmltree = "0.21"
+html5gum = "0.9"
+scraper = { version="=0.27.0", default-features=false,features=["deterministic"] }
+ego-tree = "0.11"
+icu_casemap = "2.4"
+metafile-render = { git = "https://github.com/myhloli/metafile-render", rev = "28362cf2ba3c7d136a047a57eb12806c08ff9c8b", default-features = false }
+url = "2.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+thiserror = "2"
+sha2 = "0.11"
+hex = "0.4"
+clap = { version = "4", features = ["derive","env"] }
+anyhow = "1"
+tempfile = "3"
+encoding_rs = "0.8"
+libloading = "0.9"
+parking_lot = "0.12"
+magika = "=1.1.0"
+ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std","ndarray","api-24","load-dynamic"] }
+
+
+[profile.release]
+codegen-units = 8
+strip = "debuginfo"
+overflow-checks = true
+
+[profile.dev]
+debug = 1
+
+[profile.test]
+debug = 1

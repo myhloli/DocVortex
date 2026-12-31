@@ -1,0 +1,328 @@
+{
+  "hashes": {
+    "2008.08511": {
+      "docx": "87acb89c070a1676ed995c439ead6bbdd9d87958d31224f193ad64f191366762",
+      "epub": "4748e323cbc64f87ab7e5f64769eb0fb4a92612fba6fec26a52a18389c657335",
+      "pdf": "dc6baa59e7a48a57c540c04a83875ee56180727f747c7e5eb5fb28155327c1f4"
+    },
+    "2308.16221": {
+      "docx": "eb19f26da7d6805207f38f5eb1efdf91ff6c74561dec2cde4fd8860abd5a76c3",
+      "epub": "fc36bf9b85559ad12537ce1d5c859176f182da449b0471d4963b3fc3ab6101f5",
+      "pdf": "052b7a0130e6cbdc4b1e3d8dce4c3f20d2cb20b0431ab298b6f36ee8567f86a6"
+    },
+    "1505.01631": {
+      "docx": "5e7608c1fbf53e5c80aa46e20f8f883f8d9821d9fc66c05c7f3e5b484174497e",
+      "epub": "3be4a25f168338df6df6d4768e094586ff3ac50f2ceb7c9b8d3824f8e6a2bafe",
+      "pdf": "d5a77e9a3fe57b91e7a4715ee26b65257f16831cdb4d685e7f99658c4792c7e5"
+    },
+    "1707.06957": {
+      "docx": "ede2d39c31df2e8926a9466927d093d78deeb4827b406d943a6abceef5a30a1d",
+      "epub": "cbf44f2338c69889ca717c0aee0def39515c30e58e7693e3d9c1951ffae5f5d0",
+      "pdf": "1c77cd958ab1d4f6cd2a15f4135fbf3f779f1d66540e22a84ff5d02fb1985ace"
+    },
+    "2308.16461": {
+      "docx": "02b0ae5fee7d9ec834e13cdafc032c1762d0e93c3a5f2498b931e829aa5b6fc6",
+      "epub": "4a6fcb625b32c7a09baf2dd06ff7f07f50c1650832d0e7e56e7628188875cc8d",
+      "pdf": "b461dee68c08fbd7138314ca61bd229decdf0eebe5ba9f0a2f844b0610073b7e"
+    }
+  },
+  "views": [
+    {
+      "rgb": [
+        "d968dca6585f3e680f7aa7c1601c29116a6cf5216f567593a659e62555d8a2c9",
+        "25096b1ffbdff72f2ce51eafebd52a8bb9aa537b95f89a7cdaa36226bc4c4a29"
+      ],
+      "references": [
+        {
+          "label": "1505.01631",
+          "page": 2,
+          "sha": [
+            "82fb8370d59a5c38f1ef980ebd32e1ee0e4bcb6026316539a8d0e59d73bd9451",
+            "2e43aa8c5bbaa821cac9d30e03cfe5b3fd830d1662eb4ac4dffce8cb096eb381"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        275,
+        0,
+        665,
+        128
+      ],
+      "decision": "相邻两行的 the 随下一行排版，段高、标题位置与全文字符保持一致。"
+    },
+    {
+      "rgb": [
+        "4a75948f59aeae8f14b0a10158727ea740aaf80ac5ed076ef7b5ab5f06d98984",
+        "bf580171f12bd17e3e2caf22b26ec0a23f297fff90a84a2115cdfa22a38c95ab"
+      ],
+      "references": [
+        {
+          "label": "1505.01631",
+          "page": 4,
+          "sha": [
+            "82fb8370d59a5c38f1ef980ebd32e1ee0e4bcb6026316539a8d0e59d73bd9451",
+            "2e43aa8c5bbaa821cac9d30e03cfe5b3fd830d1662eb4ac4dffce8cb096eb381"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        45,
+        715,
+        435,
+        843
+      ],
+      "decision": "引用后 have 位于下一行开头，段落边界及后续标题不变。"
+    },
+    {
+      "rgb": [
+        "b74a3a18188db1c10e0c0d5954223dc60fcd427806e45b91caad05965b5c7512",
+        "1a6e6e00acc3835902629cbb7da85e93e97f9ec484aab11a13d0c86012504a90"
+      ],
+      "references": [
+        {
+          "label": "1505.01631",
+          "page": 7,
+          "sha": [
+            "82fb8370d59a5c38f1ef980ebd32e1ee0e4bcb6026316539a8d0e59d73bd9451",
+            "2e43aa8c5bbaa821cac9d30e03cfe5b3fd830d1662eb4ac4dffce8cb096eb381"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        251,
+        645,
+        641,
+        773
+      ],
+      "decision": "下标位置和行内公式宽度微调，最大文字偏移 0.113 pt，基线清楚。"
+    },
+    {
+      "rgb": [
+        "fbe1bb2359bf91245b1f76ccf1ede820bf3db246c78bd8d509afe529b678110e",
+        "fe27711a8e1fef61f04f70cf93667d072b3067d01acefc26761a35cbe5c4be98"
+      ],
+      "references": [
+        {
+          "label": "1707.06957",
+          "page": 1,
+          "sha": [
+            "b2cec8e0892a5004c1eae0cec42e7bdce4d70770bfa8b90b2ce7cab88250c208",
+            "efa645f959b59966f6377aaf03cb6988182e919797cfe16fafdb9a1de7999f9e"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        78,
+        833,
+        468,
+        961
+      ],
+      "decision": "自动行号的最后一列恢复居中。单行对齐环境纵向差 0.8961 pt，标题和曼哈顿距离公式上下留白充足，正文回读完全相同。"
+    },
+    {
+      "rgb": [
+        "2459e24504aa459a278812853d4f5486198959210bd045f21863db4dbc3474e7",
+        "775fec30c7b5ff4d006bcca00dd1f8a4c1dee7081cfbfb9ea96e3a2fc4cc48d6"
+      ],
+      "references": [
+        {
+          "label": "1707.06957",
+          "page": 2,
+          "sha": [
+            "b2cec8e0892a5004c1eae0cec42e7bdce4d70770bfa8b90b2ce7cab88250c208",
+            "efa645f959b59966f6377aaf03cb6988182e919797cfe16fafdb9a1de7999f9e"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        194,
+        332,
+        584,
+        460
+      ],
+      "decision": "LAD 和 OLS 行内求和、重音与上下标逐处核实。去除续行多余空格后，段落最后的 not 恢复原行。整页回读含空格一致，横向差至多 1.8481 pt，纵向至多 0.002 pt。"
+    },
+    {
+      "rgb": [
+        "ab92fa41c74286e8be8d8700be5dcb01e8d75f8080a652cec4d4468db29deab2",
+        "dd6abe7ee3a15cf00cc17e98957151d9d832a350e57831ff13c129151fb5d053"
+      ],
+      "references": [
+        {
+          "label": "1707.06957",
+          "page": 3,
+          "sha": [
+            "b2cec8e0892a5004c1eae0cec42e7bdce4d70770bfa8b90b2ce7cab88250c208",
+            "efa645f959b59966f6377aaf03cb6988182e919797cfe16fafdb9a1de7999f9e"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        237,
+        343,
+        627,
+        471
+      ],
+      "decision": "四行方程中负间距恢复，右侧编号列居中。上下标、量词和段后标题边界清楚，正文横向偏差至多 0.563 pt。EPUB 和 DOCX 均保留居中编号列及原有数学单元格。"
+    },
+    {
+      "rgb": [
+        "70d9f7fda49c7ae345c695e5f25311804cc50c63a3abe4f6a5f16770bb56e234",
+        "411b7a4bede4ffed272ab3cb7e2df41d891205858357f37a0bb5ba2e3253bf3c"
+      ],
+      "references": [
+        {
+          "label": "1707.06957",
+          "page": 4,
+          "sha": [
+            "b2cec8e0892a5004c1eae0cec42e7bdce4d70770bfa8b90b2ce7cab88250c208",
+            "efa645f959b59966f6377aaf03cb6988182e919797cfe16fafdb9a1de7999f9e"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        269,
+        742,
+        659,
+        870
+      ],
+      "decision": "编号 (1) 与基线位置重合。保留等宽命令字形，词对后的文字横移至多 12.947 pt，正文回读一致且未溢出。表格完整。"
+    },
+    {
+      "rgb": [
+        "f4e83ee9ff6001a15feff081f7d05856c38aece876c1c25975f98025b7684d34",
+        "5a6c5fa8a5e3d316894922fb415aba467bb52f4ed398ef6a6a12559e2bce372e"
+      ],
+      "references": [
+        {
+          "label": "1707.06957",
+          "page": 5,
+          "sha": [
+            "b2cec8e0892a5004c1eae0cec42e7bdce4d70770bfa8b90b2ce7cab88250c208",
+            "efa645f959b59966f6377aaf03cb6988182e919797cfe16fafdb9a1de7999f9e"
+          ],
+          "reasons": [
+            "position"
+          ]
+        }
+      ],
+      "box": [
+        277,
+        350,
+        667,
+        478
+      ],
+      "decision": "余弦函数脚标后的宽度差 0.9 pt，三张表及词性标注段落完整。"
+    },
+    {
+      "rgb": [
+        "553b6eb5fb9334482e24403bffab807abcf4623523612e4c53dda76e00eef1a6",
+        "700b09d5ba0c7337ed25e60c120ad4fb3a1928f3b5e814570afc69ed1e7bc484"
+      ],
+      "references": [
+        {
+          "label": "1707.06957",
+          "page": 6,
+          "sha": [
+            "b2cec8e0892a5004c1eae0cec42e7bdce4d70770bfa8b90b2ce7cab88250c208",
+            "efa645f959b59966f6377aaf03cb6988182e919797cfe16fafdb9a1de7999f9e"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        228,
+        125,
+        618,
+        253
+      ],
+      "decision": "公式结束后的列表续行从正文左界开始，引用及后续项目符号保留。正文与原版逐字一致，横向偏差由 2.919 pt 降至 0.1055 pt。"
+    },
+    {
+      "rgb": [
+        "34959815e7e6baaca3846949ed2a67f154a07a636f1d1176404e9789463d8726",
+        "da6c43ceb13691c75e43ac7c7b95aee9f069d5b26e868d73bc7a9c0a3859e3d0"
+      ],
+      "references": [
+        {
+          "label": "2308.16461",
+          "page": 2,
+          "sha": [
+            "e55a30db66a5eac32c56e7086e307f017e18547fe5d7c06b845ce17f1f469641",
+            "bf1a65e02927bda42b491ab0db27cea7f3e58d6af0c3a5702317141000d87b19"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        113,
+        572,
+        503,
+        700
+      ],
+      "decision": "卷积尺寸公式保留在上一行，句点位于次行开头。radius R 后的续行不再多出一个空格。两侧 2,364 个可见字和 211 条路径，回读含空格完全一致，位置差至多横向 0.521 pt、纵向 0.0881 pt。损失公式与上下文清晰。"
+    },
+    {
+      "rgb": [
+        "76d10bd40090164afbbe6930542ae864fb78d594993a7f05466f56fca67bab0b",
+        "8ee5e44113a730c975cfc2b50c9980feefed9b8275ea6d9ab214221760e736c9"
+      ],
+      "references": [
+        {
+          "label": "2308.16461",
+          "page": 5,
+          "sha": [
+            "e55a30db66a5eac32c56e7086e307f017e18547fe5d7c06b845ce17f1f469641",
+            "bf1a65e02927bda42b491ab0db27cea7f3e58d6af0c3a5702317141000d87b19"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "box": [
+        277,
+        186,
+        667,
+        314
+      ],
+      "decision": "表格题注的脚标宽度差影响后文位置，变化低于 0.255 pt，数值及表格完整。"
+    }
+  ],
+  "notes": "两侧 31 页和 67,990 个可见字符按页相同。其余八页仅抗锯齿或坐标舍入，链接目标一致。两种阅读器均逐条还原 199 个原生公式。"
+}

@@ -1,0 +1,170 @@
+{
+  "cli": "267215824ea24bb57bc0c7f3f5bf6de141b1816690cb76c5b58e7323dc5c222d",
+  "workspace": {
+    "files": 743,
+    "sha256": "4da19e7ad41336042d564f0db32f72916ce0d98e81371a781e62caac8dbb7798",
+    "added_tests": {
+      "crates/docvortex-flash/src/lines/lanes.rs": "tails.rs",
+      "crates/docvortex-pdf/src/objects/composites.rs": "cards.rs",
+      "crates/docvortex-render/src/pdf/table.rs": "table.rs",
+      "crates/docvortex-render/src/pdf/spatial.rs": "spatial.rs"
+    }
+  },
+  "baseline": {
+    "flash_pdf_short_tails": "1327475064b3ba0595e26796b0923719abbf1849181873fd3a5d1d1258d00dbf",
+    "confirmed_card_pair_priority": "57ec9627326e91593dfd11619ed1183f7b2c9f5147987d2adb4055ceee7ec16c",
+    "pdf_table_round2": "03b64fb6453ea23b72b0fec651df3f41a64e463c216af9e908b9d008751157db",
+    "odf_grid_build_width": "6c384947d236b1a1b45b4bd2411b6fdac7e4668002c2dfddc5872876b416b301"
+  },
+  "records": {
+    "cards.py": "958112b8c2f810240d83191766ed3bd08790d2270252f71effc63acff9bee6b5",
+    "cards.json": "cc369b23ca5de62e43a46245b3e10b5a5c40ca9648b48ce10e7a69b0db555e77",
+    "cards.pdf": "dc9351bb2151fe9ad378810bb5239944592eb558ef78b59826070b42e6749e3f",
+    "tails.py": "86640d3e80a121fda63444512d1720ced856371f484654ada21892709015dcfc",
+    "tails.json": "b69cff36d1ff13fa52b56440df8f88461cc7047ab150ccec2bbc748674b53a3a",
+    "round.py": "9de22313371e0c563b13bc13cd02dd7c7134d062f6fe0d8b13abcb90610ebea5",
+    "round.json": "5b931758dc50bfca8f90356bab0d88451dcff351a4adfdefd36f6faedd0283dd",
+    "round-measured.json": "4e00ec67fec535b4bd6c16b6909970a62602e8b45f622bdcdf62e88060fbf9a8",
+    "measure.py": "30a684970105f782e60fb5b2fb427ad65fab9826027a70696415a502bea6f2aa",
+    "metrics.json": "9d4007fb8e2ca6e8aff993e981bfcdeb333ef438f5df8c5e31f9fcd65952830b",
+    "grid.py": "1ce1a109197c59a872efe136cde914fad95628c592703fe139928ef25ebc7180",
+    "tail-test.log": "ce514afddf440b2e90a24c85ab4828acf3638e49b0bd82c08437161d61bb5165",
+    "card-test.log": "bd3c9a870fe67b3751f02275aae88d517e816faf6088e6dc68557e970f94a293",
+    "round-test.log": "e96dee7ac1768bbdb294db8dc672664cac3771d41873a31b4c81d4b86d67e9b8",
+    "table.rs": "c8ea3e0ec636ca00ad5133d32a0e8b0793527baaa9a536f3c1dc42f9179db440",
+    "spatial.rs": "bf254a3ca2c26bccd5f41c182e1ddf29c6cf3ec514c7c31cbb46ae02dc5ca9e0",
+    "tails.rs": "8aeedb1155302548d028290090e5cba61b300836a859a293018a616d4b136262",
+    "cards.rs": "f020b662949624425e460ca02350f41402ea185bb4ceef7400356a116e09408f",
+    "verify.py": "b39472a38c6800b572df5c9f206f3a4cb56ab98f32dd91d402b04ff7a2e83bb0"
+  },
+  "short_tails": {
+    "names": [
+      "ambiguous_current_lane",
+      "chained_tails",
+      "equal_height_peers",
+      "independent_groups_and_valid_tail",
+      "inferred_body_and_span_lanes",
+      "non_unique_or_missing_target",
+      "predecessor_changes_membership",
+      "same_position_predecessors"
+    ],
+    "events": 17,
+    "rows": 110
+  },
+  "cards": {
+    "boxes": [
+      [
+        25.0,
+        25.0,
+        170.0,
+        130.0
+      ],
+      [
+        44.0,
+        40.0,
+        151.0,
+        111.0
+      ],
+      [
+        39.0,
+        36.0,
+        155.0,
+        115.0
+      ],
+      [
+        33.0,
+        31.0,
+        162.0,
+        121.0
+      ]
+    ],
+    "pairs": [
+      [
+        [
+          44.0,
+          40.0,
+          151.0,
+          111.0
+        ],
+        [
+          39.0,
+          36.0,
+          155.0,
+          115.0
+        ]
+      ],
+      null
+    ],
+    "candidates": [
+      [
+        1,
+        3
+      ],
+      [
+        2,
+        3
+      ]
+    ]
+  },
+  "table": {
+    "cases": 32,
+    "measurements": {
+      "columns": {
+        "total": 40,
+        "identical": 40,
+        "max_delta": 0.0
+      },
+      "widths": {
+        "total": 40,
+        "identical": 35,
+        "max_delta": 8.881784197001252e-16
+      },
+      "fit": {
+        "total": 192,
+        "identical": 192,
+        "max_delta": 0.0
+      }
+    },
+    "width_differences": [
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "odf": {
+    "cases": 27,
+    "shapes": {
+      "ods-tall": [
+        200,
+        10
+      ],
+      "ods-wide": [
+        10,
+        200
+      ],
+      "odt-tall": [
+        200,
+        10
+      ],
+      "odt-wide": [
+        10,
+        200
+      ],
+      "odp-tall": [
+        200,
+        10
+      ],
+      "odp-wide": [
+        10,
+        200
+      ]
+    },
+    "files_per_side": 117,
+    "tree": {
+      "files": 262,
+      "sha256": "46c5925f0c9004db001cc89beb43f234b3f3cbdb2efea2408e3ac99a32c845fa"
+    }
+  }
+}

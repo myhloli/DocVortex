@@ -1,0 +1,30 @@
+{
+  "wmf-00": [
+    {
+      "page": 1,
+      "rgb": [
+        "6aa286c6f98835b9c3c9f9da0388fd6b52dc35eb8da3f790fd56cf6d5ad3fd91",
+        "b77ea077f22a36cb55130d86b9c0d68e416f66f3c6df3f14b2ff958dae6d2b7c"
+      ],
+      "visual": [
+        281,
+        0,
+        67727,
+        0.00036
+      ]
+    },
+    {
+      "page": 2,
+      "rgb": [
+        "fdac04df03d0841be430258604efd840fc37b15190370fedca04f86aaf01e2b3",
+        "df0a3b592a84bba2725e1f43867c759ee401d32c786403bb26d9c4e2c8d42a64"
+      ],
+      "visual": [
+        1,
+        0,
+        104877,
+        0.0
+      ]
+    }
+  ]
+}

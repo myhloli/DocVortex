@@ -1,0 +1,19 @@
+[package]
+name = "docvortex-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+docvortex = { path = "../docvortex" }
+clap.workspace = true
+log.workspace = true
+[[bin]]
+name = "docvortex-rs"
+path = "src/main.rs"
+
+[dev-dependencies]
+tempfile.workspace=true
+serde_json.workspace=true

@@ -1,0 +1,12 @@
+<script defer data-manual src="https://gcore.jsdelivr.net/npm/prismjs@1.30.0/components/prism-core.min.js"
+  integrity="sha384-zLRFO4dwowZvh8kzutOb5AWhH7f39HeJp+N7PtHF1SQtTBnifRx0AtmvTYs3F4YV" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script defer src="https://gcore.jsdelivr.net/npm/prismjs@1.30.0/plugins/autoloader/prism-autoloader.min.js"
+  integrity="sha384-Uq05+JLko69eOiPr39ta9bh7kld5PKZoU+fF7g0EXTAriEollhZ+DrN8Q/Oi8J2Q" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  if (!window.Prism || !Prism.plugins || !Prism.plugins.autoloader) return;
+  Prism.plugins.autoloader.languages_path = 'https://gcore.jsdelivr.net/npm/prismjs@1.30.0/components/';
+  var root = document.querySelector('.docvortex-document');
+  if (root) Prism.highlightAllUnder(root);
+});
+</script>

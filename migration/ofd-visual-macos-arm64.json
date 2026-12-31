@@ -1,0 +1,272 @@
+{
+  "digest": "2b9ccbc018b14ca932a9510d6f97af6e4509f400906f883bf732d625628c6201",
+  "counts": {
+    "source_pages": 71,
+    "pdf_pages": 61,
+    "characters": 21351,
+    "same_pdf_rgb": 34,
+    "images": 26,
+    "segments": 299,
+    "backgrounds": 0,
+    "source_errors": 1,
+    "recovered": 2,
+    "rtl_groups": 4,
+    "max_dx": 0.4758,
+    "rounding_residual": 0.000171
+  },
+  "source": "逐页查看 source-0 至 source-5 的 71 对物理页证据，轴线、文字、图像、模板、可见印章和空白页双侧像素相同。该投影用于判定几何，不能替代阅读器的全部批注和签章显示。",
+  "pdf": "逐页查看 pages-0 至 pages-5 的 61 对实际 PDF 导出和 focus-00、01 的 9 处重点差异。重排、跨页表格、稀疏页、纯矢量图、印章、复现文档均与旧版一致。维吾尔文整形沿用原版能力。",
+  "views": [
+    {
+      "rgb": [
+        "b9d1e2f37c9c5635e54314a81b51aaeed1159a1cab431a808d3764ef558d81d5",
+        "a784df9253837504b4257520722940422ba9eb3b9745bc2aa29a609db91150a0"
+      ],
+      "refs": [
+        {
+          "label": "ofd-189892823a7ca86acec2",
+          "page": 1,
+          "sha": [
+            "265a9c3db5bbefe7f5bff13eff75f1788f83b0366efada8af53fcbeb40c75b3d",
+            "f5d883be23d9f25372fde111f304f62b0c51f21c579a3d56d01fba078c7ab05f"
+          ],
+          "reasons": [
+            "text"
+          ]
+        }
+      ],
+      "decision": "发票中两个人民币符号从空框恢复为原始全角字符及可见字形，金额、表格线和换行保持一致。"
+    },
+    {
+      "rgb": [
+        "98cb68b90f06d32b9ab23b7e9fe260481dfd6635843a1f8e55a31d61e263b67d",
+        "103d62556e6d2d55c9c6e74c7c691c644fd76f3b8890820161dd3698d4690300"
+      ],
+      "refs": [
+        {
+          "label": "ofd-bfb11cbcab484e005a81",
+          "page": 0,
+          "sha": [
+            "d64d3f232d9596fe2aba2bacd08a9e54a2db57e50d736f3dd3d3224a18972780",
+            "6902af36773876cd5d4b46db761e5808d184d7a6540d9fe41d6376aead16689d"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "decision": "维吾尔文与西文混排第1页。原始绘制字符及阅读顺序一致。整行宽度取整和字体切换造成小于 0.48 点的位移，已逐字复算，画面对照未增加遮挡或换行。"
+    },
+    {
+      "rgb": [
+        "0b484313292c3f700734184d5aa7b62e993a803fb9de78bb0b7096e7ecaec8af",
+        "de0a2eeabfb0349df6cc0a2382443c3794f6b41bb6346485735a38ea3ad713d3"
+      ],
+      "refs": [
+        {
+          "label": "ofd-bfb11cbcab484e005a81",
+          "page": 1,
+          "sha": [
+            "d64d3f232d9596fe2aba2bacd08a9e54a2db57e50d736f3dd3d3224a18972780",
+            "6902af36773876cd5d4b46db761e5808d184d7a6540d9fe41d6376aead16689d"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "decision": "维吾尔文与西文混排第2页。原始绘制字符及阅读顺序一致。整行宽度取整和字体切换造成小于 0.48 点的位移，已逐字复算，画面对照未增加遮挡或换行。"
+    },
+    {
+      "rgb": [
+        "d4f35cb5c1085c2d3ba389c3f54bed54ea9e984ab1f26d16f0adfd28e0283eb3",
+        "f18db6d70cf82343db68e1c5600449ddda8ce493834de41579899b03ea150e02"
+      ],
+      "refs": [
+        {
+          "label": "ofd-bfb11cbcab484e005a81",
+          "page": 2,
+          "sha": [
+            "d64d3f232d9596fe2aba2bacd08a9e54a2db57e50d736f3dd3d3224a18972780",
+            "6902af36773876cd5d4b46db761e5808d184d7a6540d9fe41d6376aead16689d"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "decision": "维吾尔文与西文混排第3页。原始绘制字符及阅读顺序一致。整行宽度取整和字体切换造成小于 0.48 点的位移，已逐字复算，画面对照未增加遮挡或换行。"
+    },
+    {
+      "rgb": [
+        "06c5385ffc299b23440fd60b1554eab018ca06b80739dd7218caec91ee643503",
+        "03e279c9a9adcdbde08a0438166068f9517aefea98e26267e3709b32abd34ff0"
+      ],
+      "refs": [
+        {
+          "label": "ofd-bfb11cbcab484e005a81",
+          "page": 3,
+          "sha": [
+            "d64d3f232d9596fe2aba2bacd08a9e54a2db57e50d736f3dd3d3224a18972780",
+            "6902af36773876cd5d4b46db761e5808d184d7a6540d9fe41d6376aead16689d"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "decision": "维吾尔文与西文混排第4页。原始绘制字符及阅读顺序一致。整行宽度取整和字体切换造成小于 0.48 点的位移，已逐字复算，画面对照未增加遮挡或换行。"
+    },
+    {
+      "rgb": [
+        "2ddce4ed9b82105b9ad7985adefeb7dfb7a61e462a0ed9419fab5b87d11d1b68",
+        "a21a8ccd4bb81ccbc324612b7298725bad94e12bad8432e5cfc5cbdaa9d38fc0"
+      ],
+      "refs": [
+        {
+          "label": "ofd-bfb11cbcab484e005a81",
+          "page": 4,
+          "sha": [
+            "d64d3f232d9596fe2aba2bacd08a9e54a2db57e50d736f3dd3d3224a18972780",
+            "6902af36773876cd5d4b46db761e5808d184d7a6540d9fe41d6376aead16689d"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "decision": "维吾尔文与西文混排第5页。原始绘制字符及阅读顺序一致。整行宽度取整和字体切换造成小于 0.48 点的位移，已逐字复算，画面对照未增加遮挡或换行。"
+    },
+    {
+      "rgb": [
+        "09b3173684d341c03836104aa7096eeb615fa646a3c485f33d4b3a682f178728",
+        "dd02141e785ee9512d7812ec65ee569339a5ba48eaefe4917bdd42aa4b60cb4b"
+      ],
+      "refs": [
+        {
+          "label": "ofd-bfb11cbcab484e005a81",
+          "page": 5,
+          "sha": [
+            "d64d3f232d9596fe2aba2bacd08a9e54a2db57e50d736f3dd3d3224a18972780",
+            "6902af36773876cd5d4b46db761e5808d184d7a6540d9fe41d6376aead16689d"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "decision": "维吾尔文与西文混排第6页。原始绘制字符及阅读顺序一致。整行宽度取整和字体切换造成小于 0.48 点的位移，已逐字复算，画面对照未增加遮挡或换行。"
+    },
+    {
+      "rgb": [
+        "4eb454e8a6bfb563e2c23b2172a3f0f8d83ccf6e7fd17444cab47ce77e166d43",
+        "859fee82444adf72145e258c08ae0bcc1b79c3b1a59237180eeaa6efd17ecf49"
+      ],
+      "refs": [
+        {
+          "label": "ofd-bfb11cbcab484e005a81",
+          "page": 6,
+          "sha": [
+            "d64d3f232d9596fe2aba2bacd08a9e54a2db57e50d736f3dd3d3224a18972780",
+            "6902af36773876cd5d4b46db761e5808d184d7a6540d9fe41d6376aead16689d"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "decision": "维吾尔文与西文混排第7页。原始绘制字符及阅读顺序一致。整行宽度取整和字体切换造成小于 0.48 点的位移，已逐字复算，画面对照未增加遮挡或换行。"
+    },
+    {
+      "rgb": [
+        "6d72bcaf15609559b6dbcc9521868c50f02e4c7e9dde2fae4baa7c54cb407951",
+        "5c491b29d98911629331c10837cecaf9435908ebe2794b72d7a975acf1dc45a5"
+      ],
+      "refs": [
+        {
+          "label": "ofd-bfb11cbcab484e005a81",
+          "page": 7,
+          "sha": [
+            "d64d3f232d9596fe2aba2bacd08a9e54a2db57e50d736f3dd3d3224a18972780",
+            "6902af36773876cd5d4b46db761e5808d184d7a6540d9fe41d6376aead16689d"
+          ],
+          "reasons": [
+            "position",
+            "paint"
+          ]
+        }
+      ],
+      "decision": "维吾尔文与西文混排第8页。原始绘制字符及阅读顺序一致。整行宽度取整和字体切换造成小于 0.48 点的位移，已逐字复算，画面对照未增加遮挡或换行。"
+    }
+  ],
+  "png_recheck": {
+    "previous_digest": "7da836310d6e97f760ceaaf97437657a1392b6a2e68ac95d9ea482e50bc8f2da",
+    "reason": "M7 修正 IDAT 输出窗口，三处压缩差异消失，247 份全场景 JSON 与旧版直接相等。36 份 PDF 及 19 张已审阅对照图与修正前逐字节相同。",
+    "cards": {
+      "review/focus-00.png": "cfe52c5ef638262e23267325963ea805bed25e6990bd948b04c38978472d9795",
+      "review/focus-01.png": "852df643b6da3201ff1b873e670d12579a38bb126d8bf473827bf81fcc57922b",
+      "review/full-00.png": "48736bbed452e6899c9ccadc6469c41d6f8b21d8c44a943b071ac63d682f275a",
+      "review/full-01.png": "36295776c3a673c2f7bdbb5427c1aa52f8288404e89962c36ea593e321761498",
+      "review/full-02.png": "00a81790fd2681ceb66a909e4065025fae80e4ff0ec1a6ba3a515d6646910c2c",
+      "review/full-03.png": "8ebb905537de6eb800aa16dc55e9da3efca97f1a9f39ff4c6acd1cb5d970721b",
+      "review/full-04.png": "ec0e537b7a410eca555f5881e7ca8766db3b8d05eb3eab82067aa988ab3bc47e",
+      "review/pages-0.png": "8f14c83e5f29392eb73116276ee60a05946453045ed8d4d5e887e6f1b6933e6a",
+      "review/pages-1.png": "b74b7661142864f3d0f53094de8f46ada0fea19f83b1733ad04c64c462b1fd68",
+      "review/pages-2.png": "3ed427c9ff65ef8411f31de1f505e3e67af1a66fde4d3f432f0cba4793a287fb",
+      "review/pages-3.png": "fc282cfd45093e31ca6c9394022eb4220f8a17b990c45d692f51a41879834f2b",
+      "review/pages-4.png": "1157a8752cb4bbdf388bd6c3f64e2df7ad4b587660956df192099d4b56ff3d1d",
+      "review/pages-5.png": "768135a2937712af81e34a0f2dca4d8882256e7693a44e0fa2efef07e2c95612",
+      "review/source-0.png": "16c55932a3096d6ce48a7b6a34015e8d00a4aa2fefa328e5fcc4fb293e4d6a74",
+      "review/source-1.png": "a3aad7c1dc9f243bcbcec427d76e9eaccd795cd89aeaaf6d4620d97e0bc901db",
+      "review/source-2.png": "44157270818036ec5f723df41bd9cd68f719f1aa6c3588355b7017e62ffc4162",
+      "review/source-3.png": "43daa759304b198ffbd47f9ff61060be1b51a2047afa11871220108240c9818b",
+      "review/source-4.png": "f7bda92f10b8600e136636aacd52767f4597d604e38f76cb67737f1cbd12da11",
+      "review/source-5.png": "05e94196520bb6ead1b1e2ac5e99ee9342867e6f41ec24edc1bc6bdc081be080"
+    },
+    "pdfs": {
+      "ofd-0b05a754cbd95d8f2106": "0691a74c922d126b1a7397423ccfd4d0edd9f514fbebbe9e91a614fa484cda2e",
+      "ofd-c96e151494f9fe4b4318": "f6c343723853e02ed2eaf564fa264ca179dc399b6798132cd052c3d9e363f183",
+      "ofd-bff244b1133ad5536485": "f993bb5e188311ff5e9a8c60f245dccf6728775b93c3df257ccf97cc7c6f927b",
+      "ofd-3a42d475a3303ebf5549": "f6c343723853e02ed2eaf564fa264ca179dc399b6798132cd052c3d9e363f183",
+      "ofd-bf41627e626a0cd194c1": "da532c803ebd2f270b217b2e746c144f8e990c946cbc85409df036a246d22a18",
+      "ofd-bfb11cbcab484e005a81": "6902af36773876cd5d4b46db761e5808d184d7a6540d9fe41d6376aead16689d",
+      "ofd-7da0439e92c444b69975": "6447ad3b96f5bea16440bc0bcc312c3658e709982011561883703b1c202f02e3",
+      "ofd-74b53c91d6911df82045": "026025f4e438429c3e3ec3409542a70bf7240638a4a3c26ddd8765632667267d",
+      "ofd-757c576d18e5f2278b42": "753720ed4f04a4d4302eb7dcb5ddf14481e54386ae3583d3c048bbccc6d07028",
+      "ofd-6eadbaeb7beb5685eeb6": "03f9fdc880c05da8190879b8704b942a259a92462cdc999b01f6b8c8eff729b4",
+      "ofd-edaf7b227ebff5d7621e": "026025f4e438429c3e3ec3409542a70bf7240638a4a3c26ddd8765632667267d",
+      "ofd-e7cac8d149ef0d5f836f": "cdd80b11635c81813d8ad6f8ffae7c372aad14ca6576685710ecc449b8f0013a",
+      "ofd-d66bf574b27b020076d0": "026025f4e438429c3e3ec3409542a70bf7240638a4a3c26ddd8765632667267d",
+      "ofd-7a8d63b808c92966570f": "e7ec41c2212e11506adb627ebcdd1698d0ba38871341e073cf892658e3ec8f7a",
+      "ofd-a2b9080ae35184135160": "cd5ea732d669bdf006e6b4aa3a426f1c5dd13b508164c33f1d1e94e3d1ff5b52",
+      "ofd-224efbd988e622fa7413": "b1692fe4a40fab30f0debab65bfc95a18af54288c2608fadb4ce699633e97abb",
+      "ofd-737b6a58abf24a764ef8": "e7ec41c2212e11506adb627ebcdd1698d0ba38871341e073cf892658e3ec8f7a",
+      "ofd-cb8917c226541538124b": "bb347275f913e3adb20e50477b42b7f324125b21ca82e3b6c8d09bc14e34a0f5",
+      "ofd-08a57b97360fa836273d": "1bfccb1600a785b1db68a551f41be170853a5ced7fac8d6295b0a77593f9156d",
+      "ofd-fcb3a8488704e354a073": "8710e9f1660edd9978cf504c9536a120debfd27f7e66c53d65056faed48782f9",
+      "ofd-2be07ec79d05c702b1b1": "815cb75371af25b690623fb84b131211ac05515594bb48e68afee7f5a09b31da",
+      "ofd-a7b6f9eceb7ca4eafc73": "026025f4e438429c3e3ec3409542a70bf7240638a4a3c26ddd8765632667267d",
+      "ofd-e983694cef4c9d6b21d5": "5b8600fce33eac05a79dbc3d10ba18700b83f2844266f059fe5b6692d05ea14f",
+      "ofd-f52f1df911c3d84943a7": "d123cdcce775ed3e5b9feb93c2017aeed349501e6a271e52323e944d21651fa3",
+      "ofd-607e0ecf9cc445db87c3": "9277319956b96ee6f16dd01398645ce23645e517b5df2c048b670483a1201c54",
+      "ofd-189892823a7ca86acec2": "c82ddf1a98082d94ec902961675772690ed92084fe57f6ada3a51cfde66bdd68",
+      "ofd-e9747bb55281d3802579": "cdd80b11635c81813d8ad6f8ffae7c372aad14ca6576685710ecc449b8f0013a",
+      "ofd-5bee1ff9836f5ebbff49": "9b901e173f33c2f2435091190e887d00a4e1f0afd72f0d0011ba17d5bccae25f",
+      "ofd-601f46fd6ebff471b6d5": "0c2121f971bd2dbb8bae60bb0a89be9e00be83477e02e9782d39429a5a085147",
+      "ofd-0513fdb8d410f41f6b2c": "1a8ec2ffb3a1e2d948bc886f95cc42dfc8ecc654513b4acd1c77f133c4b89dd7",
+      "ofd-b8973c8f4837b7c4f273": "a313b5f418b624d518c236df851c451011a629c354b2e8d33969c3be728d43f0",
+      "ofd-dfed483fa08c30d0ee13": "ac30d617605f42ff86c6f898afd98cddbc18ab7bfe0952b0a58d4eecd4ee1f5b",
+      "ofd-f353bd032a2f282ddac3": "8daea6de8a9f27570ed9a686b88687526328463047f4d07a4bed752322879518",
+      "ofd-ed321ed91a2b27c875ec": "c275e736a889442b6fa8d692990cbeb672d17d48337f310e4b1755fc68a47525",
+      "ofd-a55a1d3837d3c2cb6834": "417877bceff461e86295b2ec34b5a6fbf6fd620a0cd8058386f939a4105e4323",
+      "ofd-089e05d5953fd893dca5": "a8a1c1997afb068901000b39955a6a63d9020faa5bfb94ea52ea66e20cceb12b"
+    }
+  }
+}

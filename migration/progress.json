@@ -1,0 +1,1537 @@
+{
+  "phase": "M8",
+  "next": "M0 至 M8 和 0.11.5 增量记录已归档。0.12 开始按 docs/upgrade.md 和 docs/validation.md 发布验证，正式制品以对应 GitHub Release 为准。",
+  "stages": {
+    "M0": "verified",
+    "M1": "verified",
+    "M2": "verified",
+    "M3": "verified",
+    "M4": "verified",
+    "M5": "verified",
+    "M6": "verified",
+    "M7": "verified",
+    "M8": "verified"
+  },
+  "evidence": [
+    {
+      "phase": "M1",
+      "time": "2026-12-29T17:17:28.187483+00:00",
+      "note": "固定标签 1647 个文件已核对。109 次调用、147 个导出及两次解析 109/109 一致。差分故障注入与生产者版本保护通过。407 个测试文件共 16958 条用例已登记，参照全量测试另行跟踪。",
+      "paths": [
+        "output/oracle/repeat-diff.json",
+        "output/oracle/reference/summary.json",
+        "migration/baseline.json"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T17:31:23.221944+00:00",
+      "note": "M1 内核与风险验证完成。122 项 Rust 检查和 159 项上游回归通过，Magika 109 份和 11 个代码片段、PDFium 298 页采集及像素相同。终端离线定位与错误、矢量和公式写出验证完成。",
+      "paths": [
+        "migration/native-validation.md",
+        "output/oracle/test-clean.log",
+        "output/m1-verification.log",
+        "output/m1-clippy.log",
+        "output/m1-test.log",
+        "output/m1-emf-test.log",
+        "output/m1.png",
+        "output/writers.log"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T17:36:51.378972+00:00",
+      "note": "用户追加图元渲染任务。已确认独立版本 v0.4.2 与冻结环境一致，10 份 Office 及公开回归集合产生 90 份去重输入。M2 已建立 schema 的错误、链接策略，继续实现时补齐其余类型。",
+      "paths": [
+        "../metafile-render/docs/rust-migration.md",
+        "../metafile-render/review-artifacts/rust-port/corpus/manifest.json"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T17:46:25.773218+00:00",
+      "note": "图元代码、专用语料和工具已移出本项目，独立项目自管进度与产物。",
+      "paths": [
+        "migration/decisions.md",
+        "../metafile-render/docs/rust-migration.md"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T18:34:54.658288+00:00",
+      "note": "独立图元库与绑定在其自身仓库验证完成。新项目仅按外部库使用，3 个本地样本的 SVG、PNG 内容和诊断检查通过，无 Python 依赖。回到 M2。",
+      "paths": [
+        "../metafile-render/docs/rust-migration.md",
+        "output/writer-sdk.log",
+        "../metafile-render/review-artifacts/rust-port/bindings-diff.json",
+        "../metafile-render/review-artifacts/rust-port/performance.json"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T18:49:42.146468+00:00",
+      "note": "104 个 Bundle 的 208 份 Model/Middle 生成 624 个 JSON 视图，字节完全一致。29 类块、素材、命名、宿主回调和事务回滚验证通过，检查外部图元库 3 个 SVG 后备图及诊断。",
+      "paths": [
+        "output/schema/report.json",
+        "output/m2-assets.log"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T18:53:38.380784+00:00",
+      "note": "Bundle 2.0 两轮各 104 包 1615 文件逐字节一致。v0.11.2 实际加载 208 个 Rust 包并再次导出 Markdown。4 个破损、覆盖、无模型、符号链接等测试和 7 个协议测试通过。",
+      "paths": [
+        "output/roundtrip/report.json",
+        "output/roundtrip/readback.json",
+        "output/protocol-gates.log"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T18:59:33.196655+00:00",
+      "note": "CSV/TSV 原始模型及错误 5936 次差分无偏差。纠正单字节 0x80、GB18030 版本和 UTF 错误位置，1611540 个 GB18030 位置核对通过，预算和多行引号测试通过。",
+      "paths": [
+        "output/csv-unit.log",
+        "output/csv-diff.json",
+        "output/csv-check.log"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T19:09:21.420379+00:00",
+      "note": "6168 项页码操作、138 份输入 1242 次判型和 6 个完整 iWork 索引无差异。首轮 PPT 包含多份内部 ZIP 误报重复，按所选目录和归档起止偏移隔离后已解。保留历史失败、包压力和异常回归。",
+      "paths": [
+        "output/ranges.log",
+        "output/detection/first-report.json",
+        "output/detection/report.json",
+        "output/package-unit.log",
+        "output/detection-rust.log"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T19:15:29.434030+00:00",
+      "note": "34550 项公共语义和几何操作。首轮 403 处差异已修复角点次序、距离末位，51 个整型裁剪点按 SDK 的双精度接口逐位验证并保留清单。",
+      "paths": [
+        "output/content-first.json",
+        "output/content-report.json",
+        "output/content-unit.log"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T19:34:06.820531+00:00",
+      "note": "104 份独立模型逐字段生成 Middle，2020 组后处理调用和 686 份表格、1356 对结构、4176 个行位置均已对齐。首轮 Unicode 断词、代码围栏问题已修复。9 项测试及 Clippy 通过。",
+      "paths": [
+        "output/postprocess/report.json",
+        "output/postprocess/table-report.json",
+        "output/post-merged.log"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T19:40:38.371790+00:00",
+      "note": "SDK 7 个 CSV/TSV 与 4 个错误经 xtask 11/11 严格对照，另 45 个元数据、104 个未外置模型 659 素材、38 项 Rust 测试通过。修正 Block 内部显式空值记录影响对象相等性，仍拒绝非法嵌套空标记。原件删除后归档重读已验证。",
+      "paths": [
+        "output/accepted/m2b-post/summary.json",
+        "output/accepted/m2b-meta/summary.json",
+        "output/accepted/m2b-parse/compare.json",
+        "output/m2-sdk-unit.log"
+      ]
+    },
+    {
+      "phase": "M2",
+      "time": "2026-12-29T19:58:40.954770+00:00",
+      "note": "在固定 Bundle 上对齐 208 份实际阅读计划，含 16998 个规划块。SDK 接通 Markdown 和 structured_content，104 份 Bundle 的 416 个输出及 5212 个资源校验与基线完全一致。URL 的 123 个测试含按请求收紧 SVG 字节预算，已复核。",
+      "paths": [
+        "output/render/plan-report.json",
+        "output/render/sdk-filtered-report.json",
+        "output/render-initial.log",
+        "output/render-source.log"
+      ]
+    },
+    {
+      "phase": "M3",
+      "time": "2026-12-29T20:11:42.630277+00:00",
+      "note": "M2 全套重放完成，工作区 179 项测试和严格 Clippy 检查通过。2810 条渲染调用、728 个 SDK 输出和 9121 次旁文件比对完全一致。跨进程无 PATH 的 21 组验收与删源回读通过。PDF classify 将随 M7 原生分类接入。",
+      "paths": [
+        "output/m2-verify.log",
+        "output/accepted/M2-EdrwHo/compare.json",
+        "output/render/case-report.json",
+        "output/render/sdk-report.json",
+        "output/cli-report.json",
+        "output/roundtrip/readback.json"
+      ]
+    },
+    {
+      "phase": "M3",
+      "time": "2026-12-29T20:28:45.663738+00:00",
+      "note": "HTML 嵌入、三类网格 939 次、104 包的 208 份 LaTeX 及 1898 个旁文件、158 个边界输入与 8 个转码用例通过。原测试 26 项全过，独立 XeLaTeX 编译并核验文字与像素。",
+      "paths": [
+        "output/exports/grid-report.json",
+        "output/exports/rust/embedded.html_default.tex_custom.tex.report.json",
+        "output/m3-texlive-checked.log",
+        "output/exports/latex-compile/rust-1.png"
+      ]
+    },
+    {
+      "phase": "M3",
+      "time": "2026-12-29T20:39:09.238477+00:00",
+      "note": "原生数学三条路径共 426 次接受或回退与原版一致。已记录三项矩阵差异，完成 122 份 MathML 回读和 148 项编号拆分。二进制输出直连样例已采集。",
+      "paths": [
+        "output/exports/formulas-report.json",
+        "output/m3-formula-check3.log",
+        "output/m3-binary-cases.log"
+      ]
+    },
+    {
+      "phase": "M3",
+      "time": "2026-12-29T20:53:13.740033+00:00",
+      "note": "EPUB 120 对归档全部由原版回读，两侧正文、层级、导航、201 个公式与 454 个图像对应一致。",
+      "paths": [
+        "output/exports/epub-report.json",
+        "output/exports/direct/rust/epub.json",
+        "output/m3-epub-test.log"
+      ]
+    },
+    {
+      "phase": "M3",
+      "time": "2026-12-29T21:03:42.938177+00:00",
+      "note": "DOCX 共 154 个输入。148 对经 Word 读端及旧版 SDK 重新分析，209 个 OMML、342 张顶层表格、621 个媒体部件一致。6 个错误逐字段通过，71 对文档 185 对中文可见页面像素完全相同。",
+      "paths": [
+        "output/exports/docx-report.json",
+        "output/exports/direct/rust/docx.json",
+        "output/exports/word-cjk/pages.json",
+        "output/m3-word-test.log"
+      ]
+    },
+    {
+      "phase": "M3",
+      "time": "2026-12-29T21:28:41.481042+00:00",
+      "note": "保存 202 次原版轨迹。形成 PDF 字体、画布、矢量公式、页面几何、行索引、表格和重排分页实现。剩原版调度与差分。",
+      "paths": [
+        "output/exports/trace/report.json",
+        "output/m3-layout.log",
+        "crates/docvortex-render/src/pdf/reflow.rs"
+      ]
+    },
+    {
+      "phase": "M3",
+      "time": "2026-12-29T21:39:51.670065+00:00",
+      "note": "PDF 三种版式已接入 SDK。第一轮修复花体字形、空格收缩、CJK 禁则、表格占位和补偿求和。309 个已有 Bundle 输出或错误的诊断已严格对齐，压力输出尚余 3 次未比对。80 个接口调用还余 2 个公式诊断尺寸差。独立 176 对 PDF 逐页审查中。",
+      "paths": [
+        "output/m3-pdf-test-c.log",
+        "output/m3-pdf-exports-c.log",
+        "output/m3-pdf-direct-c.log",
+        "output/exports/pdf-pages.json"
+      ]
+    },
+    {
+      "phase": "M4",
+      "time": "2026-12-29T22:09:06.507800+00:00",
+      "note": "M3 七种写入器完成。PDF 普通组 307 成功、82 预期拒绝，1,292 页中 123 组视觉变化逐项核实。Rust 万行表格两种布局各 5314 页及 100010 值通过。原版同一案例仍在运行，三次调用未纳入通过项。",
+      "paths": [
+        "migration/pdf-visual-macos-arm64.json",
+        "output/m3-pdf-checked-i.log",
+        "output/m3-pdf-pressure-i.log",
+        "output/m3-clippy-pdf.log",
+        "dev/verify_m3.sh"
+      ]
+    },
+    {
+      "phase": "M4",
+      "time": "2026-12-29T22:32:00.330952+00:00",
+      "note": "HTML 与共享标记投影已接入 SDK。381 个 HTML 原始调用、396 个旧 Bundle 网页回读及三份端到端回放严格对齐。",
+      "paths": [
+        "output/native/web/report-htm-html.json",
+        "output/native/web-export/report-html.json",
+        "output/accepted/M4-html-Eq9qns/compare.json"
+      ]
+    },
+    {
+      "phase": "M4",
+      "time": "2026-12-29T22:39:27.010776+00:00",
+      "note": "MHTML 37 个原版调用和 4 项直接单测、EPUB 74 次原始调用及 208 次旧版整书回读对齐。MHTML 和 EPUB 分别 3/3 端到端一致。",
+      "paths": [
+        "output/native/web/report-epub.json",
+        "output/native/web-export/report-epub.json",
+        "output/native/web/report-mht-mhtml.json",
+        "output/accepted/M4-mhtml-BF4Zut/compare.json",
+        "output/accepted/M4-epub-zpTavg/compare.json"
+      ]
+    },
+    {
+      "phase": "M4",
+      "time": "2026-12-29T23:01:17.033518+00:00",
+      "note": "M4 四组原生输入完成。冻结首轮后盲测 200 篇 400 次完全匹配。总计 1,059 篇 2,118 次元数据及完整分析与 4,236 份实际文本产品一致，修复了盲测一个跨行网址的 HTML 字节差。",
+      "paths": [
+        "output/native/tex-blind/report-first.json",
+        "output/m4-tex-frozen.sha256",
+        "output/native/tex-dev/report-all.json",
+        "output/native/tex-hard/report-all.json",
+        "output/native/web/report-all.json",
+        "output/native/web-export/report-all.json",
+        "output/accepted/M4-all-WE3XtP/compare.json",
+        "output/tex-blind/chain.json"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-29T23:17:44.299155+00:00",
+      "note": "M4 完整复跑通过，覆盖网页、MHTML、EPUB、TeX、1,059 份论文和独立二进制回读。五篇论文手工裁决 11 页并修复 SVG 引用缩放、竖线拼接。全格式 42/147。M5 采集 806+381 次调用，开始实现 OOXML 属性、关系和共享库。",
+      "paths": [
+        "output/m4-verify.log",
+        "output/accepted/M4-all-Jg3tuB/chain.json",
+        "output/m4-engines.json",
+        "migration/tex-visual-macos-arm64.json",
+        "migration/format-evidence.json",
+        "output/m4-validation.log",
+        "output/m5-office-capture.log",
+        "output/native/office-export/index.json",
+        "crates/docvortex-office/src/opc.rs"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-29T23:32:31.944208+00:00",
+      "note": "OOXML、OLE、WPS 106 项元数据严格匹配。Office 部件单独采集 1711 项。372 次图片中 236 项字节相同，136 项编码差异经独立回读和目视裁决。图元和 WMF 注释只用独立库 SDK，独立包已重建并在四套 Python 验证。",
+      "paths": [
+        "output/m5-meta.log",
+        "output/m5-parts-final.log",
+        "output/native/office-parts/image-report.json",
+        "migration/office-visual-macos-arm64.json",
+        "../metafile-render/review-artifacts/rust-port/comments.log"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-29T23:40:18.525201+00:00",
+      "note": "MTEF 3/5、OMML、嵌入对象、WMF/GIF 与图片部件 1711 次回放全部通过，136 个图片字段单独回读。",
+      "paths": [
+        "output/native/office-parts/report-.json",
+        "output/m5-parts-results.log",
+        "crates/docvortex-office/src/equation/mod.rs"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-30T00:08:10.994792+00:00",
+      "note": "共享图表 464 次回放。PNG 改用 zlib-rs 逐行压缩，保留全 Rust 编码；372 个图片仅 58 项需要独立回读。DOCX 当前采集 261 次和导出回读 381 次通过，5 份输入逐字段逐字节对齐并复用 Bundle 验证 35 份产品和 108 处公式。",
+      "paths": [
+        "output/m5-chart-results.log",
+        "output/m5-media.log",
+        "output/m5-office-capture2.log",
+        "output/m5-docx-tests.log",
+        "output/m5-docx-native.log",
+        "output/m5-docx-export.log",
+        "output/accepted/M5-docx-MgX3QY/chain.json"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-30T00:21:01.849072+00:00",
+      "note": "PPTX 52/52，3 文件 21 产品，2,400 组阅读顺序 51,950 个坐标框全部对齐。",
+      "paths": [
+        "output/m5-pptx-native.log",
+        "output/accepted/M5-pptx-adoCqf/chain.json",
+        "output/m5-order.log",
+        "output/m5-pptx-tests.log"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-30T00:27:33.628289+00:00",
+      "note": "XLSX 96 个调用、4 文件 28 导出通过，512 份生成的工作簿全部对齐。",
+      "paths": [
+        "output/m5-xlsx-native.log",
+        "output/accepted/M5-xlsx-KQXr4V/chain.json",
+        "output/m5-xlsx-tests.log",
+        "output/m5-sparse.log"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-30T00:37:04.089781+00:00",
+      "note": "XLS 41/41，3 文件 21 导出。BIFF 显示 26550 项准确，69 条内嵌图表及截断数据通过。",
+      "paths": [
+        "output/m5-xls-native.log",
+        "output/accepted/M5-xls-MmZjPW/chain.json",
+        "output/m5-xls-tests.log",
+        "output/m5-old-chart.log",
+        "output/m5-biff-numbers.log"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-30T00:42:49.031515+00:00",
+      "note": "PPT 24/24、3 个文件和 21 导出，验证同步刷新压缩流、UTF-16 链接、组坐标与错位单元格、空页和母版恢复。",
+      "paths": [
+        "output/m5-ppt-native.log",
+        "output/accepted/M5-ppt-v4SGZd/chain.json",
+        "output/m5-ppt-tests.log",
+        "output/m5-ppt-clippy.log"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-30T00:58:29.145992+00:00",
+      "note": "DOC 65 个直接调用通过，固定 3 路径与 21 次导出完成，图片有序摘要对已在整文与 Bundle 回读分别核验。",
+      "paths": [
+        "output/accepted/M5-doc-Kydg7j/chain.json",
+        "output/m5-doc-tests.log",
+        "output/m5-doc-parse.log"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-30T01:08:09.685840+00:00",
+      "note": "RTF 40 个直接调用、生成组合 640 次及代码页 3080192 项一致。DOC 与 RTF 共同复测 7 路径及 49 成品均通过。",
+      "paths": [
+        "output/accepted/M5-doc-rtf-jTAoAv/chain.json",
+        "output/m5-rtf-tests.log",
+        "output/m5-rtf-combined.log"
+      ]
+    },
+    {
+      "phase": "M5",
+      "time": "2026-12-30T01:28:46.254497+00:00",
+      "note": "ODF 123 次原测试路径、576 次扩展调用、10 份完整导出链和 WPS 六组合、55 次调用通过。SVG 按固有长宽比处理。",
+      "paths": [
+        "output/m5-odf-tests.log",
+        "output/m5-odf-generated-replay.log",
+        "output/m5-odf-chain.log",
+        "output/m5-wps-replay.log",
+        "output/m5-wps-chain.log"
+      ]
+    },
+    {
+      "phase": "M6",
+      "time": "2026-12-30T01:53:34.085663+00:00",
+      "note": "M5 全量重放通过。47 份固定 Office 端到端，另 1089 份去重 iWork 自动分析和元数据、1080 份七格式导出，含原样失败。1963 页 PDF 全回读，全部重点画面和线段核实。",
+      "paths": [
+        "output/m5-verify.log",
+        "output/m5-associated.log",
+        "output/accepted/M5-all-PL284c/chain.json",
+        "output/M5-iwork-corpus/chain.json",
+        "output/M5-iwork-corpus/pdf-audit.json",
+        "migration/iwork-visual-macos-arm64.json"
+      ]
+    },
+    {
+      "phase": "M6",
+      "time": "2026-12-30T02:27:21.130515+00:00",
+      "note": "OFD 原 1705 项及 3625 个独立调用、737 个接口调用、37 份真实输入已核验。71 对源场景、61 对 PDF 逐页复核。输入和导出矩阵 140/147。",
+      "paths": [
+        "output/m6-ofd-verify.log",
+        "migration/ofd-visual-macos-arm64.json",
+        "output/native/ofd-scenes/report.json"
+      ]
+    },
+    {
+      "phase": "M6",
+      "time": "2026-12-30T02:43:29.036228+00:00",
+      "note": "图像、素材等 32 项公开映射新增验证。5213 组差分全部通过。长图旧测试 175 项已捕获，真实输入采集中。",
+      "paths": [
+        "output/m6-image-ref.log",
+        "output/m6-image-verify.log",
+        "output/native/image/report.json",
+        "output/m6-pagination-ref.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T03:08:14.578500+00:00",
+      "note": "M6 的 OFD、图像、长图、横折与单图 PDF 完成。423 次分页调用全部匹配，657 个真实页逐像素回读并逆拼接，185 个去重测试页含 25 个 JPEG 流一致。长页 PDF 固定参考 199 测试 211 调用另列 M7。",
+      "paths": [
+        "output/m6-ofd-verify.log",
+        "output/m6-image-verify.log",
+        "output/m6-pagination-verify.log",
+        "output/m6-m5-linked.log",
+        "output/m6-long-ref.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T03:30:57.295122+00:00",
+      "note": "已确认固定、长页、补充 PDF 596 页（252 份输入）的字符、行、可见性、路径、链接和签名。绘图线 5139，路径 19593，外链 218，签名框 4。后续在新增表单生命周期及整合后全量重验。",
+      "paths": [
+        "output/m7-tests-text,lines.log",
+        "output/m7-fixed-text,lines.log",
+        "output/m7-long-text,lines.log",
+        "output/m7-tests-vector.log",
+        "output/m7-fixed-vector.log",
+        "output/m7-long-vector.log",
+        "output/m7-tests-links.log",
+        "output/m7-fixed-links.log",
+        "output/m7-long-links.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T03:49:17.561407+00:00",
+      "note": "四组共 514 份输入 1093 页。文字、可见性、矢量和链接逐字段对照通过，3321 个 Form 实例和 2410 个图像放置的来源、遮挡证据一致。1077 页强制隔离失败后的图层状态已还原，514 个关闭后快照可用，3661921761 个自适应渲染像素匹配。98 组矩形、177 次抽页操作、242 个重写页和 57 次原件回退核验通过。",
+      "paths": [
+        "output/m7-scene-links,vector,text,lines.log",
+        "output/m7-scene-images.log",
+        "output/m7-scene-snapshots,isolation.log",
+        "output/m7-scene-raster.log",
+        "output/m7-fixed-images.log",
+        "output/m7-fixed-snapshots,isolation.log",
+        "output/m7-fixed-raster.log",
+        "output/m7-tests-images.log",
+        "output/m7-tests-snapshots,isolation.log",
+        "output/m7-tests-raster.log",
+        "output/m7-long-images.log",
+        "output/m7-long-snapshots,isolation.log",
+        "output/m7-long-raster.log",
+        "output/m7-rewrite.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T04:08:28.558298+00:00",
+      "note": "分类对比 566 份文档和 945 页的采样、字体、七类信号及类别。两种进程后端各 28 次调用 161 页、20 个裁图页和 80 张 WebP 均与基线一致，挂起、崩溃、取消及争用测试通过。",
+      "paths": [
+        "output/m7-class-all.log",
+        "output/m7-class-cli.log",
+        "output/m7-session-pytest.log",
+        "output/m7-session-faults.log",
+        "output/m7-session-session.log",
+        "output/m7-session-legacy.log",
+        "output/m7-lint.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T04:29:17.973259+00:00",
+      "note": "PDF 页面对象、分类、渲染会话、标记内容、结构树、标注和图片转 PDF 已通过全量复测。",
+      "paths": [
+        "output/m7-pdf-verify.log",
+        "output/m7-structure-all.log",
+        "output/m7-marked.log",
+        "output/m7-overlay-read.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T04:46:40.858163+00:00",
+      "note": "长页 211 个公开调用和 213 个中间结果全部匹配。65 份生成 PDF，415 页两档 266747697 像素、54368 个字符与资源回读一致。PNG 计划源摘要逐字节匹配。",
+      "paths": [
+        "output/m7-long-check.log",
+        "output/m7-long-read.log",
+        "output/m7-long-lint.log",
+        "output/m7-linked-pagination.log",
+        "output/m7-linked-image.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T05:07:15.669348+00:00",
+      "note": "共享 PNG 64 KiB 输出窗口修复后的 M5 和 M6 最终回归通过。PDF 514 份 1093 页的 48036 条视觉行、47868 条排版和字符特征、46374 条合并行全部严格对齐。",
+      "paths": [
+        "output/m7-long-final.log",
+        "output/m7-linked-m5.log",
+        "output/m7-linked-image.log",
+        "output/m7-linked-pagination.log",
+        "output/m7-ofd-final.log",
+        "output/m7-evidence-records,items,features.log",
+        "output/m7-evidence-merged.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T05:22:14.927863+00:00",
+      "note": "页面行内证据与 21 个接口通过。独立回放 514 份 1093 页 2633 组写回，4372 个表格方向投影，1853 项行内、515 项 OCR、162 项原生投影均匹配。786 个表格基线测试提取 1153 组候选阶段、1142 组恢复结果和 781 组物化。",
+      "paths": [
+        "output/m7-verify-evidence.log",
+        "output/m7-calls-inline.log",
+        "output/m7-calls-table2.log",
+        "output/m7-calls-ocr.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T05:49:33.571278+00:00",
+      "note": "表格文字 1153、单元落格 1103、线框候选和拒绝诊断 1150 组匹配。两组 1353 条输入分别通过文本、混合、嵌套、交错、三线及多行候选回放。独立生成 16037+2912 条候选与诊断，剩余路径继续验收。",
+      "paths": [
+        "output/m7-table-prepared.log",
+        "output/m7-grid.log",
+        "output/m7-vector.log",
+        "output/m7-calls-bands.log",
+        "output/m7-variants.log",
+        "output/m7-variants-bands.log",
+        "output/m7-ruled-variants.log",
+        "output/m7-ruled-variants-bands.log",
+        "output/m7-three-variants.log",
+        "output/m7-three-variants-bands.log",
+        "output/m7-multi-variants.log",
+        "output/m7-multi-variants-bands.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T06:19:50.326707+00:00",
+      "note": "表格仲裁、样式恢复、金额表提名和 PDF 文字规范化通过 27960 次严格对照，含公开恢复入口与故障注入。",
+      "paths": [
+        "output/m7-verify-tables.log",
+        "output/m7-calls-numeric.log",
+        "output/m7-calls-normalize.log",
+        "output/m7-normalization-test.log",
+        "output/m7-calls-table3.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T06:36:34.124120+00:00",
+      "note": "标记语义、图形恢复与阅读顺序通过。普通及诊断选页 268 份结构计划和输出，205 项由原件独立生成，63 项隔离验证合并。",
+      "paths": [
+        "output/m7-verify-tagged.log",
+        "output/m7-tagged-reference3.log",
+        "output/m7-calls-order.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T07:02:00.498094+00:00",
+      "note": "577 文档 1219 页，原生与标签残余源的原始行、图元、24223 样式、1567 链接、807 紧空格及图像过滤、九类强图形的首次候选和合并框与固定基线逐项相等。定向图形和后续全页认领仍在实施。",
+      "paths": [
+        "output/m7-pipe-panel.log",
+        "output/m7-pipe-details.log",
+        "output/m7-pipe-strong.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T07:22:01.376590+00:00",
+      "note": "几何、错行回调、页边和分隔线对照通过。M3 默认大表 5314 页 RGB 和 100010 个单元格一致，复核 44 个常规变动页。",
+      "paths": [
+        "output/m7-pipe-geometry.log",
+        "output/m7-direct-geometry.log",
+        "output/m7-direct-graphics2.log",
+        "output/m7-direct-repair.log",
+        "output/m7-pipe-margins.log",
+        "output/m3-pressure-default2.log",
+        "output/m3-borders-checked.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T07:58:35.515766+00:00",
+      "note": "Form 角色和页眉分隔处理在 577 份 1219 页逐项对齐。表格区域 4101 项上游，739 组输入各类候选、309 组合并表、16 组题名归属和最终 322 个表区完整比对。对象地址按输出表格位置对应。",
+      "paths": [
+        "output/m7-pipe-forms2.log",
+        "output/m7-direct-forms.log",
+        "output/m7-calls-regions.log",
+        "output/m7-regions-profile.log",
+        "output/m7-direct-regions.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T08:21:06.108923+00:00",
+      "note": "739 个表格区域、588 个表格块调用和 33 个算法编号对齐。9 本实文档补入后共 586 份 1976 页，增设 39 个阶段未改变旧 585 份任何摘要。Draw 与 RRT 的源、字形和几何前 12 组均已通过。",
+      "paths": [
+        "output/m7-verify-regions.log",
+        "output/m7-pipe-taps2.log",
+        "output/m7-engine-public-ref.log",
+        "output/m7-pipe-new-public.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T08:43:18.200294+00:00",
+      "note": "已核对 586 份 1976 页目录、图题、分区和标题保护，119 个可视表格证据。531 次 Form 选框与 530 次图块调用精确，采购公告无表头续表通过列轨恢复。七个认领阶段 1976 页无差异，完成余下图像与段落后需复跑跨页列轨。",
+      "paths": [
+        "output/m7-parts-direct.log",
+        "output/m7-forms-direct.log",
+        "output/m7-pipe-layout.visual_tables.log",
+        "output/m7-pipe-protected.log",
+        "output/m7-pipe-containers2.log",
+        "output/native/pdf/continuation/pg-4.png"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T09:04:17.045207+00:00",
+      "note": "1,976 页的图形、分式、重绘规划、位图块和最终图件认领全部严格一致，覆盖气象图标注下的完整底图与局部重绘横幅。直接回放 1,341 例全部一致，其中六份真实重绘画布分别验证三个正例和三个拒绝合并的反例。",
+      "paths": [
+        "output/m7-rasters-complete.log",
+        "output/m7-pipe-claims.log",
+        "output/m7-calls-rasters.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T09:17:46.385015+00:00",
+      "note": "重切跨栏、样式及链接 77 例，早期公式及压缩 843 例，完整 PDF 的 1976 页 unclaimed 和 derivations 全部逐字段通过。复测图文容器 5586 例一致，reclaimed 的 1976 页仅 Leica 背景标题提案待实现。",
+      "paths": [
+        "output/m7-direct-resplit2.log",
+        "output/m7-early-all.log",
+        "output/m7-direct-containers-again.log",
+        "output/m7-pipe-derivations.log",
+        "output/m7-pipe-reclaimed.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T09:38:23.079516+00:00",
+      "note": "原生题注、正文、脚注及上下标缝合各 1976 页一致。853 组原生正文和 1739 组辅文直接调用一致。页面压缩后的副本标记、双分支 Form 和 Leica 背景图标题尚在修复。",
+      "paths": [
+        "output/m7-direct-native-prose.log",
+        "output/m7-direct-page-notes.log",
+        "output/m7-pipe-native-prose.log",
+        "output/m7-pipe-footnotes.log",
+        "output/m7-pipe-compact.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T09:59:04.610416+00:00",
+      "note": "页面准备阶段 1975/1976 页一致，586/586 份全文样式一致。跨页页边归属和标题判定 4251 组独立调用通过，另采集 5482 组结构与参考文献。",
+      "paths": [
+        "output/m7-pipe-expand.log",
+        "output/m7-doc-notes2.log",
+        "output/m7-direct-profiles.log",
+        "output/m7-pipe-profiles.log",
+        "output/m7-calls-structural.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T10:18:30.727811+00:00",
+      "note": "结构分类 5482 组全部相同。恢复压缩行字形区间后，1976 页语义分流和公式输入严格一致，跨页分类仅 Leica 第 16 页延后标题待组段。追加 2594 项测试的公式及行合并直接回放。",
+      "paths": [
+        "output/m7-structural.log",
+        "output/m7-pipe-classified2.log",
+        "output/m7-calls-closing.log",
+        "output/m7-calls-display_math.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T10:42:09.007644+00:00",
+      "note": "公式后处理 8 类 3999 调用严格相同，586 文档 1976 页从公式到组段输入 8 个中间结果严格相同。",
+      "paths": [
+        "output/m7-all-math3.log",
+        "output/m7-pipe-semantic-end.log",
+        "output/m7-closing.log",
+        "output/m7-spatial-math.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T10:58:57.020124+00:00",
+      "note": "正文 459、页脚 74、分段 731、项目符号 491 项严格对齐。恢复 Leica 16 页照片上方两条标题候选，586 文档 1976 页的 compact、prepared、classified、text_blocks 及 2580 处诊断段界全部对齐。",
+      "paths": [
+        "output/m7-direct-breaks.log",
+        "output/m7-assemble-all.log",
+        "output/m7-pipe-assemble.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T11:19:17.188104+00:00",
+      "note": "正文重排 2230 组、图带恢复和公式等 922 组、图表题名脚注 640 组独立调用全部严格通过。整页从输入到段落、物理框和注释归属 586 份 1976 页逐项一致。",
+      "paths": [
+        "output/m7-paragraphs-corrected.log",
+        "output/m7-pipe-paragraphs-corrected.log",
+        "output/m7-pipe-tight.log",
+        "output/m7-pipe-bound.log",
+        "output/m7-association-images.log",
+        "output/m7-bind-final.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T11:23:49.248762+00:00",
+      "note": "2123 个图文关联与阅读序用例全过。586 份 1976 页从原件到最终排序、归一化及行内样式 24775 块、脚本诊断 1976 页、版面证据 1920 页严格一致。Leica 第 16 页两个标题以可编辑类型独立输出。",
+      "paths": [
+        "output/m7-association.log",
+        "output/m7-pipe-output.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T11:32:26.226522+00:00",
+      "note": "独立回读 791 组 2214 页，包含 268 组结构树全页或切片，模型 25479 块、扩展与最终 131 条诊断严格一致。2055 页逐条比对字形来源、图表、段界、阅读序、缺图和空页二次复核，不依赖预录残余块。",
+      "paths": [
+        "output/m7-models-ref.log",
+        "output/m7-models-ownership.log",
+        "output/m7-calls-risks.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T11:56:14.219685+00:00",
+      "note": "SDK 读取固定 PDF、分类、完整素材、Bundle 双向对照通过。原生退出异常已定位于 ORT 1DS 后台线程，同版本去掉遥测后 20 轮各 34 例 354 素材无差异且正常退出。9 份真实 PDF 36 项无差异。诊断、表格与公式碰撞等 1643 项风险调用一致。",
+      "paths": [
+        "output/m7-private-stress.log",
+        "output/m7-private-public.log",
+        "output/m7-ort-runtime.log",
+        "output/m7-risk-table.log",
+        "output/m7-risks-initial.log",
+        "output/m7-risk-factors.log",
+        "output/m7-risk-overlap.log"
+      ]
+    },
+    {
+      "phase": "M7",
+      "time": "2026-12-30T12:24:01.212986+00:00",
+      "note": "3,335 次风险调用严格一致，其中 4 条保留上游测试显式替换的依赖及读取顺序。791 文档 2,214 页公开预测与内部诊断路径独立对照，2,055 页置信度与归因全等。复用单一模型 13 次调用，77 个实际修复候选、混合标签剩余文字与 28 页单独评分均匹配，宿主主动返回错误正常传播。",
+      "paths": [
+        "output/m7-models-public.log",
+        "output/m7-models-full.log",
+        "output/m7-risks-mocked.log",
+        "output/m7-predict.log",
+        "output/m7-predict-reference.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T12:46:24.065331+00:00",
+      "note": "原生模型 791 组、58 个阶段 586 份、SDK 1938 组及公开 PDF 36 组均一致。224 个 PDF 导出完成。扩展上游 16955 通过、1 个原版断言失败、2 个外部原件缺失，详见 decisions。74 个元数据调用通过，含 528 MiB 独立压测。",
+      "paths": [
+        "output/m7-verify-pipe-final.log",
+        "output/m7-models-full.log",
+        "output/m7-sdk-all.log",
+        "output/m7-confirm-public.log",
+        "output/m7-full-chain.log",
+        "output/oracle/expanded.json",
+        "output/native/metadata/stream.json",
+        "output/m8-verify-metadata.log",
+        "output/m8-workspace-test.log",
+        "output/m8-workspace-clippy.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T13:06:55.624927+00:00",
+      "note": "全清单 109/109 SDK 结果一致，104 份属性一致。离线沙箱只允许主程序和工作进程，实际阻断网络和开发目录，52 份 CLI 共 534 项导出、2752 个文件通过。独立 SDK 空缓存编译和 4 份回读通过，修复隔离编译检查中的 LLVM 环境警告后复测。M4、M5、OFD 及 M7 页级复验通过。",
+      "paths": [
+        "output/accepted/M8-all-X8Cn0s/compare.json",
+        "output/accepted/M8-all-X8Cn0s/metadata/summary.json",
+        "output/m8-delivery.json",
+        "output/m8-consumer.json",
+        "output/m8-recheck-m4.log",
+        "output/m8-recheck-m5.log",
+        "output/m8-recheck-ofd.log",
+        "output/m8-recheck-pdf.log",
+        "dev/check_delivery.py",
+        "dev/check_consumer.py"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T13:27:21.732718+00:00",
+      "note": "完成公开 API 链接探针与 534 项离线导出。使用原版开发测试发现并修复 PDF 字体折叠及 OFD 字形边界，4984 组 OFD 数值验收和原有真实文档均已复验。7206 个上游用例可直接追溯到回放输入。",
+      "paths": [
+        "output/m8-public-probe/report.json",
+        "output/m8-compat-full-2.log",
+        "output/native/ofd-numbers/report.json",
+        "output/m8-recheck-ofd-geometry.log",
+        "output/m8-delivery-ofd.log",
+        "output/m8-test-links.json",
+        "output/m8-post-recheck.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T13:49:20.181959+00:00",
+      "note": "修复 ZIP 路径识别的整包读取，新增 198 组捕获、528 MiB 正反序测试及文件冲突验证。复验离线包与 PDF 会话、405 页标注。原始人工断言直接消费 Rust 输出，覆盖 182 份真实输入与 454 条上游标注用例。",
+      "paths": [
+        "output/m8-delivery-bounded.log",
+        "output/m8-worker-replace.log",
+        "output/m8-pdf-font-final2.log",
+        "output/m8-path-tests.log",
+        "output/detection/observed/report.json",
+        "output/detection/bounded.json",
+        "output/m8-m2-bounded.log",
+        "output/native/pdf/annotations/report.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T14:14:43.452354+00:00",
+      "note": "OFD 投影、书签排版和历史用例复验。新包在隔离环境中核验 52 个场景的 534 份产物。8206 个原版用例可追到直接输入，连同内核适配器的调用记录去重后共 14425 项。",
+      "paths": [
+        "output/m8-ofd-boundary-final.log",
+        "output/m8-bookmarks-checked.log",
+        "migration/bookmarks-macos-arm64.json",
+        "output/m8-history-spacing.log",
+        "output/m8-post-checked.log",
+        "output/m8-test-links.log",
+        "output/m8-delivery-spacing.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T14:32:43.039998+00:00",
+      "note": "M3 正式通过。104 个包、728 个文本和自定义输出、9121 个旁文件，EPUB、DOCX、PDF 回读及压力样本全部验收。补充 58 个排版、82 个 OOXML 调用通过。M0 至 M7 已验证。379 个符号与 106 个方法经 448 条去重外部路径核实，含独立负例。",
+      "paths": [
+        "output/m3-verify.log",
+        "output/exports/pdf-checked.json",
+        "output/m3-pressure-merge.log",
+        "output/m8-zip-release.log",
+        "output/m8-layout-checked.log",
+        "migration/layout-macos-arm64.json",
+        "output/m8-public-probe/report.json",
+        "output/m8-delivery-layout.log",
+        "output/m8-sdk-zip.log",
+        "output/M8-performance-initial/environment.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T14:56:05.305462+00:00",
+      "note": "固定 407 个测试文件与 16958 个用例。首版输入索引和临时内核探针分别关联 8298 与 10263 个测试，交集 4048，合计 14513。逐项单列原始结果，不把关联换算为测试通过。基准首轮已到 134 组，待复测 XLSX、OFD 和 PDF 写文件。",
+      "paths": [
+        "migration/test-matrix.json",
+        "output/m8-test-links.json",
+        "output/M8-performance-initial/cases/series/pdf.json",
+        "output/M8-performance-initial/cases/series/nonpdf.json",
+        "dev/verify_all.py"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T15:21:03.177296+00:00",
+      "note": "补齐 SANDAG，两项原始测试用离线包通过，页内图例与地图已看图。原版全量执行 16957 通过 1 处已知断言差异，测试适配环境 16956 通过 2 处已知差异，均无跳过。增加 81 份 XLSX、33 份 EPUB 与 HTML、34 份表格、68 项图像分页断言及素材、中文排版专项，修复 CMYK TIFF 颜色模式及舍入、SVG 空元素和命名连接角度的基线行为。首次性能 710 对，85,160 次文件核验。首轮越线 7 项，5 项反序可复现。",
+      "paths": [
+        "output/m8-sandag-hist.log",
+        "output/native/pdf-public/sandag-audit/observed.json",
+        "output/m8-upstream-with-map.log",
+        "output/m8-compat-map.log",
+        "output/m8-angles-check.log",
+        "output/m8-check-web-notes.log",
+        "output/m8-check-pdf-public.log",
+        "output/m8-cjk-rows-3.log",
+        "output/m8-asset-2.log",
+        "output/m8-pagination-contracts-2.log",
+        "migration/performance-initial-macos-arm64.md",
+        "docs/validation.md"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T15:36:58.743770+00:00",
+      "note": "5 对原样 826 文件的 PDF31 工作进程对照，渲染进程峰值中位数约 562 降到 199 MiB。对齐四色 TIFF 取整、各 TIFF 自带方向及四色 PNG 异常，额外 336 例及分页 120 次契约通过。长加式 3 份文件逐路径检查，保留全部 239 个字形，原版越界已登记；25 段实测布局 41 行通过。新离线工具重建，沙箱 52 份 534 个导出 2752 文件通过，1927 条历史断言中 99 条读取本轮发行结果。",
+      "paths": [
+        "output/m8-worker-pairs.json",
+        "output/m8-verify-image.log",
+        "output/m8-verify-pages.log",
+        "output/m8-check-cjk-layout.log",
+        "migration/cjk-macos-arm64.json",
+        "output/m8-delivery-quality.log",
+        "output/m8-history-quality.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T15:57:45.567097+00:00",
+      "note": "新增 455 次 PDF 边界、74 页冻结输入及绘图指南附几何表的对照、49 次 EPUB 章节、73 次 Office 资源和工作表契约差分。Office 修正超限图片的编号及来源，区分 XLS 中间零记录和尾部补零。45 个 Office 测试通过。离线包独立验证 52 份文档 534 个产物 2752 个文件。分开记录上游结果和 Rust 观测。",
+      "paths": [
+        "output/m8-boundaries-check.log",
+        "output/m8-frozen-control.log",
+        "output/m8-frozen-suite.log",
+        "output/m8-frozen-check.log",
+        "output/m8-check-web-chapters.log",
+        "output/native/office-contracts/report.json",
+        "output/m8-office-full.log",
+        "migration/coverage.md",
+        "output/m8-delivery-biff.log",
+        "output/accepted/regression-55q1nhao/status.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T16:15:02.574859+00:00",
+      "note": "修正 Unix 宿主退出但管道仍打开时渲染进程不能及时退出的问题。两种旧版对照均超时，新版空闲及写入阻塞各五轮、八项并发测试五轮均通过。32 条原渲染参数测试、132 次调用、223 次局部 PDF 版面差分一致。1 篇论文单页换行重复核实并单独记录，Office、OFD、图像及分页四组复验全部通过。测试编号实际观测 15078 个。首轮性能目录已移到 output/M8-performance-initial 并调整此前三处历史记录的证据路径。",
+      "paths": [
+        "output/m8-worker-parent-old-idle.log",
+        "output/m8-worker-parent-old-pixels.log",
+        "output/m8-worker-lab-repeat.log",
+        "output/native/pdf/raster-options/report.json",
+        "output/m8-margins2-check.log",
+        "migration/tex-visual-macos-arm64.json",
+        "output/m8-illustrated-final.log",
+        "output/accepted/regression-mowf21yp/status.json",
+        "migration/test-matrix.json",
+        "output/M8-performance-initial/validated.json",
+        "output/accepted/regression-x3x68lzv/status.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T16:30:59.282624+00:00",
+      "note": "带工作进程父进程检查的独立 CLI 和 SDK 均通过隔离验收。额外抽测发现 align 跨页编号从 1 重启，实验区以整条 MathML 的直接行分页，普通版和嵌套矩阵跳号版各三页与显式编号图像一致，55 次显示公式试排已获对照，继续核对负间距和其他实文。",
+      "paths": [
+        "output/m8-delivery-watch.log",
+        "output/m8-consumer-watch.log",
+        "output/m8-lab-n2-dsp.log",
+        "output/m8-lab/docvortex-rs/output/display-papers/align.tex.current-c.png",
+        "output/m8-lab/docvortex-rs/output/display-papers/align.tex.fix-c.png"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T16:58:19.944051+00:00",
+      "note": "独立修复长公式行号及断行，10 份论文 26 页的 72 处对照通过。追加 PDF 局部文字判据 15 类 125 个输入对齐。",
+      "paths": [
+        "output/m8-lab-display-pass.log",
+        "output/m8-lab-illustrated-final.log",
+        "output/m8-lab-detail02-text_rules.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T17:04:45.085023+00:00",
+      "note": "regression-x3x68lzv 于本次公式修复合入前全量 24 组通过。主项目更新长公式跨页实现后单独复测 10 份 26 页通过，附加 16 类版面局部输入已对齐。",
+      "paths": [
+        "output/accepted/regression-x3x68lzv/status.json",
+        "output/m8-full-watch.log",
+        "output/m8-display-main.log",
+        "output/m8-lab-context02-context_rules.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T17:08:15.698277+00:00",
+      "note": "新增 37 类 610 个局部调用，主项目从固定版重新采集并回放通过。总计 15,366 条上游测试编号能关联到独立输入或共用内核，保留 1,592 条未观测的分类。",
+      "paths": [
+        "output/m8-details-main.log",
+        "output/m8-main-context_rules.log",
+        "output/m8-main-text_rules.log",
+        "output/m8-links-labels.log",
+        "migration/test-matrix.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T17:37:32.665166+00:00",
+      "note": "主版本 15 组通过，正在重放 PDF 全链路。隔离目录跨写入器 66 次含 1 次预期拒绝、ODF 272 次含 180 次资源错误对齐。Office 局部测试 46 项通过，另 2 项随全量执行。SDK 复验编译全部目标并回读独立消费项目。",
+      "paths": [
+        "output/m8-lab-interop-final.log",
+        "output/m8-lab-cross-detached.log",
+        "output/m8-lab-cross-tests.log",
+        "output/m8-lab-consumer-standalone.log",
+        "output/m8-delivery-guide.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T18:07:35.624445+00:00",
+      "note": "上一轮 regression-gm6pa8kx 通过 24 组。现已接入跨写入器 66 次、ODF 边界 272 次、表格跨页 160 份 376 页全文和像素独立核对。历史 PDF 变化 358 对 1,603 页均已逐项核实。观测关联更新至 15,381 个原始编号。",
+      "paths": [
+        "output/accepted/regression-gm6pa8kx/status.json",
+        "output/m8-office-grid.log",
+        "output/m8-capture-grid.log",
+        "migration/grid-macos-arm64.json",
+        "migration/office-cross-inputs.json",
+        "output/m8-lab-grid-rotated.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T18:33:22.358944+00:00",
+      "note": "本轮实包验收 52 份、534 份产物和 2752 文件通过。SDK 离线独立编译与回读通过。相邻项目原先 7 次差异均已消除，额外对照 1249 次一致。PDF 公式检测观察点回放 130 个测试通过，41 份调用结果与独立程序相符。",
+      "paths": [
+        "output/m8-current-delivery-grid.log",
+        "output/m8-consumer-grid.log",
+        "output/m8-check-packaged-grid.log",
+        "output/m8-lab-web-all-c.log",
+        "output/m8-lab-observe-run.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T18:47:56.006390+00:00",
+      "note": "独立复验 11 组共 3360 次调用均相符。元数据修正通过 280 份 HTML、32 份 DOCX 及旧组 74 次调用。公式 130 条、素材 65 条上游断言和另测 867 次载荷输入通过。只在证据副本上注入的 12 次异常均被拒绝，恢复后通过。",
+      "paths": [
+        "output/m8-lab-extended-verification.log",
+        "output/m8-lab-precision-b.log",
+        "output/m8-lab-metadata-declared-b.log",
+        "output/m8-lab-html-tex-extra.log",
+        "output/m8-lab-proof-negative.log",
+        "output/m8-lab/docvortex-rs/output/protocol-extra/proof_negative.py",
+        "output/m8-lab/docvortex-rs/migration/format-cross-inputs.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T19:00:08.595816+00:00",
+      "note": "上一版 24 组完整验证已通过，新增 21 个文件同步到主项目并复跑，16958 个测试中有 15414 个关联实际调用。120 个链接变体中坐标差异从 36 降为 0，既有 1504 份产物字节未变。",
+      "paths": [
+        "output/m8-full-grid.log",
+        "output/m8-pre-html/grid.json",
+        "output/m8-new-captures-html.log",
+        "output/m8-lab-links-summary.log",
+        "output/m8-lab-glyphs.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T19:23:08.321438+00:00",
+      "note": "已将 20 个经过隔离验证的文件同步到主项目。33 份额外实际文件原版与 Rust 全部对齐（1 份加密错误），32 份 Bundle 导出 224 个产物，41 页 PDF 逐页审查。120 组链接、97 组混排、1536 份 PDF 字库已核实。37 份补齐 17 个标准码位，先前缺字的 52 处绘制位置之外的像素差为 0；仍有 12 份含私用字符，保留源协议码位。",
+      "paths": [
+        "output/m8-pre-glyph/before.json",
+        "output/m8-lab-glyph6-ledger.log",
+        "output/m8-lab-glyph6-mixed.log",
+        "output/m8-lab-final-glyphs.log",
+        "output/m8-lab-real-33.log",
+        "output/m8-lab-glyph6-visual.log",
+        "output/m8-lab-glyph6-real.log",
+        "output/m8-runtime-glyph.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T19:43:03.284715+00:00",
+      "note": "glyph 版 CLI 52 份文档 534 项导出 2,752 个文件、离线 SDK 独立消费者及额外 33 份样本通过。补查 90 份 DOCX 发现 2 处差异，递归进入子表错误重启了公式补写。原生 OMML 回归在修复前失败、修复后通过。隔离修复版 360/360，318 项 SVG 与独立图元库对应、36 项占位图字节相等、6 项保留普通表格公式。旧版正常与强制回退两路输出逐文件相同。独立 CLI 与 Python wheel 81 个 SVG 字节一致，9 个拒绝，真实 DOC 脱源导出 77 项 SVG 保持一致。交叉结果索引 7 个负向对照通过。本次实验临时替换程序，尚未计入最终归档。",
+      "paths": [
+        "output/m8-delivery-glyph.log",
+        "output/m8-consumer-glyph.log",
+        "output/m8-check-packaged-glyph.log",
+        "output/m8-prepare-glyph.log",
+        "output/m8-link-metafile/compare.log",
+        "output/m8-link-metafile/embedded-3yco__xj/rows.json",
+        "output/m8-lab/docvortex-rs/output/nested-before.log",
+        "output/m8-lab/docvortex-rs/output/nested-compile.log",
+        "output/m8-lab/docvortex-rs/output/mf-lab.log",
+        "output/m8-lab/docvortex-rs/output/meta-negative.log",
+        "output/m8-lab/docvortex-rs/output/m8-metafiles/result.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T20:10:48.727826+00:00",
+      "note": "字形修订版 25 组全量回归全部通过，已保存验收摘要。额外图元复核发现两款 WMF 画布与 EMF+ 嵌套绘制问题，隔离版 437 项 Python 测试通过，737 个输入中 10 个真实文件变化，正在逐例复核。",
+      "paths": [
+        "output/m8-full-glyph.log",
+        "output/m8-pre-nested/glyph.json",
+        "output/m8-pre-nested/delivery.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T20:37:50.601377+00:00",
+      "note": "独立库修复小画布、无源 PATCOPY、双色图案、Dual 空回退流、嵌套 EMF、同心渐变、旧式 Symbol 和空 HOME 下的中日文字形。34 个 Rust 测试、442 个 Python 测试通过。737 个输入中 720 同等，17 项变化逐例固定，四种格式 2948 次无未知差异。macOS ARM64 的 3.11 至 3.14 安装、SDK 及 CLI 已复验。",
+      "paths": [
+        "../metafile-render/tools/rust_port/viewport-macos-arm64.json",
+        "../metafile-render/review-artifacts/rust-port/isolated-fonts/native.log",
+        "../metafile-render/review-artifacts/rust-port/isolated-fonts/verify-bindings.log",
+        "../metafile-render/review-artifacts/rust-port/local-macos-arm64/SHA256SUMS",
+        "output/m8-link-metafile/independent/vector/v9.png",
+        "output/m8-link-metafile/independent/vector/v9.json",
+        "output/m8-lab/docvortex-rs/output/isolated-compile.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T20:45:35.393176+00:00",
+      "note": "嵌套表格修复和图元验收已纳入主树。两包已构建，CLI 在隔离环境验证 52 份、534 项成品和 2752 个文件。10 个验收反例覆盖摘要、重复、缺失、格式、页数及图面裁决。独立库 90 份四格式换序后耗时减少 58.2% 至 67.9%，RSS 减少 25.5% 至 32.4%。",
+      "paths": [
+        "output/m8-delivery-nested.log",
+        "output/m8-lab/docvortex-rs/output/meta-negative-v9.log",
+        "output/m8-lab/docvortex-rs/output/export-negative.log",
+        "output/accepted/regression-6milagmo/status.json",
+        "../metafile-render/docs/rust-migration.md",
+        "../metafile-render/review-artifacts/rust-port/performance.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T20:57:06.411886+00:00",
+      "note": "新包的 360 个 DOCX 组合、675 个 Office 容器、42 个多图成品和真实 DOC 通过，29 页 Poppler 相同。SDK 独立编译、12 条示例和性能准备通过。额外阅读器对照发现两端 Word 均可能裁图，正在隔离复验。EPUB 两端 93 页 MuPDF 读回相同，该引擎会裁切部分宽图，WebKit 及 Firefox 同一正文各 360 次加载无越界。",
+      "paths": [
+        "output/m8-metafiles/result.json",
+        "output/m8-metafiles/exports.json",
+        "output/m8-poppler-metafiles.log",
+        "output/m8-reader-metafiles.log",
+        "output/m8-epub-metafiles.log",
+        "output/playwright/epub/firefox/comparison.json",
+        "output/playwright/epub/repeat/comparison.json",
+        "output/m8-guides.json",
+        "output/m8-consumer-nested.log",
+        "output/m8-bench-prepare-nested.log",
+        "output/m8-word-width/dims.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T21:24:59.927262+00:00",
+      "note": "保留上一版 25 组成功回归、新版隔离验收和原压缩包。LibreOffice 和 Poppler 回读的 72 份 Word 共 187 页中 14 页布局变化已逐项核查，6 份图元样本共 30 页中 5 页变化。EPUB 共 364 本、1354 次图片引用，WebKit 和 Firefox 分别以四种屏幕尺寸和两档字号验证，独立插图均留在单页内。",
+      "paths": [
+        "output/accepted/regression-6milagmo/status.json",
+        "output/m8-pre-reader/archives/docvortex-rs-0.1.0-macos-arm64.tar.gz.sha256",
+        "output/m8-lab/docvortex-rs/output/width-controls.log",
+        "output/m8-lab/docvortex-rs/output/reader-tests.log",
+        "output/m8-lab/docvortex-rs/output/trial-figures.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T21:41:32.899546+00:00",
+      "note": "阅读器版的离线 CLI 和 SDK 已经验收。M4 中 5 本论文的 15 项原有摘要与逐页记录未变，新增的样式摘要分开校验，隔离回读通过。对公开表格接口补验 193 个实框、579 个旋转和 320 个对照。固定版在 pdf-027 第 50 页旋转 90 度时报告方向歧义，旧 Rust 错误接收。已在隔离版更正，1092 次调用与 RGB 全部一致。",
+      "paths": [
+        "output/accepted/regression-u9wdge97/status.json",
+        "output/m8-regions/reader/report.json",
+        "output/m8-regions/lab-fix/report.json",
+        "output/m8-regions/p50.png",
+        "output/m8-lab/docvortex-rs/output/region-client/illustrated.log",
+        "output/m8-lab/docvortex-rs/output/region-client/tables.log",
+        "output/m8-lab/docvortex-rs/output/region-client/units.log",
+        "output/m8-check-packaged-reader.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T21:55:56.412338+00:00",
+      "note": "已重建并验收离线运行包和 SDK，独立消费者、52 份正式样本 534 项产品 2,752 个文件通过。两批 PDF 区域共 87 份 345 页、2,602 次调用含 1 次基线预期方向错误，数据和裁片全部一致。图元导出 29 页 Poppler 对照一致。53 个性能输入重新生成的预期结果未变。",
+      "paths": [
+        "output/m8-consumer-regions.log",
+        "output/m8-delivery-regions.log",
+        "output/m8-regions-extra/regions/report.json",
+        "output/m8-check-packaged-regions-post.log",
+        "output/m8-poppler-regions.log",
+        "output/m8-bench-prepare-regions.log",
+        "output/accepted/regression-6_s4ex1q/status.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T22:11:38.948192+00:00",
+      "note": "独立图元 SDK 离线包通过两次同字节重建，Rust 1.98.1 / 1.100.0 禁网空缓存构建各通过 34 项和 737 份输入、2,948 项结果，四版 CPython 各比对全部调用。DocVortex 交付 SDK 在空图回正和非有限框上发现实际差异，隔离版复验 12 个回正、96 个非法坐标和 2,552 个正常裁片对照均与 v0.11.2 对齐。重放 5,213 次常规图像及 336 次 CMYK 调用均无差异。",
+      "paths": [
+        "../metafile-render/docs/rust-migration.md",
+        "../metafile-render/review-artifacts/rust-port/standalone-sdk/proof.json",
+        "../metafile-render/review-artifacts/rust-port/standalone-sdk/wheels.json",
+        "output/m8-images-api/before.log",
+        "output/m8-images-api/frames.log",
+        "output/m8-images-api/original.log",
+        "output/m8-images-api/reference-frames.log",
+        "output/m8-lab/docvortex-rs/output/empty/unit.log",
+        "output/m8-lab/docvortex-rs/output/empty/lint-all.log",
+        "output/m8-lab/docvortex-rs/output/empty/fixtures.log",
+        "output/m8-lab/docvortex-rs/output/empty/public.log",
+        "output/m8-lab/docvortex-rs/output/empty/image.log",
+        "output/m8-lab/docvortex-rs/output/empty/cmyk.log",
+        "output/m8-lab/docvortex-rs/output/empty/after.log",
+        "output/m8-lab/docvortex-rs/output/empty/checked.log",
+        "output/m8-lab/docvortex-rs/output/empty/color.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T22:25:15.918782+00:00",
+      "note": "修订前 25 组与 12 类证据重建通过。独立图元合并套件三种入口运行成功。已应用有限与非有限坐标、空图旋转修订和数组裁片分支。隔离的 1,920 次数组调用包含 207 个成功、1,713 个预期拒绝，消息及像素均相符。新增数组分支的公开可达路径，验收从 448 条增至 449 条。独立阅读器对照扩大至 364 本 7,529 页全部 RGB。",
+      "paths": [
+        "output/m8-pre-pixels/checked.json",
+        "output/m8-pre-pixels/planned.json",
+        "output/accepted/regression-6_s4ex1q/status.json",
+        "output/accepted/regression-vjwvdkzz/status.json",
+        "output/m8-lab/docvortex-rs/output/empty/final-array.log",
+        "output/m8-lab/docvortex-rs/output/empty/final-unit.log",
+        "output/m8-lab/docvortex-rs/output/empty/final-lint.log",
+        "output/playwright/epub/actual-mupdf-regions.json",
+        "output/m8-epub-readers-regions.log",
+        "../metafile-render/review-artifacts/rust-port/standalone-sdk/delivery/verify.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T22:40:12.901031+00:00",
+      "note": "发行包 CLI 已验 52 份、534 份产物、2752 个文件。实包 Rust 外部调用方通过 4676 项图像对照及附加 62 份 PDF 的 1510 次框选。21 个输入删除原件后从纯字节导出 147 份成品，比对 21 个完整模型、21 份中间协议、两代 Bundle 的 213 个文件及 73 份外置图像。单进程逐页参考与实包并发窗口渲染 6028 页相同，15 次故障与恢复检查均通过。",
+      "paths": [
+        "output/m8-check-packaged-pixels-post.log",
+        "output/m8-delivery-pixels.log",
+        "output/m8-consumer-pixels.log",
+        "output/m8-guides-pixels.log",
+        "output/m8-pixels/app.json",
+        "output/m8-pixels/actual/report.json",
+        "output/m8-session-sdk/verified.json",
+        "output/m8-byte-sdk/verified.json",
+        "output/m8-pixels-metafile-delivery.log",
+        "output/m8-pixels-metafile-exports.log",
+        "output/m8-poppler-pixels.log",
+        "dist/docvortex-rs-0.1.0-macos-arm64.tar.gz.sha256",
+        "dist/docvortex-rs-sdk-0.1.0-macos-arm64.tar.gz.sha256"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T23:07:00.851606+00:00",
+      "note": "离线 SDK 62 条扩展记录已绑定产品和脚本摘要，EPUB 364 本书 7529 页对照通过。隔离候选中补回 WMF/EMF 部分渲染、失败和签名诊断，360 组合逐条复测，PDF 的重复调试记录与去重输出分开验证。",
+      "paths": [
+        "output/m8-external-pixels.log",
+        "output/playwright/epub/actual-mupdf-pixels.json",
+        "output/m8-epub-readers-pixels.log",
+        "output/m8-lab/docvortex-rs/output/office-warnings/check.json",
+        "output/m8-lab/docvortex-rs/output/office-warnings/duplicate.log",
+        "output/m8-pre-diagnostics/planned.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T23:08:51.419389+00:00",
+      "note": "上一版 regression-vjwvdkzz 通过全部 25 组，复核 12 个相关领域和 62 条扩展记录。保留旧包及 14 份文件备份后，把隔离验证过的 PDF 调试日志、图元警告、验收及文档改动纳入候选。格式检查通过，原始工作区状态和改动摘要一致。",
+      "paths": [
+        "output/m8-full-pixels.log",
+        "output/m8-pre-diagnostics/checked.json",
+        "output/m8-office-warnings/all-reference.json",
+        "output/m8-pre-diagnostics/planned.json",
+        "output/m8-pre-diagnostics/external.sh",
+        "output/accepted/regression-dafx_5e9/status.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T23:18:28.681795+00:00",
+      "note": "正式候选两包完成离线解压和独立编译。52 份文档产出 534 项共 2752 个文件。360 份 DOCX 和 675 份容器通过，另对 90 个固定 XLSX 完成两代 CLI 与原版三方复验。实包 62 条补充记录预检查、PDF 重复日志和 14 项带标签 PDF 边界通过。",
+      "paths": [
+        "output/m8-package-diagnostics.log",
+        "output/m8-sdk-diagnostics.log",
+        "output/m8-delivery-diagnostics.log",
+        "output/m8-consumer-diagnostics.log",
+        "output/m8-bench-prepare-diagnostics.log",
+        "output/m8-extra-consumer-diagnostics.log",
+        "output/m8-external-diagnostics-early.log",
+        "output/m8-office-warnings/verification.json",
+        "output/m8-office-warnings/same-xlsx.json",
+        "output/m8-tagged-contract/test.log",
+        "output/m8-poppler-diagnostics.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T23:43:39.508475+00:00",
+      "note": "已通过前 18 组，固定路径 52/52、格式 147/147、104 个 Bundle 生成 728 个产物无新增差异。62 项外部证据重新绑定。隔离版修正重复参数、负页码和路径，169 组命令行调用对齐，8 组路径对照一致。整合后的独立调用预演 205 份输入均一致。",
+      "paths": [
+        "output/accepted/regression-dafx_5e9/sdk-1.log",
+        "output/accepted/regression-dafx_5e9/pdf_sdk-1.log",
+        "output/m8-pre-arguments/external-check.log",
+        "output/m8-cli-contract/resolved-check.log",
+        "output/m8-cli-contract/fixed-paths.json",
+        "output/m8-cli-contract/smoke-qocp7c9d/inputs/comparison.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-30T23:50:33.824895+00:00",
+      "note": "上一轮 25 组及 12 项交付复核通过。独立 11 程序预演共 11802 个文件，篡改副本能检出。另查出并修正 HTML 与 XHTML 中 xml:id 的命名空间和空白优先级差异，18 组及 7 份衍生文档已对齐。合入 CLI、输出路径及锚点修正与测试后重跑。本次核对原工作区状态及摘要仍一致。",
+      "paths": [
+        "output/m8-pre-arguments/checked.json",
+        "output/m8-pre-arguments/planned.json",
+        "output/m8-cli-contract/pilot-check.log",
+        "output/m8-markup-details/after/results.json",
+        "output/m8-markup-details/anchor-fix/results.json",
+        "output/m8-frame-pixels/result.json",
+        "output/m8-epub-readers-diagnostics.log",
+        "output/playwright/epub/actual-mupdf-diagnostics.json",
+        "output/accepted/regression-b75jfry4/status.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T00:10:47.673450+00:00",
+      "note": "本轮 CLI 验证 52 文档 534 产物 2752 文件及 11 个 SDK 外部应用，图元和 HTML/XML、品牌、路径复测完成。额外 SDK 裁图调用揭示原坐标报错、布尔数值、错误前成功写回和灰度页差异。隔离修复后 408 次调用（160 次预期失败）逐项一致，会话测试通过。主候选未含该修复。",
+      "paths": [
+        "output/m8-delivery-arguments.log",
+        "output/m8-consumer-arguments.log",
+        "output/m8-extended-arguments.log",
+        "output/m8-bench-prepare-arguments.log",
+        "output/m8-arguments-metafile-delivery.log",
+        "output/m8-arguments-metafile-exports.log",
+        "output/m8-poppler-arguments.log",
+        "output/m8-markup-details/packaged/results.json",
+        "output/m8-markup-details/release/results.json",
+        "output/m8-protocol-calls/brand-original.log",
+        "output/m8-protocol-calls/release-raw/summary.json",
+        "output/m8-protocol-calls/modes-after/verified.json",
+        "output/m8-protocol-calls/lab-tests.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T00:25:32.753358+00:00",
+      "note": "新增 filetypes 分组和查询。隔离修复原始后缀、MHTML 类型注释。2,562 个路径、84 个头、40 个实际命名和 54 个归档复测一致。追加外部客户端对照 139 行引用证据、12 组上标与 134 组表格质量记录。相邻 MinerU 94 个文件的 249 种静态导入符号在清单中。",
+      "paths": [
+        "output/m8-pre-visuals/combined.json",
+        "output/m8-filetypes/imports.json",
+        "output/m8-filetypes/extra-1.json",
+        "output/m8-filetypes/extra-3.json",
+        "output/m8-filetypes/paths-after/summary.json",
+        "output/m8-filetypes/after-2/summary.json",
+        "output/m8-filetypes/trial-4/actual.json",
+        "output/m8-filetypes/tests2.log",
+        "output/m8-protocol-calls/citations-last/summary.json",
+        "output/m8-protocol-calls/quality-last/summary.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T00:34:15.866680+00:00",
+      "note": "regression-b75jfry4 已通过 25 组和 12 项汇总。11 个 SDK 应用 11,802 份记录重算一致。364 本 EPUB 在四视口共 7,529 页重排、文字、图像、像素相同，另存 1,294 份原包供逐条比对。按清单同步 PDF 裁图、文件分组、MHTML 识别与扩展验证 19 个文件，另更新复验文档。格式、语法与新增注释检查通过。",
+      "paths": [
+        "output/m8-full-arguments.log",
+        "output/m8-index-arguments.log",
+        "output/m8-pre-visuals/checked.json",
+        "output/m8-pre-visuals/shared.json",
+        "output/m8-pre-visuals/combined.json",
+        "output/m8-pre-visuals/apply.log",
+        "output/m8-epub-readers-arguments.log",
+        "output/playwright/epub/actual-mupdf-arguments.json",
+        "output/playwright/epub/archives-arguments/index.json",
+        "output/m8-full-visuals.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T00:47:15.704971+00:00",
+      "note": "本轮两个实包均交付检查通过，13 个外部消费程序和 6 个额外协议程序独立复验。新旧包同路径 2752 件仅 126 件时间变化，迁址 14 件的 16 处锚点经复算完全解释。文件名括号等 38 例有 17 例不同，隔离改为按原版路径字节转义，38 例与另 30 例链接、样式和图片均对齐，待同步。",
+      "paths": [
+        "output/m8-pre-uri/planned.json",
+        "output/m8-final/cli-pairs-3/same.json",
+        "output/m8-final/cli-pairs-3/anchors.json",
+        "output/m8-filetypes/release/verified.json",
+        "output/m8-markup-details/names-lab/results.json",
+        "output/m8-markup-details/links-lab-2/results.json",
+        "output/m8-extended-visuals.log",
+        "output/m8-consumer-visuals.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T01:06:15.469403+00:00",
+      "note": "本轮整本 Draw Guide 已用 v0.11.2 和离线 CLI 对照，392 页协议及 872 个 Bundle 文件核验，直接输出 900 个、从包复用 1740 个文件逐字节相同。跨页表与目标字符样本 75 次导出核实。独立图元库本地 Python 目录与 wheel 逐字节一致，四种图形编码与 CLI 相同。隔离的路径修复已核对 30 组七格式三条路径、600 份旁件、360 个链接和 90 个图像。",
+      "paths": [
+        "output/m8-final/guide-visuals.json",
+        "output/m8-markup-details/post-4/records.json",
+        "output/m8-final/metafile_source.json",
+        "output/m8-markup-details/products-lab/results.json",
+        "output/m8-pre-uri/decision.md",
+        "output/m8-check-packaged-visuals-post.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T01:17:33.141017+00:00",
+      "note": "上一轮 regression-r0s3dn9v 25 组与 12 项交付检查通过，13 个独立程序已复核。1294 个 EPUB 共 9691 条目和 364 本独立回读无内容差异。已保存上一轮归档并同步六项本地地址转义与持久回归变更；fmt、Python 语法和新增函数中文注释检查通过。",
+      "paths": [
+        "output/m8-pre-uri/checked.json",
+        "output/m8-pre-uri/apply.log",
+        "output/m8-pre-uri/consumer-macos-arm64.json",
+        "output/m8-pre-uri/format-evidence.json",
+        "output/playwright/epub/compare-arguments-visuals.json",
+        "output/playwright/epub/archives-visuals.log",
+        "output/m8-full-visuals.log",
+        "output/m8-index-visuals.log",
+        "output/m8-epub-readers-visuals.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T01:29:04.878779+00:00",
+      "note": "按路径百分号编码修正后的实包重验。隔离 SDK 的 13 个程序及 6 个补充程序完成，含 11,821 个隔离消费文件和 29 份额外凭证。392 页整本转换与 Bundle 重导出复核通过。两套 SDK 内图元库的 45 个核心文件一致，独立 Python 包与 CLI 比较通过。",
+      "paths": [
+        "output/m8-extended-uri.log",
+        "output/m8-consumer-uri.log",
+        "migration/supplement-macos-arm64.json",
+        "output/m8-filetypes/release-uri/verified.json",
+        "output/m8-final/guide-uri.json",
+        "output/m8-delivery-uri.log",
+        "output/m8-poppler-uri.log",
+        "output/m8-bench-prepare-uri.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T01:40:50.369363+00:00",
+      "note": "前 15 个分组已通过。额外复核 8 个短尾场景、3 个图层组断言、32 个原表格样例和 27 对完整 ODF 文档。232 项最终排版值全等。5 次中间最小宽度相差一个浮点间隔，见使用当前工作区副本的独立记录。两个交付物摘要通过，原仓库状态及未提交补丁哈希与初始一致。",
+      "paths": [
+        "output/m8-check-packaged-uri-post.log",
+        "migration/cases-macos-arm64.json",
+        "output/m8-cases/odf3/compare.json",
+        "output/m8-cases/metrics.json",
+        "output/m8-final/links-base.json",
+        "output/accepted/regression-inp34gzo/regions-1.log",
+        "output/accepted/regression-inp34gzo/evidence-1.log"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T01:57:34.620549+00:00",
+      "note": "全量 regression-inp34gzo 25/25 通过，独立 SDK 13 项和 6 项补测已绑定最终包。对照 1,294 对 EPUB 和 9,691 个归档成员，364 本、7,529 页回读位置和整页像素不变。两种阅读器共 21,664 次图像位置测量通过。ONNX Runtime 连续 20 轮退出码 0。验收前 12 个检查均符合要求。",
+      "paths": [
+        "output/accepted/regression-inp34gzo/status.json",
+        "output/m8-full-uri.log",
+        "output/m8-final/preflight.log",
+        "output/m8-final/checked.json",
+        "output/m8-final/extra-check.log",
+        "output/m8-final/readers.json",
+        "output/m8-epub-readers-uri.log",
+        "output/playwright/epub/archives-uri/comparison.json",
+        "output/playwright/epub/compare-visuals-uri.json",
+        "migration/consumer-macos-arm64.json",
+        "output/m8-index-uri.log",
+        "output/M8-performance/environment.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T02:34:58.845442+00:00",
+      "note": "最终检查通过。25 组、147 个基本组合、28 个扩展名与 6 个 WPS 组合通过。四个本机归档的外层与解压清单核验通过。137 个正式测量组共 690 对，另测 240 对写入。53 份连续转换耗时中位数减少 64.85%，进程树峰值中位数减少 27.60%。pdf-014 写入首轮增加 41.21%，反序减少 15.20%，无两轮均越线的指标。保留原版 Draw Guide 与开发适配层的已判定失败及所有已知边界。源工作区状态清单和已有补丁摘要一致，交付索引通过独立重算。",
+      "paths": [
+        "MIGRATION.md",
+        "README.md",
+        "migration/acceptance-macos-arm64.md",
+        "migration/acceptance-macos-arm64.json",
+        "migration/performance.md",
+        "migration/performance-macos-arm64.md",
+        "migration/performance-macos-arm64.json",
+        "migration/write-macos-arm64.json",
+        "migration/coverage.md",
+        "migration/cases-macos-arm64.json",
+        "migration/supplement-macos-arm64.json",
+        "output/m8-final/analysis.json",
+        "output/m8-final/index.log",
+        "output/m8-final/check-packages.log",
+        "output/m8-final/entrypoints.log",
+        "output/m8-final/original.log",
+        "output/m8-final/links.json",
+        "output/m8-performance-final.log",
+        "dist/docvortex-rs-0.1.0-macos-arm64.tar.gz.sha256",
+        "dist/docvortex-rs-sdk-0.1.0-macos-arm64.tar.gz.sha256"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T03:38:38.390557+00:00",
+      "note": "素材去重、批量共享、HTML 表格图片、DOCX JPEG、MTEF v3 代理对。358 项测试通过，21 份 HTML 共 147 次导出。两个归档均已独立校验，SDK 空缓存离线编译后 10 项结果包测试通过。",
+      "paths": [
+        "migration/compact-exports-macos-arm64.json",
+        "dev/compact_exports.py",
+        "output/post-m8/archive.log",
+        "output/post-m8/tests4.log",
+        "output/post-m8/verified.json",
+        "output/post-m8/results4.json"
+      ]
+    },
+    {
+      "phase": "M8",
+      "time": "2026-12-31T04:56:13.359886+00:00",
+      "note": "保留 v0.11.2 母本，按 v0.11.5 修复 MTEF v3、PDF 表头和四种导出格式的 WebP 处理，批量复用转码结果。工作区通过 364 项。33 份 PDF 回放 2,903 个文件一致。392 页样本四格式合计体积减少 67.82%，反序计时中位数 22.900 秒降至 2.875 秒，两份归档分别解压验证。",
+      "paths": [
+        "migration/sync-0.11.5-macos-arm64.json",
+        "migration/decisions.md",
+        "dev/verify_sync_0115.py",
+        "dev/bench_webp.py",
+        "output/sync-0115/all.log",
+        "output/sync-0115/archive.log",
+        "output/sync-0115/manifests/report.json",
+        "output/sync-0115/cache/results.json",
+        "output/sync-0115/cache/compare.log"
+      ]
+    }
+  ],
+  "blockers": []
+}

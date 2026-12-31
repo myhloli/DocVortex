@@ -1,0 +1,2383 @@
+{
+  "baseline": "f92089f75d120f42763d81d5b61a071288025e72",
+  "decisions": {
+    "links": "目录、链接蓝字和下划线边缘有细微相位差，文字、点击范围与目标一致。",
+    "word": "标题制表符保留间距，消除原版方块。货币符按源文字符回读，未改变数值。",
+    "double": "双线体按公式实际字母表绘制，旧版使用普通斜体。图、随文目标及锚点随公式移动约 1.14 pt，未重叠或截断，标题去除制表符方块。",
+    "gif": "旧版透明键误删不透明黑色。逐像素核实新图的图像流和独立软蒙版符合 GIF 原帧，保留全部黑色线条。",
+    "cat": "画面同为猫，补充平面字符原先回读成希腊文，新版按源字符回读。",
+    "superscript": "上下标、希腊文及相邻标点间距有微差，行列和字符保持。",
+    "middle-dot": "表格、报告列表中点后的间距存在字体度量差，图文完整，未跨列。",
+    "overbar": "上划线运算符及相邻数学字形间距有差异，无丢字或遮挡。",
+    "subscript": "姓名中点、下标或链接位置微调，字符顺序与目标一致。",
+    "private": "从旧版空码点恢复源文字私用区码位，字形仍取决于字体覆盖，不推测具体符号。",
+    "spacing": "标点、代码、文字效果及表格行内位置微差。正文、表格与分行完整。",
+    "separator": "半角竖线保留原始 U+FFE8，按宽度变体绘制。命令内容、行序和代码背景均保留。",
+    "cjk": "中文续行无旧引擎补入的空格，位置变动约 2.17 pt，源字符和顺序相同。",
+    "accent": "重音、中点引起间距微差，文本和页面内容可读。",
+    "rotate": "列表标点间距或旋转图像栅格边缘差异，原像素、方向和可见范围保持。",
+    "decimal": "旧版浮点宽度边界导致小数末位 0 挤到下一行。新版在同一格完整显示数字及小数位，避免与下一行覆盖。",
+    "yuan": "原有缺字框替换为全角人民币符号，嵌入字形按原宽度居中。金额、链接和表格线保持原意。",
+    "toc": "目录点引导线细微栅格差，标题与条目完整。",
+    "emoji": "星形、收据、书籍恢复原码位，嵌入离线数学和表情字体后可见，链接位置正常。",
+    "bullet": "项目符号绘制边缘稍有差别，内容及层级关系清晰。",
+    "long-inline": "超长行内式在旧版溢出页边，缩放后保留完整序列至第 44 项，前后正文与展示式都未遮挡。"
+  },
+  "views": [
+    {
+      "rgb": [
+        "c7d6dcb4303ec7b7d23f16830d5c104c4e242946082dd57c7ba7edc6294be8a8",
+        "6672004800cd262ca8996bbb2418798a440f763700b63a4ca119c104e3e04ded"
+      ],
+      "refs": [
+        [
+          "matrix-doc.default",
+          1,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "matrix-doc.reflow",
+          1,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "links"
+    },
+    {
+      "rgb": [
+        "f0de2808996e42d644b62881044a96ca70cbc9bb4003c08d5e65e367cce34090",
+        "6581ac9191b0e54733180e2cec0acb7ec9118b6053e230f9d177bdddf2a1ae06"
+      ],
+      "refs": [
+        [
+          "matrix-doc.default",
+          2,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "matrix-doc.reflow",
+          2,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "links"
+    },
+    {
+      "rgb": [
+        "cb28c1ee8cef62145ba3f612b4d2ad021045c84bdfa15760944fbcc280265990",
+        "2b6fad45e1b0afa856ace53a8fdc81cd1f49ddb4222febd852f1b79d999452ff"
+      ],
+      "refs": [
+        [
+          "matrix-doc.default",
+          3,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "matrix-doc.reflow",
+          3,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "links"
+    },
+    {
+      "rgb": [
+        "4059c176628447e37f9382ce753c6b33593750c5224ddc85bee7b45473fa3c2a",
+        "99865fa2939333154205b6e406141c051167466035bca3f2c2d9aec6504a31af"
+      ],
+      "refs": [
+        [
+          "matrix-doc.default",
+          4,
+          [
+            "text"
+          ]
+        ],
+        [
+          "matrix-doc.reflow",
+          4,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "word"
+    },
+    {
+      "rgb": [
+        "4e929c2b4ebed6c5d4ffef2a435fa044659d150e404eb50e2841e33180a75236",
+        "bcc0b2e30b5f014acd9a7a8a3f638230b65d8965c956fd4749113b5945e395f5"
+      ],
+      "refs": [
+        [
+          "matrix-doc.default",
+          9,
+          [
+            "text",
+            "paint"
+          ]
+        ],
+        [
+          "matrix-doc.reflow",
+          9,
+          [
+            "text",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "word"
+    },
+    {
+      "rgb": [
+        "ff29ae5f0de96abfb438a08a5ee7a26c67138f2492aa6f8c314a9382310781c2",
+        "a7b1e6e6acdcf4c75290b5b1227c77c68e2d9a9f9416a6f6e73087572803c401"
+      ],
+      "refs": [
+        [
+          "matrix-doc.default",
+          10,
+          [
+            "text",
+            "paint"
+          ]
+        ],
+        [
+          "matrix-doc.reflow",
+          10,
+          [
+            "text",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "word"
+    },
+    {
+      "rgb": [
+        "210e2e25e877bc378491858886b4677060e636bcd85294583140231bdde16e2b",
+        "913ad6f8eff36bc343ece9dd188630d0c384c70ad2eca1cb61c7183f97f55ce6"
+      ],
+      "refs": [
+        [
+          "matrix-doc.default",
+          13,
+          [
+            "text",
+            "paint"
+          ]
+        ],
+        [
+          "matrix-doc.reflow",
+          13,
+          [
+            "text",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "word"
+    },
+    {
+      "rgb": [
+        "eaf837bb2496a5cbaecfcbfa28ec604c50a658c73e10ecab476c54e5f22832b7",
+        "56efcf2019344c3e0e21d4329df5207961c570c04ba3da93531c8f5fa3f87eae"
+      ],
+      "refs": [
+        [
+          "matrix-doc.default",
+          14,
+          [
+            "text"
+          ]
+        ],
+        [
+          "matrix-doc.reflow",
+          14,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "word"
+    },
+    {
+      "rgb": [
+        "c331017d99788aa4ce5d08b954333c38cedfbf6832348caa0b3a97592c37a5af",
+        "b0ae948c8a652be2b3aa1c26f78479a07dfa4a4b194d27968ce8a70ec8c3c0fc"
+      ],
+      "refs": [
+        [
+          "matrix-docx.default",
+          1,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "matrix-docx.reflow",
+          1,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "links"
+    },
+    {
+      "rgb": [
+        "f7f5d8d3b0b8881c7b869f4675bb37d54453038517ce501497240f19be4ff69d",
+        "2dfb50e3ab8d4bd50608108d24b485583798bcf92423956c4154daeda9d9b7f6"
+      ],
+      "refs": [
+        [
+          "matrix-docx.default",
+          2,
+          [
+            "links"
+          ]
+        ],
+        [
+          "matrix-docx.reflow",
+          2,
+          [
+            "links"
+          ]
+        ]
+      ],
+      "decision": "double"
+    },
+    {
+      "rgb": [
+        "41e68d6dfeb37238c72849c7d7343999dfd9fef3ee517fd312b09198ae4624e4",
+        "8f6b603e0589313ce74c162a165a2fc2785253f401573cb7f5a9d9f4a6b8d0ea"
+      ],
+      "refs": [
+        [
+          "matrix-docx.default",
+          3,
+          [
+            "text"
+          ]
+        ],
+        [
+          "matrix-docx.reflow",
+          3,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "word"
+    },
+    {
+      "rgb": [
+        "937c86afb5cdf013647307b2e0949bcd5abc2feaf75e9d5276f45fd62d0f9bd2",
+        "f4788653510dff55c5e12d949ddba73562395fff0bd74f0992f845ffdd1bb33b"
+      ],
+      "refs": [
+        [
+          "matrix-docx.default",
+          7,
+          [
+            "images",
+            "paint"
+          ]
+        ],
+        [
+          "matrix-docx.reflow",
+          7,
+          [
+            "images",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "gif"
+    },
+    {
+      "rgb": [
+        "b076f692583800e6f6b3c85833624791626d05558355d757460782b8adcb951b",
+        "8251c5396214afcf3782440eff2e6d67048f8e7d02f753be05a53f8700bca512"
+      ],
+      "refs": [
+        [
+          "matrix-docx.default",
+          8,
+          [
+            "images",
+            "paint"
+          ]
+        ],
+        [
+          "matrix-docx.reflow",
+          8,
+          [
+            "images",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "gif"
+    },
+    {
+      "rgb": [
+        "e48af44a071c49182d1b3ce9406821d2e4e396ef9c79b044775eac29645f6a66",
+        "e9cc1ad3c70a371b21e9ed81535398c6d7f6094c6751f28bdb315e02117db90c"
+      ],
+      "refs": [
+        [
+          "matrix-docx.default",
+          9,
+          [
+            "images",
+            "paint"
+          ]
+        ],
+        [
+          "matrix-docx.reflow",
+          9,
+          [
+            "images",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "gif"
+    },
+    {
+      "rgb": [
+        "c1f9c87d3a6d718e2ed67e2635c24f4cbd15e65f7ec78fb4354e568e00aeb146",
+        "e27ec0b2e93291011c22fb19b708a84de6693f90614e36fefc81a30414ae7ecb"
+      ],
+      "refs": [
+        [
+          "matrix-docx.default",
+          10,
+          [
+            "text",
+            "paint"
+          ]
+        ],
+        [
+          "matrix-docx.reflow",
+          10,
+          [
+            "text",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "word"
+    },
+    {
+      "rgb": [
+        "ba336ddf236231151e260cc79888e02394fa4077aba76c0fbd17a94657dcc646",
+        "d4fae1c47e94b90b4cb9b49ed7cded05f1cd89d19bb59d0fbeadf3b16d12e9d5"
+      ],
+      "refs": [
+        [
+          "matrix-docx.default",
+          11,
+          [
+            "text",
+            "images",
+            "paint"
+          ]
+        ],
+        [
+          "matrix-docx.reflow",
+          11,
+          [
+            "text",
+            "images",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "double"
+    },
+    {
+      "rgb": [
+        "b0b628058fe9eb4d5823e1780f97aae50792e5e2b4455868327df3027fb59704",
+        "45e154f9fceee6bfba6132f2c4316b1643416c1dee7784638ec3673374487a9b"
+      ],
+      "refs": [
+        [
+          "matrix-docx.default",
+          12,
+          [
+            "text",
+            "paint"
+          ]
+        ],
+        [
+          "matrix-docx.reflow",
+          12,
+          [
+            "text",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "word"
+    },
+    {
+      "rgb": [
+        "ab73ba9951b71e1f4b37cf73e290a3199b318eb99339be1d331aeeb81da9cb87",
+        "ab73ba9951b71e1f4b37cf73e290a3199b318eb99339be1d331aeeb81da9cb87"
+      ],
+      "refs": [
+        [
+          "matrix-pages.default",
+          1,
+          [
+            "text"
+          ]
+        ],
+        [
+          "matrix-pages.reflow",
+          1,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "cat"
+    },
+    {
+      "rgb": [
+        "ba1616ee3eee67fdca749815e2e769fb91c6b6f98f49e4fb32ecabae4390914a",
+        "e2187cfeac7e9a785f151e37dcc7b63c51cc64a5f0509f87b6b08e806b5817cd"
+      ],
+      "refs": [
+        [
+          "matrix-pdf.default",
+          2,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "superscript"
+    },
+    {
+      "rgb": [
+        "0b285fb12a0aee3b336a8ab2cc7d85ec00874b2341a3f69433146a6a575cf9c1",
+        "c2dccc4bab7c30a0c715af3e30cdb7395ae251b21006485183174c8a7c02f726"
+      ],
+      "refs": [
+        [
+          "matrix-pdf.reflow",
+          2,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "superscript"
+    },
+    {
+      "rgb": [
+        "3344eb50f1720905623c3f931c673fc947bae0863402d1da605b0d784804c595",
+        "b0dd785a477a0daad28d7cb19e55fb9f6e00038723502909de8adb56059d080f"
+      ],
+      "refs": [
+        [
+          "pdf-001.default",
+          1,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "superscript"
+    },
+    {
+      "rgb": [
+        "cb1e5e1608cd2821b48467f7b356d24c2c351a984f88c1592d17638a1f4fd27d",
+        "329c9a21f895b21673f378d747d1c3681b77229e4a74bb8590d303fa9338254d"
+      ],
+      "refs": [
+        [
+          "pdf-001.reflow",
+          1,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "superscript"
+    },
+    {
+      "rgb": [
+        "4596f5e1080d04288a35fc828d451c460ae40ad6589ca646d237786272cdc8e8",
+        "63a0cae9a43422fc95ebae9a0609f299c07de8466f07bc01c4846b456b6c8121"
+      ],
+      "refs": [
+        [
+          "pdf-002.default",
+          9,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "457a8cc182990f2858a3e42603f18957dc78e57c26f285082e11b5388cacc216",
+        "d455425f696e31ed524986fae4ad613e4e0df9deafb8caff5f4cd54b195f8c1a"
+      ],
+      "refs": [
+        [
+          "pdf-002.default",
+          12,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "a2ad27ea93b5670aa19fa92d3730f86453a627fa77b3f40da46c3eef626cd293",
+        "486eb6fae36589a87ff54e68bc557d14e75221652a6c6dd10c6e088469f65522"
+      ],
+      "refs": [
+        [
+          "pdf-002.default",
+          15,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "fd94d915f2a39dd9abc0a3574c75d763718399d23d842fb09d109f169ef8007e",
+        "9b49a91a3dbc689d3335487af8600d43e6becfeeb70a4451d2b99ca795d92852"
+      ],
+      "refs": [
+        [
+          "pdf-002.default",
+          21,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "3cdaedec71fbfb00b312b89908276e006ecf2f809790fecde92852967557358b",
+        "c8afa3cf68dcb196a9038752d8b6daecd350faf3d85fe958a2ba3c70b4b63d95"
+      ],
+      "refs": [
+        [
+          "pdf-002.reflow",
+          13,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "043bba88b9f4c32c4de7dc66c82b017df6068d2ffb32713c0cb26a13cad4795e",
+        "7096f23f3a91b028d0b5eda6115a25db861dea4f1e03fcc9c981e22a89783d35"
+      ],
+      "refs": [
+        [
+          "pdf-002.reflow",
+          19,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "cc23c5468e8320e72e2351ea2c774a55ba19f2df19b7dae83f240539e0f79e96",
+        "bbb6f4bbe8ca823ea4c6dd1f27686cd91b8b21484186686e58cc055bdf94a7cd"
+      ],
+      "refs": [
+        [
+          "pdf-002.reflow",
+          24,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "aa04e1780bcea0c741eb82e892862692a3037a30a7ef8aec695f5129bd663ac9",
+        "4ecebeb572b2269b23b7b4eced1c88e9b31c4225cdd6ede5a0d11d18fec683e6"
+      ],
+      "refs": [
+        [
+          "pdf-002.reflow",
+          25,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "f3b9ae8d63c52a3244178e73e9f0d4edcc2dea10820f64245a5e287b71c364c5",
+        "72398860996d62d2668b06fd249bf6f96e87f1a1a9995a13adf0f67ef82097f6"
+      ],
+      "refs": [
+        [
+          "pdf-002.reflow",
+          35,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "b4840f6146e9fd15633ce3be2d0a69014ed0e57f74391f7a6a8825737833ce3e",
+        "32948c35b5b1f573abc3dd4b6c9b65c7721b99af077090ede6b59b71bdf46ea3"
+      ],
+      "refs": [
+        [
+          "pdf-002.reflow",
+          36,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "middle-dot"
+    },
+    {
+      "rgb": [
+        "f44aa109c90ac06b9ac129875b8a52f6ff390cf776330ab59272356b0e4baf41",
+        "4dfcad40797cde9f11de2f33f4dc1eb0b87789e899dbac63b8f97f523c5cb1f0"
+      ],
+      "refs": [
+        [
+          "pdf-004.default",
+          2,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "620d344b7896778e4a7759ca305c86cace3032bccef0b34f9a4d072e9a207d51",
+        "3240eef0e6bfb99affdaec2ff02d51e3bf699a4809dce8d063c78e640a9899fb"
+      ],
+      "refs": [
+        [
+          "pdf-004.default",
+          3,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "270575ad906a8e5b9b31b340175105d6f37d68573b1dca0e02b09b34f79d10b0",
+        "a09c156ca379bf5c528a7d5b9270f7a3cca16758bfd1eb112c169dd231e5e176"
+      ],
+      "refs": [
+        [
+          "pdf-004.default",
+          4,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "cbd4105791ad5daded6aafbb26582d0d03ff9a9ba4a8f5742d55a39845656fb9",
+        "937adc5f61dc056600a5337d1f5786fb178652c004fdde7e7ad9358aaa652ef7"
+      ],
+      "refs": [
+        [
+          "pdf-004.default",
+          5,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "7b56bfffbd572ad235103055e5ec2b29a32c613834b293753ca68ebe99da63de",
+        "b896203708c0acb561f7100e1948128a08132ce83fdfadd31eaae499a003e38d"
+      ],
+      "refs": [
+        [
+          "pdf-004.reflow",
+          3,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "46194e9476801b6cfc30d2765ed6045e8fdc8fe5f0b63abcd94464e3cfc2dcb0",
+        "a99600d00104aacbd9149831edb9920e0235aa9db6603e20f0129717423d0329"
+      ],
+      "refs": [
+        [
+          "pdf-004.reflow",
+          4,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "e56977818c147b4e6e2d1e0a2e96a9fd18fd776da0345adcada5d4d89450d03b",
+        "be75741b3ebc2622d8bfde594957095e0e73a957d57a6bffa6d749ab9c7bb063"
+      ],
+      "refs": [
+        [
+          "pdf-004.reflow",
+          5,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "8d8a7a86c0adcdd1a6ea89bbce4749af0d838d1ff043cc6c7ef211c912687c77",
+        "51efe0c6a4a34265aff6466d13f2adbc762a217a295a14b8d1377a7ab69f4026"
+      ],
+      "refs": [
+        [
+          "pdf-004.reflow",
+          6,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "b988aff249800316560c48d60a1e66b783ec8c96b93c9f78788a373006109660",
+        "086012136514a6498d867d60725ae1023b34927322d3cc21bd7936f66f152c1e"
+      ],
+      "refs": [
+        [
+          "pdf-004.reflow",
+          7,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "67d9684b07759f295164dcefea7af75ddb43366ba25ad812aa692094d7c8d13c",
+        "38a5240ba0855b17be861fc2724f399f86f473d2bf779a6f1c0af07de123e573"
+      ],
+      "refs": [
+        [
+          "pdf-004.reflow",
+          8,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "overbar"
+    },
+    {
+      "rgb": [
+        "b7a388510241dd180ab2c8fb5629714953b37e0b5049b740064237da18c0294c",
+        "ef1e54a94b54b4744aa97e2ed5871bf87620cf72c39031093a11afa22a94e372"
+      ],
+      "refs": [
+        [
+          "pdf-005.default",
+          2,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "ceba3218e672f2516402fd5bc28deeaf1a83ab3436a71d8ac6c514de599a61a2",
+        "3d33d2671e7ece5646ffc0e22ee5f22e20d3124aae058c9c85ba50d7bc7c804c"
+      ],
+      "refs": [
+        [
+          "pdf-005.default",
+          3,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "2c12fc9983b9a7855813bcd304b02d71de26d85c33e9fa11a6dd096a244cbb91",
+        "5d188c238668a71fd4a67d752a25191758b198707456029a7759bf0386018bf8"
+      ],
+      "refs": [
+        [
+          "pdf-005.default",
+          4,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "df3c5e9edfab18dcd43a394ffb7963669f6caf8f64fae0cf4b0ea659230527ac",
+        "eb375c0525fea6dc16ba1be7fbdc24f08fb79a07ca9776691884c4f8154e4c0b"
+      ],
+      "refs": [
+        [
+          "pdf-005.default",
+          7,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "b37dd63c3325af8b49d1aa8312fe042236676a72b7b923e48dc3093181584cb8",
+        "a480c1ca62873c5d841a11aa6cee45d976793cb9c2fc8a63b7ff2d256fab4515"
+      ],
+      "refs": [
+        [
+          "pdf-005.reflow",
+          3,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "99e8de25edbca0ab11a0c28471a7a86216f2447696cfe1914722201e46614305",
+        "37fe1125f250b834c346f949f0355e66f90ba5c04157a36b4ca44aa6c916b7b1"
+      ],
+      "refs": [
+        [
+          "pdf-005.reflow",
+          4,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "004abbe3725da04415282d61e73b71b65b6d2c013596271b125ff464e7a760f6",
+        "269b02965815019f8dea1e44389ca1dee7b4e1b2c1b24d95047a58ec347b067e"
+      ],
+      "refs": [
+        [
+          "pdf-005.reflow",
+          5,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "5d925ae770326be45e53defd401781fa245242e5937f18f28726a7dfc9c42652",
+        "abb53198ba14dff8a2227f211de5ccc8b44c809ca0db5d3c5d90f3cdd448292f"
+      ],
+      "refs": [
+        [
+          "pdf-005.reflow",
+          11,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "c4f21fce5ae6abadb1a0e3bd6ea6bbdf2408bd9ce94522a6f669b336b2a2de6a",
+        "abc7700e9907473b7df0f341e9ce297623d89baa1ea6937b5bd891d6d451ea41"
+      ],
+      "refs": [
+        [
+          "pdf-005.reflow",
+          16,
+          [
+            "links"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "ac5c3bb9fb167ff9e5facfd1315a82a9e0cb8f8b6cb98e1d958267256ff54089",
+        "bd4763947f05d284ed23bd3bf8d3979b81993eb15281bae5d91b45a75f6c48cb"
+      ],
+      "refs": [
+        [
+          "pdf-006.default",
+          1,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "607b8714b4090cf4859d6cb1a16ef1cdcabe44892edea2ae6d5489e7fb3ca7d3",
+        "be1714e0b147c850ae7e52304911a6c1766cc6efb76282e4f2a8859e074b11c5"
+      ],
+      "refs": [
+        [
+          "pdf-006.default",
+          9,
+          [
+            "links"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "f3d22d04d01164cb09fd197b3322037f24b364a3da9ecce6326110e1388bc892",
+        "e24e1a318bb0899bdc94eb0ce1b59825c35334e405666d70cc61758b51077767"
+      ],
+      "refs": [
+        [
+          "pdf-006.reflow",
+          1,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "subscript"
+    },
+    {
+      "rgb": [
+        "8049fb7600a1d9542c0c8547cd5639846c36ec2e1c8a18474c33c9a7fcf67b76",
+        "aa6323f4c88cfbcbab601cd075721a64d8b72906743211869e039c788b04ef1b"
+      ],
+      "refs": [
+        [
+          "pdf-008.default",
+          2,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "2d2fcdafa151be602f7c491e59c8e771b2239755b1a6ad3e88f4f39809f306f1",
+        "c8354ffbe7af034d14deb47c3e2907abf5c55526945183acf45ccd16237cbced"
+      ],
+      "refs": [
+        [
+          "pdf-008.reflow",
+          2,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "2c1e6d849f3ef7b01697b90d0ee9a7af2136ce65f227b9fe64eb2482019da251",
+        "ab2c64a1701c59b1e3a9180fd69859b15f528c71ea108ea94564dff9132c0d70"
+      ],
+      "refs": [
+        [
+          "pdf-008.reflow",
+          3,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "22935ae32cbc37a65d929ea805194eae40cc62f6ce0f78dd38aa5a9ea9f2346b",
+        "890720d600546c546050b4ac895790ae55c4e2611b54dcdd19c2bffad92f4cc9"
+      ],
+      "refs": [
+        [
+          "pdf-009.default",
+          2,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "68c18d68eba0fee98728dc7325f2ecdf04cce778bca78d956068a679341ac684",
+        "291544f8f9feffa0a9fd953673fa07892bf43f30d20fa07d2b40ce7c6dbde1ab"
+      ],
+      "refs": [
+        [
+          "pdf-009.reflow",
+          2,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "9780d3248bab97d3cff635c9db005c96d5bd12a01fc4878de0933d15fef06468",
+        "35fc55269020de64d4afcb26f089c6cf64a5038c55a2204fff1d6ada9f1d8def"
+      ],
+      "refs": [
+        [
+          "pdf-009.reflow",
+          3,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "80baaf887576e72d8de4af4a956856031faf0cc57ad341b93072bded318f0334",
+        "eb1731385876e14c37af4d68ea405eacf71c3722b348e951e4038d96e03e8ad4"
+      ],
+      "refs": [
+        [
+          "pdf-010.default",
+          4,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "22c21ae36ba96d8b0c94ef4e2edfb45a48b8319c4db1b678b0099d41c609f487",
+        "cc9f58228150241467852f1ca26255e8ef866ea023bbfc5cadc2e71f087c7794"
+      ],
+      "refs": [
+        [
+          "pdf-010.reflow",
+          7,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "ef2751101e44bacb6ea2e9227df531812596642cd6c7f2d249195dcadfb37d84",
+        "54d5217f77a21d28b7630609f4a66e2a17ff7991a39406246d02554d17288d34"
+      ],
+      "refs": [
+        [
+          "pdf-012.default",
+          6,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "9f310fdb7b158d56e3e4716498a63536732f6bd3e573c2bc5a3833d639ea08e8",
+        "415631e527589521f512c9d083225b974cbc87a2607e031fbdacff5c60e33966"
+      ],
+      "refs": [
+        [
+          "pdf-012.default",
+          8,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "8af3f88cec59e682f675e75887c14739a3226f9d18f0a48d5f563336ffccfa1b",
+        "e1ee83c5a9f3392b913a016b8fb8f9030b5675e315319928c7c3b413746bf9fb"
+      ],
+      "refs": [
+        [
+          "pdf-012.default",
+          11,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "8a9c685cbb5327a6a6db41e0661578330ebbc5c2fe341468c8575f5bdc66dcd8",
+        "b4b55cc3bf64e388c372c49693e34fa355f49ed0ddf693d4a375a1ab1e0a3b52"
+      ],
+      "refs": [
+        [
+          "pdf-012.default",
+          12,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "separator"
+    },
+    {
+      "rgb": [
+        "255a6d5499dfad565cce7b0d3793cb220f3e7966e7e85cf8d07b8d41ed512d3c",
+        "c4bcfd0caa6a3815e6c4bc59afd60b022c9d2c07be48ce92a864c47657726e11"
+      ],
+      "refs": [
+        [
+          "pdf-012.default",
+          13,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "f8cd9ba3d2d307d09c9b2059444e1166ea5d04a3b59e3976a40ab230e544cbc3",
+        "413d17f63f3f0f756550833eea68006c9693b76e8121986786af413795592df6"
+      ],
+      "refs": [
+        [
+          "pdf-012.default",
+          22,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "separator"
+    },
+    {
+      "rgb": [
+        "b3f6528b9598ddfb9f82d46eba2d08ec08a87f28ca865ef981d101db1025abd2",
+        "567d56a249a1f49221013f1b468c32f0388dbeed445e7dbfd7a506692677b27d"
+      ],
+      "refs": [
+        [
+          "pdf-012.reflow",
+          2,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "980cc31c6875c698e848941f3440dfb60eb6e5ef9c6274c287ff2ad2ad7c27aa",
+        "980cc31c6875c698e848941f3440dfb60eb6e5ef9c6274c287ff2ad2ad7c27aa"
+      ],
+      "refs": [
+        [
+          "pdf-012.reflow",
+          4,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "04c0d2c6bf054b1f06e7cc1412468aec2b8ce221a1833f52ad9c69b53f58e205",
+        "26844a209049a1989a673294135b4ecb5b709c155aa7de34ad1eaa600cb679b1"
+      ],
+      "refs": [
+        [
+          "pdf-012.reflow",
+          5,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "d4cff7ebf9fe6acabdf02d403fd59c36688a55d793a33065a6ff9d8f60c1feb0",
+        "ee18163d64b4dd1a0582695eee439541fdfcd0b5ed26a4341aa85e676cda4dd8"
+      ],
+      "refs": [
+        [
+          "pdf-012.reflow",
+          7,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "4e7b0b1dae0f5e1ad9f7fa7782bd6cb13f0364a47977d798c5fd17ad771fe645",
+        "75bf420fd446f1c3c55ad7aadf46bec664ebfdc731c11ed158026df03c586692"
+      ],
+      "refs": [
+        [
+          "pdf-012.reflow",
+          8,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "separator"
+    },
+    {
+      "rgb": [
+        "6a695576e0c7520c91487eafdf6ffdd676360bfaa5793aa66e620d6f9ecbbc07",
+        "e5cf7fedf05f54e570114d070af8c923a5de91e9a3cc2dceed6608f9077cadc2"
+      ],
+      "refs": [
+        [
+          "pdf-012.reflow",
+          15,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "separator"
+    },
+    {
+      "rgb": [
+        "e8ce98e6f9d4c3659bde5ccfc407591fea350c8c62c47d59f9a1d2207ca8ea28",
+        "e8ce98e6f9d4c3659bde5ccfc407591fea350c8c62c47d59f9a1d2207ca8ea28"
+      ],
+      "refs": [
+        [
+          "pdf-014.default",
+          11,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "0d58e6a8f4326d36d58cb19bc1ea6c8c4e7f31dd2b6e6879806f3a95c581094b",
+        "2e490cc6c12aeb83fe200850752b0dd0c41cdd7f54d291bf7ebd9d8b3f7ddc44"
+      ],
+      "refs": [
+        [
+          "pdf-014.default",
+          12,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "7e27272e89be4852e567c3b396d9bbdc98f31fde64202a57b0e4d86e0ae69b58",
+        "7e27272e89be4852e567c3b396d9bbdc98f31fde64202a57b0e4d86e0ae69b58"
+      ],
+      "refs": [
+        [
+          "pdf-014.default",
+          21,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "89e62a2b6cc628d31092e956b229b36165cdf110c1d513f1675c47834c4a813d",
+        "9b6958885f33200fea08e9fdbc20ee5e37e4ccbb27e2dbaef4f7cf5491154be6"
+      ],
+      "refs": [
+        [
+          "pdf-014.reflow",
+          13,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "a93b2c57e95b17171744418b6827c47726b8422ff3117beabb88a0eb3d182bc4",
+        "ab931d0ace507f5d6565ea073d669475348ad1b5c3f3747e6d10dfa52fe14292"
+      ],
+      "refs": [
+        [
+          "pdf-014.reflow",
+          15,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "86196fdfeb933c161ee81daa2c2e3a5af368597ca26022453fe972100fd02553",
+        "4c445dd101d2296262194af4708f0f1a62584ff5fb2688e400339b1f5e5fb040"
+      ],
+      "refs": [
+        [
+          "pdf-014.reflow",
+          18,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "cjk"
+    },
+    {
+      "rgb": [
+        "e297f717553a1be7928768ba7b4a3d9a73ff57ad6ce27f16eca90570c1937c26",
+        "c1854a5ab56e8e2d2ab97be0ca7d69cb23524efa346476d8489adb4b33ba5613"
+      ],
+      "refs": [
+        [
+          "pdf-014.reflow",
+          19,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "d59f3c1d50828831de0b86bb9f0f8265cf0bbdb1711ab2a64f85210957bf051c",
+        "9e24b697b415d097cc077b9f47c7df9b43f8858fffcd9b68df1e0a57ddfe5d79"
+      ],
+      "refs": [
+        [
+          "pdf-014.reflow",
+          27,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "fe6e814c378212ded5f83c53581c74a366731c0a417e02ff043707a7610377dc",
+        "e2d711052b8e78856166bd0df52e358be0178608d9a71a8289d966f4e91f17f9"
+      ],
+      "refs": [
+        [
+          "pdf-017.default",
+          2,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "accent"
+    },
+    {
+      "rgb": [
+        "f29676505370761754133c21249417b05a08e1135ec7c4f0296b628809377eda",
+        "ff534e021c7afc23d6859902003dd917779e6663ad56b8f6f55bc643316e9a96"
+      ],
+      "refs": [
+        [
+          "pdf-017.reflow",
+          2,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "accent"
+    },
+    {
+      "rgb": [
+        "ed42ae2c69240c47fe96ff6ffbcddccd8427ebbf883462c018ea395d27cb137e",
+        "60bb3a4a37809f797c192d44422366999ae8e1284b75f9f1cf87fa60a2dd16cf"
+      ],
+      "refs": [
+        [
+          "pdf-018.default",
+          2,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "accent"
+    },
+    {
+      "rgb": [
+        "a1f47428241d2b9bd02250dbd272585ec76304290f189e6f40b0f052bd920fea",
+        "8fffec4291fc39f3b70073b0433653ea1c9391f7661bb51362d12d2406dac890"
+      ],
+      "refs": [
+        [
+          "pdf-018.reflow",
+          2,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "accent"
+    },
+    {
+      "rgb": [
+        "a3621b440112842efcadcd94bc76cbb38964c77a5efc26fa62f25730fd532b1f",
+        "e31ebdbe874482f1d4b81a0f567e39b17e01bc23e146b42d4e4a2c765678304b"
+      ],
+      "refs": [
+        [
+          "pdf-020.default",
+          1,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "67297e58315b09fffaaca21095e49c979f6ffab5afa70e4433abc24e0fb5ecf8",
+        "6e270ee07ffb5bae85a2507742e970ffd7ed5c6fd128fd7be9ee50d4a3c493b8"
+      ],
+      "refs": [
+        [
+          "pdf-020.reflow",
+          1,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "7feedcecb41011033b7b92e1fa9681f6c975405710169db910c9f66303143f72",
+        "a1d9c184094898cb4e768ce826c21cbe58feb7c37bd8bbdf624f90201d83ff02"
+      ],
+      "refs": [
+        [
+          "pdf-021.default",
+          1,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "8b39dce0caee412329f440176be6c96064c0d16d70a137d5b76fb68f409e9574",
+        "aef36422122a4ad75540d8ffe34e14ef6447d4421f1f608796853923417d7155"
+      ],
+      "refs": [
+        [
+          "pdf-021.default",
+          2,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "8f4c2ba5a9264b0fe30b96e2d74de513808637ed542560de6d7de7d788ea0dca",
+        "01dfec61eec4f5060d79c07511a3d46a9df832898051f283d0aa537f1ba804e5"
+      ],
+      "refs": [
+        [
+          "pdf-021.reflow",
+          1,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "cc775e46d70c7ecbd3d65e98131d59bb4813b6dd31a71f5b864960e35d2929a0",
+        "017a7b07d0cc44675b5dcd2f74a9e3c417ff8a6f27a39385c5c93e28aac5d516"
+      ],
+      "refs": [
+        [
+          "pdf-021.reflow",
+          2,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "private"
+    },
+    {
+      "rgb": [
+        "0f8ffee382d5cb648701d8ed6968a3a2ccfa3c0f6393eaef770fc3fcf8b648d7",
+        "2c0cdfb9baadeed4829d9a0750d53cd3ff457738669e1da60f3be17a87efc5cd"
+      ],
+      "refs": [
+        [
+          "pdf-022.default",
+          1,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "rotate"
+    },
+    {
+      "rgb": [
+        "7d38e5569ccebae0842663fb734bfb7efb436fa925eb9eb8f0a2bb52117a00e2",
+        "038e13e4e4d8ede0d80d1464816034ec2dc37cfcc7383cdaef5584d8491f3ece"
+      ],
+      "refs": [
+        [
+          "pdf-022.default",
+          9,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "rotate"
+    },
+    {
+      "rgb": [
+        "1269eb2ec56c91413acafae815701598241c1cf2159c2ef1ab1941d4f505639b",
+        "dc25b82bbd03f49576fef808fd1d94f538d365e26fa6accd988bfd585c881c73"
+      ],
+      "refs": [
+        [
+          "pdf-022.default",
+          12,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "rotate"
+    },
+    {
+      "rgb": [
+        "3dfae1e750f7c68d7294d670a8efdde3342ef7f90a6d16e6e2efd45e8c37fa3e",
+        "a03e9de8dc510fc3f72235d415fda1ed84d53027c8ef811ee93c5e186bfcf00f"
+      ],
+      "refs": [
+        [
+          "pdf-022.reflow",
+          1,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "rotate"
+    },
+    {
+      "rgb": [
+        "aa658a88d987b6bb2931ccddedf9aca5d0ed1a2f3aa132692dddfd63385f5095",
+        "29f45701e13bf05ba47ba5891546287a237d8dcf37bc71146b8448d2f85f80fb"
+      ],
+      "refs": [
+        [
+          "pdf-023.default",
+          9,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "da15e9be700ea2bf97f4b1a462f0ae5abb067913d309d4add4a4c336402c1d6d",
+        "765b03348b2e049ff42bb3e4d28b8032132f26e3cd71805effde820b0b035485"
+      ],
+      "refs": [
+        [
+          "pdf-027.default",
+          44,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "decimal"
+    },
+    {
+      "rgb": [
+        "133202901e11064a35257c9ce0c43abe68eeee0cca9ed15ccfd26c8a0b6de5d7",
+        "8ed686cadfb48e2439c624675d8b9a2c6ad9ca3dd3a1789478c0f57bedb8b719"
+      ],
+      "refs": [
+        [
+          "pdf-027.default",
+          46,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "decimal"
+    },
+    {
+      "rgb": [
+        "c7fe6825769da27a43abf58b44b596a5e2448032fc0fabf82b452206056c8d3f",
+        "17dcf596b08f6ff94f99fe67c27aac41cd46284f6c0be3c26146ffa7400140b0"
+      ],
+      "refs": [
+        [
+          "pdf-027.default",
+          55,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "e6ac183a2b11a2bef5956b975d5d67f278278983704ac84cf73e9b449899fddb",
+        "34a9d40ae5cff9ad21be41cb94206f26728ce9125dce90278fd507b5155133eb"
+      ],
+      "refs": [
+        [
+          "pdf-027.reflow",
+          26,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "698313400d171481edfbe9f06d1a821b9679af546e2d65de4fbf29431c3ad54d",
+        "4a4ddd83e6be9142d77e1d596b16d63709d4cd8997742248ab13f22c5c42085a"
+      ],
+      "refs": [
+        [
+          "pdf-028.default",
+          1,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "yuan"
+    },
+    {
+      "rgb": [
+        "3071fb4ccaddec2c9a9f06e0efc54d49c125539f8e179e77abc6c0056fcc9aca",
+        "e7a430c01299b4b6bb3b1366733fe24ecfecfb06a77997e311db03dd3b35053f"
+      ],
+      "refs": [
+        [
+          "pdf-028.default",
+          2,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "yuan"
+    },
+    {
+      "rgb": [
+        "40e25b2e98acc289163375a5d748877715f9b3fc34c7fdffa45abe9957f05a68",
+        "167177bdee7ff94f1a601dd13441472c7cf71f4697f057662af5c515c93205dd"
+      ],
+      "refs": [
+        [
+          "pdf-028.reflow",
+          1,
+          [
+            "text"
+          ]
+        ]
+      ],
+      "decision": "yuan"
+    },
+    {
+      "rgb": [
+        "e4465a032ec593542856ad61fb79460f517ad99835fdce3760ef056b3a00481b",
+        "790652b032a0680767721fe40df131033956c32b5c7397f015f5ca8dc8382102"
+      ],
+      "refs": [
+        [
+          "pdf-028.reflow",
+          2,
+          [
+            "text",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "yuan"
+    },
+    {
+      "rgb": [
+        "c245ed3020c5a0c06d9ebf4407803fd051d30eaca1362f794f13eb14e66551c8",
+        "4a39120d42577bc9ec6136aba364f9d9f6bd79b2bd006f651423d08e9ce700d6"
+      ],
+      "refs": [
+        [
+          "pdf-029.reflow",
+          1,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "toc"
+    },
+    {
+      "rgb": [
+        "d8fc3c658b491b4240f0ce4cfb31aed140848dfd33696bfa2ab36ea065c34caa",
+        "2700a4026205e47f3713973ea3e3e69c10bb4855354c03eb8fd70b8e5e772b4f"
+      ],
+      "refs": [
+        [
+          "pdf-030.reflow",
+          1,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "4e2c4990e530151e648ac5dd14e65b201829509a6b14d498caef9527394ecf4c",
+        "d72786a0b439d227349e3346dcc388842ad61dd9cf909588bf33b35ad27aa21b"
+      ],
+      "refs": [
+        [
+          "pdf-030.reflow",
+          2,
+          [
+            "position"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    },
+    {
+      "rgb": [
+        "0b97a81895595f84a7235ec44da537d6f5599ab3f9d2fe65f7bceda4f9bfcf7d",
+        "fc8cc164e94036453b1a437af78fea08aa15d297e99d598e1f1bfbf880cc68fd"
+      ],
+      "refs": [
+        [
+          "real-epub.default",
+          2,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "real-epub.reflow",
+          2,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "links"
+    },
+    {
+      "rgb": [
+        "634089d7dced68917b6239cca3ac2257bc7a4471485a768d7b75c8b7749831b8",
+        "135ae541433d76924004695c970ee00453e77d29088f7b63a4418d4578a1f59c"
+      ],
+      "refs": [
+        [
+          "real-epub.default",
+          54,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "real-epub.reflow",
+          54,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "links"
+    },
+    {
+      "rgb": [
+        "28a19d246afe7cf34ba185018ec828d912e0be406cf152041b6408859f024e74",
+        "94d80a52752200d4fa0bddaafecc07b80d8557cad58d628c7115c5390dd74109"
+      ],
+      "refs": [
+        [
+          "real-epub.default",
+          57,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "real-epub.reflow",
+          57,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "links"
+    },
+    {
+      "rgb": [
+        "55110b0d60e4fe5d97c959e99173ba8f1bbebd014cd87675142d6a3e1194a17c",
+        "0bae5e02155197ce8a7385ee900f6d1423089444d04bf791956ebac6c6805adf"
+      ],
+      "refs": [
+        [
+          "real-html.default",
+          1,
+          [
+            "text",
+            "paint"
+          ]
+        ],
+        [
+          "real-html.reflow",
+          1,
+          [
+            "text",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "emoji"
+    },
+    {
+      "rgb": [
+        "5eba2cbcd789f222dd35b4ff0e470faf33bb7f3ac415d3c9b6a64a3b86645eab",
+        "44365613fe25748cff5f07aa3cf7f7258a95f2a013a5198868a263a97741157c"
+      ],
+      "refs": [
+        [
+          "real-html.default",
+          2,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "real-html.reflow",
+          2,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "bullet"
+    },
+    {
+      "rgb": [
+        "ac77976b31a1adaf2614a2e1ccc037f461498bc149d125e09eabf82445b90b83",
+        "2ea46fd284afd1a6911ede74991227386c51f60a916e3a4151be1529b1737d1a"
+      ],
+      "refs": [
+        [
+          "real-html.default",
+          5,
+          [
+            "text",
+            "paint"
+          ]
+        ],
+        [
+          "real-html.reflow",
+          5,
+          [
+            "text",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "emoji"
+    },
+    {
+      "rgb": [
+        "07928a7cf14099df45b0337a0d0bb3495cab765efaa50fa5c7df251e31b54107",
+        "65838b6d666355e45a7a72c5b8b48328d272c42d3c49e8c25a9b4512fe3cd288"
+      ],
+      "refs": [
+        [
+          "real-odt.default",
+          1,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "real-odt.reflow",
+          1,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "links"
+    },
+    {
+      "rgb": [
+        "7b493b63dbefc8ecaa6a3d3e355ffb4ca2a7567f1b9c60937a1cab89d55c5532",
+        "4776f538e46e042560565a5eca7077c0c1dfd42a0a9b85131c5c37712b4dc3ad"
+      ],
+      "refs": [
+        [
+          "real-odt.default",
+          2,
+          [
+            "paint"
+          ]
+        ],
+        [
+          "real-odt.reflow",
+          2,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "links"
+    },
+    {
+      "rgb": [
+        "6191916fb26a6535929e25dfadab898250b54f7689650c992381803c51dbd868",
+        "118cde5cf06bc091fc8225d71842388df81b748a58b3ef31421d5482e315c121"
+      ],
+      "refs": [
+        [
+          "real-odt.default",
+          3,
+          [
+            "text",
+            "paint"
+          ]
+        ],
+        [
+          "real-odt.reflow",
+          3,
+          [
+            "text",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "yuan"
+    },
+    {
+      "rgb": [
+        "688733c31e973c0a961231dd4e8757f38ad77ef4eb96c2ad6095238fee35dcc4",
+        "f4c804d5e123dac02ca91b3d7ba8b1851118a7906cdd38d33ce5b2c5194b0851"
+      ],
+      "refs": [
+        [
+          "case-7180a5647d.default",
+          1,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "bullet"
+    },
+    {
+      "rgb": [
+        "b69d8b8b3890e1278ae553647a7862f89e678da20bc91619cfca5726a1bb4c21",
+        "7f8454d70d4e152bb6bc0d7d8c00c1d9a29e081b0ce9bf2513549ae1782ac367"
+      ],
+      "refs": [
+        [
+          "case-0b328c358f.default",
+          1,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "bullet"
+    },
+    {
+      "rgb": [
+        "1f77aef9df7213116fe33429192a7b12fa3b4188a9a86601444464e85c331648",
+        "7c7a96d6991d5a4417131577ded3c9cdd8acd5b18ad9f583cd5a7e2ffaaa7ff2"
+      ],
+      "refs": [
+        [
+          "case-437195ad96.default",
+          1,
+          [
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "long-inline"
+    },
+    {
+      "rgb": [
+        "91f7fff4f5de94460bafc3f78a540695f85d108d97cb496cdf6b9e2c09a9eb4d",
+        "3ad0344ef8584901e74c0a1bde7cd8b87fd85124128d9e7331ff4c84d9a591e3"
+      ],
+      "refs": [
+        [
+          "case-e182a74d7e.default",
+          1,
+          [
+            "position",
+            "paint"
+          ]
+        ]
+      ],
+      "decision": "spacing"
+    }
+  ],
+  "pairs": {
+    "fixture-csv.default": "5063abb89d330979fa1dee41eb738151bb7c48ce34cd2442d61d81b1cfe8241d",
+    "fixture-csv.reflow": "a57757b3ac92ac72676a33b10ed691de08ff4b5f393f23ba5187c75668bdbb1f",
+    "matrix-csv.default": "23d9462ba628907adf6fb1284b12f5e4fca45cc1cd85b1e25313fd134cb575b6",
+    "matrix-csv.reflow": "d7048f271626ae38f7c3f334ac1bb8c53d9d969002b269530cb65c6d7e7421f8",
+    "matrix-doc.default": "334372753d6396e50ae72779637c6345bb18d85b8b60423d21c972c5cf9af523",
+    "matrix-doc.reflow": "e85169603d6fbbcacb7b24ba1e08ebd54764b0dd4b6519ba09daec0044773415",
+    "matrix-docx.default": "053caa1e48ee6d86fa4875e77bf291faa1305086facc51d28e27ca97d2de37d1",
+    "matrix-docx.reflow": "bd35566394f753d09c7defe22c7bffb30f1f3efe2bc6e5f57b9369acbc23f91e",
+    "matrix-epub.default": "a4d5bb25c83e12deb8db40227bfd2b0e93f321451c6481370c4ee1174986390c",
+    "matrix-epub.reflow": "1081395e9d52623ef6ae3c1ac272a70baa0a60296f475c22285e0dd85cccedfc",
+    "matrix-html.default": "3524673d838ac09e1ec9b79769f845db40a0c394f4e9f5d63d5f580f83edaf7c",
+    "matrix-html.reflow": "39b5eef0fc53a1d0e5a1a5850dcb72c37cadfc63e95b35ecd469ba035dd6b59a",
+    "matrix-key.default": "d9b402eaf740711eb3ecb0f6dbedb303446bee19db47ee4dc4d614170dddd421",
+    "matrix-key.reflow": "ab9aff5b6dd6c4be06fa7196710649c35020796c281bd87abe8e904679033e6f",
+    "matrix-mhtml.default": "164b232d286997bd06b7c0400ff02ea44209b27f600d71724dd8345bb55e818e",
+    "matrix-mhtml.reflow": "48b712867f45a9de7fd3c265f2758cbdb261feabc1a40733dff3b3536224098f",
+    "matrix-numbers.default": "5725ac27c366c1f7de92f4bc33b973a9d12ced3a4f6d823b1b947909737973b5",
+    "matrix-numbers.reflow": "dd0a8b24c40fdbe490eb10e05fd9bb65e5800d79e8ba8909b0892b1f5cda3dc4",
+    "matrix-odp.default": "02ff1e85a7e1a6968e85966608b554d9392d12fad0e58c9a9dff2de280828458",
+    "matrix-odp.reflow": "1b29454fb6166f60b8c48e4a460e00d38479b92b5164f897ca91dc99c5893a78",
+    "matrix-ods.default": "2d4c14eca888a353060413df7d2240fa70f10726eacc879c5636136f64fbea19",
+    "matrix-ods.reflow": "18f940c168dba2145e3001d6fc0165d4e9b61c7401b39b8aa149a3ae73a1ca03",
+    "matrix-odt.default": "ea442597e362e46620fa222d9ea1516253fadda0e7fa47e13c40249d1747161a",
+    "matrix-odt.reflow": "46ffa07f91cbb1564e20a54f0679b73ab881e8e6a55c092078ced723b62b783d",
+    "matrix-ofd.default": "be1a1edffcdb119c1c2c9052c1a950c2837cbfe07ff63353ad43d025a1f89dfa",
+    "matrix-ofd.reflow": "419b1cb66298ef65a5cfe63c9c504383150d96f7cb87a811157a20d4fcdee245",
+    "matrix-pages.default": "c47048660bbdce4c816dcde2845ff60b88b77e2895fc63c00574d2fd8caa7733",
+    "matrix-pages.reflow": "c78d8f0c077454f1a980143609d7e59734de327fc42cffa9e7f0c36abafa5148",
+    "matrix-pdf.default": "c0b66c6558bba53d686da0784cc7d7bb8d12eca6e4c05a3560b9294b1d31e836",
+    "matrix-pdf.reflow": "7a8d20be7b99b36c61dc7134b166186cb515eb6387ab869e4ef5c1943105f224",
+    "matrix-ppt.default": "071811a26ba3e9e3dcfd0bd8dfcad652c959f7459960208d625263d7cda6015b",
+    "matrix-ppt.reflow": "fcf221123bef49d7ca08a0114d96313308599c622b3cbd2d92f3d0ebfd2e2c17",
+    "matrix-pptx.default": "92cb5cd9a64edb298b537b509edec04d39bdad53ae8c3d4917c4fcb41c553c5b",
+    "matrix-pptx.reflow": "c923a94058447b533519e3a0f94fac009d00fe31822005de0da85e9cc19b6f92",
+    "matrix-rtf.default": "dff29e8aef537b8a70fb4ee44ef8468a19b16d08dca8e4facd8bb8a391722526",
+    "matrix-rtf.reflow": "e1ee295731f92ac07c692e14c0c1bc2f6d24233387be2226363a7aa1dc60baef",
+    "matrix-tex.default": "9543161fcb0c35db45a834f3d8d9f510904b025ec2a8feaf3ac5c436f8b8bdf3",
+    "matrix-tex.reflow": "39327fb0c0b7fb694f729a66a443bc4db87ad5a13c01fe7a45d241e974871414",
+    "matrix-xls.default": "69cc6a216988bafc2f6353c37b4a80e1ebd55e4b97c32550e1a8cacc10b98973",
+    "matrix-xls.reflow": "06ecb72ffdec728becd5365200ad83f0406d10b9eb325cf400339f08adbb4f94",
+    "matrix-xlsx.default": "6db00c55a6f3cce055d3e73d71f8a6dae192afa6407229c7801bd9f90e1d0eb2",
+    "matrix-xlsx.reflow": "e33c224bd3e9fe43300c39ab6c350838920498d341a1a8e92786dcd24949bead",
+    "pdf-000.default": "9223000fffa5d2c8a002258c2e06190f73666f61d7d3d5ec011b885acf90320e",
+    "pdf-000.reflow": "83953df12d3687d8c631490b693d69e3c4160f35f4155b5077cf1bc85dddb203",
+    "pdf-001.default": "42cef0099f1a5f6249ec24fe1465452ed4541ad63ba026dfcafb6db962765209",
+    "pdf-001.reflow": "5f27ac91c6bbb3f3b93c4c19b6bd75508dd5e2da8619d67afbf37c0c294ad2a7",
+    "pdf-002.default": "ed6004897e89581c1156d4790c2872832a6c9fe98713ec2ca45df738bcf2395c",
+    "pdf-002.reflow": "2ba7596efbdf62ac27a73e336d318b68d659c1ec9aa2a9e773c9068968e48f85",
+    "pdf-003.default": "1bce8456c978f3f009e610fda50528320fd119d30b6b456e89b2c7c404bb28e7",
+    "pdf-003.reflow": "8e25d1491d879ce24728bf398cf8e94c3762b798bd520f4418932ab83d45b327",
+    "pdf-004.default": "12730ac777fe6b37d6b5ef34ef38bb5032ca488604be7d0964e1f51bf7ead64f",
+    "pdf-004.reflow": "ac265b3f15590224385af323e6bd536b8a75c3ea86168f89357aae3797980237",
+    "pdf-005.default": "c385f8121dbe0b7e82140a49e00f0b9c421b02baa5a19c01b30e2265628eb0e8",
+    "pdf-005.reflow": "06cfae85c7107257953e52f8ebab280225521e634fe4a5c327f2dc0a6df3cf49",
+    "pdf-006.default": "7cb5db5b3d2c18cfb9e50b83593f5ad4a4d88400e78f403b318586e50225dd82",
+    "pdf-006.reflow": "d826d7a49ab8a2dbea83a9de4a4216d77de9ea15968ee96ad25798f2a9440cde",
+    "pdf-007.default": "2eeb0c6518074dad1fc7acb5dd94d4a714898e227cb20d214711020310b1832e",
+    "pdf-007.reflow": "1ad7e7925f65ac82955010021c425ee7bbb280b54c5219ab78aa06eaa57ef5ac",
+    "pdf-008.default": "a5722e4e3059f9ec4cb2df83dc406aa9a655f0cda4de8de1cb7873469202ed96",
+    "pdf-008.reflow": "56af1ebf736f8ac6154afb8f8d85350fa3a75f2d394e06802a0786311107b3a4",
+    "pdf-009.default": "4b31a964c047e595c59c3a2fc7e67389c563440a1dd5e761a8d22dbd7ab7b9eb",
+    "pdf-009.reflow": "3d6f05e7302d38afc521f3216a88fce2a0946bd3b6df3b89b0452ef0cf65b3b7",
+    "pdf-010.default": "c330eb22a3410fb73c9294c619fbd2b0afeaf48b170ffb06f75fc58f9e7442c4",
+    "pdf-010.reflow": "9d3679131bfa9ecafc6359f7c7719eab8c332bac791ef6a0e852217936a2b193",
+    "pdf-012.default": "13a2209690a46b3b49dd5ed1947ffc7574960966ed029e0d635283211e467932",
+    "pdf-012.reflow": "3213ea9f897bee3edb65ae6a7785fa663999aceacfc52dcc13b548e6f2e8fbc1",
+    "pdf-013.default": "58ff1fc955d777fe354879379441100fd3a51857f21632e96ccd87a902512bd0",
+    "pdf-013.reflow": "84c626fc4509fd7c3645f2d7c4f28b1171cfa33b9048f36ffff2f4ece861a159",
+    "pdf-014.default": "318a97f93af93f1cf70c58f20d3d94b5abc578d400695aa917061eee35766917",
+    "pdf-014.reflow": "9820f42876e1f12eb819fd5b904b2a4eeaf7e1d695e38f6bd9ba319b63ea3f6d",
+    "pdf-016.default": "66cde03276d33361a68a854276c8972ff63b9562c558be75f1dc05eedfa53500",
+    "pdf-016.reflow": "8af53a91183cc2c4d77c7ba3791607a27b2715036c002ebb4268dc9ff20e8054",
+    "pdf-017.default": "649ef5321dbc9ab5cbde0cbb8c2fc7f253d06e2b4dffc2203e2b15fc4fc457b2",
+    "pdf-017.reflow": "59537e26eec17f391fb0fa2476c811d60919b3710be64fe5af39bee0a8386f91",
+    "pdf-018.default": "3035be261b5b043667d058904301baf4eb042a2c596b68186d6b88e92b036e6d",
+    "pdf-018.reflow": "3c6c6edb2415626f6f6d0696c11c09f50d3c9ea137ed739ceba49fb67c2a9067",
+    "pdf-019.default": "01bbd7dd9f03def5f76c71911385ea169e12914ebe9e61d2cd1f02b74d3de5e6",
+    "pdf-019.reflow": "aa1cb7165ca03d58d64269ceddd651c2dbbf68cd6a8cdf6ce841ef7a3a382a48",
+    "pdf-020.default": "7a3b1c46932327336cd43bbf1a426d0a6d4791ae22205a76b642e29afab647c9",
+    "pdf-020.reflow": "b244764c723fd0c2b22edddfb3a1261e8462f7002d8924ffb572db90bafc3fe3",
+    "pdf-021.default": "88e8367c9a8f6e59c7fe9d9de8a751d6e76da23ee975acd9f8c63c9ce0a69377",
+    "pdf-021.reflow": "2e3b8968a9614f0a7e0cb97b0a99300bc0ae3432d4852fa8726cc3c8c4b4340d",
+    "pdf-022.default": "5a049216496286fafdbf054c4e7d0a59e3c5dae10790fee355a67b14f9ff3564",
+    "pdf-022.reflow": "8f74de65e05f44958169381190b7a47977fa93b4ad92ad8db6a5eec3a60d0dee",
+    "pdf-023.default": "31ae66c249541c24c18298199ea84d6070699434643314c01a93530b0ac39fb2",
+    "pdf-023.reflow": "d23ff041a87d3f11279722bd4258682eea673025ecc61e70126314dde84d8fef",
+    "pdf-024.default": "cac47cae5bf42883ab6e1194f2ff21f1658d099d648713db411fdbc2498b87fd",
+    "pdf-024.reflow": "7aa9c6a685e687e38654c489d3df484a8fb78b4bfe2729411d3f4c2813a41dcb",
+    "pdf-025.default": "a06e3e17b8ed50e99bf435f9aab55916ee1e089e11926e4232f43b5af34797ea",
+    "pdf-025.reflow": "d7cc7e441e1d37b5b8bdc2f7979c7c9c1d5685e5bd540bcb4991e2ac9f74570b",
+    "pdf-026.default": "6f7c5092464b1425357581e3b022618a6fc54a488cb209e3fab5039f07773a93",
+    "pdf-026.reflow": "5daaeed282f7b3455b86ae73f2481ead01b498fbebcdf475663bc5e64542c181",
+    "pdf-027.default": "b60177b7e56d3141202783b745f19049265445428f395612b04192f4e5366696",
+    "pdf-027.reflow": "bd56b603342ce21a7c547d0fb2f41337e51bd1d76be93cb1da4ad0ab09cb2dcf",
+    "pdf-028.default": "fabd6352313d889357040ef06f9a8af144d536509077344a44023e5a024069ce",
+    "pdf-028.reflow": "0967022980f9a4293393f678772e93f1976deb3dc1fa6c46fe45437c313e132c",
+    "pdf-029.default": "7aaa43c2e265e23c303f783589368a2bf4c3a5d3bef4f61979218d417961f931",
+    "pdf-029.reflow": "601baa1ef67dcc1d4864830461b9d455b680b39f468602612db0ef43defd5e56",
+    "pdf-030.default": "5a81ef1ddc5e5f2b818ccf0d5790985531e3441020db54399fc137bb23393cdb",
+    "pdf-030.reflow": "981364c850374fad2f3f937308fe12a16dea30efb999e81a6e377ef3935ed207",
+    "pressure-docx-1000-paragraphs.default": "f2a927c6a60ec59a458e51fe13f1782797454067d4d7906f802a7c71a15d6883",
+    "pressure-docx-1000-paragraphs.reflow": "1714fb81313c7a0b26e0d382988d8d035efacf776ba85fa443fde2e0d817141c",
+    "pressure-docx-20-tables.default": "0d9d8b1498762e21a889bd5e77dc8010113fa67a9df9e7e9677f91b068e9d836",
+    "pressure-docx-20-tables.reflow": "9cc25d53534d6b0fa5e2446a49b02aa2b3436bcfd0e91d513d62baf88a3e7df1",
+    "pressure-ods-600x10.default": "03405a29e00bf9990f9a10e53923a986dbcdd61da18bb16b273827bed1e63999",
+    "pressure-ods-600x10.reflow": "888f414f91eda31b07ac54f269c8b5a70b362fb85091df9b08e4e3958e248f82",
+    "pressure-rtf-2000-paragraphs.default": "d3dfe152e36771965904d5f5a4b8fcdd44af1c52ec4098127024a702923d92d3",
+    "pressure-rtf-2000-paragraphs.reflow": "00d751631db84c7166bce9518dfce2b4f94962567488e5d24cc457430315c5ec",
+    "pressure-xlsx-1000x10.default": "113e1f95cd757424f0887ca6f89c532c0ab8d04df797358b7ef9c1be5d866a02",
+    "pressure-xlsx-1000x10.reflow": "86769e98871c50d1d6d942b7db355c38465a99af5dc76bedff4537998ab8f704",
+    "real-epub.default": "77db6cf5996601017414b4dd5eae982972fa8b398744b159874e17340a101f31",
+    "real-epub.reflow": "fa149d418129370223e3fb3cc4f8359da31da8cdf19581309ffed7cd8d1b064a",
+    "real-html.default": "1e1fbdcd648840c97d956773a1018988d03ac440e35aeff04e6e353bc68e95dd",
+    "real-html.reflow": "34bd3ccb9b28a5b2f57424578f48400dd910e2a460f967c0f2dba73b498638dc",
+    "real-mhtml.default": "d05b0b54f43c33bec9675ea6b837977e108281e0c3401a9a82f8004f221d9f24",
+    "real-mhtml.reflow": "98f9bd14bc441d1378d64173ff14284b63d351b53433ad2a746be74795903751",
+    "real-odp.default": "ea779ea2651a2eb25f47892f1a09a3c6f2ae5d2f6e261b1444b6d7780366dc28",
+    "real-odp.reflow": "e0bc83b85413b6640f877bb1b3ec7067408c8d5c0adffcda061eea88871b5f27",
+    "real-ods.default": "5a969dcd6dad6d5342f1e9b6621aa54f2b50152785893f1649b354ec690660af",
+    "real-ods.reflow": "cfb9026289048d80084e41692faa9c2aaf9386757545f64805cd4416218a4a8c",
+    "real-odt.default": "1097f86fc03a1db47d8e28f47288fb13aee9d3fff123049d33bcaaec2d3dccf3",
+    "real-odt.reflow": "530e0270a22f1f7baf01d2b2f08940478966ed51243d1ea5f84711ab0faa6c72",
+    "real-ofd.default": "26622da0117928e3e1f416c8d5a350fd3e5f1f85b48bebba2d73b4384571bc64",
+    "real-ofd.reflow": "fa52967b92bbb69080312be668fb8159cc880274cc7ffe3b7a0a0e75c172439f",
+    "case-36e5e96aba.default": "c4b2a93effaf85c2250b4c05d530079dfacdb5548c4b21f6f9fbdea7c3f77f4c",
+    "case-df84d25a94.default": "7083fab8d11506be4046de009a11904b2ded5c2d8eb25e4f3e59af62d00e5c50",
+    "case-a90211cacb.default": "b2191e266e86f072c25788d28023e87331c3c5a6631a2e642dbad8201a74f704",
+    "case-7180a5647d.default": "26b4411b59e68ff3f7e6648ba974e65bdce364fa024b5fa58c73f51c154f08ff",
+    "case-0b328c358f.default": "6bd6c9276994720d835e349deccd084ef6499d127df8398ee9c01a33741921f7",
+    "case-17101f4904.default": "1444c3fe8e277638605a2722e8362ae6a8cd7d685a9bb8a84e9cbffa4d1397f0",
+    "case-f024aef930.default": "1eb435acf31b5dd08139acc94011dd47297aaacb4a54fbcfe56d15eaee84e38b",
+    "case-6a9bd86a77.default": "6fc167a9377345522da1a15df50a155540403d59c466379dde4024d7f5a406a0",
+    "case-bfa222fb8b.default": "32079ba770b822f9be8bcf95cc21eeb2a49636c6666e2df410a0b74d9bcc0b42",
+    "case-cbfda9e497.default": "572b1817db707b70556fe56e57707c2d536f12a26a7c9eedcdf81a58958597cf",
+    "case-1e7d13ebcd.default": "29f1d92bb20780c66c1b08b2c9b13ce504e879eda449d8d45e0519db287a732d",
+    "case-64cbb1dfe8.default": "ce594f028c4922edb856e2e4fd62a4059ab130e816984cdd776a778db5f0cb33",
+    "case-5f8a1cd651.default": "0330047de50674db10a1f041176b4089daedcfe6efff2e0aecc763ddbd8522f9",
+    "case-d700e50d9b.default": "943ddb4c9850a52c3098abf998ae29306e95005f8260dd55d7cefda36e1dd1a1",
+    "case-1aed0d0095.default": "c3d4a82b6705710ebc58d979dda006ddbda8ae55c946e4d52da0236d1f985ef7",
+    "case-ae9c121d4d.default": "1609f541475d42933051049a2a386e020333328dc3e9d88f4f50ea6cd3fd9e81",
+    "case-0f5b6c0c03.default": "5ef026889b26b2038c4c4a87362e13424c51513f3bf71df50b02f6c01ad87d0b",
+    "case-a8c0928b46.default": "7dfc25801deb04b30eb125c13e11d4461ef74ab6b95c2f3b8eba86a274f7d7ed",
+    "case-fdb913089f.default": "3e7cf5bb064979c1af2f4b6a936bce4ff0f1f64b2f53e2936845f809363f0583",
+    "case-b3d7d51bb1.default": "98316d3d332bfbc118371bc518a94ebbabb41c754f92748617e1c804556e9b40",
+    "case-0ef4e27cd3.default": "d7624bcbc675f892a12277bb92342b129af23bacb4ff6f29589c4b2c1e0b42df",
+    "case-2e11d14136.default": "ca81f50d1ac6cccd816dc1d3bcd1be21a43d3db4720d99cbc59faaf272ae1d0a",
+    "case-437195ad96.default": "612bb3b892b0d83136ae01f53c20bcc019eddf17e08f30261ea6d43ee0b99f4d",
+    "case-9eb05db8ff.default": "0f6e9d5db0f5e1f4fd806441c0398f2f3d092b97b705b4bd3644506678bf9f36",
+    "case-ba7c71ad6e.default": "3e6e7f28da98d266894c200e36064e2046053d722c76f298cdbc29e2f0c6220a",
+    "case-db00c7fe9e.default": "9baf684a3dfd7764c1007b93ea295ae3bf7a6884f3b5b4214d81994c0d180c08",
+    "case-4d229e9fdd.default": "96162eae55f126d5d3fc66d253be0305803dbe08da9889f9b82890377380c29f",
+    "case-dedd7bacc0.default": "042ba16e4796885d15a92301b8e26b49e816733662d4efc26112afb9e9325d0b",
+    "case-7fe7d060d6.default": "9712f52f962886d6fe7613adc004935e799a9c2d37ac22a768136fd9c0952344",
+    "case-e182a74d7e.default": "b77a06d19b5f9e1919897dfc80159e38f16d5d890a12dcb206119de0e59c5cc9",
+    "case-d414f7e9b8.default": "322fc9ebc5edc03e02bbcf47b2e9221902a429a8ca347f858d53fef249fde659",
+    "case-115c8e4a0d.default": "bc7b6b9227c1356e1eb052622ef6012ac2314088e1fd152c45c3724e97e679f5",
+    "case-0928840082.default": "e0f1d5f136197495fe2299a260c54add09b6a0530f7f0349b039d73e156da74f",
+    "case-c889bef27c.default": "1946b4fee312ab2c63bd3f8a6271695123956c17a0708b5bcea368891bec1297",
+    "case-7e55da77b8.default": "0ed5ef2994591a80cf11862c98eaf8106456e46f3d90d3f043816796cef80c4c",
+    "case-9327bd0550.default": "fbbd01b347bd8254a2761735ab49de541d0b0a3fe8a0eb45062b9dd850f2dda2",
+    "case-3db80e9642.default": "7b7e40ab91e6ecd90f03404ad3f4e142094564afd45076a2fd905c04a0a5887f",
+    "case-230d0a85dc.default": "380aec80461a12c1d17fb31a5a5ac4434259cfbca273eb0f49e5e176bc5e7767",
+    "case-aa917e2a17.default": "54576a2a53cad92b487bfe99c0b0f2a7366dc054e0e31f7f2c4c4f018d63dfc8",
+    "case-bbf2c99f4e.default": "2db009e7d26107b6ee840d52deb8b431431408b6d515a5905f454024e874a4d6",
+    "case-e1aae59457.default": "8703f169c1f6a0e15d478eaa239794a2839c1bcf675105118934b5354f43fe30",
+    "case-2955dee247.default": "07bae28709408c9b380395fbd954376abde0a531078adb4ecd40c845916013ce",
+    "case-99c3cfa7a8.default": "e614fe97767c28c6651aae242624f75e819adcf09feb09bcadf0ee5fce644181",
+    "case-dddabb953e.default": "e1c455e922bd5f12f080169b493775d5ead8f34a0b023b6ee0b98122ebe738da",
+    "case-a85fb081f6.default": "b95311d09e1cbd2f831db559557ed1e916f9353cb8cc0818523fc51d76f9b489",
+    "case-8d7a8daa6e.default": "32be88feeca445356f80b2eff78dd33d32c1cbddce2b09984893dfb9279ce1d8",
+    "case-b27523c73f.default": "438c10d1bc6d319e2719565696d94783d0718a43ba29b3d7bee86d6f5bc29f44",
+    "case-840cdd776b.default": "af1135ad8d8c435a74789a1b4a6bdeead95b6c85da0580989313aa32254c4579",
+    "case-050d128bc4.default": "1675a7799929c58009e3584228726e8494f96f33340a61b37deff2d00ca0dbcf",
+    "case-9012bc7b93.default": "6ed688066fb1d769ce633a1152037bfd8dbf759071a2fca0f7d9a70c09a2dd2c",
+    "case-fd953c0588.default": "3bcf70dd53b7b62e99c7e9c338e91a53f10fcca947eef630c12866a7dd78f8be",
+    "case-29f7fe454a.default": "9d15b0f035bef62f0b8217f9d9b2cb4ea3faf2a522bdd95ee8594a7f16bfd4e2"
+  }
+}

@@ -1,0 +1,198 @@
+{
+ "cli": "267215824ea24bb57bc0c7f3f5bf6de141b1816690cb76c5b58e7323dc5c222d",
+ "sdk": "b37b9ae75dc536ff5c9d25a607ce9d985e7910548593fda5dabcace825f20141",
+ "worker": "6fbcd229c11bad10a1d21c15fe64c4b9c9802585220799a7fabb7b3d471a2676",
+ "driver": "5680bef119db7a0a47f63ecfbf9e1784b7fa086788345596b4184b36edf0fc86",
+ "test_sources": {
+  "files": 29,
+  "hash": "a1d913371b658fa4ad46d14c32b60633d8b2afaa1e1f7d7b6c2bb0efb8a6b0c5"
+ },
+ "folder": "output/accepted/consumers-1h2fy_h8",
+ "programs": {
+  "dv-regions": "872277f6b7b40ce5eea9e16ac179d740fc153c608c830177c06ae3d4441dc820",
+  "after": "b8edb935836ce168ac69bf908a210a72218007a92f41a7a5bb0498aefb7a33d5",
+  "array": "d6d768d05911884c9e192672d5620afa6334c1d492281fc78031f992dd952f52",
+  "checked": "c6791e0aba1e3d716e7034bc1bb5a72e0baa6fbe07809d5a0a14bd6616aa825e",
+  "codec": "ded9ba24dd6673a4d349f71ff60cd435e55809b75256dfa062ad4ae9494680bf",
+  "color": "a1a09231fcf251c0482f4c0645e3cdbdba9bc2dfa5487ed5e90decba86a5cebd",
+  "filetypes": "6f444ab2e7e726b8000da95128e270561bdafa55ecb6369309879bb20be8d277",
+  "guide": "a72c5159b7c39e3f7de687325041b924d075494f85a26225ab9898a4a496aa4d",
+  "matrix": "861359dae20c214b1862b28919b12d1dd40d724704b5d4024815133dcef81353",
+  "retryread": "4004f0c2e472eb2320c5dbc08026b7a6d61a34c00ec8f5947b74fe4b347f62c8",
+  "singlehtml": "20ac4b668974a6b90ce141fe7dfd404cf67c79fd9abf24604a780b99a2a3c1f1",
+  "stress": "d7c4deaefbe31e889dbc231cf41e9adf730502b1ae654efc75328e3104f1e364",
+  "visual": "3b819c9e6390752c166d14e0f75c026874459965e4aaa03e70189f7ffdfa7a85"
+ },
+ "images": {
+  "rotate": 12,
+  "bounds": 96,
+  "color": 2552,
+  "codec": 96,
+  "array_success": 207,
+  "array_reject": 1713
+ },
+ "regions": {
+  "pages": 345,
+  "none": 1487,
+  "table": 1114,
+  "error": 1,
+  "documents": 87
+ },
+ "session": [
+  {
+   "backend": "session",
+   "threads": 1,
+   "counts": {
+    "empty": 15,
+    "resume": 3,
+    "cancel": 3,
+    "crash": 3,
+    "timeout": 3,
+    "shutdown": 3
+   },
+   "time": 5.393
+  },
+  {
+   "backend": "session",
+   "threads": 3,
+   "counts": {
+    "empty": 2,
+    "pages": 3014
+   },
+   "time": 10.675
+  },
+  {
+   "backend": "legacy",
+   "threads": 3,
+   "counts": {
+    "empty": 2,
+    "pages": 3014
+   },
+   "time": 10.006
+  }
+ ],
+ "visual": {
+  "pixels": {
+   "total": 357,
+   "errors": 129
+  },
+  "session": {
+   "total": 17,
+   "errors": 13
+  },
+  "fresh": {
+   "total": 17,
+   "errors": 9
+  },
+  "legacy": {
+   "total": 17,
+   "errors": 9
+  }
+ },
+ "filetypes": {
+  "groups": 23,
+  "extensions": 46,
+  "names": 399,
+  "headers": 29
+ },
+ "transactions": 19,
+ "inputs": {
+  "metadata_error": 61,
+  "parse_error": 87,
+  "metadata": 144,
+  "bundle_ok": 118,
+  "assets": 1048,
+  "pages": 288,
+  "parse": 118,
+  "media_reviewed": 7
+ },
+ "parse_errors": {
+  "file_type_unsupported": 61,
+  "pdf_ocr_unsupported": 1,
+  "parse_mode_invalid": 7,
+  "pdf_structure_invalid": 4,
+  "page_range_invalid": 14
+ },
+ "matrix": {
+  "model": 21,
+  "middle": 21,
+  "bundles": 21,
+  "bundle_files": 213,
+  "externalized_models": 12,
+  "original": 77,
+  "externalized": 73,
+  "docx_parts": 469,
+  "products": 147,
+  "epub_parts": 199,
+  "literal_primary": 105,
+  "bundle_extra": 289,
+  "sidecars": 308
+ },
+ "reopen": {
+  "reopen": {
+   "calls": {
+    "metadata": 105,
+    "bundle_ok": 93,
+    "assets": 620,
+    "pages": 132,
+    "parse": 95,
+    "parse_error": 10,
+    "bundle_error": 2
+   },
+   "bundle_errors": {
+    "docx-to-html": [
+     "invalid_data",
+     "",
+     "Missing materialized HTML image: images/page_2_table_image_32_1.gif"
+    ],
+    "xlsx-to-html": [
+     "invalid_data",
+     "",
+     "Missing materialized HTML image: images/page_0_table_image_1_1.jpg"
+    ]
+   }
+  },
+  "html": {
+   "calls": {
+    "metadata": 84,
+    "bundle_ok": 80,
+    "assets": 616,
+    "pages": 121,
+    "parse": 84,
+    "bundle_error": 4
+   },
+   "bundle_errors": {
+    "docx-original": [
+     "invalid_data",
+     "",
+     "Missing materialized HTML image: images/page_2_table_image_32_1.gif"
+    ],
+    "docx-from-bundle": [
+     "invalid_data",
+     "",
+     "Missing materialized HTML image: images/page_2_table_image_32_1.gif"
+    ],
+    "xlsx-original": [
+     "invalid_data",
+     "",
+     "Missing materialized HTML image: images/page_0_table_image_1_1.jpg"
+    ],
+    "xlsx-from-bundle": [
+     "invalid_data",
+     "",
+     "Missing materialized HTML image: images/page_0_table_image_1_1.jpg"
+    ]
+   }
+  }
+ },
+ "embedded": {
+  "html": 21,
+  "pdf_pages": 58,
+  "src": 77,
+  "tables": 2
+ },
+ "evidence": {
+  "files": 11821,
+  "hash": "6a05843f219a69e8f483f2aaab68f804d41e8bcabf259b097a1e6051d006419e"
+ }
+}

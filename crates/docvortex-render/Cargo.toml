@@ -1,0 +1,43 @@
+[package]
+name = "docvortex-render"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+log.workspace = true
+image.workspace=true
+mime_guess.workspace=true
+zip.workspace=true
+roxmltree.workspace=true
+docvortex-schema = { path = "../docvortex-schema" }
+docvortex-common = { path = "../docvortex-common" }
+serde.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+url.workspace = true
+percent-encoding.workspace = true
+base64.workspace = true
+sha2.workspace = true
+hex.workspace = true
+chrono.workspace = true
+indexmap.workspace = true
+ammonia = "=4.2.8"
+
+mathema = { version = "=0.1.0", features = ["render"] }
+mitex-parser = "=0.2.4"
+uuid = { version = "=1.30.0",features = ["v5"] }
+quick-xml.workspace = true
+sha1_smol = "=1.0.1"
+png = "=0.18.1"
+lopdf.workspace = true
+flate2.workspace = true
+encoding_rs.workspace = true
+unicode-normalization = "=0.1.26"
+unicode-segmentation = "=1.13.3"
+rustybuzz = "=0.20.1"
+subsetter = "=0.2.6"
+ttf-parser = "=0.25.1"
+usvg = { version = "=0.47.0",default-features=false }

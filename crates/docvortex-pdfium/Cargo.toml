@@ -1,0 +1,18 @@
+[package]
+name = "docvortex-pdfium"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+docvortex-core = { path = "../docvortex-core" }
+parking_lot.workspace = true
+encoding_rs.workspace = true
+icu_casemap.workspace = true
+libloading.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+serde_json.workspace = true

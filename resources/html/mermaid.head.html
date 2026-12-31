@@ -1,0 +1,60 @@
+<script defer src="https://gcore.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.min.js"
+  integrity="sha384-aBQXj4hK6Jm05i7aQAsUV3bLdSUrHX1BGYfMB0166TtWt/RRaw+h0Eelme9OCOvy" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+function markDocVortexMermaidError(host) {
+  host.dataset.mermaidState = 'error';
+  var canvas = host.querySelector('.docvortex-flowchart-canvas');
+  if (canvas) canvas.textContent = 'Flowchart unavailable';
+}
+document.addEventListener('DOMContentLoaded', function () {
+  var root = document.querySelector('.docvortex-document');
+  var hosts = root ? Array.from(root.querySelectorAll('.docvortex-flowchart')) : [];
+  if (!hosts.length) return;
+  if (!window.mermaid) {
+    hosts.forEach(markDocVortexMermaidError);
+    return;
+  }
+  try {
+    window.mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      suppressErrorRendering: true,
+      theme: 'neutral',
+      maxTextSize: 50000,
+      maxEdges: 500,
+      flowchart: {htmlLabels: false, useMaxWidth: true}
+    });
+  } catch (_error) {
+    hosts.forEach(markDocVortexMermaidError);
+    return;
+  }
+  hosts.forEach(function (host, index) {
+    var details = host.closest('details');
+    // 仅在详情展开后读取隐藏源码并渲染一次。
+    var render = async function () {
+      if (host.dataset.mermaidState !== 'pending') return;
+      var source = details ? details.querySelector('.docvortex-flowchart-source code') : null;
+      var canvas = host.querySelector('.docvortex-flowchart-canvas');
+      if (!source || !canvas) {
+        markDocVortexMermaidError(host);
+        return;
+      }
+      var renderId = 'docvortex-mermaid-' + index;
+      while (document.getElementById(renderId)) renderId += '-x';
+      host.dataset.mermaidState = 'rendering';
+      try {
+        var result = await window.mermaid.render(renderId, source.textContent);
+        canvas.innerHTML = result.svg;
+        host.dataset.mermaidState = 'rendered';
+      } catch (_error) {
+        markDocVortexMermaidError(host);
+      }
+    };
+    if (details && !details.open) {
+      details.addEventListener('toggle', function () { if (details.open) render(); });
+    } else {
+      render();
+    }
+  });
+});
+</script>

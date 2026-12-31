@@ -1,0 +1,70 @@
+{
+  "evidence": {
+    "documents": {
+      "b741b8f2d94b8c077ec3aa13c4e88d6debc1e2f6ce4e7473f22f8f3b8ed2f6cf": [
+        [
+          "8d43953a058ec4c21afdbe968c613e92af8c6e9776431469a8500f9619a0e83d",
+          "49c8dc4576e6eb615e71f09044096ed24521ad73e66211765b6c6ac54790ae41"
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "4500eba70da52f6f5d4d55c923f77794bc162704e78399f5389dbf4dcd0c3b40": [
+        [
+          "8d43953a058ec4c21afdbe968c613e92af8c6e9776431469a8500f9619a0e83d",
+          "49c8dc4576e6eb615e71f09044096ed24521ad73e66211765b6c6ac54790ae41"
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "0b4620067479053c0ad8a1efd26d10c702e14ea0f139af4c87da5a1008e1b6ff": [
+        [
+          "69978829db43031ecaeae12ce9be331c4e26b690e45fef6db4b80149d65b88f6",
+          "90d762920135f24f8d6d1d8462fb8f9b97f34fafe922ec3d7ed7fe6c9fefdd62"
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "0a2231826a9e91cb1816e91cfbdbba9766838586004a69fc156d7a718b8e682b": [
+        [
+          "895e08fdf7723822606c64858e89da25ff09c972637381bca0efa7f10fdcb6a6",
+          "3fb1ca02e0e786c3fdfdf92c675ea1bce7bf43e378600980ea51f75bfcab9926"
+        ],
+        [
+          1,
+          1
+        ]
+      ],
+      "787c46a91bd563aeb70ecd1ce781e91d718475bb4d81c9b9da08e071f01b4a5b": [
+        [
+          "00c551c7cd21e1705de3748669dce82019bfea9b7ed352c7f0e2167c209f0e37",
+          "9503f259252bccd8aaf13153bf07937a35576519da75addefd6bb1b32a317e39"
+        ],
+        [
+          1,
+          1
+        ]
+      ]
+    },
+    "views": [
+      [
+        "b8363588de278d4a5725629d533b511b0b484739b553b38cf3172f31bb4ffbd2",
+        "cfdf15726f6b6c270c3f5d85097cc57c6c3ae213f27e3981bb30cb3404348186"
+      ],
+      [
+        "ba732166a93fc49213f0c9792474a000ecb68b1a8296deafadfdf4987ea61a52",
+        "e25112bda17d3cbf5f09b8af0ac7c78d19e5a3b7f3ed5c3b668bedff40bfd761"
+      ]
+    ]
+  },
+  "notes": [
+    "auto 和 original 共用一组像素。原式 239 条字形路径中有 151 条超出纸张右边。原栏宽 120 pt。Rust 按 16 行绘制 80 个带下标的项，续行保留加号。两侧中文各四字，后文链接随段落下移 240 pt，热区完整。已核对 PDFium 对照和 Poppler 144 dpi 输出。",
+    "reflow 原式 167 条路径超出纸张。Rust 在页边距内分 4 行绘制全部字形，后文及链接下移 48 pt。核对 PDFium 对照、逐字形轮廓、行距及 Poppler 144 dpi 输出，未见重叠或断开的下标。"
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "styles": [
+    "b9e638828606631717676ba3dfa1404da00efe345d98069638e17bf2ea936fe5",
+    "46dee2d4eb77eb5a00cb7319d3d71c178ec9a4e9a821bca09edfa9515617c1fa"
+  ],
+  "content": "0bd2517906594ed86bed1cd217949d9dbcc457a591e5608a048f41106e300320",
+  "documents": 364,
+  "images": 1354,
+  "figures": 1247,
+  "cases": {
+    "M3": 39,
+    "M5-iwork-corpus": 307,
+    "M6-ofd-corpus": 11,
+    "M5-all": 1,
+    "metafiles": 6
+  },
+  "screens": [
+    [
+      392,
+      800
+    ],
+    [
+      800,
+      1100
+    ],
+    [
+      1280,
+      800
+    ],
+    [
+      800,
+      400
+    ]
+  ],
+  "readers": {
+    "100": {
+      "webkit": {
+        "docs": 364,
+        "calls": 5416,
+        "loaded": 1354,
+        "independent": 1247,
+        "clippedBefore": 236,
+        "clippedAfter": 0,
+        "changed": 253,
+        "issues": 0,
+        "docs_changed": 71
+      },
+      "firefox": {
+        "docs": 364,
+        "calls": 5416,
+        "loaded": 1354,
+        "independent": 1247,
+        "clippedBefore": 234,
+        "clippedAfter": 0,
+        "changed": 253,
+        "issues": 0,
+        "docs_changed": 71
+      }
+    },
+    "200": {
+      "webkit": {
+        "docs": 364,
+        "calls": 5416,
+        "loaded": 1354,
+        "independent": 1247,
+        "clippedBefore": 287,
+        "clippedAfter": 0,
+        "changed": 347,
+        "issues": 0,
+        "docs_changed": 77
+      },
+      "firefox": {
+        "docs": 364,
+        "calls": 5416,
+        "loaded": 1354,
+        "independent": 1247,
+        "clippedBefore": 286,
+        "clippedAfter": 0,
+        "changed": 347,
+        "issues": 0,
+        "docs_changed": 77
+      }
+    }
+  },
+  "independent": {
+    "reader": "MuPDF",
+    "documents": 364,
+    "pages": 7529,
+    "rendered": 261
+  },
+  "reason": "超高独立插图在分栏阅读器中跨栏或被截掉。给图上下各留 1em，核对视口大小、图片宽高比及表格内图片未被缩放。只在能处理该表达式的阅读器启用，避免旧版样式解析器报错。"
+}

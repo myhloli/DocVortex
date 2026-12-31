@@ -1,0 +1,695 @@
+[
+  {
+    "input": {
+      "type": "aside_text",
+      "content": [
+        {
+          "type": "text",
+          "content": "aside"
+        }
+      ]
+    },
+    "expected": {
+      "type": "aside_text",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "aside",
+          "styles": []
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "type": "doc_title",
+      "content": [
+        {
+          "type": "text",
+          "content": "title"
+        }
+      ],
+      "level": 1
+    },
+    "expected": {
+      "type": "doc_title",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "title",
+          "styles": []
+        }
+      ],
+      "anchor": null,
+      "level": 1
+    }
+  },
+  {
+    "input": {
+      "type": "footer",
+      "content": [
+        {
+          "type": "text",
+          "content": "footer"
+        }
+      ]
+    },
+    "expected": {
+      "type": "footer",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "footer",
+          "styles": []
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "type": "header",
+      "content": [
+        {
+          "type": "text",
+          "content": "header"
+        }
+      ]
+    },
+    "expected": {
+      "type": "header",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "header",
+          "styles": []
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "type": "index",
+      "content": [
+        {
+          "type": "text",
+          "content": [
+            {
+              "type": "text",
+              "content": "item"
+            }
+          ]
+        }
+      ]
+    },
+    "expected": {
+      "type": "index",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "index": null,
+          "bbox": null,
+          "content": [
+            {
+              "type": "text",
+              "content": "item",
+              "styles": []
+            }
+          ],
+          "continues_prev": null,
+          "anchor": null
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "type": "equation",
+      "content": "x=1"
+    },
+    "expected": {
+      "type": "equation",
+      "index": null,
+      "bbox": null,
+      "image_base64": null,
+      "image_path": null,
+      "image_url": null,
+      "content": "x=1"
+    }
+  },
+  {
+    "input": {
+      "type": "list",
+      "content": [
+        {
+          "type": "text",
+          "content": [
+            {
+              "type": "text",
+              "content": "item"
+            }
+          ]
+        }
+      ]
+    },
+    "expected": {
+      "type": "list",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "index": null,
+          "bbox": null,
+          "content": [
+            {
+              "type": "text",
+              "content": "item",
+              "styles": []
+            }
+          ],
+          "continues_prev": null,
+          "anchor": null
+        }
+      ],
+      "sub_type": null,
+      "continues_prev": null
+    }
+  },
+  {
+    "input": {
+      "type": "page_footnote",
+      "content": [
+        {
+          "type": "text",
+          "content": "note"
+        }
+      ]
+    },
+    "expected": {
+      "type": "page_footnote",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "note",
+          "styles": []
+        }
+      ],
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "page_number",
+      "content": [
+        {
+          "type": "text",
+          "content": "1"
+        }
+      ]
+    },
+    "expected": {
+      "type": "page_number",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "1",
+          "styles": []
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "type": "paragraph_title",
+      "content": [
+        {
+          "type": "text",
+          "content": "section"
+        }
+      ],
+      "level": 2
+    },
+    "expected": {
+      "type": "paragraph_title",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "section",
+          "styles": []
+        }
+      ],
+      "anchor": null,
+      "level": 2
+    }
+  },
+  {
+    "input": {
+      "type": "ref_text",
+      "content": [
+        {
+          "type": "text",
+          "content": "reference"
+        }
+      ]
+    },
+    "expected": {
+      "type": "ref_text",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "reference",
+          "styles": []
+        }
+      ],
+      "continues_prev": null
+    }
+  },
+  {
+    "input": {
+      "type": "text",
+      "content": [
+        {
+          "type": "text",
+          "content": "text"
+        }
+      ]
+    },
+    "expected": {
+      "type": "text",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "text",
+          "styles": []
+        }
+      ],
+      "continues_prev": null,
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "image_body",
+      "content": ""
+    },
+    "expected": {
+      "type": "image_body",
+      "index": null,
+      "bbox": null,
+      "image_base64": null,
+      "image_path": null,
+      "image_url": null,
+      "content": ""
+    }
+  },
+  {
+    "input": {
+      "type": "image_caption",
+      "content": [
+        {
+          "type": "text",
+          "content": "caption"
+        }
+      ]
+    },
+    "expected": {
+      "type": "image_caption",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "caption",
+          "styles": []
+        }
+      ],
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "image_footnote",
+      "content": [
+        {
+          "type": "text",
+          "content": "note"
+        }
+      ]
+    },
+    "expected": {
+      "type": "image_footnote",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "note",
+          "styles": []
+        }
+      ],
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "table_body",
+      "content": "<table></table>"
+    },
+    "expected": {
+      "type": "table_body",
+      "index": null,
+      "bbox": null,
+      "image_base64": null,
+      "image_path": null,
+      "image_url": null,
+      "content": "<table></table>"
+    }
+  },
+  {
+    "input": {
+      "type": "table_caption",
+      "content": [
+        {
+          "type": "text",
+          "content": "caption"
+        }
+      ]
+    },
+    "expected": {
+      "type": "table_caption",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "caption",
+          "styles": []
+        }
+      ],
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "table_footnote",
+      "content": [
+        {
+          "type": "text",
+          "content": "note"
+        }
+      ]
+    },
+    "expected": {
+      "type": "table_footnote",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "note",
+          "styles": []
+        }
+      ],
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "chart_body",
+      "content": ""
+    },
+    "expected": {
+      "type": "chart_body",
+      "index": null,
+      "bbox": null,
+      "image_base64": null,
+      "image_path": null,
+      "image_url": null,
+      "content": ""
+    }
+  },
+  {
+    "input": {
+      "type": "chart_caption",
+      "content": [
+        {
+          "type": "text",
+          "content": "caption"
+        }
+      ]
+    },
+    "expected": {
+      "type": "chart_caption",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "caption",
+          "styles": []
+        }
+      ],
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "chart_footnote",
+      "content": [
+        {
+          "type": "text",
+          "content": "note"
+        }
+      ]
+    },
+    "expected": {
+      "type": "chart_footnote",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "note",
+          "styles": []
+        }
+      ],
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "code_body",
+      "content": "print(1)"
+    },
+    "expected": {
+      "type": "code_body",
+      "index": null,
+      "bbox": null,
+      "content": "print(1)"
+    }
+  },
+  {
+    "input": {
+      "type": "algorithm_body",
+      "content": [
+        {
+          "type": "text",
+          "content": "algorithm"
+        }
+      ]
+    },
+    "expected": {
+      "type": "algorithm_body",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "algorithm",
+          "styles": []
+        }
+      ]
+    }
+  },
+  {
+    "input": {
+      "type": "code_caption",
+      "content": [
+        {
+          "type": "text",
+          "content": "caption"
+        }
+      ]
+    },
+    "expected": {
+      "type": "code_caption",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "caption",
+          "styles": []
+        }
+      ],
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "code_footnote",
+      "content": [
+        {
+          "type": "text",
+          "content": "note"
+        }
+      ]
+    },
+    "expected": {
+      "type": "code_footnote",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "text",
+          "content": "note",
+          "styles": []
+        }
+      ],
+      "anchor": null
+    }
+  },
+  {
+    "input": {
+      "type": "image",
+      "content": [
+        {
+          "type": "image_body",
+          "content": ""
+        }
+      ]
+    },
+    "expected": {
+      "type": "image",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "image_body",
+          "index": null,
+          "bbox": null,
+          "image_base64": null,
+          "image_path": null,
+          "image_url": null,
+          "content": ""
+        }
+      ],
+      "sub_type": null
+    }
+  },
+  {
+    "input": {
+      "type": "table",
+      "content": [
+        {
+          "type": "table_body",
+          "content": "<table></table>"
+        }
+      ]
+    },
+    "expected": {
+      "type": "table",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "table_body",
+          "index": null,
+          "bbox": null,
+          "image_base64": null,
+          "image_path": null,
+          "image_url": null,
+          "content": "<table></table>"
+        }
+      ],
+      "continues_prev": null,
+      "cell_merge": null
+    }
+  },
+  {
+    "input": {
+      "type": "chart",
+      "content": [
+        {
+          "type": "chart_body",
+          "content": ""
+        }
+      ]
+    },
+    "expected": {
+      "type": "chart",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "chart_body",
+          "index": null,
+          "bbox": null,
+          "image_base64": null,
+          "image_path": null,
+          "image_url": null,
+          "content": ""
+        }
+      ],
+      "sub_type": null
+    }
+  },
+  {
+    "input": {
+      "type": "code",
+      "content": [
+        {
+          "type": "code_body",
+          "content": "print(1)"
+        }
+      ],
+      "sub_type": "code",
+      "guess_lang": "python"
+    },
+    "expected": {
+      "type": "code",
+      "index": null,
+      "bbox": null,
+      "content": [
+        {
+          "type": "code_body",
+          "index": null,
+          "bbox": null,
+          "content": "print(1)"
+        }
+      ],
+      "sub_type": "code",
+      "guess_lang": "python"
+    }
+  }
+]

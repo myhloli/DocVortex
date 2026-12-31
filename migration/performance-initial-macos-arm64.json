@@ -1,0 +1,7629 @@
+{
+ "environment": {
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "cpu": "Apple M6",
+  "system": "27.2.1",
+  "python": "3.14.4",
+  "psutil": "7.2.2",
+  "rust": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "base": "f92089f75d120f42763d81d5b61a071288025e72",
+  "files": {
+   "output/M8-benchmark/program/benchmark": "68114c4b53a3c2ca22c4b78b9153e0faf5443cf8799366ebf911ab814cdfc88c",
+   "dev/bench_oracle.py": "82cd6f677572a6c0774b66d5ed42bcc40b9e8c84e49e3b0c39d56cc4bcbe2ac2",
+   "dev/bench_pair.py": "4fb2a4ccddfaccff2a1de4c655a2fdc79b336aad648699ba1f03d80040ec2e86",
+   "Cargo.lock": "822bc382934704ab6cace6d073a281d659b2c5472049e57d58873e6796a8099f",
+   "output/M8-benchmark/inputs.json": "6f9e15afd9d8d528c4415a741457e90b5e5ed966959af0f54416103bd929b4a2",
+   "output/M8-benchmark/expectations.json": "b349e8dcfcb68a533571633ace28acee2a1f6ec70b9e5da6108e7ae2fd83bbb7",
+   "output/oracle/baseline.json": "4d620792ba8b73111e86f766abdd275a7ed80094c80d76bce4fc2bf040844708",
+   "output/oracle/inputs.json": "afd1abe76a9ca7190e6f5d39dc0b48ebff18c6b65b97e43fa52ab4956440df6b",
+   "output/M8-benchmark/program/bin/docvortex-pdf-worker": "bdefab8bbdcec74664a97ef53ac027cfe7879131a202c54853eef1658399ab64",
+   "output/M8-benchmark/program/lib/libonnxruntime.dylib": "6c67d723c0d8dfda6c527bc51d8d31bc3dda2f8f9f516068c350f63ee95b1e29",
+   "output/M8-benchmark/program/lib/libpdfium.dylib": "33c98063af28c0b7cbf8227f4422bf5c15942df2455cf7f0a5dce3dc601d52b0",
+   "output/M8-benchmark/program/resources/docx/blank.docx": "88ed2df52af7f6f5d174417efcc750f2e575cc352e01a9ae112fe3643b35aa13",
+   "output/M8-benchmark/program/resources/epub/docvortex.css": "b9e638828606631717676ba3dfa1404da00efe345d98069638e17bf2ea936fe5",
+   "output/M8-benchmark/program/resources/fonts/DroidSansFallbackFull.ttf": "8a4dea0899424438af25a6f1f6eb61e5d111d85367eece0a5d30170861ae6b2e",
+   "output/M8-benchmark/program/resources/fonts/NOTICE": "38751245389e1e23f73e6f5384b5cbe7fa972cc4410c5adc9c04b082a0b9561a",
+   "output/M8-benchmark/program/resources/fonts/manifest.json": "9934858c486761b8a608ad9c72b2a8bbcb1e69aa21b76694401d9118e3c6cf86",
+   "output/M8-benchmark/program/resources/html/docvortex.css": "5ebc8969c3bbf07866aac528f5cf147160d54f850cd2837c8b904fc5a9662e81",
+   "output/M8-benchmark/program/resources/html/docvortex.min.css": "6dc957eaf7155b194434a69ad83a74c474b6a5913afece4d9b1b0a766c648b86",
+   "output/M8-benchmark/program/resources/html/mathjax.head.html": "81d2ad59b0e20230b865cc6b3f8f9ffd51cfbb7e6273867a8be82eb0f07602f7",
+   "output/M8-benchmark/program/resources/html/mermaid.head.html": "57b91ba83be49ee4cc8945b397d1d971c793fa95fc7c85081b516944c219ed4e",
+   "output/M8-benchmark/program/resources/html/prism.head.html": "5534a0054d664e0de86ef0cd8991cc0a1fdbf627d32776ff1072d360018d51c4",
+   "output/M8-benchmark/program/resources/latex/preamble.tex": "4676185bd8a47dbb36852d071818cb8f827b67f21dcfe8d198185bc31c6215bf",
+   "output/M8-benchmark/program/resources/math/latex2mathml-commands.json": "9b6693d1fb35903cd1eaa8d32d17121aca46bed2bbcab2234bc0235bc08d9ced",
+   "output/M8-benchmark/program/resources/math/mathml-tokens.json": "820edd6f168bef93fdd3d21a065e3b11e8b49f20fcfe1fa34ca95cf5767d2f7c",
+   "output/M8-benchmark/program/resources/math/tex-vocabulary.json": "1cb73e89468469d19eac7d086654e6b184b9aab8ca19330834b77e7ea78a8bbb",
+   "output/M8-benchmark/program/resources/office/codepages.bin": "a047cc5fd2ab3d62ed3c65d1d5af22d6f0a49c3c12bd0bfee2e39ce6622d338d",
+   "output/M8-benchmark/program/resources/office/limit.jpg": "f9365d327b68b2d708d9748b05ca8093094d48340f41c2803a6c681088b9ffa1",
+   "output/M8-benchmark/program/resources/office/mtef.json": "3cf555b25cc64a4082329547c8ce978ff4301608e50a64726ea10ad174a61f6f",
+   "output/M8-benchmark/program/resources/office/odf-svg.jpg": "fb1c70ca211b92f0847bc6e8c0b95cc84e302f4962eda0959328ed3a90097f41",
+   "output/M8-benchmark/program/resources/office/odf-svm.jpg": "8a5acebeda5ca28a7eabd46091ff5392d756181b3b1e8a8ca89c70aa897dc7c7",
+   "output/M8-benchmark/program/resources/office/omml.json": "aff0b387e3a52151af10f11e5d18bf3bf78e63ea433b98b7d3ad2192b29cf6e4",
+   "output/M8-benchmark/program/resources/office/rtf.json": "95ed3cf9507cac21f4602b4bfc81bcc41c6b1cf96a78ab8c450d45dfc24f69a3",
+   "output/M8-benchmark/program/resources/office/symbol-fonts.json": "b2907993a26ce6910e0b6c077f97cf646733ddf7c179658a0a3975b319d44f90",
+   "output/M8-benchmark/program/resources/office/vector.jpg": "e16fe92349cbf6a6d14ff0e0edcfa6620e9745563ea1040a04a6c0216a52a560",
+   "output/M8-benchmark/program/resources/pdf/DejaVuSans.ttf": "7da195a74c55bef988d0d48f9508bd5d849425c1770dba5d7bfc6ce9ed848954",
+   "output/M8-benchmark/program/resources/pdf/STIXTwoMath-Regular.ttf": "8f42cb183a85043a4dc3f8e41ac3821eb27bf178d68ace929ba439523622323c",
+   "output/M8-benchmark/program/resources/pdf/math.json": "0230354f15e9bca124cb6a921f830ecb390833070fa77ab063d8059282c6165f",
+   "output/M8-benchmark/program/resources/pdf/metrics.json": "1c1527e0ca88ae8b973fe49960a3782ead223e25eab72f98c976e278ef4dfd72",
+   "output/M8-benchmark/program/resources/unicode/EquivalentUnifiedIdeograph-17.0.0.txt": "38619c05a17e771554000fe604afee92e10eb49e0616ecf0c87af3c1eb0f4320",
+   "output/M8-benchmark/program/resources/unicode/badness.regex": "f87aff5eaa31277e9c4afef300eaa039c9249834f17e552d45efba131218d0c4",
+   "output/M8-benchmark/program/resources/unicode/math-names-16.0.0.bin": "0475d06ee3c0a22dcf01a082c12b89ecbb6d70a918b4fc47ce4f1c079350f479",
+   "output/M8-benchmark/program/resources/unicode/ucd-16.0.0.bin": "90f895a5a24225f6995d6246145c8e1abb2fa242666cf3e2dcd8dfcbcf210cb6",
+   "output/M8-benchmark/program/resources/unicode/wide-16.0.0.bin": "487deb2f8f73db6318292011e21c74b977a03516abf5ac40a4fd7ad9ad7b317a"
+  },
+  "reference": {
+   "docvortex/resources/fonts/DroidSansFallbackFull.ttf": "8a4dea0899424438af25a6f1f6eb61e5d111d85367eece0a5d30170861ae6b2e",
+   "magika/models/standard_v3_3/model.onnx": "fe2d2eb49c5f88a9e0a6c048e15d6ffdf86235519c2afc535044de433169ec8c",
+   "onnxruntime/capi/libonnxruntime.1.30.0.dylib": "fc5e2d939d523717be730720312a75eeb528d6a8627d467af5507f462b1f88d2",
+   "pypdfium2_raw/libpdfium.dylib": "33c98063af28c0b7cbf8227f4422bf5c15942df2455cf7f0a5dce3dc601d52b0"
+  },
+  "interval_ms": 5,
+  "threshold": 1.05,
+  "count": 5
+ },
+ "units": {
+  "time": "seconds",
+  "rss": "bytes"
+ },
+ "groups": {
+  "single/nonpdf": {
+   "cold_parse": {
+    "samples": 22,
+    "median_ratio": 0.04682869268688216,
+    "sum_oracle": 5.589510082500055,
+    "sum_rust": 0.434246083,
+    "above_threshold": 0
+   },
+   "analyze": {
+    "samples": 22,
+    "median_ratio": 0.1714544354622745,
+    "sum_oracle": 1.476361082168296,
+    "sum_rust": 0.290305587,
+    "above_threshold": 0
+   },
+   "postprocess": {
+    "samples": 22,
+    "median_ratio": 0.4010322991576181,
+    "sum_oracle": 0.1147812467534095,
+    "sum_rust": 0.06481420700000001,
+    "above_threshold": 2
+   },
+   "parse": {
+    "samples": 22,
+    "median_ratio": 0.20597261035059616,
+    "sum_oracle": 1.590549788903445,
+    "sum_rust": 0.355204048,
+    "above_threshold": 2
+   },
+   "render": {
+    "samples": 22,
+    "median_ratio": 0.0255663963156359,
+    "sum_oracle": 1.648274331819266,
+    "sum_rust": 0.07093095899999999,
+    "above_threshold": 0
+   },
+   "write": {
+    "samples": 22,
+    "median_ratio": 0.5553434982074568,
+    "sum_oracle": 0.020715249236673117,
+    "sum_rust": 0.013145373999999994,
+    "above_threshold": 0
+   },
+   "pipeline": {
+    "samples": 22,
+    "median_ratio": 0.1500949305165558,
+    "sum_oracle": 3.2602071268483996,
+    "sum_rust": 0.440428461,
+    "above_threshold": 0
+   },
+   "convert": {
+    "samples": 22,
+    "median_ratio": 0.22501028903696813,
+    "sum_oracle": 3.278658583527431,
+    "sum_rust": 0.428664502,
+    "above_threshold": 0
+   },
+   "cold_start_parse": {
+    "samples": 22,
+    "median_ratio": 0.04690784426882233,
+    "sum_oracle": 7.016900624148548,
+    "sum_rust": 0.5044020444620401,
+    "above_threshold": 0
+   }
+  },
+  "single/all": {
+   "cold_parse": {
+    "samples": 53,
+    "median_ratio": 0.11927531953749626,
+    "sum_oracle": 42.066313540097326,
+    "sum_rust": 9.693937832,
+    "above_threshold": 0
+   },
+   "analyze": {
+    "samples": 53,
+    "median_ratio": 0.37236758565973077,
+    "sum_oracle": 19.054791083326563,
+    "sum_rust": 8.31819488,
+    "above_threshold": 0
+   },
+   "postprocess": {
+    "samples": 53,
+    "median_ratio": 0.24719209817025442,
+    "sum_oracle": 0.4135547452606261,
+    "sum_rust": 0.17977924699999978,
+    "above_threshold": 2
+   },
+   "parse": {
+    "samples": 53,
+    "median_ratio": 0.37073921974840657,
+    "sum_oracle": 19.46610191371292,
+    "sum_rust": 8.498676008,
+    "above_threshold": 2
+   },
+   "render": {
+    "samples": 53,
+    "median_ratio": 0.027899950524228855,
+    "sum_oracle": 2.7987632502336055,
+    "sum_rust": 0.1046354589999999,
+    "above_threshold": 0
+   },
+   "write": {
+    "samples": 53,
+    "median_ratio": 0.693465002871588,
+    "sum_oracle": 0.1894675011280924,
+    "sum_rust": 0.157369913,
+    "above_threshold": 1
+   },
+   "pipeline": {
+    "samples": 53,
+    "median_ratio": 0.327433294907442,
+    "sum_oracle": 22.456890626112,
+    "sum_rust": 8.773661627000001,
+    "above_threshold": 0
+   },
+   "convert": {
+    "samples": 53,
+    "median_ratio": 0.3784609085716857,
+    "sum_oracle": 22.133231584448367,
+    "sum_rust": 8.725215916,
+    "above_threshold": 0
+   },
+   "cold_start_parse": {
+    "samples": 53,
+    "median_ratio": 0.11305463881524247,
+    "sum_oracle": 45.53269079327583,
+    "sum_rust": 9.863147381693125,
+    "above_threshold": 0
+   }
+  },
+  "single/pdf": {
+   "cold_parse": {
+    "samples": 31,
+    "median_ratio": 0.15071715839333444,
+    "sum_oracle": 36.47680345759727,
+    "sum_rust": 9.259691749,
+    "above_threshold": 0
+   },
+   "analyze": {
+    "samples": 31,
+    "median_ratio": 0.415157766020229,
+    "sum_oracle": 17.578430001158267,
+    "sum_rust": 8.027889293,
+    "above_threshold": 0
+   },
+   "postprocess": {
+    "samples": 31,
+    "median_ratio": 0.22447992618708515,
+    "sum_oracle": 0.2987734985072166,
+    "sum_rust": 0.11496503999999977,
+    "above_threshold": 0
+   },
+   "parse": {
+    "samples": 31,
+    "median_ratio": 0.4132819957994592,
+    "sum_oracle": 17.875552124809474,
+    "sum_rust": 8.14347196,
+    "above_threshold": 0
+   },
+   "render": {
+    "samples": 31,
+    "median_ratio": 0.027914940236572157,
+    "sum_oracle": 1.1504889184143394,
+    "sum_rust": 0.033704499999999915,
+    "above_threshold": 0
+   },
+   "write": {
+    "samples": 31,
+    "median_ratio": 0.7115845177966974,
+    "sum_oracle": 0.1687522518914193,
+    "sum_rust": 0.144224539,
+    "above_threshold": 1
+   },
+   "pipeline": {
+    "samples": 31,
+    "median_ratio": 0.39017981902179644,
+    "sum_oracle": 19.1966834992636,
+    "sum_rust": 8.333233166,
+    "above_threshold": 0
+   },
+   "convert": {
+    "samples": 31,
+    "median_ratio": 0.41049833828592985,
+    "sum_oracle": 18.854573000920936,
+    "sum_rust": 8.296551414,
+    "above_threshold": 0
+   },
+   "cold_start_parse": {
+    "samples": 31,
+    "median_ratio": 0.14444340788391885,
+    "sum_oracle": 38.515790169127285,
+    "sum_rust": 9.358745337231085,
+    "above_threshold": 0
+   }
+  },
+  "memory/nonpdf": {
+   "parent_rss": {
+    "samples": 22,
+    "median_ratio": 0.22739895993662884,
+    "sum_oracle": 2441625600,
+    "sum_rust": 736526336,
+    "above_threshold": 0
+   },
+   "tree_rss": {
+    "samples": 22,
+    "median_ratio": 0.22739895993662884,
+    "sum_oracle": 2441625600,
+    "sum_rust": 736526336,
+    "above_threshold": 0
+   }
+  },
+  "memory/all": {
+   "parent_rss": {
+    "samples": 53,
+    "median_ratio": 0.3729890273079779,
+    "sum_oracle": 8518582272,
+    "sum_rust": 3557212160,
+    "above_threshold": 0
+   },
+   "tree_rss": {
+    "samples": 53,
+    "median_ratio": 0.35513119238172425,
+    "sum_oracle": 13738967040,
+    "sum_rust": 5896273920,
+    "above_threshold": 0
+   }
+  },
+  "memory/pdf": {
+   "parent_rss": {
+    "samples": 31,
+    "median_ratio": 0.41112203649076806,
+    "sum_oracle": 6076956672,
+    "sum_rust": 2820685824,
+    "above_threshold": 0
+   },
+   "tree_rss": {
+    "samples": 31,
+    "median_ratio": 0.38838858982743873,
+    "sum_oracle": 11297341440,
+    "sum_rust": 5159747584,
+    "above_threshold": 0
+   }
+  },
+  "render/all": {
+   "markdown": {
+    "samples": 25,
+    "median_ratio": 0.039877319747571464,
+    "sum_oracle": 0.7808343344368041,
+    "sum_rust": 0.023569002000000002,
+    "above_threshold": 0
+   },
+   "html": {
+    "samples": 25,
+    "median_ratio": 0.06624459661471413,
+    "sum_oracle": 1.1697946230415255,
+    "sum_rust": 0.047279332,
+    "above_threshold": 0
+   },
+   "latex": {
+    "samples": 25,
+    "median_ratio": 0.045235585301225824,
+    "sum_oracle": 3.1234642083290964,
+    "sum_rust": 1.5708995829999999,
+    "above_threshold": 0
+   },
+   "docx": {
+    "samples": 25,
+    "median_ratio": 0.16715629396553824,
+    "sum_oracle": 3.572972249472514,
+    "sum_rust": 0.279798248,
+    "above_threshold": 0
+   },
+   "epub": {
+    "samples": 25,
+    "median_ratio": 0.2258373941280007,
+    "sum_oracle": 1.0927223328035325,
+    "sum_rust": 0.210119792,
+    "above_threshold": 0
+   },
+   "structured_content": {
+    "samples": 25,
+    "median_ratio": 0.10897081005595748,
+    "sum_oracle": 0.08113887696526945,
+    "sum_rust": 0.007190457999999999,
+    "above_threshold": 0
+   },
+   "pdf": {
+    "samples": 25,
+    "median_ratio": 0.08440835127934673,
+    "sum_oracle": 3.8917663756292313,
+    "sum_rust": 0.936630834,
+    "above_threshold": 0
+   },
+   "multi_export": {
+    "samples": 25,
+    "median_ratio": 0.15767388652738384,
+    "sum_oracle": 13.76283762510866,
+    "sum_rust": 3.076115624,
+    "above_threshold": 0
+   }
+  },
+  "series/nonpdf": {
+   "convert": {
+    "samples": 1,
+    "median_ratio": 0.12300761393721327,
+    "sum_oracle": 3.7449152069166303,
+    "sum_rust": 0.460653084,
+    "above_threshold": 0
+   }
+  },
+  "series-rss/nonpdf": {
+   "parent_rss": {
+    "samples": 1,
+    "median_ratio": 0.6912677748848388,
+    "sum_oracle": 327221248,
+    "sum_rust": 226197504,
+    "above_threshold": 0
+   },
+   "tree_rss": {
+    "samples": 1,
+    "median_ratio": 0.6912677748848388,
+    "sum_oracle": 327221248,
+    "sum_rust": 226197504,
+    "above_threshold": 0
+   }
+  },
+  "series/pdf": {
+   "convert": {
+    "samples": 1,
+    "median_ratio": 0.43113998046511337,
+    "sum_oracle": 19.633395292796195,
+    "sum_rust": 8.464741663,
+    "above_threshold": 0
+   }
+  },
+  "series-rss/pdf": {
+   "parent_rss": {
+    "samples": 1,
+    "median_ratio": 0.736488248761121,
+    "sum_oracle": 565362688,
+    "sum_rust": 416382976,
+    "above_threshold": 0
+   },
+   "tree_rss": {
+    "samples": 1,
+    "median_ratio": 1.0790718115496176,
+    "sum_oracle": 932003840,
+    "sum_rust": 1005699072,
+    "above_threshold": 1
+   }
+  },
+  "series/all": {
+   "convert": {
+    "samples": 1,
+    "median_ratio": 0.3652634658673223,
+    "sum_oracle": 24.753061291063204,
+    "sum_rust": 9.041388958,
+    "above_threshold": 0
+   }
+  },
+  "series-rss/all": {
+   "parent_rss": {
+    "samples": 1,
+    "median_ratio": 0.805067717439524,
+    "sum_oracle": 627851264,
+    "sum_rust": 505462784,
+    "above_threshold": 0
+   },
+   "tree_rss": {
+    "samples": 1,
+    "median_ratio": 1.0958174156842813,
+    "sum_oracle": 999276544,
+    "sum_rust": 1095024640,
+    "above_threshold": 1
+   }
+  }
+ },
+ "forward": 137,
+ "reverse": 5,
+ "pairs": 710,
+ "checked_files": 85160,
+ "raw_sha256": "d22e383667b94379b8e7346e6d3a0bacf350f84d9ff6e2ca48fc82ea7d1c866d",
+ "flagged": [
+  "single/real-xlsx/postprocess",
+  "single/real-xlsx/parse",
+  "single/real-ofd/postprocess",
+  "single/real-ofd/parse",
+  "single/pdf-027/write",
+  "series-rss/pdf/tree_rss",
+  "series-rss/all/tree_rss"
+ ],
+ "confirmed": [
+  "single/real-xlsx/postprocess",
+  "single/real-ofd/postprocess",
+  "single/real-ofd/parse",
+  "series-rss/pdf/tree_rss",
+  "series-rss/all/tree_rss"
+ ],
+ "reverse_only": [],
+ "missing_reverse": [],
+ "cases": [
+  {
+   "mode": "single",
+   "name": "real-doc",
+   "documents": [
+    "real-doc"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.7274207500740886,
+      "rust": 0.103484042,
+      "ratio": 0.14226160305361105
+     },
+     "analyze": {
+      "oracle": 0.48514570901170373,
+      "rust": 0.096227084,
+      "ratio": 0.1983467692541801
+     },
+     "postprocess": {
+      "oracle": 0.015266665956005454,
+      "rust": 0.005317042000000008,
+      "ratio": 0.34827787647429603
+     },
+     "parse": {
+      "oracle": 0.4999722088687122,
+      "rust": 0.101644834,
+      "ratio": 0.20330096792778124
+     },
+     "render": {
+      "oracle": 0.015994208864867687,
+      "rust": 0.0005674579999999929,
+      "ratio": 0.03547896646807277
+     },
+     "write": {
+      "oracle": 0.0065200000535696745,
+      "rust": 0.005166957999999999,
+      "ratio": 0.7924782143477299
+     },
+     "pipeline": {
+      "oracle": 0.5223660841584206,
+      "rust": 0.108399583,
+      "ratio": 0.20751650286530685
+     },
+     "convert": {
+      "oracle": 0.5155737078748643,
+      "rust": 0.105872541,
+      "ratio": 0.20534899158530498
+     },
+     "cold_start_parse": {
+      "oracle": 0.7930518330540508,
+      "rust": 0.10664887516759336,
+      "ratio": 0.13447907276991902
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 1020
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-docx",
+   "documents": [
+    "real-docx"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.42905166698619723,
+      "rust": 0.01787825,
+      "ratio": 0.0416692239552006
+     },
+     "analyze": {
+      "oracle": 0.16639224998652935,
+      "rust": 0.015162708,
+      "ratio": 0.09112628743963454
+     },
+     "postprocess": {
+      "oracle": 0.0036784999538213015,
+      "rust": 0.000732250000000002,
+      "ratio": 0.19906212020998548
+     },
+     "parse": {
+      "oracle": 0.170102332951501,
+      "rust": 0.015919125,
+      "ratio": 0.09358557712749775
+     },
+     "render": {
+      "oracle": 0.012621916132047772,
+      "rust": 0.0005171669999999989,
+      "ratio": 0.04097373129321325
+     },
+     "write": {
+      "oracle": 0.0018580830655992031,
+      "rust": 0.0010800410000000003,
+      "ratio": 0.5812662630621973
+     },
+     "pipeline": {
+      "oracle": 0.1845335417892784,
+      "rust": 0.017517416,
+      "ratio": 0.09492808640720396
+     },
+     "convert": {
+      "oracle": 0.17762220813892782,
+      "rust": 0.017043625,
+      "ratio": 0.09595435828986694
+     },
+     "cold_start_parse": {
+      "oracle": 0.4935753329191357,
+      "rust": 0.02103320905007422,
+      "ratio": 0.04261397936091788
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 240
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-ppt",
+   "documents": [
+    "real-ppt"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.24701195815578103,
+      "rust": 0.022533625,
+      "ratio": 0.09122483449076138
+     },
+     "analyze": {
+      "oracle": 0.03001220803707838,
+      "rust": 0.01994425,
+      "ratio": 0.6645379098852044
+     },
+     "postprocess": {
+      "oracle": 0.0018626248929649591,
+      "rust": 0.0009538749999999999,
+      "ratio": 0.5121133104162507
+     },
+     "parse": {
+      "oracle": 0.031844208016991615,
+      "rust": 0.020896084,
+      "ratio": 0.6561973213103666
+     },
+     "render": {
+      "oracle": 0.011920416029170156,
+      "rust": 0.00027945899999999926,
+      "ratio": 0.023443728752095737
+     },
+     "write": {
+      "oracle": 0.000851999968290329,
+      "rust": 0.0005375829999999977,
+      "ratio": 0.6309659859245559
+     },
+     "pipeline": {
+      "oracle": 0.04526554187759757,
+      "rust": 0.021715916,
+      "ratio": 0.47974496933499544
+     },
+     "convert": {
+      "oracle": 0.0332454580347985,
+      "rust": 0.021201375,
+      "ratio": 0.6377224515243018
+     },
+     "cold_start_parse": {
+      "oracle": 0.31179566704668105,
+      "rust": 0.025809834012761712,
+      "ratio": 0.08277803940392009
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 80
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-pptx",
+   "documents": [
+    "real-pptx"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.2844424999784678,
+      "rust": 0.013513917,
+      "ratio": 0.04751018923340569
+     },
+     "analyze": {
+      "oracle": 0.023847667034715414,
+      "rust": 0.011054,
+      "ratio": 0.46352542510378575
+     },
+     "postprocess": {
+      "oracle": 0.0018185828812420368,
+      "rust": 0.0008854999999999991,
+      "ratio": 0.4869175934369456
+     },
+     "parse": {
+      "oracle": 0.02566624991595745,
+      "rust": 0.011937292,
+      "ratio": 0.4650968504977519
+     },
+     "render": {
+      "oracle": 0.008809041930362582,
+      "rust": 0.00026591600000000146,
+      "ratio": 0.03018671066639551
+     },
+     "write": {
+      "oracle": 0.0005862079560756683,
+      "rust": 0.00033825,
+      "ratio": 0.5770136629744724
+     },
+     "pipeline": {
+      "oracle": 0.035063707968220115,
+      "rust": 0.012547084,
+      "ratio": 0.35783676989815255
+     },
+     "convert": {
+      "oracle": 0.026786834001541138,
+      "rust": 0.012138792,
+      "ratio": 0.45316262456778633
+     },
+     "cold_start_parse": {
+      "oracle": 0.35027658310718834,
+      "rust": 0.01657695882022381,
+      "ratio": 0.04732534122942236
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-xls",
+   "documents": [
+    "real-xls"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.20735958288423717,
+      "rust": 0.007001833,
+      "ratio": 0.03376662367183155
+     },
+     "analyze": {
+      "oracle": 0.010056958999484777,
+      "rust": 0.006216541,
+      "ratio": 0.6181332747124132
+     },
+     "postprocess": {
+      "oracle": 0.0005718329921364784,
+      "rust": 0.00025333300000000055,
+      "ratio": 0.44301920925111293
+     },
+     "parse": {
+      "oracle": 0.010628084186464548,
+      "rust": 0.006472125,
+      "ratio": 0.6089644084907239
+     },
+     "render": {
+      "oracle": 0.017543082823976874,
+      "rust": 0.00036879199999999973,
+      "ratio": 0.021022074837152117
+     },
+     "write": {
+      "oracle": 0.0005883749108761549,
+      "rust": 0.00031400000000000004,
+      "ratio": 0.5336733334404411
+     },
+     "pipeline": {
+      "oracle": 0.02875941712409258,
+      "rust": 0.007173208,
+      "ratio": 0.24942118851187706
+     },
+     "convert": {
+      "oracle": 0.013270374853163958,
+      "rust": 0.006826667,
+      "ratio": 0.5144291005745303
+     },
+     "cold_start_parse": {
+      "oracle": 0.2722216658294201,
+      "rust": 0.010168084176257253,
+      "ratio": 0.03735222229750365
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-xlsx",
+   "documents": [
+    "real-xlsx"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.22634920803830028,
+      "rust": 0.032604541,
+      "ratio": 0.14404530628833934
+     },
+     "analyze": {
+      "oracle": 0.02566595794633031,
+      "rust": 0.016284958,
+      "ratio": 0.6344964031365291
+     },
+     "postprocess": {
+      "oracle": 0.0033309580758213997,
+      "rust": 0.014565374999999998,
+      "ratio": 4.3727284067987675
+     },
+     "parse": {
+      "oracle": 0.029009999940171838,
+      "rust": 0.030852875,
+      "ratio": 1.063525510638703
+     },
+     "render": {
+      "oracle": 0.010989000089466572,
+      "rust": 0.0003590000000000017,
+      "ratio": 0.032669032403058997
+     },
+     "write": {
+      "oracle": 0.000741833820939064,
+      "rust": 0.0004284579999999996,
+      "ratio": 0.5775660099422646
+     },
+     "pipeline": {
+      "oracle": 0.040757374837994576,
+      "rust": 0.0316355,
+      "ratio": 0.7761908151775505
+     },
+     "convert": {
+      "oracle": 0.03434504219330847,
+      "rust": 0.031735541,
+      "ratio": 0.924021022346658
+     },
+     "cold_start_parse": {
+      "oracle": 0.2912500419188291,
+      "rust": 0.03581641707569361,
+      "ratio": 0.1229748048780559
+     }
+    },
+    "regressions": [
+     "postprocess",
+     "parse"
+    ],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 60
+   },
+   "reverse": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.24260487500578165,
+      "rust": 0.033791,
+      "ratio": 0.1392840931131112
+     },
+     "analyze": {
+      "oracle": 0.027122250059619546,
+      "rust": 0.016800208,
+      "ratio": 0.6194253044297632
+     },
+     "postprocess": {
+      "oracle": 0.0034421670716255903,
+      "rust": 0.014993583000000001,
+      "ratio": 4.35585568277462
+     },
+     "parse": {
+      "oracle": 0.03052712487988174,
+      "rust": 0.031976875,
+      "ratio": 1.0474905555574836
+     },
+     "render": {
+      "oracle": 0.011902334168553352,
+      "rust": 0.0004187079999999968,
+      "ratio": 0.035178645975698385
+     },
+     "write": {
+      "oracle": 0.0010838329326361418,
+      "rust": 0.0005285000000000012,
+      "ratio": 0.4876212782301811
+     },
+     "pipeline": {
+      "oracle": 0.04409129195846617,
+      "rust": 0.03291225,
+      "ratio": 0.7464569201329644
+     },
+     "convert": {
+      "oracle": 0.039621708914637566,
+      "rust": 0.032631375,
+      "ratio": 0.8235731343719224
+     },
+     "cold_start_parse": {
+      "oracle": 0.31405674992129207,
+      "rust": 0.037068082951009274,
+      "ratio": 0.11802988778397268
+     }
+    },
+    "regressions": [
+     "postprocess"
+    ],
+    "orders": [
+     "BA",
+     "AB",
+     "BA",
+     "AB",
+     "BA"
+    ],
+    "checked_files": 60
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-rtf",
+   "documents": [
+    "real-rtf"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.19909595814533532,
+      "rust": 0.02202375,
+      "ratio": 0.11061876998991203
+     },
+     "analyze": {
+      "oracle": 0.006083332933485508,
+      "rust": 0.0021125,
+      "ratio": 0.3472602967974697
+     },
+     "postprocess": {
+      "oracle": 0.004503374919295311,
+      "rust": 0.001616916,
+      "ratio": 0.3590453890641233
+     },
+     "parse": {
+      "oracle": 0.010579416994005442,
+      "rust": 0.003747584,
+      "ratio": 0.3542335085310914
+     },
+     "render": {
+      "oracle": 0.008107667090371251,
+      "rust": 0.00015304200000000037,
+      "ratio": 0.01887620671817601
+     },
+     "write": {
+      "oracle": 0.0003875000402331352,
+      "rust": 0.0003147919999999995,
+      "ratio": 0.812366367266977
+     },
+     "pipeline": {
+      "oracle": 0.019066707929596305,
+      "rust": 0.004224417,
+      "ratio": 0.22155985268136652
+     },
+     "convert": {
+      "oracle": 0.010992666939273477,
+      "rust": 0.003713,
+      "ratio": 0.3377706265924035
+     },
+     "cold_start_parse": {
+      "oracle": 0.2637672498822212,
+      "rust": 0.025215165922418237,
+      "ratio": 0.0955962725989578
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-odt",
+   "documents": [
+    "real-odt"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.22156787500716746,
+      "rust": 0.02122725,
+      "ratio": 0.09580472800632006
+     },
+     "analyze": {
+      "oracle": 0.053838957799598575,
+      "rust": 0.018751042,
+      "ratio": 0.34828018160744945
+     },
+     "postprocess": {
+      "oracle": 0.003453957848250866,
+      "rust": 0.0008748330000000019,
+      "ratio": 0.2532842143522481
+     },
+     "parse": {
+      "oracle": 0.057314665988087654,
+      "rust": 0.019623209,
+      "ratio": 0.34237674880768754
+     },
+     "render": {
+      "oracle": 0.012829165905714035,
+      "rust": 0.0005397079999999999,
+      "ratio": 0.0420688300366914
+     },
+     "write": {
+      "oracle": 0.0015694161411374807,
+      "rust": 0.0009220420000000014,
+      "ratio": 0.5875063826804561
+     },
+     "pipeline": {
+      "oracle": 0.07172741694375873,
+      "rust": 0.021116917,
+      "ratio": 0.2944050950079203
+     },
+     "convert": {
+      "oracle": 0.06039908295497298,
+      "rust": 0.020645959,
+      "ratio": 0.3418257031384299
+     },
+     "cold_start_parse": {
+      "oracle": 0.2866601669229567,
+      "rust": 0.024458959000185132,
+      "ratio": 0.08532388459383952
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 200
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-ods",
+   "documents": [
+    "real-ods"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.17169625009410083,
+      "rust": 0.007665292,
+      "ratio": 0.044644492793517135
+     },
+     "analyze": {
+      "oracle": 0.008371041156351566,
+      "rust": 0.006519709,
+      "ratio": 0.7788408727453383
+     },
+     "postprocess": {
+      "oracle": 0.0005520831327885389,
+      "rust": 0.0002499169999999997,
+      "ratio": 0.4526800134930474
+     },
+     "parse": {
+      "oracle": 0.008919541025534272,
+      "rust": 0.006771834,
+      "ratio": 0.7592132802140874
+     },
+     "render": {
+      "oracle": 0.014082791982218623,
+      "rust": 0.00029962499999999954,
+      "ratio": 0.0212759657586589
+     },
+     "write": {
+      "oracle": 0.0005673330742865801,
+      "rust": 0.00029204200000000017,
+      "ratio": 0.5147628672402754
+     },
+     "pipeline": {
+      "oracle": 0.023563541937619448,
+      "rust": 0.00736125,
+      "ratio": 0.3123999787250865
+     },
+     "convert": {
+      "oracle": 0.010961415944620967,
+      "rust": 0.00711175,
+      "ratio": 0.64879847967907
+     },
+     "cold_start_parse": {
+      "oracle": 0.23584187496453524,
+      "rust": 0.010700207902118564,
+      "ratio": 0.04537026303631452
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-odp",
+   "documents": [
+    "real-odp"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.20065133296884596,
+      "rust": 0.017639,
+      "ratio": 0.08790871079206192
+     },
+     "analyze": {
+      "oracle": 0.03476491617038846,
+      "rust": 0.015165334,
+      "ratio": 0.4362252428762449
+     },
+     "postprocess": {
+      "oracle": 0.0018671250436455011,
+      "rust": 0.0009160830000000016,
+      "ratio": 0.4906382693102221
+     },
+     "parse": {
+      "oracle": 0.03662091610021889,
+      "rust": 0.016081167,
+      "ratio": 0.4391251970865873
+     },
+     "render": {
+      "oracle": 0.009128165896981955,
+      "rust": 0.000262333,
+      "ratio": 0.028738851041996857
+     },
+     "write": {
+      "oracle": 0.0005804579704999924,
+      "rust": 0.00034862499999999824,
+      "ratio": 0.6006033472151329
+     },
+     "pipeline": {
+      "oracle": 0.04630037513561547,
+      "rust": 0.016672084,
+      "ratio": 0.36008528983117016
+     },
+     "convert": {
+      "oracle": 0.03796529211103916,
+      "rust": 0.01642,
+      "ratio": 0.43250029400473283
+     },
+     "cold_start_parse": {
+      "oracle": 0.2653431249782443,
+      "rust": 0.020885499892756343,
+      "ratio": 0.0787112908784381
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-html",
+   "documents": [
+    "real-html"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.17556258291006088,
+      "rust": 0.027939708,
+      "ratio": 0.15914386503594138
+     },
+     "analyze": {
+      "oracle": 0.029378084000200033,
+      "rust": 0.003607167,
+      "ratio": 0.12278428368492102
+     },
+     "postprocess": {
+      "oracle": 0.010891832876950502,
+      "rust": 0.005386875,
+      "ratio": 0.4945792926551237
+     },
+     "parse": {
+      "oracle": 0.04024241701699793,
+      "rust": 0.008997833,
+      "ratio": 0.22359076981383647
+     },
+     "render": {
+      "oracle": 0.010768332984298468,
+      "rust": 0.00021758300000000036,
+      "ratio": 0.020205820187513025
+     },
+     "write": {
+      "oracle": 0.0003750829491764307,
+      "rust": 0.00025562500000000064,
+      "ratio": 0.6815159168425977
+     },
+     "pipeline": {
+      "oracle": 0.05138125014491379,
+      "rust": 0.009483583,
+      "ratio": 0.18457283490091914
+     },
+     "convert": {
+      "oracle": 0.04245441686362028,
+      "rust": 0.009172,
+      "ratio": 0.21604348092835543
+     },
+     "cold_start_parse": {
+      "oracle": 0.24071149993687868,
+      "rust": 0.03125687502324581,
+      "ratio": 0.12985202215698977
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-mhtml",
+   "documents": [
+    "real-mhtml"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.16663450002670288,
+      "rust": 0.006411333,
+      "ratio": 0.03847542375061944
+     },
+     "analyze": {
+      "oracle": 0.04731499985791743,
+      "rust": 0.004166875,
+      "ratio": 0.08806668102108718
+     },
+     "postprocess": {
+      "oracle": 0.00255975010804832,
+      "rust": 0.0006327499999999996,
+      "ratio": 0.24719209817025442
+     },
+     "parse": {
+      "oracle": 0.04986783396452665,
+      "rust": 0.004797625,
+      "ratio": 0.09620680544121442
+     },
+     "render": {
+      "oracle": 0.01116033410653472,
+      "rust": 0.00016383399999999985,
+      "ratio": 0.014680026461221265
+     },
+     "write": {
+      "oracle": 0.0007132918108254671,
+      "rust": 0.0003747500000000001,
+      "ratio": 0.5253810492599309
+     },
+     "pipeline": {
+      "oracle": 0.061778000090271235,
+      "rust": 0.005348167,
+      "ratio": 0.08657073702912287
+     },
+     "convert": {
+      "oracle": 0.052437708945944905,
+      "rust": 0.005160042,
+      "ratio": 0.09840326939758558
+     },
+     "cold_start_parse": {
+      "oracle": 0.23157062497921288,
+      "rust": 0.009701249888166785,
+      "ratio": 0.04189326642374276
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 60
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-epub",
+   "documents": [
+    "real-epub"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.18035245896317065,
+      "rust": 0.02820575,
+      "ratio": 0.15639237835820044
+     },
+     "analyze": {
+      "oracle": 0.03363700001500547,
+      "rust": 0.004620209,
+      "ratio": 0.13735496619612106
+     },
+     "postprocess": {
+      "oracle": 0.01721287495456636,
+      "rust": 0.004209333,
+      "ratio": 0.24454560967360753
+     },
+     "parse": {
+      "oracle": 0.05073116603307426,
+      "rust": 0.008798709,
+      "ratio": 0.17343794136850055
+     },
+     "render": {
+      "oracle": 0.03736883285455406,
+      "rust": 0.0010347080000000005,
+      "ratio": 0.027689063879176065
+     },
+     "write": {
+      "oracle": 0.0005724590737372637,
+      "rust": 0.00040450000000000035,
+      "ratio": 0.7066007310518236
+     },
+     "pipeline": {
+      "oracle": 0.08861404191702604,
+      "rust": 0.010245292,
+      "ratio": 0.11561702613219248
+     },
+     "convert": {
+      "oracle": 0.08361712493933737,
+      "rust": 0.009560208,
+      "ratio": 0.11433313459337126
+     },
+     "cold_start_parse": {
+      "oracle": 0.24501241696998477,
+      "rust": 0.03132387506775558,
+      "ratio": 0.1278460718649737
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "single",
+   "name": "real-ofd",
+   "documents": [
+    "real-ofd"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.2384160829242319,
+      "rust": 0.055489375,
+      "ratio": 0.2327417442624221
+     },
+     "analyze": {
+      "oracle": 0.04661566694267094,
+      "rust": 0.033249834,
+      "ratio": 0.713275947352452
+     },
+     "postprocess": {
+      "oracle": 0.005243791034445167,
+      "rust": 0.021339667,
+      "ratio": 4.06951132488404
+     },
+     "parse": {
+      "oracle": 0.0518561250064522,
+      "rust": 0.054582459,
+      "ratio": 1.052574965699974
+     },
+     "render": {
+      "oracle": 0.008029541000723839,
+      "rust": 0.00018666699999999453,
+      "ratio": 0.023247530585268458
+     },
+     "write": {
+      "oracle": 0.0012083330657333136,
+      "rust": 0.0007374590000000028,
+      "ratio": 0.6103110317124802
+     },
+     "pipeline": {
+      "oracle": 0.06113404198549688,
+      "rust": 0.055512209,
+      "ratio": 0.9080408753795377
+     },
+     "convert": {
+      "oracle": 0.053258500061929226,
+      "rust": 0.055181625,
+      "ratio": 1.0361092583500202
+     },
+     "cold_start_parse": {
+      "oracle": 0.30315916682593524,
+      "rust": 0.058763374807313085,
+      "ratio": 0.19383670770230485
+     }
+    },
+    "regressions": [
+     "postprocess",
+     "parse"
+    ],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 140
+   },
+   "reverse": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.26484133396297693,
+      "rust": 0.056758417,
+      "ratio": 0.21431102219087317
+     },
+     "analyze": {
+      "oracle": 0.047713124891743064,
+      "rust": 0.033750042,
+      "ratio": 0.7073534185106491
+     },
+     "postprocess": {
+      "oracle": 0.0052758329547941685,
+      "rust": 0.022299542,
+      "ratio": 4.22673389985487
+     },
+     "parse": {
+      "oracle": 0.05299308290705085,
+      "rust": 0.055892667,
+      "ratio": 1.054716274915256
+     },
+     "render": {
+      "oracle": 0.008649083087220788,
+      "rust": 0.00021050000000000235,
+      "ratio": 0.02433783996259913
+     },
+     "write": {
+      "oracle": 0.0012498339638113976,
+      "rust": 0.0008367500000000042,
+      "ratio": 0.6694889275118718
+     },
+     "pipeline": {
+      "oracle": 0.0626702499575913,
+      "rust": 0.05693675,
+      "ratio": 0.9085132106307039
+     },
+     "convert": {
+      "oracle": 0.054679415887221694,
+      "rust": 0.056448375,
+      "ratio": 1.032351463234846
+     },
+     "cold_start_parse": {
+      "oracle": 0.33326187497004867,
+      "rust": 0.06024912488646805,
+      "ratio": 0.18078613070241784
+     }
+    },
+    "regressions": [
+     "postprocess",
+     "parse"
+    ],
+    "orders": [
+     "BA",
+     "AB",
+     "BA",
+     "AB",
+     "BA"
+    ],
+    "checked_files": 140
+   }
+  },
+  {
+   "mode": "single",
+   "name": "fixture-csv",
+   "documents": [
+    "fixture-csv"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.13636833289638162,
+      "rust": 0.000526667,
+      "ratio": 0.003862091651440688
+     },
+     "analyze": {
+      "oracle": 9.870808571577072e-05,
+      "rust": 4.542e-06,
+      "ratio": 0.046014467478162416
+     },
+     "postprocess": {
+      "oracle": 5.666702054440975e-05,
+      "rust": 5.833e-06,
+      "ratio": 0.10293465130090433
+     },
+     "parse": {
+      "oracle": 0.00015583285130560398,
+      "rust": 1.0375e-05,
+      "ratio": 0.06657774604697167
+     },
+     "render": {
+      "oracle": 0.007871791953220963,
+      "rust": 0.000134417,
+      "ratio": 0.017075781575375547
+     },
+     "write": {
+      "oracle": 0.0003614169545471668,
+      "rust": 0.000163,
+      "ratio": 0.45100263822495257
+     },
+     "pipeline": {
+      "oracle": 0.008389709051698446,
+      "rust": 0.000312542,
+      "ratio": 0.03725302010761956
+     },
+     "convert": {
+      "oracle": 0.0005447498988360167,
+      "rust": 0.000127459,
+      "ratio": 0.23397709714558082
+     },
+     "cold_start_parse": {
+      "oracle": 0.20098416693508625,
+      "rust": 0.003635082859545946,
+      "ratio": 0.018086414044346105
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "fixture-tsv",
+   "documents": [
+    "fixture-tsv"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.1364307920448482,
+      "rust": 0.000522625,
+      "ratio": 0.0038306968109383995
+     },
+     "analyze": {
+      "oracle": 9.80000477284193e-05,
+      "rust": 4.75e-06,
+      "ratio": 0.04846936414932515
+     },
+     "postprocess": {
+      "oracle": 5.687493830919266e-05,
+      "rust": 5.9579999999999995e-06,
+      "ratio": 0.10475615758227577
+     },
+     "parse": {
+      "oracle": 0.00015487498603761196,
+      "rust": 1.0958e-05,
+      "ratio": 0.07075384011552911
+     },
+     "render": {
+      "oracle": 0.00782979209907353,
+      "rust": 0.000136625,
+      "ratio": 0.01744937774480198
+     },
+     "write": {
+      "oracle": 0.00035870797000825405,
+      "rust": 0.00017091700000000003,
+      "ratio": 0.4764795161815533
+     },
+     "pipeline": {
+      "oracle": 0.0083423329051584,
+      "rust": 0.000322334,
+      "ratio": 0.03863835256450722
+     },
+     "convert": {
+      "oracle": 0.00053575006313622,
+      "rust": 0.000126,
+      "ratio": 0.23518429332963645
+     },
+     "cold_start_parse": {
+      "oracle": 0.20114183286204934,
+      "rust": 0.003608833998441696,
+      "ratio": 0.017941737663874083
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pressure-ods-600x10",
+   "documents": [
+    "pressure-ods-600x10"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.1975616670679301,
+      "rust": 0.009116917,
+      "ratio": 0.04614719614035863
+     },
+     "analyze": {
+      "oracle": 0.04690970806404948,
+      "rust": 0.008226083,
+      "ratio": 0.1753599273900466
+     },
+     "postprocess": {
+      "oracle": 0.0002601251471787691,
+      "rust": 0.00019012499999999932,
+      "ratio": 0.7308981928968878
+     },
+     "parse": {
+      "oracle": 0.04717041598632932,
+      "rust": 0.008411333,
+      "ratio": 0.17831797375791064
+     },
+     "render": {
+      "oracle": 0.08709812513552606,
+      "rust": 0.0040867920000000005,
+      "ratio": 0.04692169887286193
+     },
+     "write": {
+      "oracle": 0.0004343329928815365,
+      "rust": 0.00019412499999999985,
+      "ratio": 0.4469496980003706
+     },
+     "pipeline": {
+      "oracle": 0.1346863331273198,
+      "rust": 0.0127285,
+      "ratio": 0.09450476306283928
+     },
+     "convert": {
+      "oracle": 0.12629608297720551,
+      "rust": 0.012069459,
+      "ratio": 0.09556479279074989
+     },
+     "cold_start_parse": {
+      "oracle": 0.2621431250590831,
+      "rust": 0.012187124928459525,
+      "ratio": 0.046490347308222296
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pressure-xlsx-1000x10",
+   "documents": [
+    "pressure-xlsx-1000x10"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.2812624159269035,
+      "rust": 0.013993375,
+      "ratio": 0.049752025893273634
+     },
+     "analyze": {
+      "oracle": 0.09558679210022092,
+      "rust": 0.012817709,
+      "ratio": 0.1340949802621358
+     },
+     "postprocess": {
+      "oracle": 0.0004212500061839819,
+      "rust": 0.0003062079999999988,
+      "ratio": 0.7269032534239578
+     },
+     "parse": {
+      "oracle": 0.09601283399388194,
+      "rust": 0.013123959,
+      "ratio": 0.13668963256345787
+     },
+     "render": {
+      "oracle": 0.15360075002536178,
+      "rust": 0.007289208000000002,
+      "ratio": 0.047455549525613934
+     },
+     "write": {
+      "oracle": 0.00046958308666944504,
+      "rust": 0.00022474999999999926,
+      "ratio": 0.47861604555235643
+     },
+     "pipeline": {
+      "oracle": 0.2501383749768138,
+      "rust": 0.020624292,
+      "ratio": 0.08245153108519129
+     },
+     "convert": {
+      "oracle": 0.25056145898997784,
+      "rust": 0.019867875,
+      "ratio": 0.07929341998601107
+     },
+     "cold_start_parse": {
+      "oracle": 0.3466609159950167,
+      "rust": 0.017302042106166482,
+      "ratio": 0.049910564784912764
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pressure-docx-1000-paragraphs",
+   "documents": [
+    "pressure-docx-1000-paragraphs"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.3582247921731323,
+      "rust": 0.005631375,
+      "ratio": 0.01572022686045225
+     },
+     "analyze": {
+      "oracle": 0.10083179199136794,
+      "rust": 0.003663458,
+      "ratio": 0.03633237025395347
+     },
+     "postprocess": {
+      "oracle": 0.00853774999268353,
+      "rust": 0.001161625,
+      "ratio": 0.1360575094135411
+     },
+     "parse": {
+      "oracle": 0.1093765830155462,
+      "rust": 0.004806917,
+      "ratio": 0.04394831935202045
+     },
+     "render": {
+      "oracle": 0.025812708074226975,
+      "rust": 0.00048787500000000046,
+      "ratio": 0.018900574034970218
+     },
+     "write": {
+      "oracle": 0.00039050006307661533,
+      "rust": 0.00018854099999999954,
+      "ratio": 0.48281938423914716
+     },
+     "pipeline": {
+      "oracle": 0.1356467918958515,
+      "rust": 0.005487583,
+      "ratio": 0.04045494127287081
+     },
+     "convert": {
+      "oracle": 0.12541416590102017,
+      "rust": 0.005271167,
+      "ratio": 0.04203007660362809
+     },
+     "cold_start_parse": {
+      "oracle": 0.4225332089699805,
+      "rust": 0.008854582905769348,
+      "ratio": 0.020955945515748645
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pressure-docx-20-tables",
+   "documents": [
+    "pressure-docx-20-tables"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.3666802500374615,
+      "rust": 0.003417208,
+      "ratio": 0.009319312942682036
+     },
+     "analyze": {
+      "oracle": 0.13328354107216,
+      "rust": 0.002574292,
+      "ratio": 0.019314402808417827
+     },
+     "postprocess": {
+      "oracle": 0.0002697089221328497,
+      "rust": 6.320899999999983e-05,
+      "ratio": 0.23436006306408053
+     },
+     "parse": {
+      "oracle": 0.13356020813807845,
+      "rust": 0.002636709,
+      "ratio": 0.019741725748690757
+     },
+     "render": {
+      "oracle": 0.02285862504504621,
+      "rust": 0.000984291,
+      "ratio": 0.04305993899721934
+     },
+     "write": {
+      "oracle": 0.00037929206155240536,
+      "rust": 0.00018599999999999997,
+      "ratio": 0.49038727369805774
+     },
+     "pipeline": {
+      "oracle": 0.15681541711091995,
+      "rust": 0.003832417,
+      "ratio": 0.024439032019978137
+     },
+     "convert": {
+      "oracle": 0.15202716691419482,
+      "rust": 0.003626667,
+      "ratio": 0.02385538764954369
+     },
+     "cold_start_parse": {
+      "oracle": 0.43182649998925626,
+      "rust": 0.006599916843697429,
+      "ratio": 0.015283723541426089
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pressure-rtf-2000-paragraphs",
+   "documents": [
+    "pressure-rtf-2000-paragraphs"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.2687902911566198,
+      "rust": 0.010267875,
+      "ratio": 0.03820031949746679
+     },
+     "analyze": {
+      "oracle": 0.07129591586999595,
+      "rust": 0.005386625,
+      "ratio": 0.07555306547744199
+     },
+     "postprocess": {
+      "oracle": 0.030370458029210567,
+      "rust": 0.0036119579999999993,
+      "ratio": 0.11892998111934917
+     },
+     "parse": {
+      "oracle": 0.10163754085078835,
+      "rust": 0.009004,
+      "ratio": 0.08858931379713876
+     },
+     "render": {
+      "oracle": 0.06550404196605086,
+      "rust": 0.0011853339999999997,
+      "ratio": 0.018095585622248
+     },
+     "write": {
+      "oracle": 0.000404000049456954,
+      "rust": 0.0001894999999999987,
+      "ratio": 0.4690593485191883
+     },
+     "pipeline": {
+      "oracle": 0.16761645791120827,
+      "rust": 0.010398667,
+      "ratio": 0.06203846048046489
+     },
+     "convert": {
+      "oracle": 0.16119699995033443,
+      "rust": 0.009806708,
+      "ratio": 0.06083678978530304
+     },
+     "cold_start_parse": {
+      "oracle": 0.33387525007128716,
+      "rust": 0.01346941594965756,
+      "ratio": 0.04034266075961499
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pressure-csv-10000x10",
+   "documents": [
+    "pressure-csv-10000x10"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.16857883404009044,
+      "rust": 0.007152375,
+      "ratio": 0.042427479349507566
+     },
+     "analyze": {
+      "oracle": 0.027131875045597553,
+      "rust": 0.004545917,
+      "ratio": 0.16754894353450242
+     },
+     "postprocess": {
+      "oracle": 0.0019944580271840096,
+      "rust": 0.001535542,
+      "ratio": 0.7699043946129283
+     },
+     "parse": {
+      "oracle": 0.029126333072781563,
+      "rust": 0.006077042,
+      "ratio": 0.20864425277341112
+     },
+     "render": {
+      "oracle": 1.0883459998294711,
+      "rust": 0.051411124999999995,
+      "ratio": 0.04723784991910239
+     },
+     "write": {
+      "oracle": 0.0007970421575009823,
+      "rust": 0.0003134159999999969,
+      "ratio": 0.39322386783488383
+     },
+     "pipeline": {
+      "oracle": 1.1182606660295278,
+      "rust": 0.0577695,
+      "ratio": 0.05166013770753034
+     },
+     "convert": {
+      "oracle": 1.3091523749753833,
+      "rust": 0.055986042,
+      "ratio": 0.04276510746203454
+     },
+     "cold_start_parse": {
+      "oracle": 0.23349837493151426,
+      "rust": 0.010386459063738585,
+      "ratio": 0.04448193297612869
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-000",
+   "documents": [
+    "pdf-000"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.4712070000823587,
+      "rust": 0.043690708,
+      "ratio": 0.09272083817168172
+     },
+     "analyze": {
+      "oracle": 0.043305000057443976,
+      "rust": 0.012389917,
+      "ratio": 0.2861082319262165
+     },
+     "postprocess": {
+      "oracle": 0.004891916876658797,
+      "rust": 0.001497875000000001,
+      "ratio": 0.30619387813945376
+     },
+     "parse": {
+      "oracle": 0.04821750009432435,
+      "rust": 0.013915833,
+      "ratio": 0.2886054435169281
+     },
+     "render": {
+      "oracle": 0.008197291055694222,
+      "rust": 0.00010133299999999859,
+      "ratio": 0.012361766748492839
+     },
+     "write": {
+      "oracle": 0.0003820410929620266,
+      "rust": 0.00026891599999999925,
+      "ratio": 0.703892866380027
+     },
+     "pipeline": {
+      "oracle": 0.05685454094782472,
+      "rust": 0.014293583,
+      "ratio": 0.25140618078540444
+     },
+     "convert": {
+      "oracle": 0.040043292101472616,
+      "rust": 0.013206791,
+      "ratio": 0.3298128177506742
+     },
+     "cold_start_parse": {
+      "oracle": 0.5361016669776291,
+      "rust": 0.04694408318027854,
+      "ratio": 0.08756563553501777
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-001",
+   "documents": [
+    "pdf-001"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.6964638330973685,
+      "rust": 0.074596583,
+      "ratio": 0.10710761916846168
+     },
+     "analyze": {
+      "oracle": 0.09827087516896427,
+      "rust": 0.040797917,
+      "ratio": 0.415157766020229
+     },
+     "postprocess": {
+      "oracle": 0.0009405408054590225,
+      "rust": 0.0002043749999999997,
+      "ratio": 0.21729519741597633
+     },
+     "parse": {
+      "oracle": 0.09921141597442329,
+      "rust": 0.041002292,
+      "ratio": 0.4132819957994592
+     },
+     "render": {
+      "oracle": 0.00852733408100903,
+      "rust": 0.00011704199999999776,
+      "ratio": 0.013725508920854699
+     },
+     "write": {
+      "oracle": 0.0024208328686654568,
+      "rust": 0.0017271659999999953,
+      "ratio": 0.7134594140537003
+     },
+     "pipeline": {
+      "oracle": 0.11078533297404647,
+      "rust": 0.042899584,
+      "ratio": 0.38723162036304953
+     },
+     "convert": {
+      "oracle": 0.10240987502038479,
+      "rust": 0.042248541,
+      "ratio": 0.41254362425098545
+     },
+     "cold_start_parse": {
+      "oracle": 0.7614081250503659,
+      "rust": 0.07765424996614456,
+      "ratio": 0.10198768231033502
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 340
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-002",
+   "documents": [
+    "pdf-002"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 2.7527940419968218,
+      "rust": 0.985880833,
+      "ratio": 0.3581382471624582
+     },
+     "analyze": {
+      "oracle": 2.103946499992162,
+      "rust": 0.924460917,
+      "ratio": 0.4393937379127482
+     },
+     "postprocess": {
+      "oracle": 0.03086916613392532,
+      "rust": 0.01164316700000001,
+      "ratio": 0.37717789166984106
+     },
+     "parse": {
+      "oracle": 2.133614458842203,
+      "rust": 0.935916334,
+      "ratio": 0.43865297693373856
+     },
+     "render": {
+      "oracle": 0.21695499983616173,
+      "rust": 0.006367958000000007,
+      "ratio": 0.029351515313354882
+     },
+     "write": {
+      "oracle": 0.004972958937287331,
+      "rust": 0.0036832499999999158,
+      "ratio": 0.7406556230301531
+     },
+     "pipeline": {
+      "oracle": 2.3565574588719755,
+      "rust": 0.946581125,
+      "ratio": 0.40167962866184664
+     },
+     "convert": {
+      "oracle": 2.340436707949266,
+      "rust": 0.946605291,
+      "ratio": 0.4044566929688234
+     },
+     "cold_start_parse": {
+      "oracle": 2.818691749824211,
+      "rust": 0.9892794999759644,
+      "ratio": 0.350971155337458
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 700
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-003",
+   "documents": [
+    "pdf-003"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.4711961660068482,
+      "rust": 0.365237792,
+      "ratio": 0.24825907002689937
+     },
+     "analyze": {
+      "oracle": 0.8793377501424402,
+      "rust": 0.327436875,
+      "ratio": 0.37236758565973077
+     },
+     "postprocess": {
+      "oracle": 0.00806212518364191,
+      "rust": 0.0015646659999999923,
+      "ratio": 0.1940761231510901
+     },
+     "parse": {
+      "oracle": 0.8874156670644879,
+      "rust": 0.328999792,
+      "ratio": 0.37073921974840657
+     },
+     "render": {
+      "oracle": 0.014814458088949323,
+      "rust": 0.0004766250000000083,
+      "ratio": 0.032172962192625956
+     },
+     "write": {
+      "oracle": 0.002903499873355031,
+      "rust": 0.0022284579999999887,
+      "ratio": 0.7675075244363545
+     },
+     "pipeline": {
+      "oracle": 0.9050982920452952,
+      "rust": 0.331621167,
+      "ratio": 0.36639243484883754
+     },
+     "convert": {
+      "oracle": 0.8805858751293272,
+      "rust": 0.331486125,
+      "ratio": 0.3764381582333652
+     },
+     "cold_start_parse": {
+      "oracle": 1.5363320829346776,
+      "rust": 0.3684246661141515,
+      "ratio": 0.23980796222805711
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 420
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-004",
+   "documents": [
+    "pdf-004"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.3103833750355989,
+      "rust": 0.249892208,
+      "ratio": 0.19070160134869785
+     },
+     "analyze": {
+      "oracle": 0.6834739590995014,
+      "rust": 0.213645792,
+      "ratio": 0.31258804985267485
+     },
+     "postprocess": {
+      "oracle": 0.004046250134706497,
+      "rust": 0.0009388750000000057,
+      "ratio": 0.23203582792543023
+     },
+     "parse": {
+      "oracle": 0.6875104170758277,
+      "rust": 0.214590542,
+      "ratio": 0.3121269680722992
+     },
+     "render": {
+      "oracle": 0.013114792061969638,
+      "rust": 0.00039700000000000846,
+      "ratio": 0.030271162373304548
+     },
+     "write": {
+      "oracle": 0.002424958162009716,
+      "rust": 0.0017999160000000125,
+      "ratio": 0.7422462078720189
+     },
+     "pipeline": {
+      "oracle": 0.7030488750897348,
+      "rust": 0.216870542,
+      "ratio": 0.3084715013196193
+     },
+     "convert": {
+      "oracle": 0.6957695838063955,
+      "rust": 0.216069292,
+      "ratio": 0.31054719411264653
+     },
+     "cold_start_parse": {
+      "oracle": 1.3758484590798616,
+      "rust": 0.2532399168703705,
+      "ratio": 0.18406090816115897
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 340
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-005",
+   "documents": [
+    "pdf-005"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.548103124834597,
+      "rust": 0.312674625,
+      "ratio": 0.20197273681842537
+     },
+     "analyze": {
+      "oracle": 0.913809458957985,
+      "rust": 0.257815292,
+      "ratio": 0.28213243961600726
+     },
+     "postprocess": {
+      "oracle": 0.008021499961614609,
+      "rust": 0.0014698750000000094,
+      "ratio": 0.18324191323740222
+     },
+     "parse": {
+      "oracle": 0.9218852499034256,
+      "rust": 0.25928725,
+      "ratio": 0.28125761858882364
+     },
+     "render": {
+      "oracle": 0.01825637510046363,
+      "rust": 0.0005836670000000099,
+      "ratio": 0.03197058544142136
+     },
+     "write": {
+      "oracle": 0.0025746668688952923,
+      "rust": 0.001955541000000005,
+      "ratio": 0.7595316596585816
+     },
+     "pipeline": {
+      "oracle": 0.942754624877125,
+      "rust": 0.261918417,
+      "ratio": 0.2778224684224036
+     },
+     "convert": {
+      "oracle": 0.9309665830805898,
+      "rust": 0.261278167,
+      "ratio": 0.2806525730874513
+     },
+     "cold_start_parse": {
+      "oracle": 1.6137979589402676,
+      "rust": 0.31597429187968373,
+      "ratio": 0.19579544646789274
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 360
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-006",
+   "documents": [
+    "pdf-006"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.4941108750645071,
+      "rust": 0.331916833,
+      "ratio": 0.2221500683379135
+     },
+     "analyze": {
+      "oracle": 0.8760299580171704,
+      "rust": 0.293224875,
+      "ratio": 0.33472014548873763
+     },
+     "postprocess": {
+      "oracle": 0.010451375041157007,
+      "rust": 0.002085166999999999,
+      "ratio": 0.1995112596944146
+     },
+     "parse": {
+      "oracle": 0.8865181670989841,
+      "rust": 0.295315666,
+      "ratio": 0.33311857213979296
+     },
+     "render": {
+      "oracle": 0.0196745409630239,
+      "rust": 0.0009318749999999709,
+      "ratio": 0.04736451039703166
+     },
+     "write": {
+      "oracle": 0.0012281248345971107,
+      "rust": 0.0008664170000000082,
+      "ratio": 0.7054795861075787
+     },
+     "pipeline": {
+      "oracle": 0.9074212079867721,
+      "rust": 0.297119916,
+      "ratio": 0.327433294907442
+     },
+     "convert": {
+      "oracle": 0.8911232501268387,
+      "rust": 0.294303333,
+      "ratio": 0.33026108673307547
+     },
+     "cold_start_parse": {
+      "oracle": 1.5591041250154376,
+      "rust": 0.33526633284054697,
+      "ratio": 0.2150378075853191
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 140
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-007",
+   "documents": [
+    "pdf-007"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.6708706670906395,
+      "rust": 0.047616208,
+      "ratio": 0.0709767326785905
+     },
+     "analyze": {
+      "oracle": 0.08600091701373458,
+      "rust": 0.023371084,
+      "ratio": 0.2717538929993918
+     },
+     "postprocess": {
+      "oracle": 0.0013664159923791885,
+      "rust": 0.0001655419999999977,
+      "ratio": 0.1211505141357119
+     },
+     "parse": {
+      "oracle": 0.08736733300611377,
+      "rust": 0.023534917,
+      "ratio": 0.26937891074634357
+     },
+     "render": {
+      "oracle": 0.009226459078490734,
+      "rust": 0.00017362500000000017,
+      "ratio": 0.018818161823831746
+     },
+     "write": {
+      "oracle": 0.0006484580226242542,
+      "rust": 0.0004681249999999998,
+      "ratio": 0.7219048630249617
+     },
+     "pipeline": {
+      "oracle": 0.0972470419947058,
+      "rust": 0.024215708,
+      "ratio": 0.24901228359540561
+     },
+     "convert": {
+      "oracle": 0.07969170901924372,
+      "rust": 0.023525375,
+      "ratio": 0.29520479971535263
+     },
+     "cold_start_parse": {
+      "oracle": 0.7354715829715133,
+      "rust": 0.05080941691994667,
+      "ratio": 0.06908413335925537
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 60
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-008",
+   "documents": [
+    "pdf-008"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.8708328329958022,
+      "rust": 0.1059695,
+      "ratio": 0.12168753403043868
+     },
+     "analyze": {
+      "oracle": 0.2763818339444697,
+      "rust": 0.075246666,
+      "ratio": 0.2722561932746943
+     },
+     "postprocess": {
+      "oracle": 0.0025942090433090925,
+      "rust": 0.0006236250000000026,
+      "ratio": 0.24039119037397463
+     },
+     "parse": {
+      "oracle": 0.27896554209291935,
+      "rust": 0.075867125,
+      "ratio": 0.2719587674908242
+     },
+     "render": {
+      "oracle": 0.010622208006680012,
+      "rust": 0.0002955409999999964,
+      "ratio": 0.027822934724507264
+     },
+     "write": {
+      "oracle": 0.0011792920995503664,
+      "rust": 0.0008391660000000023,
+      "ratio": 0.7115845177966974
+     },
+     "pipeline": {
+      "oracle": 0.29077499988488853,
+      "rust": 0.077020208,
+      "ratio": 0.26487905779551413
+     },
+     "convert": {
+      "oracle": 0.2709843749180436,
+      "rust": 0.076182542,
+      "ratio": 0.2811326004425186
+     },
+     "cold_start_parse": {
+      "oracle": 0.9360082079656422,
+      "rust": 0.10897900001145899,
+      "ratio": 0.11642953457461482
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 140
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-009",
+   "documents": [
+    "pdf-009"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.0023388750851154,
+      "rust": 0.151069667,
+      "ratio": 0.15071715839333444
+     },
+     "analyze": {
+      "oracle": 0.37237674999050796,
+      "rust": 0.101017709,
+      "ratio": 0.27127823904842335
+     },
+     "postprocess": {
+      "oracle": 0.009840500075370073,
+      "rust": 0.004455750000000008,
+      "ratio": 0.4527971104997365
+     },
+     "parse": {
+      "oracle": 0.38233900000341237,
+      "rust": 0.105473459,
+      "ratio": 0.27586372041319
+     },
+     "render": {
+      "oracle": 0.011441125068813562,
+      "rust": 0.0003689579999999887,
+      "ratio": 0.03224840195180642
+     },
+     "write": {
+      "oracle": 0.0009196670725941658,
+      "rust": 0.0006720419999999977,
+      "ratio": 0.73074487499517
+     },
+     "pipeline": {
+      "oracle": 0.39478445798158646,
+      "rust": 0.106718459,
+      "ratio": 0.27032082150756187
+     },
+     "convert": {
+      "oracle": 0.3833803329616785,
+      "rust": 0.105429208,
+      "ratio": 0.27499899951972334
+     },
+     "cold_start_parse": {
+      "oracle": 1.0671598750632256,
+      "rust": 0.15414420911110938,
+      "ratio": 0.14444340788391885
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 100
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-010",
+   "documents": [
+    "pdf-010"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.0659818751737475,
+      "rust": 0.182288125,
+      "ratio": 0.1710049009700923
+     },
+     "analyze": {
+      "oracle": 0.45750566595233977,
+      "rust": 0.150013875,
+      "ratio": 0.3278951194795204
+     },
+     "postprocess": {
+      "oracle": 0.0033816248178482056,
+      "rust": 0.0006935829999999976,
+      "ratio": 0.20510347461943992
+     },
+     "parse": {
+      "oracle": 0.46089295810088515,
+      "rust": 0.150702416,
+      "ratio": 0.3269792114441737
+     },
+     "render": {
+      "oracle": 0.01189150009304285,
+      "rust": 0.0003602090000000002,
+      "ratio": 0.03029130027175809
+     },
+     "write": {
+      "oracle": 0.0013121250085532665,
+      "rust": 0.0009153340000000176,
+      "ratio": 0.697596642113585
+     },
+     "pipeline": {
+      "oracle": 0.47416145796887577,
+      "rust": 0.151922791,
+      "ratio": 0.3204030788389644
+     },
+     "convert": {
+      "oracle": 0.4691120421048254,
+      "rust": 0.151519917,
+      "ratio": 0.32299302384171613
+     },
+     "cold_start_parse": {
+      "oracle": 1.1312147499993443,
+      "rust": 0.18574424996040761,
+      "ratio": 0.16419892859469457
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 160
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-011",
+   "documents": [
+    "pdf-011"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.6981247081421316,
+      "rust": 0.060563958,
+      "ratio": 0.08675234853264892
+     },
+     "analyze": {
+      "oracle": 0.09396220790222287,
+      "rust": 0.033300709,
+      "ratio": 0.35440534810178936
+     },
+     "postprocess": {
+      "oracle": 0.0012417498510330915,
+      "rust": 0.00017083299999999524,
+      "ratio": 0.13757440748462202
+     },
+     "parse": {
+      "oracle": 0.0951253748498857,
+      "rust": 0.033472959,
+      "ratio": 0.3518825450393504
+     },
+     "render": {
+      "oracle": 0.009721500100567937,
+      "rust": 0.00014554099999999903,
+      "ratio": 0.014971043408362092
+     },
+     "write": {
+      "oracle": 0.0008112920913845301,
+      "rust": 0.0005605419999999972,
+      "ratio": 0.6909250144955693
+     },
+     "pipeline": {
+      "oracle": 0.10553833283483982,
+      "rust": 0.034187417,
+      "ratio": 0.3239336464931745
+     },
+     "convert": {
+      "oracle": 0.08838583389297128,
+      "rust": 0.033450583,
+      "ratio": 0.3784609085716857
+     },
+     "cold_start_parse": {
+      "oracle": 0.7795137090142816,
+      "rust": 0.0638266671448946,
+      "ratio": 0.08188010859437653
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 80
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-012",
+   "documents": [
+    "pdf-012"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 2.035899833077565,
+      "rust": 1.181551834,
+      "ratio": 0.5803585298270343
+     },
+     "analyze": {
+      "oracle": 1.3247889578342438,
+      "rust": 1.0753535,
+      "ratio": 0.8117168350783818
+     },
+     "postprocess": {
+      "oracle": 0.05581833398900926,
+      "rust": 0.042808832999999824,
+      "ratio": 0.7669313994292443
+     },
+     "parse": {
+      "oracle": 1.380240999860689,
+      "rust": 1.118306292,
+      "ratio": 0.8102253824606523
+     },
+     "render": {
+      "oracle": 0.014238249976187944,
+      "rust": 0.00047837499999991984,
+      "ratio": 0.033597879009004225
+     },
+     "write": {
+      "oracle": 0.0028543751686811447,
+      "rust": 0.002486750000000093,
+      "ratio": 0.8712064297942615
+     },
+     "pipeline": {
+      "oracle": 1.3973098748829216,
+      "rust": 1.121262334,
+      "ratio": 0.8024435768722732
+     },
+     "convert": {
+      "oracle": 1.3841841251123697,
+      "rust": 1.115708042,
+      "ratio": 0.806040194912238
+     },
+     "cold_start_parse": {
+      "oracle": 2.1010625830385834,
+      "rust": 1.184749583946541,
+      "ratio": 0.563881149238849
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 400
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-013",
+   "documents": [
+    "pdf-013"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.3110982500948012,
+      "rust": 0.382527375,
+      "ratio": 0.2917610293296789
+     },
+     "analyze": {
+      "oracle": 0.6921108330134302,
+      "rust": 0.348302875,
+      "ratio": 0.5032472522984498
+     },
+     "postprocess": {
+      "oracle": 0.006926042027771473,
+      "rust": 0.0015160839999999731,
+      "ratio": 0.21889615944011087
+     },
+     "parse": {
+      "oracle": 0.6990947499871254,
+      "rust": 0.34980025,
+      "ratio": 0.5003617177878134
+     },
+     "render": {
+      "oracle": 0.014116124948486686,
+      "rust": 0.0004057919999999604,
+      "ratio": 0.028746699358414448
+     },
+     "write": {
+      "oracle": 0.002567916875705123,
+      "rust": 0.0024360830000000333,
+      "ratio": 0.9486611591861246
+     },
+     "pipeline": {
+      "oracle": 0.7156324998941272,
+      "rust": 0.352715167,
+      "ratio": 0.4928719238606152
+     },
+     "convert": {
+      "oracle": 0.7235579579137266,
+      "rust": 0.351157,
+      "ratio": 0.4853197952690753
+     },
+     "cold_start_parse": {
+      "oracle": 1.3767232079990208,
+      "rust": 0.3860152920242399,
+      "ratio": 0.28038700138228106
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 360
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-014",
+   "documents": [
+    "pdf-014"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 2.160298458999023,
+      "rust": 0.539040709,
+      "ratio": 0.24952140606060758
+     },
+     "analyze": {
+      "oracle": 1.5280367089435458,
+      "rust": 0.49300075,
+      "ratio": 0.3226367188134184
+     },
+     "postprocess": {
+      "oracle": 0.015033832984045148,
+      "rust": 0.002211624999999995,
+      "ratio": 0.14710985564008267
+     },
+     "parse": {
+      "oracle": 1.5430137920193374,
+      "rust": 0.495918292,
+      "ratio": 0.3213958906686072
+     },
+     "render": {
+      "oracle": 0.028534125071018934,
+      "rust": 0.0008076249999999785,
+      "ratio": 0.028303829116535752
+     },
+     "write": {
+      "oracle": 0.002991999965161085,
+      "rust": 0.0022994159999999986,
+      "ratio": 0.7685213993230114
+     },
+     "pipeline": {
+      "oracle": 1.5743456250056624,
+      "rust": 0.499281458,
+      "ratio": 0.31713586271642497
+     },
+     "convert": {
+      "oracle": 1.5900977079290897,
+      "rust": 0.49697725,
+      "ratio": 0.31254510180211054
+     },
+     "cold_start_parse": {
+      "oracle": 2.225597540847957,
+      "rust": 0.5420699589885771,
+      "ratio": 0.2435615375374864
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 440
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-015",
+   "documents": [
+    "pdf-015"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.7962331250309944,
+      "rust": 0.809783583,
+      "ratio": 0.4508232098136076
+     },
+     "analyze": {
+      "oracle": 1.1814703750424087,
+      "rust": 0.778526,
+      "ratio": 0.6589466959525371
+     },
+     "postprocess": {
+      "oracle": 0.025690958835184574,
+      "rust": 0.01118295800000002,
+      "ratio": 0.4352876851246443
+     },
+     "parse": {
+      "oracle": 1.2071298330556601,
+      "rust": 0.790011375,
+      "ratio": 0.6544543539282844
+     },
+     "render": {
+      "oracle": 0.01352208317257464,
+      "rust": 0.00020845800000002246,
+      "ratio": 0.015416115796626292
+     },
+     "write": {
+      "oracle": 0.10841141710989177,
+      "rust": 0.083995916,
+      "ratio": 0.7747884700636015
+     },
+     "pipeline": {
+      "oracle": 1.3199911250267178,
+      "rust": 0.876225708,
+      "ratio": 0.6638118176607167
+     },
+     "convert": {
+      "oracle": 1.3136404589749873,
+      "rust": 0.868998416,
+      "ratio": 0.6615192232112473
+     },
+     "cold_start_parse": {
+      "oracle": 1.8613211249466985,
+      "rust": 0.8131980830803514,
+      "ratio": 0.43689295317251525
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 8960
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-016",
+   "documents": [
+    "pdf-016"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.6765738329850137,
+      "rust": 0.073835708,
+      "ratio": 0.10913178192872186
+     },
+     "analyze": {
+      "oracle": 0.06621175003238022,
+      "rust": 0.033334166,
+      "ratio": 0.5034478923106283
+     },
+     "postprocess": {
+      "oracle": 0.0013255409430712461,
+      "rust": 0.00024700000000000416,
+      "ratio": 0.1863390197723438
+     },
+     "parse": {
+      "oracle": 0.06753729097545147,
+      "rust": 0.03358625,
+      "ratio": 0.4972993366317871
+     },
+     "render": {
+      "oracle": 0.009930125204846263,
+      "rust": 0.00025287499999999963,
+      "ratio": 0.02546543923500455
+     },
+     "write": {
+      "oracle": 0.001158042112365365,
+      "rust": 0.0007835419999999982,
+      "ratio": 0.6766092455822442
+     },
+     "pipeline": {
+      "oracle": 0.0786017500795424,
+      "rust": 0.034641208,
+      "ratio": 0.44071802427992035
+     },
+     "convert": {
+      "oracle": 0.0690322918817401,
+      "rust": 0.033953583,
+      "ratio": 0.49185072774588195
+     },
+     "cold_start_parse": {
+      "oracle": 0.741766249993816,
+      "rust": 0.07694241683930159,
+      "ratio": 0.10372865689149788
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 140
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-017",
+   "documents": [
+    "pdf-017"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.8254411250818521,
+      "rust": 0.127716834,
+      "ratio": 0.1547255523370433
+     },
+     "analyze": {
+      "oracle": 0.20482870796695352,
+      "rust": 0.081985083,
+      "ratio": 0.40026168115666305
+     },
+     "postprocess": {
+      "oracle": 0.0026042500976473093,
+      "rust": 0.0004210840000000021,
+      "ratio": 0.16169107582271428
+     },
+     "parse": {
+      "oracle": 0.2074551668483764,
+      "rust": 0.082411416,
+      "ratio": 0.397249281625424
+     },
+     "render": {
+      "oracle": 0.010127749992534518,
+      "rust": 0.00017416700000000285,
+      "ratio": 0.01719700823266637
+     },
+     "write": {
+      "oracle": 0.0007891668938100338,
+      "rust": 0.0005511669999999913,
+      "ratio": 0.698416272049885
+     },
+     "pipeline": {
+      "oracle": 0.21836749999783933,
+      "rust": 0.08313675,
+      "ratio": 0.38071942940603615
+     },
+     "convert": {
+      "oracle": 0.20142479101195931,
+      "rust": 0.082684542,
+      "ratio": 0.41049833828592985
+     },
+     "cold_start_parse": {
+      "oracle": 0.8904625421855599,
+      "rust": 0.1307767501566559,
+      "ratio": 0.14686384206086445
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 80
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-018",
+   "documents": [
+    "pdf-018"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.9206634580623358,
+      "rust": 0.168301417,
+      "ratio": 0.18280449335331905
+     },
+     "analyze": {
+      "oracle": 0.2977607089560479,
+      "rust": 0.121387,
+      "ratio": 0.40766627815195655
+     },
+     "postprocess": {
+      "oracle": 0.00514070806093514,
+      "rust": 0.000831208,
+      "ratio": 0.16169134487843217
+     },
+     "parse": {
+      "oracle": 0.30290141701698303,
+      "rust": 0.12221625,
+      "ratio": 0.4034852368919344
+     },
+     "render": {
+      "oracle": 0.013104249956086278,
+      "rust": 0.0005458750000000012,
+      "ratio": 0.0416563330087022
+     },
+     "write": {
+      "oracle": 0.001694625010713935,
+      "rust": 0.0011354999999999976,
+      "ratio": 0.670059743495476
+     },
+     "pipeline": {
+      "oracle": 0.3175162090919912,
+      "rust": 0.123888417,
+      "ratio": 0.39017981902179644
+     },
+     "convert": {
+      "oracle": 0.3040629168972373,
+      "rust": 0.123643166,
+      "ratio": 0.406636781826924
+     },
+     "cold_start_parse": {
+      "oracle": 0.9856064170598984,
+      "rust": 0.17159529100172222,
+      "ratio": 0.1741012315175438
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 220
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-019",
+   "documents": [
+    "pdf-019"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.77460095891729,
+      "rust": 0.102208,
+      "ratio": 0.13194922988846122
+     },
+     "analyze": {
+      "oracle": 0.17681641597300768,
+      "rust": 0.064818375,
+      "ratio": 0.3665857304216312
+     },
+     "postprocess": {
+      "oracle": 0.0024785420391708612,
+      "rust": 0.0007622909999999983,
+      "ratio": 0.307556211656997
+     },
+     "parse": {
+      "oracle": 0.1793212911579758,
+      "rust": 0.065596792,
+      "ratio": 0.3658059317797992
+     },
+     "render": {
+      "oracle": 0.01182299992069602,
+      "rust": 0.0002515000000000017,
+      "ratio": 0.021272096903236375
+     },
+     "write": {
+      "oracle": 0.0007099590729922056,
+      "rust": 0.0005014169999999901,
+      "ratio": 0.7062618382869726
+     },
+     "pipeline": {
+      "oracle": 0.19183591613546014,
+      "rust": 0.06632825,
+      "ratio": 0.34575511893801975
+     },
+     "convert": {
+      "oracle": 0.17526075011119246,
+      "rust": 0.06588875,
+      "ratio": 0.37594698161566426
+     },
+     "cold_start_parse": {
+      "oracle": 0.8410579580813646,
+      "rust": 0.10529295797459781,
+      "ratio": 0.1251910845892165
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 60
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-020",
+   "documents": [
+    "pdf-020"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.7579796658828855,
+      "rust": 0.10314875,
+      "ratio": 0.1360837957042734
+     },
+     "analyze": {
+      "oracle": 0.14606212498620152,
+      "rust": 0.06218925,
+      "ratio": 0.42577259509181464
+     },
+     "postprocess": {
+      "oracle": 0.002733582863584161,
+      "rust": 0.0006344590000000039,
+      "ratio": 0.23209795775794684
+     },
+     "parse": {
+      "oracle": 0.14880324993282557,
+      "rust": 0.06283075,
+      "ratio": 0.4222404418476328
+     },
+     "render": {
+      "oracle": 0.013345458079129457,
+      "rust": 0.0004100000000000076,
+      "ratio": 0.030722062709948764
+     },
+     "write": {
+      "oracle": 0.0008173338137567043,
+      "rust": 0.0005605419999999972,
+      "ratio": 0.6858177045478919
+     },
+     "pipeline": {
+      "oracle": 0.16296604182571173,
+      "rust": 0.063793166,
+      "ratio": 0.39145066840504883
+     },
+     "convert": {
+      "oracle": 0.14763045799918473,
+      "rust": 0.063523875,
+      "ratio": 0.43028976446276956
+     },
+     "cold_start_parse": {
+      "oracle": 0.8226593749132007,
+      "rust": 0.10624116705730557,
+      "ratio": 0.12914356816089909
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 80
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-021",
+   "documents": [
+    "pdf-021"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.7890291670337319,
+      "rust": 0.113490208,
+      "ratio": 0.1438352506367463
+     },
+     "analyze": {
+      "oracle": 0.18011333397589624,
+      "rust": 0.072405583,
+      "ratio": 0.40200012626322107
+     },
+     "postprocess": {
+      "oracle": 0.002529042074456811,
+      "rust": 0.001124625000000004,
+      "ratio": 0.44468417957876466
+     },
+     "parse": {
+      "oracle": 0.18266637483611703,
+      "rust": 0.073525833,
+      "ratio": 0.40251432736848936
+     },
+     "render": {
+      "oracle": 0.010934624820947647,
+      "rust": 0.00033266599999999535,
+      "ratio": 0.0304231745896486
+     },
+     "write": {
+      "oracle": 0.0009835830423980951,
+      "rust": 0.0006782920000000109,
+      "ratio": 0.689613353180889
+     },
+     "pipeline": {
+      "oracle": 0.1945014998782426,
+      "rust": 0.074733083,
+      "ratio": 0.3842288262392974
+     },
+     "convert": {
+      "oracle": 0.1795645421370864,
+      "rust": 0.074036416,
+      "ratio": 0.4123108889920917
+     },
+     "cold_start_parse": {
+      "oracle": 0.8544784171972424,
+      "rust": 0.11677370802499354,
+      "ratio": 0.1366608046204615
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 100
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-022",
+   "documents": [
+    "pdf-022"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.3826367920264602,
+      "rust": 0.447459792,
+      "ratio": 0.32362786422324336
+     },
+     "analyze": {
+      "oracle": 0.772247375221923,
+      "rust": 0.412272792,
+      "ratio": 0.5338610466387457
+     },
+     "postprocess": {
+      "oracle": 0.009614249924197793,
+      "rust": 0.004517916000000011,
+      "ratio": 0.4699187181133096
+     },
+     "parse": {
+      "oracle": 0.7818636670708656,
+      "rust": 0.416785917,
+      "ratio": 0.5330672527109818
+     },
+     "render": {
+      "oracle": 0.0411246248986572,
+      "rust": 0.001147375000000006,
+      "ratio": 0.027899950524228855
+     },
+     "write": {
+      "oracle": 0.0021041249856352806,
+      "rust": 0.0016824579999999978,
+      "ratio": 0.7995998391188855
+     },
+     "pipeline": {
+      "oracle": 0.8248690001200885,
+      "rust": 0.419611,
+      "ratio": 0.5087001692861667
+     },
+     "convert": {
+      "oracle": 0.8188362498767674,
+      "rust": 0.418939083,
+      "ratio": 0.5116274261954684
+     },
+     "cold_start_parse": {
+      "oracle": 1.447785791940987,
+      "rust": 0.4506692918948829,
+      "ratio": 0.3112817478963439
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 260
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-023",
+   "documents": [
+    "pdf-023"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 1.2525624171830714,
+      "rust": 0.358164708,
+      "ratio": 0.28594559687132265
+     },
+     "analyze": {
+      "oracle": 0.6306698750704527,
+      "rust": 0.315089375,
+      "ratio": 0.4996106322103955
+     },
+     "postprocess": {
+      "oracle": 0.010177124990150332,
+      "rust": 0.004368042000000016,
+      "ratio": 0.42920196069395955
+     },
+     "parse": {
+      "oracle": 0.6408356670290232,
+      "rust": 0.319418125,
+      "ratio": 0.49843999239438974
+     },
+     "render": {
+      "oracle": 0.036902124993503094,
+      "rust": 0.0011047499999999877,
+      "ratio": 0.02993730036398954
+     },
+     "write": {
+      "oracle": 0.0017210000660270452,
+      "rust": 0.0014147910000000263,
+      "ratio": 0.822074924881376
+     },
+     "pipeline": {
+      "oracle": 0.6794588749762625,
+      "rust": 0.321939375,
+      "ratio": 0.47381730794413024
+     },
+     "convert": {
+      "oracle": 0.6704265000298619,
+      "rust": 0.31948975,
+      "ratio": 0.47654701892865126
+     },
+     "cold_start_parse": {
+      "oracle": 1.3181092089507729,
+      "rust": 0.3612601251807064,
+      "ratio": 0.2740745021182826
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 200
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-024",
+   "documents": [
+    "pdf-024"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.7183607500046492,
+      "rust": 0.085682708,
+      "ratio": 0.11927531953749626
+     },
+     "analyze": {
+      "oracle": 0.09729870804585516,
+      "rust": 0.045747583,
+      "ratio": 0.4701766746834909
+     },
+     "postprocess": {
+      "oracle": 0.0014722920022904873,
+      "rust": 0.0003305000000000044,
+      "ratio": 0.22447992618708515
+     },
+     "parse": {
+      "oracle": 0.09879070799797773,
+      "rust": 0.046073583,
+      "ratio": 0.4663756737216939
+     },
+     "render": {
+      "oracle": 0.010673417011275887,
+      "rust": 0.00028670900000000304,
+      "ratio": 0.026861969292224834
+     },
+     "write": {
+      "oracle": 0.0009408751502633095,
+      "rust": 0.0006456670000000025,
+      "ratio": 0.6862408894732832
+     },
+     "pipeline": {
+      "oracle": 0.11040500015951693,
+      "rust": 0.0470195,
+      "ratio": 0.42588197936746175
+     },
+     "convert": {
+      "oracle": 0.10243104211986065,
+      "rust": 0.046628125,
+      "ratio": 0.45521478679712796
+     },
+     "cold_start_parse": {
+      "oracle": 0.7842126251198351,
+      "rust": 0.0886588750872761,
+      "ratio": 0.11305463881524247
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 100
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-025",
+   "documents": [
+    "pdf-025"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.710107791936025,
+      "rust": 0.093584375,
+      "ratio": 0.1317889707207032
+     },
+     "analyze": {
+      "oracle": 0.10045858286321163,
+      "rust": 0.053655333,
+      "ratio": 0.5341040204903071
+     },
+     "postprocess": {
+      "oracle": 0.0018353750929236412,
+      "rust": 0.0006398329999999994,
+      "ratio": 0.34861157398664716
+     },
+     "parse": {
+      "oracle": 0.10231058299541473,
+      "rust": 0.054295166,
+      "ratio": 0.5306896355231732
+     },
+     "render": {
+      "oracle": 0.009591416921466589,
+      "rust": 0.00022416699999999734,
+      "ratio": 0.023371625051381958
+     },
+     "write": {
+      "oracle": 0.0009608748368918896,
+      "rust": 0.0006709589999999988,
+      "ratio": 0.6982792911617166
+     },
+     "pipeline": {
+      "oracle": 0.11280345893464983,
+      "rust": 0.055183416,
+      "ratio": 0.4891996798783385
+     },
+     "convert": {
+      "oracle": 0.10546079208143055,
+      "rust": 0.054633459,
+      "ratio": 0.5180452177697973
+     },
+     "cold_start_parse": {
+      "oracle": 0.7745952080003917,
+      "rust": 0.09678579214960337,
+      "ratio": 0.12495015609437442
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 100
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-026",
+   "documents": [
+    "pdf-026"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.6808432920370251,
+      "rust": 0.065764458,
+      "ratio": 0.09659265027527604
+     },
+     "analyze": {
+      "oracle": 0.09039466711692512,
+      "rust": 0.044031916,
+      "ratio": 0.4871074522907961
+     },
+     "postprocess": {
+      "oracle": 0.0024281248915940523,
+      "rust": 0.0004935419999999996,
+      "ratio": 0.20326054961530074
+     },
+     "parse": {
+      "oracle": 0.09282850008457899,
+      "rust": 0.044524417,
+      "ratio": 0.4796416721096688
+     },
+     "render": {
+      "oracle": 0.013421291951090097,
+      "rust": 0.00029883299999999835,
+      "ratio": 0.02226559120306795
+     },
+     "write": {
+      "oracle": 0.0006967908702790737,
+      "rust": 0.0004935000000000009,
+      "ratio": 0.7082469375672902
+     },
+     "pipeline": {
+      "oracle": 0.10714054084382951,
+      "rust": 0.045319916,
+      "ratio": 0.42299502730772415
+     },
+     "convert": {
+      "oracle": 0.10034879087470472,
+      "rust": 0.044863083,
+      "ratio": 0.447071485455325
+     },
+     "cold_start_parse": {
+      "oracle": 0.7455173339694738,
+      "rust": 0.06878487509675324,
+      "ratio": 0.09226462211215296
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 60
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-027",
+   "documents": [
+    "pdf-027"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 3.572536665946245,
+      "rust": 1.4887996669999999,
+      "ratio": 0.41673460798635825
+     },
+     "analyze": {
+      "oracle": 2.917900249827653,
+      "rust": 1.441146375,
+      "ratio": 0.49389843778419834
+     },
+     "postprocess": {
+      "oracle": 0.06132679106667638,
+      "rust": 0.0159282919999999,
+      "ratio": 0.25972811756418446
+     },
+     "parse": {
+      "oracle": 2.9788773329928517,
+      "rust": 1.456706625,
+      "ratio": 0.4890119538881649
+     },
+     "render": {
+      "oracle": 0.5096081669908017,
+      "rust": 0.015540917000000043,
+      "ratio": 0.030495816210654555
+     },
+     "write": {
+      "oracle": 0.01486020814627409,
+      "rust": 0.02601858299999993,
+      "ratio": 1.750889539627585
+     },
+     "pipeline": {
+      "oracle": 3.5133986670989543,
+      "rust": 1.506550042,
+      "ratio": 0.4288013358996269
+     },
+     "convert": {
+      "oracle": 3.4956925828009844,
+      "rust": 1.5055934579999999,
+      "ratio": 0.4306996174113277
+     },
+     "cold_start_parse": {
+      "oracle": 3.637306374963373,
+      "rust": 1.491934249876067,
+      "ratio": 0.4101755794192868
+     }
+    },
+    "regressions": [
+     "write"
+    ],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 1820
+   },
+   "reverse": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 3.6253617089241743,
+      "rust": 1.5092225419999998,
+      "ratio": 0.4162957142413967
+     },
+     "analyze": {
+      "oracle": 2.9619087500032037,
+      "rust": 1.464083125,
+      "ratio": 0.49430392647930704
+     },
+     "postprocess": {
+      "oracle": 0.061402207938954234,
+      "rust": 0.015891750000000204,
+      "ratio": 0.25881398297272473
+     },
+     "parse": {
+      "oracle": 3.023310957942158,
+      "rust": 1.479862333,
+      "ratio": 0.4894839973746137
+     },
+     "render": {
+      "oracle": 0.5167900829110295,
+      "rust": 0.015733291999999954,
+      "ratio": 0.030444260678099345
+     },
+     "write": {
+      "oracle": 0.046787875005975366,
+      "rust": 0.026307499999999928,
+      "ratio": 0.5622717423400859
+     },
+     "pipeline": {
+      "oracle": 3.5889877919107676,
+      "rust": 1.529164625,
+      "ratio": 0.426071280723381
+     },
+     "convert": {
+      "oracle": 3.616928084054962,
+      "rust": 1.515198334,
+      "ratio": 0.41891856812958833
+     },
+     "cold_start_parse": {
+      "oracle": 3.691915125120431,
+      "rust": 1.5129886670038104,
+      "ratio": 0.4098113352360603
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "BA",
+     "AB",
+     "BA",
+     "AB",
+     "BA"
+    ],
+    "checked_files": 1820
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-028",
+   "documents": [
+    "pdf-028"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.6679743330460042,
+      "rust": 0.063335542,
+      "ratio": 0.09481732885032575
+     },
+     "analyze": {
+      "oracle": 0.07686212519183755,
+      "rust": 0.038360625,
+      "ratio": 0.4990835851110938
+     },
+     "postprocess": {
+      "oracle": 0.0016860419418662786,
+      "rust": 0.00036791600000000285,
+      "ratio": 0.21821283970715277
+     },
+     "parse": {
+      "oracle": 0.0785912920255214,
+      "rust": 0.038739292,
+      "ratio": 0.49292092039179064
+     },
+     "render": {
+      "oracle": 0.010075249942019582,
+      "rust": 0.0002812500000000037,
+      "ratio": 0.027914940236572157
+     },
+     "write": {
+      "oracle": 0.0009549169335514307,
+      "rust": 0.0006379999999999997,
+      "ratio": 0.6681209407683394
+     },
+     "pipeline": {
+      "oracle": 0.08960741711780429,
+      "rust": 0.039665917,
+      "ratio": 0.44266332270075776
+     },
+     "convert": {
+      "oracle": 0.07975737494416535,
+      "rust": 0.039181,
+      "ratio": 0.49125237669154614
+     },
+     "cold_start_parse": {
+      "oracle": 0.7330984999425709,
+      "rust": 0.06654779193922877,
+      "ratio": 0.09077605798462547
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 100
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-029",
+   "documents": [
+    "pdf-029"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.6743102078326046,
+      "rust": 0.06420475,
+      "ratio": 0.09521545018036955
+     },
+     "analyze": {
+      "oracle": 0.0829939169343561,
+      "rust": 0.038810917,
+      "ratio": 0.46763568263319144
+     },
+     "postprocess": {
+      "oracle": 0.002010790864005685,
+      "rust": 0.0003889159999999961,
+      "ratio": 0.19341444551087664
+     },
+     "parse": {
+      "oracle": 0.0849743748549372,
+      "rust": 0.039215375,
+      "ratio": 0.4614964813444756
+     },
+     "render": {
+      "oracle": 0.014256334165111184,
+      "rust": 0.00028016699999999783,
+      "ratio": 0.019652106688522814
+     },
+     "write": {
+      "oracle": 0.0008045418653637171,
+      "rust": 0.0005865000000000037,
+      "ratio": 0.7289863029500135
+     },
+     "pipeline": {
+      "oracle": 0.09991979179903865,
+      "rust": 0.040134375,
+      "ratio": 0.4016659190075108
+     },
+     "convert": {
+      "oracle": 0.08303924999199808,
+      "rust": 0.039578334,
+      "ratio": 0.47662200710885383
+     },
+     "cold_start_parse": {
+      "oracle": 0.7418066670652479,
+      "rust": 0.06743320892564952,
+      "ratio": 0.09090402111432928
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 80
+   }
+  },
+  {
+   "mode": "single",
+   "name": "pdf-030",
+   "documents": [
+    "pdf-030"
+   ],
+   "forward": {
+    "metrics": {
+     "cold_parse": {
+      "oracle": 0.717245957814157,
+      "rust": 0.079694291,
+      "ratio": 0.11111152336483338
+     },
+     "analyze": {
+      "oracle": 0.1270037079229951,
+      "rust": 0.054750167,
+      "ratio": 0.4310910909246534
+     },
+     "postprocess": {
+      "oracle": 0.002234499901533127,
+      "rust": 0.0006765829999999945,
+      "ratio": 0.30278945169600585
+     },
+     "parse": {
+      "oracle": 0.12925274996086955,
+      "rust": 0.055431375,
+      "ratio": 0.42886031451386136
+     },
+     "render": {
+      "oracle": 0.012717916863039136,
+      "rust": 0.00035362500000000324,
+      "ratio": 0.02780526117667192
+     },
+     "write": {
+      "oracle": 0.0009525830391794443,
+      "rust": 0.0006605829999999993,
+      "ratio": 0.693465002871588
+     },
+     "pipeline": {
+      "oracle": 0.14298608293756843,
+      "rust": 0.056435167,
+      "ratio": 0.3946899295411926
+     },
+     "convert": {
+      "oracle": 0.13723495812155306,
+      "rust": 0.055768917,
+      "ratio": 0.40637544371605244
+     },
+     "cold_start_parse": {
+      "oracle": 0.7819707500748336,
+      "rust": 0.08272933401167393,
+      "ratio": 0.10579594441832617
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 100
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-doc",
+   "documents": [
+    "real-doc"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 126550016,
+      "rust": 35389440,
+      "ratio": 0.2796478508544795
+     },
+     "tree_rss": {
+      "oracle": 126550016,
+      "rust": 35389440,
+      "ratio": 0.2796478508544795
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 510
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-docx",
+   "documents": [
+    "real-docx"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 122994688,
+      "rust": 19578880,
+      "ratio": 0.15918476088983616
+     },
+     "tree_rss": {
+      "oracle": 122994688,
+      "rust": 19578880,
+      "ratio": 0.15918476088983616
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 120
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-ppt",
+   "documents": [
+    "real-ppt"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 120651776,
+      "rust": 48300032,
+      "ratio": 0.40032590983161326
+     },
+     "tree_rss": {
+      "oracle": 120651776,
+      "rust": 48300032,
+      "ratio": 0.40032590983161326
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-pptx",
+   "documents": [
+    "real-pptx"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 117325824,
+      "rust": 32620544,
+      "ratio": 0.2780337941628264
+     },
+     "tree_rss": {
+      "oracle": 117325824,
+      "rust": 32620544,
+      "ratio": 0.2780337941628264
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-xls",
+   "documents": [
+    "real-xls"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 90980352,
+      "rust": 15089664,
+      "ratio": 0.1658562938951918
+     },
+     "tree_rss": {
+      "oracle": 90980352,
+      "rust": 15089664,
+      "ratio": 0.1658562938951918
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-xlsx",
+   "documents": [
+    "real-xlsx"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 109019136,
+      "rust": 36798464,
+      "ratio": 0.337541328524196
+     },
+     "tree_rss": {
+      "oracle": 109019136,
+      "rust": 36798464,
+      "ratio": 0.337541328524196
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 30
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-rtf",
+   "documents": [
+    "real-rtf"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 117653504,
+      "rust": 70762496,
+      "ratio": 0.6014482662581813
+     },
+     "tree_rss": {
+      "oracle": 117653504,
+      "rust": 70762496,
+      "ratio": 0.6014482662581813
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-odt",
+   "documents": [
+    "real-odt"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 89112576,
+      "rust": 19824640,
+      "ratio": 0.22246736532450817
+     },
+     "tree_rss": {
+      "oracle": 89112576,
+      "rust": 19824640,
+      "ratio": 0.22246736532450817
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 100
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-ods",
+   "documents": [
+    "real-ods"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 84066304,
+      "rust": 15187968,
+      "ratio": 0.18066653673747807
+     },
+     "tree_rss": {
+      "oracle": 84066304,
+      "rust": 15187968,
+      "ratio": 0.18066653673747807
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-odp",
+   "documents": [
+    "real-odp"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 110149632,
+      "rust": 38584320,
+      "ratio": 0.3502900490852298
+     },
+     "tree_rss": {
+      "oracle": 110149632,
+      "rust": 38584320,
+      "ratio": 0.3502900490852298
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-html",
+   "documents": [
+    "real-html"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 115867648,
+      "rust": 77299712,
+      "ratio": 0.6671380090497737
+     },
+     "tree_rss": {
+      "oracle": 115867648,
+      "rust": 77299712,
+      "ratio": 0.6671380090497737
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-mhtml",
+   "documents": [
+    "real-mhtml"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 90357760,
+      "rust": 18841600,
+      "ratio": 0.2085222121486854
+     },
+     "tree_rss": {
+      "oracle": 90357760,
+      "rust": 18841600,
+      "ratio": 0.2085222121486854
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 30
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-epub",
+   "documents": [
+    "real-epub"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 118358016,
+      "rust": 80740352,
+      "ratio": 0.6821705426356589
+     },
+     "tree_rss": {
+      "oracle": 118358016,
+      "rust": 80740352,
+      "ratio": 0.6821705426356589
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 20
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "real-ofd",
+   "documents": [
+    "real-ofd"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 90931200,
+      "rust": 17367040,
+      "ratio": 0.19099099099099098
+     },
+     "tree_rss": {
+      "oracle": 90931200,
+      "rust": 17367040,
+      "ratio": 0.19099099099099098
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 70
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "fixture-csv",
+   "documents": [
+    "fixture-csv"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 90259456,
+      "rust": 9273344,
+      "ratio": 0.10274096932292612
+     },
+     "tree_rss": {
+      "oracle": 90259456,
+      "rust": 9273344,
+      "ratio": 0.10274096932292612
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   },
+   "wait4_only": {
+    "forward": {
+     "B": 5
+    }
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "fixture-tsv",
+   "documents": [
+    "fixture-tsv"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 90226688,
+      "rust": 9240576,
+      "ratio": 0.10241510804430724
+     },
+     "tree_rss": {
+      "oracle": 90226688,
+      "rust": 9240576,
+      "ratio": 0.10241510804430724
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   },
+   "wait4_only": {
+    "forward": {
+     "B": 5
+    }
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pressure-ods-600x10",
+   "documents": [
+    "pressure-ods-600x10"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 95862784,
+      "rust": 20021248,
+      "ratio": 0.20885318748931805
+     },
+     "tree_rss": {
+      "oracle": 95862784,
+      "rust": 20021248,
+      "ratio": 0.20885318748931805
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pressure-xlsx-1000x10",
+   "documents": [
+    "pressure-xlsx-1000x10"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 114327552,
+      "rust": 31752192,
+      "ratio": 0.27773000859845226
+     },
+     "tree_rss": {
+      "oracle": 114327552,
+      "rust": 31752192,
+      "ratio": 0.27773000859845226
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pressure-docx-1000-paragraphs",
+   "documents": [
+    "pressure-docx-1000-paragraphs"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 105070592,
+      "rust": 16367616,
+      "ratio": 0.15577732730391392
+     },
+     "tree_rss": {
+      "oracle": 105070592,
+      "rust": 16367616,
+      "ratio": 0.15577732730391392
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pressure-docx-20-tables",
+   "documents": [
+    "pressure-docx-20-tables"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 128172032,
+      "rust": 14581760,
+      "ratio": 0.11376709702160297
+     },
+     "tree_rss": {
+      "oracle": 128172032,
+      "rust": 14581760,
+      "ratio": 0.11376709702160297
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pressure-rtf-2000-paragraphs",
+   "documents": [
+    "pressure-rtf-2000-paragraphs"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 90406912,
+      "rust": 21004288,
+      "ratio": 0.23233055454874954
+     },
+     "tree_rss": {
+      "oracle": 90406912,
+      "rust": 21004288,
+      "ratio": 0.23233055454874954
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pressure-csv-10000x10",
+   "documents": [
+    "pressure-csv-10000x10"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 223281152,
+      "rust": 87900160,
+      "ratio": 0.39367478720281773
+     },
+     "tree_rss": {
+      "oracle": 223281152,
+      "rust": 87900160,
+      "ratio": 0.39367478720281773
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-000",
+   "documents": [
+    "pdf-000"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 172474368,
+      "rust": 102809600,
+      "ratio": 0.5960862543934644
+     },
+     "tree_rss": {
+      "oracle": 172474368,
+      "rust": 102809600,
+      "ratio": 0.5960862543934644
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 10
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-001",
+   "documents": [
+    "pdf-001"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 141639680,
+      "rust": 54575104,
+      "ratio": 0.3853094274146906
+     },
+     "tree_rss": {
+      "oracle": 292159488,
+      "rust": 95911936,
+      "ratio": 0.3282862270076267
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 170
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-002",
+   "documents": [
+    "pdf-002"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 267747328,
+      "rust": 134119424,
+      "ratio": 0.5009178803084078
+     },
+     "tree_rss": {
+      "oracle": 518422528,
+      "rust": 304463872,
+      "ratio": 0.5872890462044119
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 350
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-003",
+   "documents": [
+    "pdf-003"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 292405248,
+      "rust": 142163968,
+      "ratio": 0.48618815487196726
+     },
+     "tree_rss": {
+      "oracle": 459997184,
+      "rust": 195133440,
+      "ratio": 0.42420572731158285
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 210
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-004",
+   "documents": [
+    "pdf-004"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 215154688,
+      "rust": 108216320,
+      "ratio": 0.5029698446542796
+     },
+     "tree_rss": {
+      "oracle": 387989504,
+      "rust": 166920192,
+      "ratio": 0.43021831848317216
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 170
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-005",
+   "documents": [
+    "pdf-005"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 264486912,
+      "rust": 134725632,
+      "ratio": 0.5093848727002416
+     },
+     "tree_rss": {
+      "oracle": 431472640,
+      "rust": 192577536,
+      "ratio": 0.44632618188722234
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 180
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-006",
+   "documents": [
+    "pdf-006"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 310771712,
+      "rust": 189251584,
+      "ratio": 0.6089730071699705
+     },
+     "tree_rss": {
+      "oracle": 505577472,
+      "rust": 236322816,
+      "ratio": 0.46743146023721566
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 70
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-007",
+   "documents": [
+    "pdf-007"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 139886592,
+      "rust": 52543488,
+      "ratio": 0.3756148981026001
+     },
+     "tree_rss": {
+      "oracle": 288456704,
+      "rust": 52543488,
+      "ratio": 0.18215381120072702
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 30
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-008",
+   "documents": [
+    "pdf-008"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 167034880,
+      "rust": 71139328,
+      "ratio": 0.42589504659146643
+     },
+     "tree_rss": {
+      "oracle": 326107136,
+      "rust": 117669888,
+      "ratio": 0.3608319935691318
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 70
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-009",
+   "documents": [
+    "pdf-009"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 195362816,
+      "rust": 140034048,
+      "ratio": 0.716789667896679
+     },
+     "tree_rss": {
+      "oracle": 352305152,
+      "rust": 177143808,
+      "ratio": 0.5028135608984793
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 50
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-010",
+   "documents": [
+    "pdf-010"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 237682688,
+      "rust": 110657536,
+      "ratio": 0.4655683463155718
+     },
+     "tree_rss": {
+      "oracle": 400441344,
+      "rust": 157007872,
+      "ratio": 0.39208706681396016
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 80
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-011",
+   "documents": [
+    "pdf-011"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 149962752,
+      "rust": 61652992,
+      "ratio": 0.41112203649076806
+     },
+     "tree_rss": {
+      "oracle": 300662784,
+      "rust": 88309760,
+      "ratio": 0.29371696365320693
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-012",
+   "documents": [
+    "pdf-012"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 329564160,
+      "rust": 228540416,
+      "ratio": 0.6934625901068854
+     },
+     "tree_rss": {
+      "oracle": 635863040,
+      "rust": 417005568,
+      "ratio": 0.6558103581551147
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 200
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-013",
+   "documents": [
+    "pdf-013"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 222101504,
+      "rust": 119619584,
+      "ratio": 0.5385807022720567
+     },
+     "tree_rss": {
+      "oracle": 402767872,
+      "rust": 192495616,
+      "ratio": 0.47793190416141235
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 180
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-014",
+   "documents": [
+    "pdf-014"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 342818816,
+      "rust": 183123968,
+      "ratio": 0.534171286560887
+     },
+     "tree_rss": {
+      "oracle": 522436608,
+      "rust": 248348672,
+      "ratio": 0.47536613667011635
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 220
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-015",
+   "documents": [
+    "pdf-015"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 158433280,
+      "rust": 63488000,
+      "ratio": 0.40072388831437433
+     },
+     "tree_rss": {
+      "oracle": 326270976,
+      "rust": 119750656,
+      "ratio": 0.3670282213518128
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 4480
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-016",
+   "documents": [
+    "pdf-016"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 136986624,
+      "rust": 48955392,
+      "ratio": 0.3573735199138859
+     },
+     "tree_rss": {
+      "oracle": 292356096,
+      "rust": 93847552,
+      "ratio": 0.32100425913472314
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 70
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-017",
+   "documents": [
+    "pdf-017"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 156385280,
+      "rust": 72237056,
+      "ratio": 0.4619172341540073
+     },
+     "tree_rss": {
+      "oracle": 325664768,
+      "rust": 126484480,
+      "ratio": 0.38838858982743873
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-018",
+   "documents": [
+    "pdf-018"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 161038336,
+      "rust": 73318400,
+      "ratio": 0.4552853799979652
+     },
+     "tree_rss": {
+      "oracle": 324714496,
+      "rust": 127434752,
+      "ratio": 0.39245168777435796
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 110
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-019",
+   "documents": [
+    "pdf-019"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 159596544,
+      "rust": 52723712,
+      "ratio": 0.33035622626013755
+     },
+     "tree_rss": {
+      "oracle": 319225856,
+      "rust": 122241024,
+      "ratio": 0.3829295832477931
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 30
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-020",
+   "documents": [
+    "pdf-020"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 155926528,
+      "rust": 55541760,
+      "ratio": 0.35620468635074076
+     },
+     "tree_rss": {
+      "oracle": 318373888,
+      "rust": 118308864,
+      "ratio": 0.37160354055166733
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-021",
+   "documents": [
+    "pdf-021"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 162545664,
+      "rust": 56279040,
+      "ratio": 0.34623525854248566
+     },
+     "tree_rss": {
+      "oracle": 324567040,
+      "rust": 122667008,
+      "ratio": 0.3779404341241797
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 50
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-022",
+   "documents": [
+    "pdf-022"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 198590464,
+      "rust": 74072064,
+      "ratio": 0.3729890273079779
+     },
+     "tree_rss": {
+      "oracle": 388595712,
+      "rust": 262766592,
+      "ratio": 0.6761952947128763
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 130
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-023",
+   "documents": [
+    "pdf-023"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 176914432,
+      "rust": 59949056,
+      "ratio": 0.3388590479718466
+     },
+     "tree_rss": {
+      "oracle": 349093888,
+      "rust": 199491584,
+      "ratio": 0.5714553902473366
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 100
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-024",
+   "documents": [
+    "pdf-024"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 165314560,
+      "rust": 53608448,
+      "ratio": 0.3242814667988107
+     },
+     "tree_rss": {
+      "oracle": 323452928,
+      "rust": 114868224,
+      "ratio": 0.35513119238172425
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 50
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-025",
+   "documents": [
+    "pdf-025"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 154910720,
+      "rust": 53657600,
+      "ratio": 0.3463775780010576
+     },
+     "tree_rss": {
+      "oracle": 315752448,
+      "rust": 110510080,
+      "ratio": 0.3499896222498962
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 50
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-026",
+   "documents": [
+    "pdf-026"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 146751488,
+      "rust": 46809088,
+      "ratio": 0.3189684045997544
+     },
+     "tree_rss": {
+      "oracle": 301678592,
+      "rust": 105005056,
+      "ratio": 0.3480692988649324
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 30
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-027",
+   "documents": [
+    "pdf-027"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 251871232,
+      "rust": 120356864,
+      "ratio": 0.47785077733688935
+     },
+     "tree_rss": {
+      "oracle": 481034240,
+      "rust": 482607104,
+      "ratio": 1.0032697547683924
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 910
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-028",
+   "documents": [
+    "pdf-028"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 143949824,
+      "rust": 53788672,
+      "ratio": 0.37366264511723196
+     },
+     "tree_rss": {
+      "oracle": 302645248,
+      "rust": 105660416,
+      "ratio": 0.34912299696838456
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 50
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-029",
+   "documents": [
+    "pdf-029"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 138477568,
+      "rust": 52936704,
+      "ratio": 0.3822763842877425
+     },
+     "tree_rss": {
+      "oracle": 292110336,
+      "rust": 95797248,
+      "ratio": 0.32794884738347635
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 40
+   }
+  },
+  {
+   "mode": "memory",
+   "name": "pdf-030",
+   "documents": [
+    "pdf-030"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 160169984,
+      "rust": 49790976,
+      "ratio": 0.3108633387888707
+     },
+     "tree_rss": {
+      "oracle": 314671104,
+      "rust": 107642880,
+      "ratio": 0.34208059981255856
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 50
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-csv",
+   "documents": [
+    "matrix-csv"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0002444998826831579,
+      "rust": 9.75e-06,
+      "ratio": 0.039877319747571464
+     },
+     "html": {
+      "oracle": 0.0008119591511785984,
+      "rust": 5.5125e-05,
+      "ratio": 0.06789134640576852
+     },
+     "latex": {
+      "oracle": 0.00022195815108716488,
+      "rust": 1.0834e-05,
+      "ratio": 0.04881100309645936
+     },
+     "docx": {
+      "oracle": 0.01058133295737207,
+      "rust": 0.00190825,
+      "ratio": 0.18034117324230992
+     },
+     "epub": {
+      "oracle": 0.00043704197742044926,
+      "rust": 9.7542e-05,
+      "ratio": 0.2231867990707018
+     },
+     "structured_content": {
+      "oracle": 0.0002227090299129486,
+      "rust": 1.4209e-05,
+      "ratio": 0.06380073589990466
+     },
+     "pdf": {
+      "oracle": 0.0010279580019414425,
+      "rust": 3.6875e-05,
+      "ratio": 0.035872088091494406
+     },
+     "multi_export": {
+      "oracle": 0.013526875292882323,
+      "rust": 0.0021328349999999996,
+      "ratio": 0.15767388652738384
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-doc",
+   "documents": [
+    "matrix-doc"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.008200540905818343,
+      "rust": 0.000312125,
+      "ratio": 0.03806151369582768
+     },
+     "html": {
+      "oracle": 0.03472137497738004,
+      "rust": 0.002025833,
+      "ratio": 0.05834541406611262
+     },
+     "latex": {
+      "oracle": 0.01386420801281929,
+      "rust": 0.000531042,
+      "ratio": 0.038303089473915974
+     },
+     "docx": {
+      "oracle": 0.30150845902971923,
+      "rust": 0.038589041,
+      "ratio": 0.12798659488421296
+     },
+     "epub": {
+      "oracle": 0.053051249822601676,
+      "rust": 0.014693208,
+      "ratio": 0.2769625230156252
+     },
+     "structured_content": {
+      "oracle": 0.006884291069582105,
+      "rust": 0.000513833,
+      "ratio": 0.07463847690437515
+     },
+     "pdf": {
+      "oracle": 0.23696441715583205,
+      "rust": 0.168877958,
+      "ratio": 0.7126722232264214
+     },
+     "multi_export": {
+      "oracle": 0.655889539513737,
+      "rust": 0.22574328999999999,
+      "ratio": 0.34417882341493267
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-docx",
+   "documents": [
+    "matrix-docx"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.004399541998282075,
+      "rust": 0.000267167,
+      "ratio": 0.060726093785290126
+     },
+     "html": {
+      "oracle": 0.027992582879960537,
+      "rust": 0.001933709,
+      "ratio": 0.06907933463275777
+     },
+     "latex": {
+      "oracle": 0.010507000144571066,
+      "rust": 0.000486625,
+      "ratio": 0.046314361216739645
+     },
+     "docx": {
+      "oracle": 0.23005133285187185,
+      "rust": 0.006076875,
+      "ratio": 0.026415300118747192
+     },
+     "epub": {
+      "oracle": 0.018486832967028022,
+      "rust": 0.003963,
+      "ratio": 0.21436878923870645
+     },
+     "structured_content": {
+      "oracle": 0.0037044999189674854,
+      "rust": 0.000430792,
+      "ratio": 0.11628884044356247
+     },
+     "pdf": {
+      "oracle": 0.35718887485563755,
+      "rust": 0.062994542,
+      "ratio": 0.1763619934284349
+     },
+     "multi_export": {
+      "oracle": 0.6534738759510219,
+      "rust": 0.07655587700000001,
+      "ratio": 0.11715216142127446
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-epub",
+   "documents": [
+    "matrix-epub"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0005060408730059862,
+      "rust": 2.0709e-05,
+      "ratio": 0.040923571799614346
+     },
+     "html": {
+      "oracle": 0.0016704169102013111,
+      "rust": 0.000119209,
+      "ratio": 0.0713648187299741
+     },
+     "latex": {
+      "oracle": 0.0006542920600622892,
+      "rust": 2.4291e-05,
+      "ratio": 0.03712562245931499
+     },
+     "docx": {
+      "oracle": 0.016708082985132933,
+      "rust": 0.002066958,
+      "ratio": 0.12371006307780526
+     },
+     "epub": {
+      "oracle": 0.0012484579347074032,
+      "rust": 0.000237083,
+      "ratio": 0.18990067138751002
+     },
+     "structured_content": {
+      "oracle": 0.000266792019829154,
+      "rust": 4.6625e-05,
+      "ratio": 0.17476159905328997
+     },
+     "pdf": {
+      "oracle": 0.004822334041818976,
+      "rust": 0.000252416,
+      "ratio": 0.05234311804430476
+     },
+     "multi_export": {
+      "oracle": 0.025875750929117203,
+      "rust": 0.0027737909999999994,
+      "ratio": 0.10719654117858801
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-html",
+   "documents": [
+    "matrix-html"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 9.779189713299274e-05,
+      "rust": 4.458e-06,
+      "ratio": 0.04558659899947859
+     },
+     "html": {
+      "oracle": 0.00026420806534588337,
+      "rust": 1.825e-05,
+      "ratio": 0.06907434856732451
+     },
+     "latex": {
+      "oracle": 7.370789535343647e-05,
+      "rust": 3.958e-06,
+      "ratio": 0.05369845361912734
+     },
+     "docx": {
+      "oracle": 0.009620500029996037,
+      "rust": 0.001897167,
+      "ratio": 0.19720045674182918
+     },
+     "epub": {
+      "oracle": 0.000364125007763505,
+      "rust": 9.5708e-05,
+      "ratio": 0.26284379803477065
+     },
+     "structured_content": {
+      "oracle": 6.341701373457909e-05,
+      "rust": 8.125e-06,
+      "ratio": 0.12812019238253283
+     },
+     "pdf": {
+      "oracle": 0.0006304590497165918,
+      "rust": 2.4667e-05,
+      "ratio": 0.039125459474470985
+     },
+     "multi_export": {
+      "oracle": 0.011113208718597889,
+      "rust": 0.0020547919999999997,
+      "ratio": 0.18489637439827056
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-key",
+   "documents": [
+    "matrix-key"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0002747499383985996,
+      "rust": 9.917e-06,
+      "ratio": 0.03609463957590662
+     },
+     "html": {
+      "oracle": 0.000780958216637373,
+      "rust": 5.3791e-05,
+      "ratio": 0.06887820481819336
+     },
+     "latex": {
+      "oracle": 0.00023566698655486107,
+      "rust": 9.167e-06,
+      "ratio": 0.038898108445350736
+     },
+     "docx": {
+      "oracle": 0.011899917153641582,
+      "rust": 0.001920083,
+      "ratio": 0.16135263592254684
+     },
+     "epub": {
+      "oracle": 0.0005654999986290932,
+      "rust": 0.000120583,
+      "ratio": 0.21323253809429166
+     },
+     "structured_content": {
+      "oracle": 0.00020595802925527096,
+      "rust": 2.025e-05,
+      "ratio": 0.09832100294036852
+     },
+     "pdf": {
+      "oracle": 0.0015380419790744781,
+      "rust": 4.5417e-05,
+      "ratio": 0.029529102988027564
+     },
+     "multi_export": {
+      "oracle": 0.015475042397156358,
+      "rust": 0.002182458,
+      "ratio": 0.14103082524678842
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-mhtml",
+   "documents": [
+    "matrix-mhtml"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0002557088155299425,
+      "rust": 9e-06,
+      "ratio": 0.03519628363749601
+     },
+     "html": {
+      "oracle": 0.0007082079537212849,
+      "rust": 4.9125e-05,
+      "ratio": 0.06936521927192749
+     },
+     "latex": {
+      "oracle": 0.00022424990311264992,
+      "rust": 8.917e-06,
+      "ratio": 0.03976367381314151
+     },
+     "docx": {
+      "oracle": 0.011339166900143027,
+      "rust": 0.001933583,
+      "ratio": 0.17052249226313185
+     },
+     "epub": {
+      "oracle": 0.00056629185564816,
+      "rust": 0.000121583,
+      "ratio": 0.21470024473659416
+     },
+     "structured_content": {
+      "oracle": 0.0002002499531954527,
+      "rust": 1.8125e-05,
+      "ratio": 0.09051188133017544
+     },
+     "pdf": {
+      "oracle": 0.0014375001192092896,
+      "rust": 5.5833e-05,
+      "ratio": 0.03884034460512704
+     },
+     "multi_export": {
+      "oracle": 0.014711666153743863,
+      "rust": 0.002196624,
+      "ratio": 0.14931170793601767
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-numbers",
+   "documents": [
+    "matrix-numbers"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.00025595794431865215,
+      "rust": 1.0416e-05,
+      "ratio": 0.040694185240965644
+     },
+     "html": {
+      "oracle": 0.000803832896053791,
+      "rust": 5.3209e-05,
+      "ratio": 0.06619410608997936
+     },
+     "latex": {
+      "oracle": 0.00023220805451273918,
+      "rust": 1.1167e-05,
+      "ratio": 0.048090493774785775
+     },
+     "docx": {
+      "oracle": 0.011098250048235059,
+      "rust": 0.001926792,
+      "ratio": 0.17361223540880802
+     },
+     "epub": {
+      "oracle": 0.000465374905616045,
+      "rust": 0.000102375,
+      "ratio": 0.21998392858007673
+     },
+     "structured_content": {
+      "oracle": 0.00024570897221565247,
+      "rust": 1.6e-05,
+      "ratio": 0.06511768722046181
+     },
+     "pdf": {
+      "oracle": 0.0011698328889906406,
+      "rust": 3.9417e-05,
+      "ratio": 0.03369455618059253
+     },
+     "multi_export": {
+      "oracle": 0.014257915783673525,
+      "rust": 0.002161583,
+      "ratio": 0.15160581902687267
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-odp",
+   "documents": [
+    "matrix-odp"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0003256669733673334,
+      "rust": 1.3584e-05,
+      "ratio": 0.04171132202797254
+     },
+     "html": {
+      "oracle": 0.0008484590798616409,
+      "rust": 5.8958e-05,
+      "ratio": 0.06948832465746532
+     },
+     "latex": {
+      "oracle": 0.00030783284455537796,
+      "rust": 1.4208e-05,
+      "ratio": 0.046154918980531444
+     },
+     "docx": {
+      "oracle": 0.012226792052388191,
+      "rust": 0.001969541,
+      "ratio": 0.1610840350895884
+     },
+     "epub": {
+      "oracle": 0.0006538750603795052,
+      "rust": 0.000147917,
+      "ratio": 0.22621599899245254
+     },
+     "structured_content": {
+      "oracle": 0.00027354201301932335,
+      "rust": 2.0875e-05,
+      "ratio": 0.07631368859790237
+     },
+     "pdf": {
+      "oracle": 0.0016038331668823957,
+      "rust": 7.8375e-05,
+      "ratio": 0.04886730217230069
+     },
+     "multi_export": {
+      "oracle": 0.016243041260167956,
+      "rust": 0.0023039579999999996,
+      "ratio": 0.14184277211989155
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-ods",
+   "documents": [
+    "matrix-ods"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.00046979193575680256,
+      "rust": 2.0792e-05,
+      "ratio": 0.044257890392489424
+     },
+     "html": {
+      "oracle": 0.0016410830430686474,
+      "rust": 0.000107542,
+      "ratio": 0.06553111401291925
+     },
+     "latex": {
+      "oracle": 0.0005277090240269899,
+      "rust": 2.2958e-05,
+      "ratio": 0.04350503583358431
+     },
+     "docx": {
+      "oracle": 0.014359416905790567,
+      "rust": 0.001983458,
+      "ratio": 0.13812942496294206
+     },
+     "epub": {
+      "oracle": 0.0008183750323951244,
+      "rust": 0.000163875,
+      "ratio": 0.2002443788154067
+     },
+     "structured_content": {
+      "oracle": 0.0004325839690864086,
+      "rust": 3.0375e-05,
+      "ratio": 0.07021758125746125
+     },
+     "pdf": {
+      "oracle": 0.0023558330722153187,
+      "rust": 9.55e-05,
+      "ratio": 0.04053767693743943
+     },
+     "multi_export": {
+      "oracle": 0.0206469998229295,
+      "rust": 0.002423124,
+      "ratio": 0.11735961741565003
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-odt",
+   "documents": [
+    "matrix-odt"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.00039070798084139824,
+      "rust": 1.8125e-05,
+      "ratio": 0.046390145297179275
+     },
+     "html": {
+      "oracle": 0.0014293331187218428,
+      "rust": 9.8208e-05,
+      "ratio": 0.06870896554039192
+     },
+     "latex": {
+      "oracle": 0.0005318750627338886,
+      "rust": 1.975e-05,
+      "ratio": 0.03713278057911404
+     },
+     "docx": {
+      "oracle": 0.014965707901865244,
+      "rust": 0.002000834,
+      "ratio": 0.13369457783888905
+     },
+     "epub": {
+      "oracle": 0.0010169998276978731,
+      "rust": 0.000198542,
+      "ratio": 0.19522323858149385
+     },
+     "structured_content": {
+      "oracle": 0.00022933399304747581,
+      "rust": 3.5125e-05,
+      "ratio": 0.15316089661740012
+     },
+     "pdf": {
+      "oracle": 0.003388332901522517,
+      "rust": 0.000152167,
+      "ratio": 0.04490910557567266
+     },
+     "multi_export": {
+      "oracle": 0.02191891730763018,
+      "rust": 0.002526084,
+      "ratio": 0.11524675076540603
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-ofd",
+   "documents": [
+    "matrix-ofd"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.00011916621588170528,
+      "rust": 3e-06,
+      "ratio": 0.02517492040678761
+     },
+     "html": {
+      "oracle": 0.0002564170863479376,
+      "rust": 1.35e-05,
+      "ratio": 0.0526485976121013
+     },
+     "latex": {
+      "oracle": 9.691598825156689e-05,
+      "rust": 2.625e-06,
+      "ratio": 0.02708531427432006
+     },
+     "docx": {
+      "oracle": 0.00926916697062552,
+      "rust": 0.001890125,
+      "ratio": 0.20391530393075302
+     },
+     "epub": {
+      "oracle": 0.00037287501618266106,
+      "rust": 9.1542e-05,
+      "ratio": 0.24550317405861305
+     },
+     "structured_content": {
+      "oracle": 6.533297710120678e-05,
+      "rust": 9.25e-06,
+      "ratio": 0.1415824046357309
+     },
+     "pdf": {
+      "oracle": 0.0005214170087128878,
+      "rust": 2.1667e-05,
+      "ratio": 0.041554072149439
+     },
+     "multi_export": {
+      "oracle": 0.010705790482461452,
+      "rust": 0.002032124,
+      "ratio": 0.1898154090843723
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-pages",
+   "documents": [
+    "matrix-pages"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.00012683379463851452,
+      "rust": 3.542e-06,
+      "ratio": 0.027926311044268258
+     },
+     "html": {
+      "oracle": 0.0003239589277654886,
+      "rust": 1.9e-05,
+      "ratio": 0.058649410068902175
+     },
+     "latex": {
+      "oracle": 0.00010149995796382427,
+      "rust": 3.084e-06,
+      "ratio": 0.03038424903682396
+     },
+     "docx": {
+      "oracle": 0.009814416989684105,
+      "rust": 0.001891375,
+      "ratio": 0.19271394337412165
+     },
+     "epub": {
+      "oracle": 0.00039387517608702183,
+      "rust": 9.6584e-05,
+      "ratio": 0.24521474280131064
+     },
+     "structured_content": {
+      "oracle": 7.320800796151161e-05,
+      "rust": 8.667e-06,
+      "ratio": 0.11838868781345055
+     },
+     "pdf": {
+      "oracle": 0.001761833904311061,
+      "rust": 0.000228333,
+      "ratio": 0.1295996174448046
+     },
+     "multi_export": {
+      "oracle": 0.012603332987055182,
+      "rust": 0.002249583,
+      "ratio": 0.17849111836611276
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-pdf",
+   "documents": [
+    "matrix-pdf"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0018087918870151043,
+      "rust": 4.8708e-05,
+      "ratio": 0.026928471069371435
+     },
+     "html": {
+      "oracle": 0.0028190831653773785,
+      "rust": 0.000141042,
+      "ratio": 0.05003115968064011
+     },
+     "latex": {
+      "oracle": 0.004416291834786534,
+      "rust": 0.001761583,
+      "ratio": 0.3988828333590295
+     },
+     "docx": {
+      "oracle": 0.02643233397975564,
+      "rust": 0.00451825,
+      "ratio": 0.17093647513157556
+     },
+     "epub": {
+      "oracle": 0.005360374925658107,
+      "rust": 0.0027205,
+      "ratio": 0.5075204696928913
+     },
+     "structured_content": {
+      "oracle": 0.0007761658634990454,
+      "rust": 8.725e-05,
+      "ratio": 0.11241153998536721
+     },
+     "pdf": {
+      "oracle": 0.023492417065426707,
+      "rust": 0.007074583,
+      "ratio": 0.30114325743056525
+     },
+     "multi_export": {
+      "oracle": 0.06491170800291002,
+      "rust": 0.016348917,
+      "ratio": 0.2518639164334895
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-ppt",
+   "documents": [
+    "matrix-ppt"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0010800838936120272,
+      "rust": 5.8459e-05,
+      "ratio": 0.05412449935208351
+     },
+     "html": {
+      "oracle": 0.009111790917813778,
+      "rust": 0.000395166,
+      "ratio": 0.043368642187282924
+     },
+     "latex": {
+      "oracle": 0.0023001250810921192,
+      "rust": 0.000100417,
+      "ratio": 0.043657191004726204
+     },
+     "docx": {
+      "oracle": 0.05013383296318352,
+      "rust": 0.013352458,
+      "ratio": 0.26633626855950876
+     },
+     "epub": {
+      "oracle": 0.015631374903023243,
+      "rust": 0.0115605,
+      "ratio": 0.739570259924103
+     },
+     "structured_content": {
+      "oracle": 0.0008997088298201561,
+      "rust": 9.8042e-05,
+      "ratio": 0.10897081005595748
+     },
+     "pdf": {
+      "oracle": 0.062449124874547124,
+      "rust": 0.02273275,
+      "ratio": 0.3640203132656766
+     },
+     "multi_export": {
+      "oracle": 0.1416974167805165,
+      "rust": 0.048271707999999997,
+      "ratio": 0.34066752306974585
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-pptx",
+   "documents": [
+    "matrix-pptx"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0010573340114206076,
+      "rust": 5.3917e-05,
+      "ratio": 0.05099334686827908
+     },
+     "html": {
+      "oracle": 0.006219375180080533,
+      "rust": 0.000412,
+      "ratio": 0.06624459661471413
+     },
+     "latex": {
+      "oracle": 0.0023213750682771206,
+      "rust": 9.9375e-05,
+      "ratio": 0.042808678941207975
+     },
+     "docx": {
+      "oracle": 0.047759082866832614,
+      "rust": 0.011732167,
+      "ratio": 0.24565310503790413
+     },
+     "epub": {
+      "oracle": 0.012875083135440946,
+      "rust": 0.009924416,
+      "ratio": 0.7708234498836973
+     },
+     "structured_content": {
+      "oracle": 0.0008041250985115767,
+      "rust": 9.2458e-05,
+      "ratio": 0.11497962216468352
+     },
+     "pdf": {
+      "oracle": 0.049622457940131426,
+      "rust": 0.008471083,
+      "ratio": 0.17071066915347494
+     },
+     "multi_export": {
+      "oracle": 0.12049429188482463,
+      "rust": 0.030798290000000002,
+      "ratio": 0.2555995766956229
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-rtf",
+   "documents": [
+    "matrix-rtf"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0003177081234753132,
+      "rust": 1.1958e-05,
+      "ratio": 0.037638319943459585
+     },
+     "html": {
+      "oracle": 0.0007447919342666864,
+      "rust": 5.6958e-05,
+      "ratio": 0.07647504944596398
+     },
+     "latex": {
+      "oracle": 0.0002456249203532934,
+      "rust": 1.2333e-05,
+      "ratio": 0.05021070330429375
+     },
+     "docx": {
+      "oracle": 0.01177291595377028,
+      "rust": 0.001967917,
+      "ratio": 0.16715629396553824
+     },
+     "epub": {
+      "oracle": 0.0006060840096324682,
+      "rust": 0.00019975,
+      "ratio": 0.3295747731756348
+     },
+     "structured_content": {
+      "oracle": 0.00023624999448657036,
+      "rust": 2.8916e-05,
+      "ratio": 0.12239577005215012
+     },
+     "pdf": {
+      "oracle": 0.004839875036850572,
+      "rust": 0.000456375,
+      "ratio": 0.09429478995329076
+     },
+     "multi_export": {
+      "oracle": 0.018778041936457157,
+      "rust": 0.0027356250000000006,
+      "ratio": 0.14568212219660903
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-tex",
+   "documents": [
+    "matrix-tex"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.00013837497681379318,
+      "rust": 4.166e-06,
+      "ratio": 0.030106599443959103
+     },
+     "html": {
+      "oracle": 0.00038904184475541115,
+      "rust": 2.6416e-05,
+      "ratio": 0.06790015098917604
+     },
+     "latex": {
+      "oracle": 0.00010945810936391354,
+      "rust": 3.542e-06,
+      "ratio": 0.03235941147333335
+     },
+     "docx": {
+      "oracle": 0.010563916061073542,
+      "rust": 0.00193525,
+      "ratio": 0.1831943749658432
+     },
+     "epub": {
+      "oracle": 0.0005134579259902239,
+      "rust": 0.000115958,
+      "ratio": 0.2258373941280007
+     },
+     "structured_content": {
+      "oracle": 8.216686546802521e-05,
+      "rust": 1.2083e-05,
+      "ratio": 0.1470544109377281
+     },
+     "pdf": {
+      "oracle": 0.0036207910161465406,
+      "rust": 0.000305625,
+      "ratio": 0.08440835127934673
+     },
+     "multi_export": {
+      "oracle": 0.015421707648783922,
+      "rust": 0.002402292,
+      "ratio": 0.15577341074737805
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-tsv",
+   "documents": [
+    "matrix-tsv"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.00024775019846856594,
+      "rust": 9.75e-06,
+      "ratio": 0.039354156163217205
+     },
+     "html": {
+      "oracle": 0.0008139580022543669,
+      "rust": 5.5083e-05,
+      "ratio": 0.06767302471066096
+     },
+     "latex": {
+      "oracle": 0.00022312509827315807,
+      "rust": 1.2792e-05,
+      "ratio": 0.05733106718608391
+     },
+     "docx": {
+      "oracle": 0.010482250014320016,
+      "rust": 0.001912833,
+      "ratio": 0.1824830544383925
+     },
+     "epub": {
+      "oracle": 0.0004397081211209297,
+      "rust": 9.7084e-05,
+      "ratio": 0.2207919193134477
+     },
+     "structured_content": {
+      "oracle": 0.00022287503816187382,
+      "rust": 1.4417e-05,
+      "ratio": 0.06468647237888055
+     },
+     "pdf": {
+      "oracle": 0.0010254578664898872,
+      "rust": 3.7208e-05,
+      "ratio": 0.03628427965291437
+     },
+     "multi_export": {
+      "oracle": 0.013483875431120396,
+      "rust": 0.0021355,
+      "ratio": 0.15837434948941514
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-xls",
+   "documents": [
+    "matrix-xls"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0028715000953525305,
+      "rust": 0.000145625,
+      "ratio": 0.05071391090520643
+     },
+     "html": {
+      "oracle": 0.016010249964892864,
+      "rust": 0.000884583,
+      "ratio": 0.0552510424221799
+     },
+     "latex": {
+      "oracle": 0.004346209112554789,
+      "rust": 0.000210541,
+      "ratio": 0.04844244594486154
+     },
+     "docx": {
+      "oracle": 0.04934874991886318,
+      "rust": 0.00449175,
+      "ratio": 0.09102054271658588
+     },
+     "epub": {
+      "oracle": 0.005994209088385105,
+      "rust": 0.002429666,
+      "ratio": 0.40533554371800773
+     },
+     "structured_content": {
+      "oracle": 0.0031675840727984905,
+      "rust": 0.000179458,
+      "ratio": 0.05665453414199447
+     },
+     "pdf": {
+      "oracle": 0.02663508290424943,
+      "rust": 0.014930041,
+      "ratio": 0.560540436599055
+     },
+     "multi_export": {
+      "oracle": 0.10836995905265212,
+      "rust": 0.023282375,
+      "ratio": 0.21484159635686617
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "matrix-xlsx",
+   "documents": [
+    "matrix-xlsx"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.0024998330045491457,
+      "rust": 0.000146,
+      "ratio": 0.05840390127432998
+     },
+     "html": {
+      "oracle": 0.015868958085775375,
+      "rust": 0.000905208,
+      "ratio": 0.05704268642636411
+     },
+     "latex": {
+      "oracle": 0.004221708048135042,
+      "rust": 0.000214916,
+      "ratio": 0.05090735729462393
+     },
+     "docx": {
+      "oracle": 0.059559208108112216,
+      "rust": 0.012176459,
+      "ratio": 0.20444292976322356
+     },
+     "epub": {
+      "oracle": 0.014986499911174178,
+      "rust": 0.010054291,
+      "ratio": 0.670889871523861
+     },
+     "structured_content": {
+      "oracle": 0.0026568330358713865,
+      "rust": 0.000173916,
+      "ratio": 0.06545989064870203
+     },
+     "pdf": {
+      "oracle": 0.05649387510493398,
+      "rust": 0.021933292,
+      "ratio": 0.3882419458615687
+     },
+     "multi_export": {
+      "oracle": 0.157571833813563,
+      "rust": 0.045634958999999996,
+      "ratio": 0.2896136821888784
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "real-docx",
+   "documents": [
+    "real-docx"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.004460124997422099,
+      "rust": 0.00026625,
+      "ratio": 0.0596956363675658
+     },
+     "html": {
+      "oracle": 0.028126540826633573,
+      "rust": 0.001919875,
+      "ratio": 0.06825848268486798
+     },
+     "latex": {
+      "oracle": 0.010640583001077175,
+      "rust": 0.000481333,
+      "ratio": 0.045235585301225824
+     },
+     "docx": {
+      "oracle": 0.2358424998819828,
+      "rust": 0.005934083,
+      "ratio": 0.025161211414267807
+     },
+     "epub": {
+      "oracle": 0.018629540922120214,
+      "rust": 0.00390175,
+      "ratio": 0.20943887003501882
+     },
+     "structured_content": {
+      "oracle": 0.003688707947731018,
+      "rust": 0.000425958,
+      "ratio": 0.11547620631284009
+     },
+     "pdf": {
+      "oracle": 0.3620936668012291,
+      "rust": 0.063025417,
+      "ratio": 0.17405832462294274
+     },
+     "multi_export": {
+      "oracle": 0.6655214994680136,
+      "rust": 0.075984709,
+      "ratio": 0.1141731845789183
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "real-epub",
+   "documents": [
+    "real-epub"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.02974437503144145,
+      "rust": 0.000792625,
+      "ratio": 0.026647895582346294
+     },
+     "html": {
+      "oracle": 0.055411749985069036,
+      "rust": 0.003152042,
+      "ratio": 0.056884000249934945
+     },
+     "latex": {
+      "oracle": 0.0248412499204278,
+      "rust": 0.000887042,
+      "ratio": 0.0357084286354913
+     },
+     "docx": {
+      "oracle": 0.31894608307629824,
+      "rust": 0.008368625,
+      "ratio": 0.026238368940865963
+     },
+     "epub": {
+      "oracle": 0.03341187513433397,
+      "rust": 0.008230709,
+      "ratio": 0.24634082843025296
+     },
+     "structured_content": {
+      "oracle": 0.015353000024333596,
+      "rust": 0.001391917,
+      "ratio": 0.09066091303288568
+     },
+     "pdf": {
+      "oracle": 0.25245924992486835,
+      "rust": 0.012391625,
+      "ratio": 0.04908366401186622
+     },
+     "multi_export": {
+      "oracle": 0.7308974172919989,
+      "rust": 0.03520875,
+      "ratio": 0.04817194474492697
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "pdf-002",
+   "documents": [
+    "pdf-002"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.21139325015246868,
+      "rust": 0.005939542,
+      "ratio": 0.028097122286147115
+     },
+     "html": {
+      "oracle": 0.3042109159287065,
+      "rust": 0.010890458,
+      "ratio": 0.03579903754194093
+     },
+     "latex": {
+      "oracle": 1.0178833750542253,
+      "rust": 0.586299125,
+      "ratio": 0.5759983308193498
+     },
+     "docx": {
+      "oracle": 0.6816687090322375,
+      "rust": 0.067135333,
+      "ratio": 0.09848674599617721
+     },
+     "epub": {
+      "oracle": 0.2946767501998693,
+      "rust": 0.064892459,
+      "ratio": 0.22021574133685687
+     },
+     "structured_content": {
+      "oracle": 0.028116583125665784,
+      "rust": 0.002061917,
+      "ratio": 0.0733345510293465
+     },
+     "pdf": {
+      "oracle": 1.7433891671244055,
+      "rust": 0.260041834,
+      "ratio": 0.1491587987947179
+     },
+     "multi_export": {
+      "oracle": 4.299915375420824,
+      "rust": 0.9973129169999999,
+      "ratio": 0.23193780107879333
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "render",
+   "name": "pdf-027",
+   "documents": [
+    "pdf-027"
+   ],
+   "forward": {
+    "metrics": {
+     "markdown": {
+      "oracle": 0.5095482089091092,
+      "rust": 0.015389417,
+      "ratio": 0.030202082415218715
+     },
+     "html": {
+      "oracle": 0.6578153748996556,
+      "rust": 0.023835042,
+      "ratio": 0.03623363470888141
+     },
+     "latex": {
+      "oracle": 2.024335958994925,
+      "rust": 0.979667958,
+      "ratio": 0.48394534200064365
+     },
+     "docx": {
+      "oracle": 1.4070201248396188,
+      "rust": 0.080219041,
+      "ratio": 0.05701342829701451
+     },
+     "epub": {
+      "oracle": 0.6111564999446273,
+      "rust": 0.075863167,
+      "ratio": 0.12413050831803873
+     },
+     "structured_content": {
+      "oracle": 0.01226725010201335,
+      "rust": 0.001451875,
+      "ratio": 0.11835374578054071
+     },
+     "pdf": {
+      "oracle": 0.6912345418240875,
+      "rust": 0.292327834,
+      "ratio": 0.42290686635621666
+     },
+     "multi_export": {
+      "oracle": 5.939332541776821,
+      "rust": 1.468663459,
+      "ratio": 0.24727752633305697
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 0
+   }
+  },
+  {
+   "mode": "series",
+   "name": "nonpdf",
+   "documents": [
+    "real-doc",
+    "real-docx",
+    "real-ppt",
+    "real-pptx",
+    "real-xls",
+    "real-xlsx",
+    "real-rtf",
+    "real-odt",
+    "real-ods",
+    "real-odp",
+    "real-html",
+    "real-mhtml",
+    "real-epub",
+    "real-ofd",
+    "fixture-csv",
+    "fixture-tsv",
+    "pressure-ods-600x10",
+    "pressure-xlsx-1000x10",
+    "pressure-docx-1000-paragraphs",
+    "pressure-docx-20-tables",
+    "pressure-rtf-2000-paragraphs",
+    "pressure-csv-10000x10"
+   ],
+   "forward": {
+    "metrics": {
+     "convert": {
+      "oracle": 3.7449152069166303,
+      "rust": 0.460653084,
+      "ratio": 0.12300761393721327
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 1100
+   }
+  },
+  {
+   "mode": "series-rss",
+   "name": "nonpdf",
+   "documents": [
+    "real-doc",
+    "real-docx",
+    "real-ppt",
+    "real-pptx",
+    "real-xls",
+    "real-xlsx",
+    "real-rtf",
+    "real-odt",
+    "real-ods",
+    "real-odp",
+    "real-html",
+    "real-mhtml",
+    "real-epub",
+    "real-ofd",
+    "fixture-csv",
+    "fixture-tsv",
+    "pressure-ods-600x10",
+    "pressure-xlsx-1000x10",
+    "pressure-docx-1000-paragraphs",
+    "pressure-docx-20-tables",
+    "pressure-rtf-2000-paragraphs",
+    "pressure-csv-10000x10"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 327221248,
+      "rust": 226197504,
+      "ratio": 0.6912677748848388
+     },
+     "tree_rss": {
+      "oracle": 327221248,
+      "rust": 226197504,
+      "ratio": 0.6912677748848388
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 1100
+   }
+  },
+  {
+   "mode": "series",
+   "name": "pdf",
+   "documents": [
+    "pdf-000",
+    "pdf-001",
+    "pdf-002",
+    "pdf-003",
+    "pdf-004",
+    "pdf-005",
+    "pdf-006",
+    "pdf-007",
+    "pdf-008",
+    "pdf-009",
+    "pdf-010",
+    "pdf-011",
+    "pdf-012",
+    "pdf-013",
+    "pdf-014",
+    "pdf-015",
+    "pdf-016",
+    "pdf-017",
+    "pdf-018",
+    "pdf-019",
+    "pdf-020",
+    "pdf-021",
+    "pdf-022",
+    "pdf-023",
+    "pdf-024",
+    "pdf-025",
+    "pdf-026",
+    "pdf-027",
+    "pdf-028",
+    "pdf-029",
+    "pdf-030"
+   ],
+   "forward": {
+    "metrics": {
+     "convert": {
+      "oracle": 19.633395292796195,
+      "rust": 8.464741663,
+      "ratio": 0.43113998046511337
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 8260
+   }
+  },
+  {
+   "mode": "series-rss",
+   "name": "pdf",
+   "documents": [
+    "pdf-000",
+    "pdf-001",
+    "pdf-002",
+    "pdf-003",
+    "pdf-004",
+    "pdf-005",
+    "pdf-006",
+    "pdf-007",
+    "pdf-008",
+    "pdf-009",
+    "pdf-010",
+    "pdf-011",
+    "pdf-012",
+    "pdf-013",
+    "pdf-014",
+    "pdf-015",
+    "pdf-016",
+    "pdf-017",
+    "pdf-018",
+    "pdf-019",
+    "pdf-020",
+    "pdf-021",
+    "pdf-022",
+    "pdf-023",
+    "pdf-024",
+    "pdf-025",
+    "pdf-026",
+    "pdf-027",
+    "pdf-028",
+    "pdf-029",
+    "pdf-030"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 565362688,
+      "rust": 416382976,
+      "ratio": 0.736488248761121
+     },
+     "tree_rss": {
+      "oracle": 932003840,
+      "rust": 1005699072,
+      "ratio": 1.0790718115496176
+     }
+    },
+    "regressions": [
+     "tree_rss"
+    ],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 8260
+   },
+   "reverse": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 564215808,
+      "rust": 411533312,
+      "ratio": 0.7293899003978279
+     },
+     "tree_rss": {
+      "oracle": 930103296,
+      "rust": 1000030208,
+      "ratio": 1.0751818774331061
+     }
+    },
+    "regressions": [
+     "tree_rss"
+    ],
+    "orders": [
+     "BA",
+     "AB",
+     "BA",
+     "AB",
+     "BA"
+    ],
+    "checked_files": 8260
+   }
+  },
+  {
+   "mode": "series",
+   "name": "all",
+   "documents": [
+    "real-doc",
+    "real-docx",
+    "real-ppt",
+    "real-pptx",
+    "real-xls",
+    "real-xlsx",
+    "real-rtf",
+    "real-odt",
+    "real-ods",
+    "real-odp",
+    "real-html",
+    "real-mhtml",
+    "real-epub",
+    "real-ofd",
+    "fixture-csv",
+    "fixture-tsv",
+    "pressure-ods-600x10",
+    "pressure-xlsx-1000x10",
+    "pressure-docx-1000-paragraphs",
+    "pressure-docx-20-tables",
+    "pressure-rtf-2000-paragraphs",
+    "pressure-csv-10000x10",
+    "pdf-000",
+    "pdf-001",
+    "pdf-002",
+    "pdf-003",
+    "pdf-004",
+    "pdf-005",
+    "pdf-006",
+    "pdf-007",
+    "pdf-008",
+    "pdf-009",
+    "pdf-010",
+    "pdf-011",
+    "pdf-012",
+    "pdf-013",
+    "pdf-014",
+    "pdf-015",
+    "pdf-016",
+    "pdf-017",
+    "pdf-018",
+    "pdf-019",
+    "pdf-020",
+    "pdf-021",
+    "pdf-022",
+    "pdf-023",
+    "pdf-024",
+    "pdf-025",
+    "pdf-026",
+    "pdf-027",
+    "pdf-028",
+    "pdf-029",
+    "pdf-030"
+   ],
+   "forward": {
+    "metrics": {
+     "convert": {
+      "oracle": 24.753061291063204,
+      "rust": 9.041388958,
+      "ratio": 0.3652634658673223
+     }
+    },
+    "regressions": [],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 9360
+   }
+  },
+  {
+   "mode": "series-rss",
+   "name": "all",
+   "documents": [
+    "real-doc",
+    "real-docx",
+    "real-ppt",
+    "real-pptx",
+    "real-xls",
+    "real-xlsx",
+    "real-rtf",
+    "real-odt",
+    "real-ods",
+    "real-odp",
+    "real-html",
+    "real-mhtml",
+    "real-epub",
+    "real-ofd",
+    "fixture-csv",
+    "fixture-tsv",
+    "pressure-ods-600x10",
+    "pressure-xlsx-1000x10",
+    "pressure-docx-1000-paragraphs",
+    "pressure-docx-20-tables",
+    "pressure-rtf-2000-paragraphs",
+    "pressure-csv-10000x10",
+    "pdf-000",
+    "pdf-001",
+    "pdf-002",
+    "pdf-003",
+    "pdf-004",
+    "pdf-005",
+    "pdf-006",
+    "pdf-007",
+    "pdf-008",
+    "pdf-009",
+    "pdf-010",
+    "pdf-011",
+    "pdf-012",
+    "pdf-013",
+    "pdf-014",
+    "pdf-015",
+    "pdf-016",
+    "pdf-017",
+    "pdf-018",
+    "pdf-019",
+    "pdf-020",
+    "pdf-021",
+    "pdf-022",
+    "pdf-023",
+    "pdf-024",
+    "pdf-025",
+    "pdf-026",
+    "pdf-027",
+    "pdf-028",
+    "pdf-029",
+    "pdf-030"
+   ],
+   "forward": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 627851264,
+      "rust": 505462784,
+      "ratio": 0.805067717439524
+     },
+     "tree_rss": {
+      "oracle": 999276544,
+      "rust": 1095024640,
+      "ratio": 1.0958174156842813
+     }
+    },
+    "regressions": [
+     "tree_rss"
+    ],
+    "orders": [
+     "AB",
+     "BA",
+     "AB",
+     "BA",
+     "AB"
+    ],
+    "checked_files": 9360
+   },
+   "reverse": {
+    "metrics": {
+     "parent_rss": {
+      "oracle": 623509504,
+      "rust": 502235136,
+      "ratio": 0.8054971620769392
+     },
+     "tree_rss": {
+      "oracle": 973176832,
+      "rust": 1090240512,
+      "ratio": 1.12029024546281
+     }
+    },
+    "regressions": [
+     "tree_rss"
+    ],
+    "orders": [
+     "BA",
+     "AB",
+     "BA",
+     "AB",
+     "BA"
+    ],
+    "checked_files": 9360
+   }
+  }
+ ]
+}

@@ -1,9 +1,0 @@
-[package]
-name = "docvortex-pdfium"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-
-[dependencies]
-docvortex-core = { path = "../docvortex-core" }
-parking_lot = "0.12"

@@ -1,331 +1,40 @@
 name: CI
-
 on:
   push:
-    branches: [main]
-    # 纯版本号 bump 的发布提交复用祖先绿灯（见 tools/verify_release_ci_gate.py），
-    # 不再重复触发全量 CI；混合改动的 push 不受影响。
-    paths-ignore: ['src/docvortex/version.py']
+    branches: [main, 'release/**']
   pull_request:
-  workflow_call:
+    branches: [main, 'release/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build-wheel-ubuntu:
-    runs-on: ubuntu-latest
+  rust:
+    name: Rust SDK and offline CLI (Apple Silicon)
+    runs-on: macos-15
+    timeout-minutes: 60
     env:
-      CARGO_PROFILE_RELEASE_LTO: 'off'
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
     steps:
       - uses: actions/checkout@v6
-      - uses: ./.github/actions/build-ci-wheel
         with:
-          os: ubuntu-latest
-          disable-cargo-cache: ${{ vars.DOCVORTEX_DISABLE_CARGO_CACHE == '1' }}
-
-  build-wheel-macos:
-    runs-on: macos-latest
-    env:
-      CARGO_PROFILE_RELEASE_LTO: 'off'
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/build-ci-wheel
-        with:
-          os: macos-latest
-          disable-cargo-cache: ${{ vars.DOCVORTEX_DISABLE_CARGO_CACHE == '1' }}
-
-  build-wheel-windows:
-    runs-on: windows-latest
-    env:
-      CARGO_PROFILE_RELEASE_LTO: 'off'
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/build-ci-wheel
-        with:
-          os: windows-latest
-          disable-cargo-cache: ${{ vars.DOCVORTEX_DISABLE_CARGO_CACHE == '1' }}
-
-  windows-arm64-native-abi:
-    # 独立核验 ARM64 内核 ABI；包含 pyclipper 的应用安装由发行物矩阵验收。
-    runs-on: windows-11-arm
-    env:
-      CARGO_PROFILE_RELEASE_LTO: 'off'
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-      # 缓存恢复和实际构建必须看到同一个目标 triple。
-      CARGO_BUILD_TARGET: aarch64-pc-windows-msvc
-    steps:
-      - uses: actions/checkout@v6
-      # uv 的 Windows 托管 Python 默认可能选 x64；显式使用原生 ARM64 解释器及其导入库。
+          persist-credentials: false
       - uses: actions/setup-python@v6
-        id: arm64-minimum
-        with:
-          python-version: '3.11'
-          architecture: arm64
-      - uses: astral-sh/setup-uv@v7
-        with:
-          python-version: ${{ steps.arm64-minimum.outputs.python-path }}
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: '1.98.1'
-          targets: aarch64-pc-windows-msvc
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: amd64_arm64
-      - uses: ./.github/actions/cargo-cache
-        with:
-          key: release-abi3-py311-arm64-${{ hashFiles('Cargo.toml', 'setup.py', 'pyproject.toml') }}
-          disabled: ${{ vars.DOCVORTEX_DISABLE_CARGO_CACHE == '1' }}
-      - name: Build actual Windows ARM64 ABI3 wheel
-        run: >-
-          uv run --no-project --python "${{ steps.arm64-minimum.outputs.python-path }}" python tools/ci_build_metrics.py run --name build --require-cargo --
-          uv build --wheel --python "${{ steps.arm64-minimum.outputs.python-path }}" --out-dir wheelhouse
-      - name: Verify binary on minimum Python 3.11
-        run: >-
-          uv run --no-project --python "${{ steps.arm64-minimum.outputs.python-path }}" python tools/ci_build_metrics.py run --name abi-311 --
-          uv run --no-project --python "${{ steps.arm64-minimum.outputs.python-path }}" python tools/verify_native_abi.py wheelhouse
-      - uses: actions/setup-python@v6
-        id: arm64-current
         with:
           python-version: '3.14'
-          architecture: arm64
-      - name: Verify binary on Python 3.14
-        run: >-
-          uv run --no-project --python "${{ steps.arm64-current.outputs.python-path }}" python tools/ci_build_metrics.py run --name abi-314 --
-          uv run --no-project --python "${{ steps.arm64-current.outputs.python-path }}" python tools/verify_native_abi.py wheelhouse
-      - name: Record verified wheel identity
-        run: uv run --no-project --python "${{ steps.arm64-current.outputs.python-path }}" python tools/ci_build_metrics.py wheels wheelhouse
-      - uses: actions/upload-artifact@v6
-        with:
-          name: native-abi-windows-arm64
-          path: wheelhouse/*.whl
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v6
-        if: ${{ always() }}
-        with:
-          name: ci-metrics-windows-arm64-native-abi
-          path: build/ci-metrics/
-          retention-days: 14
-
-  test-ubuntu:
-    needs: build-wheel-ubuntu
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.11', '3.14']
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/run-ci-test
-        with:
-          os: ubuntu-latest
-          python: ${{ matrix.python }}
-
-  test-macos:
-    needs: build-wheel-macos
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.11', '3.14']
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/run-ci-test
-        with:
-          os: macos-latest
-          python: ${{ matrix.python }}
-
-  test-windows:
-    needs: build-wheel-windows
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.11', '3.14']
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/run-ci-test
-        with:
-          os: windows-latest
-          python: ${{ matrix.python }}
-
-  python-minors:
-    needs: build-wheel-ubuntu
-    # 中间版本验证 Python 数值语义和公开接口，PDFium 统一使用 5.13.0。
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.12', '3.13']
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
-        with:
-          python-version: ${{ matrix.python }}
-      - run: uv venv
-      - uses: actions/download-artifact@v7
-        with:
-          name: ci-wheel-${{ github.sha }}-ubuntu-latest
-          path: wheelhouse
-      - name: Install verified wheel
-        run: >-
-          uv run --no-project python tools/ci_wheel_reuse.py install wheelhouse "pypdfium2==5.13.0"
-      - name: Verify non-PDF numeric and parser contracts
-        run: uv run --no-project python tools/verify_nonpdf_wheel.py --output build/nonpdf-wheel --run-tests
-      - uses: actions/upload-artifact@v6
-        if: ${{ always() }}
-        with:
-          name: nonpdf-wheel-python-${{ matrix.python }}
-          path: build/nonpdf-wheel/
-          retention-days: 14
-      - name: Verify native numeric and public contracts
-        run: >-
-          uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name tests --
-          uv run --no-project python -m pytest -q
-          tests/test_compute_backend.py tests/test_native_parity.py
-          tests/test_native_statistics.py tests/test_native_round4.py
-          tests/test_image_numeric.py tests/test_public_pipeline.py
-          tests/test_public_image_api.py tests/test_public_export_api.py
-      - uses: actions/upload-artifact@v6
-        if: ${{ always() }}
-        with:
-          name: ci-metrics-python-minors-${{ matrix.python }}
-          path: build/ci-metrics/
-          retention-days: 14
-
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
-      - run: uvx ruff==0.14.2 check src tools/ci_build_metrics.py tools/ci_wheel_reuse.py tools/verify_nonpdf_wheel.py tools/verify_native_abi.py
-      - run: uvx ruff==0.14.2 format --check src tools/ci_build_metrics.py tools/ci_wheel_reuse.py tools/verify_nonpdf_wheel.py tools/verify_native_abi.py
-
-  # native-wheels.yml 不再随 push/PR 触发后，Rust 静态检查与单元测试由本工作流把守。
-  rust-checks:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: '1.98.1'
-          components: rustfmt, clippy
-      - uses: ./.github/actions/cargo-cache
-        with:
-          key: dev-test-${{ hashFiles('Cargo.toml', 'setup.py', 'pyproject.toml') }}
-          python-command: python3
-          disabled: ${{ vars.DOCVORTEX_DISABLE_CARGO_CACHE == '1' }}
-      - run: cargo fmt --all --check
-      - name: Check Rust
-        run: python3 tools/ci_build_metrics.py run --name clippy --profile dev -- cargo clippy --workspace --all-targets -- -D warnings
-      - name: Test Rust
-        run: python3 tools/ci_build_metrics.py run --name rust-tests --profile test -- cargo test -p docvortex-core --locked
-      - uses: actions/upload-artifact@v6
-        if: ${{ always() }}
-        with:
-          name: ci-metrics-rust-checks
-          path: build/ci-metrics/
-          retention-days: 14
-
-  pydantic-minimum:
-    needs: build-wheel-ubuntu
-    strategy:
-      fail-fast: false
-      matrix:
-        python: ['3.11', '3.14']
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
-        with:
-          python-version: ${{ matrix.python }}
-      - run: uv venv
-      - uses: actions/download-artifact@v7
-        with:
-          name: ci-wheel-${{ github.sha }}-ubuntu-latest
-          path: wheelhouse
-      - name: Install with minimum Pydantic
-        run: >-
-          uv run --no-project python tools/ci_wheel_reuse.py install wheelhouse "pydantic==2.12.5" "pypdfium2==5.13.0"
-      - name: Test installed package
-        run: >-
-          uv run --no-project python tools/ci_build_metrics.py run --profile wheel --name tests --
-          uv run --no-project python -m pytest -q -n auto --dist loadgroup --no-loadscope-reorder --durations=25 --durations-min=1.0
-      - uses: actions/upload-artifact@v6
-        if: ${{ always() }}
-        with:
-          name: ci-metrics-pydantic-minimum-${{ matrix.python }}
-          path: build/ci-metrics/
-          retention-days: 14
-
-  platform-artifacts-ubuntu:
-    needs: build-wheel-ubuntu
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/run-platform-artifacts
-        with:
-          os: ubuntu-latest
-
-  platform-artifacts-macos:
-    needs: build-wheel-macos
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/run-platform-artifacts
-        with:
-          os: macos-latest
-
-  platform-artifacts-windows:
-    needs: build-wheel-windows
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: ./.github/actions/run-platform-artifacts
-        with:
-          os: windows-latest
-
-  font-platform-consistency:
-    needs: [platform-artifacts-ubuntu, platform-artifacts-macos, platform-artifacts-windows]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
-        with:
-          python-version: '3.14'
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: platform-layout-*
-          path: platforms
-      - run: uv run --no-project python tools/compare_font_platforms.py platforms/platform-layout-macos-latest platforms/platform-layout-ubuntu-latest platforms/platform-layout-windows-latest --output font-platform-comparison.json
-      - uses: actions/upload-artifact@v6
-        if: ${{ !cancelled() }}
-        with:
-          name: font-platform-comparison
-          path: font-platform-comparison.json
-          retention-days: 14
-      - uses: actions/download-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          pattern: history-geometry-*
-          path: history
-      - name: Diff history geometry against the macOS reference (ubuntu-latest)
-        if: ${{ !cancelled() }}
-        run: uv run --no-project python tools/diff_history_geometry.py history/history-geometry-macos-latest history/history-geometry-ubuntu-latest --output history-diff-ubuntu-latest.json
-      - name: Diff history geometry against the macOS reference (windows-latest)
-        if: ${{ !cancelled() }}
-        run: uv run --no-project python tools/diff_history_geometry.py history/history-geometry-macos-latest history/history-geometry-windows-latest --output history-diff-windows-latest.json
-      - uses: actions/upload-artifact@v6
-        if: ${{ !cancelled() }}
-        with:
-          name: history-geometry-diff
-          path: history-diff-*.json
-          retention-days: 14
+      - name: Prepare the locked toolchain and runtime
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy,rust-docs
+          cargo fetch --locked
+          dev/runtime.sh
+      - name: Check code and test redistributable fixtures
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --offline --locked --workspace --all-targets -- -D warnings
+          cargo test --offline --locked --workspace
+      - name: Build, unpack and exercise the archives
+        run: |
+          dev/build_release.sh
+          python -IB dev/package.py
+          python -IB dev/smoke_release.py

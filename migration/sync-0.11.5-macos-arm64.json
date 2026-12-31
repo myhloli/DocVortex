@@ -1,0 +1,516 @@
+{
+  "build": {
+    "version": "0.1.0",
+    "baseline": "f92089f75d120f42763d81d5b61a071288025e72",
+    "platform": "aarch64-apple-darwin",
+    "incremental_reference": "6fb751d6a10ea9717252df7baf899c6420a66562",
+    "compiler": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "model": "fe2d2eb49c5f88a9e0a6c048e15d6ffdf86235519c2afc535044de433169ec8c",
+    "lock": "450e86a33c71e52f8f289309fe3f8f775744177c8246bb374446879861316b83",
+    "onnxruntime": {
+      "version": "1.30.0",
+      "telemetry": false
+    },
+    "pdfium": "153.0.7999.0"
+  },
+  "cli_sha256": "f8f791fa471e11ccae0a037e3b9698e8408e219d5c49294bb0f6da316a861f06",
+  "archives": {
+    "dist/docvortex-rs-0.1.0-macos-arm64.tar.gz": {
+      "bytes": 46137739,
+      "sha256": "d0bd163d0b4442a6ee8845643fd7b27661b53904a2e6783cbb562ef37f2191d5",
+      "files_verified": 655
+    },
+    "dist/docvortex-rs-sdk-0.1.0-macos-arm64.tar.gz": {
+      "bytes": 104884978,
+      "sha256": "3cc52af53e002e39a152bf80567ffe10ed56f55d8d8c0434227c4f2db5437cfa",
+      "files_verified": 18278
+    }
+  },
+  "tests": {
+    "workspace_include_ignored": {
+      "passed": 364,
+      "failed": 0,
+      "ignored": 0
+    },
+    "fmt": "passed",
+    "clippy_deny_warnings": "passed",
+    "upstream_changed_test_files": 4,
+    "upstream_passed": 75,
+    "unpacked_cli": {
+      "network": "denied",
+      "bundle": [
+        "2.0",
+        "2.1"
+      ],
+      "exports_per_bundle": 7,
+      "additional": [
+        "MTEF v3",
+        "PDF fill boundary",
+        "WebP"
+      ]
+    },
+    "unpacked_sdk_empty_cargo_home_offline_selected": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 1
+    },
+    "sdk_ignored": "latex::tests::webp 需要外部语料，工作区已执行并通过。"
+  },
+  "mtef_v3": {
+    "latex": [
+      "\\frac{I''}{n}-x'_{i}+1",
+      "\\widehat{x}'+1"
+    ],
+    "fallback": 2
+  },
+  "previous_five_changes": {
+    "executable": "f8f791fa471e11ccae0a037e3b9698e8408e219d5c49294bb0f6da316a861f06",
+    "icc_bytes": 59523,
+    "doc_math_x": 2,
+    "fallback_previews": 2,
+    "html": {
+      "csv-to-html": 0,
+      "doc-to-html": 48,
+      "docx-to-html": 10,
+      "epub-to-html": 1,
+      "html-to-html": 0,
+      "key-to-html": 0,
+      "mhtml-to-html": 1,
+      "numbers-to-html": 0,
+      "odp-to-html": 1,
+      "ods-to-html": 1,
+      "odt-to-html": 1,
+      "ofd-to-html": 0,
+      "pages-to-html": 0,
+      "pdf-to-html": 3,
+      "ppt-to-html": 3,
+      "pptx-to-html": 1,
+      "rtf-to-html": 0,
+      "tex-to-html": 0,
+      "tsv-to-html": 0,
+      "xls-to-html": 1,
+      "xlsx-to-html": 2
+    },
+    "legacy_assets": 869,
+    "draw": {
+      "original": {
+        "files": 872,
+        "bytes": 36137851
+      },
+      "compact": {
+        "files": 423,
+        "bytes": 20797543
+      },
+      "batch": {
+        "files": 423,
+        "bytes": 18599311
+      },
+      "unique_images": {
+        "markdown": 372,
+        "html": 372,
+        "structured_content": 420
+      }
+    }
+  },
+  "pdf": {
+    "table_rows_before": [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    "table_rows_after_equal_v0115": [
+      5,
+      5,
+      5,
+      5,
+      4,
+      4,
+      4,
+      4
+    ],
+    "unchanged_layout_overlay_sha256": [
+      "94256ba1c0d0c7dd98e547083c34406318a14aef61a32b4e1bb458d60205a1e3",
+      "51edd5d4a8b094b56ea56e064a1d92165293866d6297d90586314cc4c56e3f49",
+      "afd893669b4b4db38e41a1548f12c37883f83abec274d051b409741a56dd6d20",
+      "abe84b8a7d4592c7d0d14df4a1acfc215dc072f1a554b2ee59fb44cb69e5ee35"
+    ],
+    "models": {
+      "documents": 791,
+      "pages": 2214,
+      "checks": {
+        "assessments": 2055,
+        "confidence": 2055,
+        "diagnostics": 2055,
+        "errors": 131,
+        "extension": 791,
+        "input": 2055,
+        "layout": 2055,
+        "major": 2055,
+        "model": 2214
+      },
+      "differences": 0
+    },
+    "table_checks": {
+      "table": {
+        "diagnose": 41,
+        "evaluate": 1153,
+        "recover": 1142,
+        "render_table": 781,
+        "spatial": 162
+      },
+      "variants": {
+        "aligned": 1145,
+        "banded_numeric": 1145,
+        "body": 1145,
+        "centered": 1145,
+        "column_group": 1145,
+        "diagnose": 1152,
+        "hybrid": 1145,
+        "interleaved": 1145,
+        "multi": 1145,
+        "nested": 1145,
+        "row_group": 1145,
+        "rowspan": 1145,
+        "rule_band": 1145,
+        "text_grid": 1145
+      },
+      "variants-bands": {
+        "aligned": 208,
+        "banded_numeric": 208,
+        "body": 208,
+        "centered": 208,
+        "column_group": 208,
+        "diagnose": 208,
+        "hybrid": 208,
+        "interleaved": 208,
+        "multi": 208,
+        "nested": 208,
+        "row_group": 208,
+        "rowspan": 208,
+        "rule_band": 208,
+        "text_grid": 208
+      },
+      "grids": {
+        "grid": 1103,
+        "vector": 1150
+      },
+      "bands": {
+        "evaluate": 208,
+        "recover": 208,
+        "render_table": 99,
+        "spatial": 184
+      },
+      "refine": {
+        "repeated": 865,
+        "seams": 808,
+        "single": 12
+      },
+      "regions": {
+        "regions": 739
+      },
+      "blocks": {
+        "numbered": 33,
+        "table_blocks": 588
+      }
+    },
+    "table_differences": 0,
+    "history": {
+      "totals": {
+        "passed": 1950
+      },
+      "suites": {
+        "tests/unittest/test_flash_manual_annotations.py": {
+          "totals": {
+            "passed": 105
+          },
+          "other": []
+        },
+        "tests/unittest/test_flash_round3_annotations.py": {
+          "totals": {
+            "passed": 57
+          },
+          "other": []
+        },
+        "tests/unittest/test_flash_round2_annotations.py": {
+          "totals": {
+            "passed": 31
+          },
+          "other": []
+        },
+        "tests/unittest/test_flash_review_20261003.py": {
+          "totals": {
+            "passed": 1706
+          },
+          "other": []
+        },
+        "tests/unittest/test_flash_pdf_layout_repairs.py": {
+          "totals": {
+            "passed": 22
+          },
+          "other": []
+        },
+        "tests/unittest/test_pdf_form_containers.py": {
+          "totals": {
+            "passed": 29
+          },
+          "other": []
+        }
+      },
+      "program": "cc7dd3e4ed7f6b849c16611f697e9b6b92322c8ca25f6946c789489bd3e4b513",
+      "associations": 454,
+      "documents": 182,
+      "pages": 381,
+      "blocks": 4807,
+      "code": 0
+    },
+    "cli_replay": {
+      "files_used": [
+        "flash_batch1_annotations.json",
+        "flash_layout_geometry_manifest.json",
+        "flash_manual_annotations.json",
+        "flash_round2_annotations.json",
+        "flash_round3_annotations.json"
+      ],
+      "unique_pdfs": 33,
+      "pages": 953,
+      "compared_files": 2903,
+      "differences": 0,
+      "outputs": [
+        "manifest",
+        "middle",
+        "model",
+        "assets",
+        "markdown",
+        "html"
+      ]
+    },
+    "scope": "各回归组有交集。模型与历史回放使用冻结数据，8 页新增用例按 v0.11.5 验收。"
+  },
+  "webp": {
+    "encoding": "VP8 RGB -> JPEG Q92 4:4:4, VP8L/VP8X/alpha -> PNG",
+    "cache_max_entries": 4096,
+    "cache_max_payload_bytes": 50331648,
+    "source": "LibreOffice Draw Guide 7.5, 392 pages",
+    "image_checks": {
+      "unique_images": 420,
+      "noise_jpeg_bytes": 91028,
+      "psnr_min": [
+        40.977537566767204,
+        "page_353_image_0.webp"
+      ],
+      "psnr_median": 48.56945769089489,
+      "docx": {
+        "old": 66980656,
+        "new": 20067371,
+        "count": 372,
+        "reduction": 70.04
+      },
+      "pdf": {
+        "old": 82892025,
+        "new": 27187803,
+        "count": 374,
+        "reduction": 67.2
+      },
+      "epub": {
+        "old": 67031041,
+        "new": 20117777,
+        "count": 372,
+        "reduction": 69.99
+      },
+      "tex": {
+        "old": 74404886,
+        "new": 26359740,
+        "count": 372,
+        "reduction": 64.57
+      }
+    },
+    "noise_sha_matched_all_four": true,
+    "jpeg_set_matched_v0115": true,
+    "pdf_streams_unchanged": 392,
+    "tex_normalization": "png/jpg 后缀",
+    "visual_sample": "抽查彩色小字、花卉、细线、最低 PSNR 的裁片与物理第 354 页。图文重叠在源页与两版输出均存在。",
+    "bytes_total_with_tex_images": [
+      291308608,
+      93732691
+    ],
+    "reduction_percent": 67.82
+  },
+  "performance": {
+    "scope": "同一台 macOS ARM64，单进程批量导出 DOCX、PDF、EPUB、LaTeX，启动至落盘。四轮交替先后次序，每行依次为秒、峰值 RSS 字节。",
+    "previous_rust_to_current": {
+      "cli": {
+        "old": "103ef2e1166819757637fdfc575e151217b5649b339ec1b9849eaad3e0e2a6f5",
+        "new": "f8f791fa471e11ccae0a037e3b9698e8408e219d5c49294bb0f6da316a861f06"
+      },
+      "manifest": "039e045b50a6f62966876e8670ad928603f0121173e5fe80774b671f644f07ca",
+      "seconds_rss_bytes": {
+        "old": [
+          [
+            23.25,
+            909393920
+          ],
+          [
+            22.77,
+            909197312
+          ],
+          [
+            23.03,
+            912490496
+          ],
+          [
+            22.71,
+            902660096
+          ]
+        ],
+        "new": [
+          [
+            2.83,
+            276594688
+          ],
+          [
+            2.84,
+            274874368
+          ],
+          [
+            2.94,
+            278986752
+          ],
+          [
+            2.91,
+            287473664
+          ]
+        ]
+      },
+      "median": {
+        "old": [
+          22.9,
+          909295616.0
+        ],
+        "new": [
+          2.875,
+          277790720.0
+        ]
+      },
+      "reduction_percent_seconds_rss": [
+        87.45,
+        69.45
+      ]
+    },
+    "current_cache_disabled_to_enabled": {
+      "cli": {
+        "old": "c4047686f8c6ea3704b5e0fc237bd15270e3c4987b52f3ad44035a3e4f1dea9b",
+        "new": "f8f791fa471e11ccae0a037e3b9698e8408e219d5c49294bb0f6da316a861f06"
+      },
+      "manifest": "039e045b50a6f62966876e8670ad928603f0121173e5fe80774b671f644f07ca",
+      "seconds_rss_bytes": {
+        "old": [
+          [
+            8.0,
+            289488896
+          ],
+          [
+            7.25,
+            293601280
+          ],
+          [
+            7.23,
+            292667392
+          ],
+          [
+            7.46,
+            291209216
+          ]
+        ],
+        "new": [
+          [
+            2.7,
+            287145984
+          ],
+          [
+            2.7,
+            275005440
+          ],
+          [
+            2.9,
+            275087360
+          ],
+          [
+            2.88,
+            281001984
+          ]
+        ]
+      },
+      "median": {
+        "old": [
+          7.355,
+          291938304.0
+        ],
+        "new": [
+          2.79,
+          278044672.0
+        ]
+      },
+      "reduction_percent_seconds_rss": [
+        62.07,
+        4.76
+      ]
+    },
+    "cache_readback_matches": true
+  },
+  "changed_crate_files_sha256": {
+    "crates/docvortex/src/export.rs": "f37ec185d8b12e44b82050bafe2ee81a0a7e4551d31a96d411b50cbf22427b1b",
+    "crates/docvortex/tests/bundles.rs": "372140a942a107c5f97c8f28d80e50054afae8c00b575ce72b7bb1af2ce79ae1",
+    "crates/docvortex-common/src/assets/materialize.rs": "4b0d76f180e83d025e87353c111bad881533961b5d8cb2fd6c8d50156b127d63",
+    "crates/docvortex-common/src/image_encoding.rs": "3b97db38df6d903c1121d4460d58b86005c72c86021a381c11081c451d307c97",
+    "crates/docvortex-flash/src/table/vector/mod.rs": "81562ae5f494b26c9ce6e9bf4ebe8e21692ac32f6a00209d64916c74aa88324c",
+    "crates/docvortex-flash/src/table/vector/rules.rs": "5c0c5941e6409be8c5c8ab537747b397a5b8d994c2c12e7c0c52455c25a1085f",
+    "crates/docvortex-flash/src/table/vector/tracks.rs": "4639a0575e5ce9479756dcd622b08bf80e52312656b96b3d81da43bbc3315bf0",
+    "crates/docvortex-flash/tests/fill_boundary.rs": "33b145af470dad7575045a1495ff66224dc430e7d780f7d8e5ada84f01a52d78",
+    "crates/docvortex-flash/tests/fixtures/filled.pdf": "4199eab4035f2c79209af5d00d2a956e0859455e8d2c2ee6f47684a53394346e",
+    "crates/docvortex-office/src/equation/mod.rs": "94b95ecbd776ad4cedbf18db13e7d1859fd15dc57bfc82a13586f2d988ee3257",
+    "crates/docvortex-office/src/equation/reader.rs": "146593c0efab6eab36a855b86e0dd3647f4c9bda0bf3405b4d31e8eb56c559b7",
+    "crates/docvortex-render/src/docx/mod.rs": "31bd4826b9324540b135842c9bb28e2058bf2c684be689f0be5ca116899a3e46",
+    "crates/docvortex-render/src/docx/package.rs": "032aec2a3e4417f759f83de03b6f8afb4948fc3e8c0d946711fa5ee370e71801",
+    "crates/docvortex-render/src/docx/picture.rs": "2a538bfee84db0737f5fdddf57cfc048fa2549423726cb173e4ebf58b5e61eea",
+    "crates/docvortex-render/src/docx/tests.rs": "85276868b9c3a646e0495d8ed1f1f6189c937c22a6d5371d1ca546b62c2b580d",
+    "crates/docvortex-render/src/epub/assets.rs": "846756a12fcf33f538fe0e9718e2a6d93a3f83025f090effa7e6adb1d8f35f16",
+    "crates/docvortex-render/src/epub/mod.rs": "21a05bbb670d63b5cb7f5a1132e2b1a88dc9feb37a96551e3b4b646194eadf33",
+    "crates/docvortex-render/src/latex/assets.rs": "fc665551ae8c015b60accd6920b8032bfe91a90604b025c8a3f81e74cc3c3d13",
+    "crates/docvortex-render/src/latex/mod.rs": "a1d40cf2c151c7a07adcdef0270c966a81b8756e5744a243d1304b4aaac99c42",
+    "crates/docvortex-render/src/lib.rs": "e0a3d292c6bc5c36e58fc6a9e959690a8082a3b94177ee16de18790541abeec8",
+    "crates/docvortex-render/src/pdf/blocks.rs": "aeaab535aca507087e582b9ed8c39071066aa8a76a45da743439960d392be845",
+    "crates/docvortex-render/src/pdf/canvas.rs": "283faeb336ad520105c5f57171c45d888dda0ffdd36dfed180eed5025977e7f6",
+    "crates/docvortex-render/src/pdf/context.rs": "7cbd7863d63cd27e9709cec77d75aeba0447d136cbe0d755f6a2a913c5977a6f",
+    "crates/docvortex-render/src/pdf/mod.rs": "e856b5e807d5d153e12758bbdfc8640b8f1aaf94ec12f0ddf576b0e50f16a1a7",
+    "crates/docvortex-render/src/pdf/table.rs": "92ac3eb5ced23dec70a716ac794a2f56ba0e50ae294dd07b27da117b175fd15a",
+    "crates/docvortex-render/src/pdf/tests.rs": "c9af3e9a7d11305d47b7f4f69bd8b7fe1cd0f954e81f25480860ed0538f872cc",
+    "crates/docvortex-render/src/raster.rs": "47707f042121deb32dbb21ae8ed2c34dde60962461d13392057ebbdf450c384a"
+  },
+  "evidence_sha256": {
+    "dev/bench_webp.py": "59efb579de8fb10f3ee6c547ac261c51ef9fe54524451c1892cb7e634afc4b67",
+    "dev/verify_sync_0115.py": "042a6d42e121e83b0b45b64219baaa83c0d7ac5fb1b78a2111daaf323ff05c4d",
+    "dev/package.py": "f4abd911ff2556331588a3f632fdbeb8a5cf7f0333d76d80bc103b1fc670f2a9",
+    "output/sync-0115/all.log": "98d25cc7ea9a32ceb4f2911b8a2d48b6d5191414a43dc0cb109dd01a4dcce22c",
+    "output/sync-0115/pytest.log": "8cea27b298aae01f9c51f6d898b09c0142608e9f38591ce56dfae761798695e0",
+    "output/sync-0115/clippy.log": "4077ed149f8f42a8196cbaa9dace2f8469f58d6d49a0dc879f69627c0731cc70",
+    "output/sync-0115/archive.log": "5b163069676b137608b20a3626da7435999d4c3ca4f31477b48ec34438c7bdfe",
+    "output/sync-0115/history/report.json": "776611360b71c6be8aacaa4679896222a5d49a811a1db353be25398cfabd642b",
+    "output/sync-0115/pdf-models.log": "b6c83db6163d741e05e55b6d859cf40153b82394d782d031a007a54aba29218a",
+    "output/sync-0115/pdf-tables.log": "c5b202679f3370d84da28c524806c976c7c914a3ebaded9731b08ced96b2ff00",
+    "output/sync-0115/manifest_replay.py": "d78536a6646a61688f908b5a4ac077d0c5c5be93d420949a7faecfb41663f0fe",
+    "output/sync-0115/manifests/report.json": "64681dc6c9d2aa02f79aed8f90d27abcc4f2ec8f9cd1ad49cadc33ffe9cb9c0b",
+    "output/sync-0115/check/report.json": "b0153f52af17cc10a4d65ad8549c38d9c51fd21f363719f0fac7397fe1c38a7f",
+    "output/sync-0115/compact.json": "44640f175626552b57c3d357893899b3a9c048eeec3a24bf91c1641f03bbefc3",
+    "output/sync-0115/verify_packages.py": "c65c4278e8e32dfbe80f76a1562bb335c4afc14d7d4b73e941130d34520a78f3",
+    "output/sync-0115/bench/results.json": "78f0d5d43e4c31cc909feeaf35fea645bf91c51be205701efc3c64a8216bd2d3",
+    "output/sync-0115/cache/results.json": "6d7f8731bbf5588d0fa31d0b3dd1bc33a5aa86b7120a81bb2768056c78d2e0fb",
+    "output/sync-0115/cache/compare.log": "058dc0f92df9a918267d6218c431c7238bb1d04ac848426b52bfd255867bbdc5",
+    "output/sync-0115/ab/ablation.patch": "e347da7d64b43d95824710d00650b5fe732bf0915feb3eca91d41ba24eafc7fc",
+    "output/sync-0115/baseline/files.sha256": "e36370a7c4477439237b0265e24a423884253dc8027cb873c85019751f2cedb7"
+  }
+}

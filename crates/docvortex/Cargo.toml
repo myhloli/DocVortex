@@ -1,0 +1,36 @@
+[package]
+name = "docvortex"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+docvortex-flash = { path = "../docvortex-flash" }
+docvortex-pdf = { path = "../docvortex-pdf" }
+docvortex-pagination = { path = "../docvortex-pagination" }
+docvortex-image = { path = "../docvortex-image" }
+docvortex-ofd = { path = "../docvortex-ofd" }
+docvortex-office = { path = "../docvortex-office" }
+docvortex-render = { path = "../docvortex-render" }
+docvortex-formats = { path = "../docvortex-formats" }
+docvortex-pdfium = { path = "../docvortex-pdfium" }
+url.workspace = true
+percent-encoding.workspace = true
+lopdf.workspace = true
+roxmltree.workspace = true
+docvortex-schema = { path = "../docvortex-schema" }
+docvortex-common = { path = "../docvortex-common" }
+serde.workspace = true
+serde_json.workspace = true
+hex.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+aho-corasick.workspace = true
+
+[features]
+validation = ["docvortex-office/validation", "docvortex-flash/validation"]
+
+[dev-dependencies]
+tempfile.workspace = true

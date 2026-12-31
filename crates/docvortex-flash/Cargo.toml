@@ -1,0 +1,57 @@
+[package]
+name = "docvortex-flash"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+docvortex-core = { path = "../docvortex-core" }
+docvortex-schema = { path = "../docvortex-schema" }
+docvortex-common = { path = "../docvortex-common" }
+docvortex-pdf = { path = "../docvortex-pdf" }
+docvortex-image = { path = "../docvortex-image" }
+serde_json.workspace = true
+regex.workspace = true
+indexmap.workspace = true
+num-bigint.workspace=true
+num-rational="=0.4.2"
+num-traits="0.2"
+base64.workspace = true
+log.workspace = true
+roxmltree.workspace=true
+thiserror.workspace = true
+sha2.workspace = true
+hex.workspace = true
+serde = {workspace=true,features=["rc"]}
+unicode-normalization="=0.1.26"
+[dev-dependencies]
+flate2.workspace=true
+
+[features]
+validation=[]
+
+[[example]]
+name="check_evidence"
+required-features=["validation"]
+
+[[example]]
+name="check_flash"
+required-features=["validation"]
+
+[[example]]
+name="check_tagged"
+required-features=["validation"]
+
+[[example]]
+name="check_pipe"
+required-features=["validation"]
+
+[[example]]
+name="check_models"
+required-features=["validation"]
+
+[[example]]
+name="historical_pdf"
+required-features=["validation"]

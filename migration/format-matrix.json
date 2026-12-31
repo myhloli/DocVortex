@@ -1,0 +1,238 @@
+{
+  "baseline": "f92089f75d120f42763d81d5b61a071288025e72",
+  "extensions": [
+    "csv",
+    "doc",
+    "docx",
+    "dps",
+    "epub",
+    "et",
+    "htm",
+    "html",
+    "key",
+    "latex",
+    "mht",
+    "mhtml",
+    "numbers",
+    "odp",
+    "ods",
+    "odt",
+    "ofd",
+    "pages",
+    "pdf",
+    "ppt",
+    "pptx",
+    "rtf",
+    "shtml",
+    "tex",
+    "tsv",
+    "wps",
+    "xls",
+    "xlsx"
+  ],
+  "wps": {
+    "wps": [
+      "doc",
+      "docx"
+    ],
+    "et": [
+      "xls",
+      "xlsx"
+    ],
+    "dps": [
+      "ppt",
+      "pptx"
+    ]
+  },
+  "formats": {
+    "csv": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "doc": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "docx": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "epub": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "html": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "key": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "mhtml": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "numbers": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "odp": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "ods": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "odt": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "ofd": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "pages": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "pdf": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "ppt": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "pptx": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "rtf": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "tex": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "tsv": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "xls": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    },
+    "xlsx": {
+      "markdown": "verified",
+      "html": "verified",
+      "latex": "verified",
+      "docx": "verified",
+      "epub": "verified",
+      "structured_content": "verified",
+      "pdf": "verified"
+    }
+  }
+}

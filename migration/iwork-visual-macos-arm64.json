@@ -1,0 +1,4518 @@
+{
+ "counts": {
+  "pages": 1963,
+  "characters": 1028076,
+  "exact_rgb": 1375,
+  "links": 77,
+  "images": 1331,
+  "segments": 15469,
+  "backgrounds": 625,
+  "path_groups": 124,
+  "recovered": 14,
+  "wrap_spaces": 3
+ },
+ "digest": "1a1d7ad97e037d6cd0946f2fe6de977ddc09f85d1a830fbe8dc041a8b9547a62",
+ "lines": [
+  {
+   "pair": {
+    "key": "key-fa9d9fd2dd939d7b0ec6",
+    "index": 6,
+    "positions": [
+     [
+      [
+       356.7843017578125,
+       253.71741485595703,
+       256.6364059448242
+      ],
+      [
+       356.7843322753906,
+       253.7174072265625,
+       259.555419921875
+      ]
+     ],
+     [
+      [
+       313.7843017578125,
+       243.59740447998047,
+       250.21041107177734
+      ],
+      [
+       313.7843322753906,
+       243.597412109375,
+       252.5734100341797
+      ]
+     ],
+     [
+      [
+       318.7843017578125,
+       252.57340240478516,
+       255.4924087524414
+      ],
+      [
+       318.7843322753906,
+       252.5734100341797,
+       258.4114074707031
+      ]
+     ]
+    ]
+   },
+   "decision": "储蓄率下标及冒号后下划线覆盖空格。上下标未移位，抽取和可见文本相同。"
+  },
+  {
+   "pair": {
+    "key": "pages-7283c2e14b339180a09e",
+    "index": 2,
+    "positions": [
+     [
+      [
+       440.3843536376953,
+       62.692909240722656,
+       532.7067031860352
+      ],
+      [
+       440.38433837890625,
+       62.69291305541992,
+       532.5827026367188
+      ]
+     ],
+     [
+      [
+       424.3843536376953,
+       62.692909240722656,
+       251.18891143798828
+      ],
+      [
+       424.38433837890625,
+       62.69291305541992,
+       254.10791015625
+      ]
+     ]
+    ]
+   },
+   "decision": "论文批注相邻下划线覆盖空格，原稿的 2.919 pt 间隙连接。字形、强调、断行均相同。"
+  }
+ ],
+ "views": [
+  {
+   "rgb": [
+    "cc2e30d50178c2b2cf2b6089f40d8db0f84f2f57cfed0a095efef2323d459d99",
+    "8d531bafbca150ba6ed090af201331685037cf71a8ddf57aea7c0ce1a2c37071"
+   ],
+   "references": [
+    {
+     "label": "key-06c7958bc3a38bf9dc4a",
+     "page": 2,
+     "sha": [
+      "6c69290409b1e31051e72f4d61490162ed382abf9e2cdaa202392235d1e4ad64",
+      "61dc5d3e33c61c7780bba7959142cde795d23c9906cf2ddd6f207e0e5fddf02a"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    87,
+    712,
+    477,
+    840
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "f6752e1b95a57d041c0edb93af0f921fed79615de7afb82e5ce3fd22812f86ee",
+    "4a989e5f93a05526151f08ea041af14e72ebd835f8d94d39b9f89adaf44fb24c"
+   ],
+   "references": [
+    {
+     "label": "key-098a36dd253fe6c84d9f",
+     "page": 0,
+     "sha": [
+      "0262303fbf391a4f3253935e314acdefd588cc7be55dc2a5ac6812740e39d98f",
+      "82693f552bc1440bde000173cdc9bba255b42d4a39a942f364281ebe783409a9"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    114,
+    220,
+    504,
+    348
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "11343511071bf795b8e51ce9d9113b14707fd767225ab4962b6f1ac9491a6531",
+    "7300d8edb956e161afcbb3ccbc5127e89569bda7bc3bd23193a027864281705f"
+   ],
+   "references": [
+    {
+     "label": "key-1eba8f2578f7fb1f6a23",
+     "page": 0,
+     "sha": [
+      "44064bbb182e302817a602de5a2e9582df6fd0a0903fb8a594715c0b168ebe12",
+      "05ae6d7a6cd5ef317b87a4a765a9bcad611aaa088b29e780246f3b12d756f411"
+     ],
+     "reasons": [
+      "text",
+      "paint"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "标题中的机器人图标已可见，原版回读空值，Rust 保留源字符和原换行。"
+  },
+  {
+   "rgb": [
+    "46b0eb503e3936fd88c7e884c1e8c9f3135763dc2dab56e861e4809b4018c6b1",
+    "dfd0034af3c473731c70457faa93a711fd99af45e3956ae99185d8fe9973fba9"
+   ],
+   "references": [
+    {
+     "label": "key-1f78714995aa6cbd20a9",
+     "page": 0,
+     "sha": [
+      "94aa9e1273ea32923a0c4248c63d9f7dabef4bcbbf20187827c04763ea08f4e8",
+      "0f0315c6177e5a934c366bab23d252de912e0f70b6bed845b3eba9306ddbee4d"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    665,
+    390,
+    793
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "2983a2e5a5f9b173a5d0807c66343571973c8c2abaf28a59aa8d565a9a897c36",
+    "418344db0b5a5f0932d8a859c5038de376f0cf444b6d19b9529dee519e3b430c"
+   ],
+   "references": [
+    {
+     "label": "key-21a7278b5f1b1e81e5f8",
+     "page": 5,
+     "sha": [
+      "c2275d5899290214f41348a323cbd9d29b69f35acb9e7e2da535d766614347c1",
+      "5e22c641d3f1260a9652435b627a5a6aae25307555de2a61043a93571e3c8101"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    87,
+    594,
+    477,
+    722
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "2ccb56cf5c46578490503d1cb8f928a285fc422440a4e378213c79a2325a2589",
+    "7dd476af03472bdf1bb8f34e62af818a781b1e2733dfea944365e513f40c0bcc"
+   ],
+   "references": [
+    {
+     "label": "key-22bf2f78d2141c3763ef",
+     "page": 0,
+     "sha": [
+      "ff02375b13c25ce4cc765afd077651c454713019b3b3f1b630f720e0e31bab80",
+      "283cdf58b603b7421c19738777c9d58be7ec7131ed5208a62d7d50fe4e51ec6c"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    71,
+    390,
+    199
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "ee71733b427475f736a55d5db992231384732a90907403716b3507f976642800",
+    "d62cf64686b1b0ac4a9805db39d035ef60805550d768d313ad5426ce98be6c64"
+   ],
+   "references": [
+    {
+     "label": "key-2e5116b60c97fa619bdf",
+     "page": 0,
+     "sha": [
+      "964ff4898caaf798b2c3b644ce86092d74a894540f5a0c0c8da51ebbef231db7",
+      "cd839131a8559ca4296e7ca6805b4400ea7f469fef75794aca9891c5b97e007c"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    211,
+    60,
+    601,
+    188
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "d1395a882b3dbfc35628a89bd010a8849f259afe0e8dcb6191d5a6b559c2f48f",
+    "e6950eeb80ab9db20d262abe0ede41461dbe29717ff4a49361f309934a850274"
+   ],
+   "references": [
+    {
+     "label": "key-2ff473182a295a064dcd",
+     "page": 1,
+     "sha": [
+      "2bea259461b2c234e671a31f611a5f1f6e99fdff3b71cd443ecae729131f1b0f",
+      "550477a49cac370431408350325dbef0854af3f4bffc64d02d8b7d9b451ff28d"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    413,
+    390,
+    541
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "99781e472bee9a9ee2c7b354a0b57931dbc1e2a953c52c363d33ff359aa9498f",
+    "99781e472bee9a9ee2c7b354a0b57931dbc1e2a953c52c363d33ff359aa9498f"
+   ],
+   "references": [
+    {
+     "label": "key-2ff473182a295a064dcd",
+     "page": 2,
+     "sha": [
+      "2bea259461b2c234e671a31f611a5f1f6e99fdff3b71cd443ecae729131f1b0f",
+      "550477a49cac370431408350325dbef0854af3f4bffc64d02d8b7d9b451ff28d"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "2855707894f79be1754a8d37458df4b708f3ceb0f959abbe60890058019429cb",
+    "8cdb1c84e146078173e06d5918f9a63c4f62a8e94b700e1e7342d9295069192a"
+   ],
+   "references": [
+    {
+     "label": "key-35f50aa17188c6d9450b",
+     "page": 2,
+     "sha": [
+      "6036fe99b8b11e4bdad9f99975e14312dba74fd00579b4a9fbe160e6d5ec9eb5",
+      "46fa089f313727ce018592ee1ffdf66163ae5ca9964250a06bee10009ba9fdbc"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    60,
+    436,
+    450,
+    564
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "f98df30d7b5e84ec7d9aaad2d3920601252f3f32564961e66e715be1041881e1",
+    "e07fbe9c1deab51974f21a653cda389bde9a62a4288cd59e0a6370ae33615125"
+   ],
+   "references": [
+    {
+     "label": "key-4090e572b441348b5535",
+     "page": 1,
+     "sha": [
+      "3b9a15f643865ec7ca8e7f226a510f81f3c7d14eb88f52b6fd398af631abb6e0",
+      "2f42795af570205947d1a85997c0b4035a4f00a8dd65f85ece7760a0be37d32a"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    243,
+    390,
+    371
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "fdfc728298ba97d496d3ca01bcd1ebfe6af56f85701234b29f359305dfa421f3",
+    "ef98555397eee4f475fd40d04178a97e1509eae21252469fa01e26b98719d807"
+   ],
+   "references": [
+    {
+     "label": "key-4090e572b441348b5535",
+     "page": 4,
+     "sha": [
+      "3b9a15f643865ec7ca8e7f226a510f81f3c7d14eb88f52b6fd398af631abb6e0",
+      "2f42795af570205947d1a85997c0b4035a4f00a8dd65f85ece7760a0be37d32a"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    145,
+    390,
+    273
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "19b5b6ea042017e8cd620de8780f11294fc46a65babe97421fcaf0f021a400a4",
+    "6f4b45242d355e40165f40d97f8888857f82e4b874a30b82ca4afcbdf9fcd8aa"
+   ],
+   "references": [
+    {
+     "label": "key-4c26c00239e41c5feb8d",
+     "page": 0,
+     "sha": [
+      "9228f804eb9c3965628baec409ba90e90d6b1682697a60de4998ded931246dbd",
+      "ca172e23b0be1c99823c510a5c42bcfd0a94667138afd21e1126f26bfe4d955b"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    39,
+    390,
+    167
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "729944aeef9c35ee17e1ac84d4ad1179862d630610a8a5b869c06fb22c7c3bbc",
+    "10761d84b06f41f2c05d41ffd7d745b75babed9386708f48957fd22e64c557cf"
+   ],
+   "references": [
+    {
+     "label": "key-4c26c00239e41c5feb8d",
+     "page": 1,
+     "sha": [
+      "9228f804eb9c3965628baec409ba90e90d6b1682697a60de4998ded931246dbd",
+      "ca172e23b0be1c99823c510a5c42bcfd0a94667138afd21e1126f26bfe4d955b"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    25,
+    36,
+    415,
+    164
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "78e0997456b58118b294cdeac30f53ab88c6305fcdbf48dc16c34948aa20b2c6",
+    "78e0997456b58118b294cdeac30f53ab88c6305fcdbf48dc16c34948aa20b2c6"
+   ],
+   "references": [
+    {
+     "label": "key-4c26c00239e41c5feb8d",
+     "page": 3,
+     "sha": [
+      "9228f804eb9c3965628baec409ba90e90d6b1682697a60de4998ded931246dbd",
+      "ca172e23b0be1c99823c510a5c42bcfd0a94667138afd21e1126f26bfe4d955b"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "0a17b815bf7b959855f7886251c82f4a3dbd5b91e1d0bec5c8c9a8020e221f30",
+    "1a43ca0508a757b0b7fa828a86208efcf5a525696681f3fa1e9c4242c2fed1e3"
+   ],
+   "references": [
+    {
+     "label": "key-54a7101b19d02a8ac686",
+     "page": 0,
+     "sha": [
+      "db7667b32398906ee8fbe59882439024cb30733e1850c0beb43b8753136db212",
+      "8039af382e7daf0a6474ade32d2c7b77b5090216e0b20a04bac01a145ee159dd"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    149,
+    390,
+    277
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "c66f0cf4884f18721dfa5d7df7381864abe6c3e7ad18051b501eefc482cd635a",
+    "f906434409895cdac12dc903d8d592f2d069aebff8106cc9dbaf92f7742945c3"
+   ],
+   "references": [
+    {
+     "label": "key-54a7101b19d02a8ac686",
+     "page": 1,
+     "sha": [
+      "db7667b32398906ee8fbe59882439024cb30733e1850c0beb43b8753136db212",
+      "8039af382e7daf0a6474ade32d2c7b77b5090216e0b20a04bac01a145ee159dd"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    99,
+    606,
+    489,
+    734
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "fcb7e2bf7d3a1a95c0d7476da580b3fc3aff071280574d1ca9d362c96271d11b",
+    "772c9fd85eb72947be63a93dc403783a305284c642cd4e1e11a16a0ab3c360f0"
+   ],
+   "references": [
+    {
+     "label": "key-54a7101b19d02a8ac686",
+     "page": 2,
+     "sha": [
+      "db7667b32398906ee8fbe59882439024cb30733e1850c0beb43b8753136db212",
+      "8039af382e7daf0a6474ade32d2c7b77b5090216e0b20a04bac01a145ee159dd"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    207,
+    188,
+    597,
+    316
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "0bb252f4c0c54b5eb4c4d26476726c7f3588d7556ccf868d4383a5903e33ae37",
+    "6e7df97163fc573e788721187dce323c78e19ba4df7b3bc046a9bdef86c1b429"
+   ],
+   "references": [
+    {
+     "label": "key-5bc943f6d11c3249e867",
+     "page": 3,
+     "sha": [
+      "d908982d1d02ad6df7e6edf9df6a5291f9de09d8866c9abf2c7133413d717133",
+      "9bd4773c51f1c283c36580039c636e4cdd620f4d70aec180128c415a4438a0bd"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    87,
+    740,
+    477,
+    868
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "dd77c98d39447a90d55b528d0a577b264a464b32ab48c4c02ce907bdd8900263",
+    "5f4dc0b77c4902c28b10e3330d50b66eeef1b2ce35d10cebce146e2d20d84be2"
+   ],
+   "references": [
+    {
+     "label": "key-7191bcb9dc270bf4cbf8",
+     "page": 2,
+     "sha": [
+      "bf114c5236f4f4287dd68913111c0d7028cb25d072120e9e077fbdcdccd68051",
+      "f8daa8c4ecb419d23ae68ce8eeeb59787dcb084ba8157dd066a3dfbd522ea955"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    88,
+    652,
+    478,
+    780
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "8c34a31d304195076ec6d343c3dbfd32d470d22e1bbf0bd1601af6d7ead5afe9",
+    "e3e2a02f7423de64e9a31a4905881d6b03364a6e44ba0b690fd89a00e69b9832"
+   ],
+   "references": [
+    {
+     "label": "key-7191bcb9dc270bf4cbf8",
+     "page": 3,
+     "sha": [
+      "bf114c5236f4f4287dd68913111c0d7028cb25d072120e9e077fbdcdccd68051",
+      "f8daa8c4ecb419d23ae68ce8eeeb59787dcb084ba8157dd066a3dfbd522ea955"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    85,
+    390,
+    213
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "31e03b5ac2d3a0baefb70a9392f77ba2770850bcf6b3ccd4f7042912ba2cdd01",
+    "ca5285b0fc96d4300252409aac5d6158157f1d6061f536c81a66515d5943a8b1"
+   ],
+   "references": [
+    {
+     "label": "key-94fe685b5e1df299f0ee",
+     "page": 2,
+     "sha": [
+      "0ad6caa9d40a9fbc3cced870419312b8f533d78d361825c8d0fc13a69d83536e",
+      "8e82023b9fb48e355c61706f34237bd30c635e122f8f11ea5723acd1ce921f04"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    },
+    {
+     "label": "key-d33fc89f8c52413cf7d5",
+     "page": 2,
+     "sha": [
+      "2f47c9cc74edf26e87346c9d534d41582d33cb11069bba5215d517599dda0b59",
+      "1850689803451099c14d6f657bba40df73344eaf05310eaca573e8c4b8bbf3e2"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    134,
+    390,
+    262
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "3c21664e35ffc4f91da9a7e41fba08217b77b238aa8bde7b22fbadcc3b6531c9",
+    "6ef3e0af2708ad65f57d51f61d3e8cbb18d4251502d748822c9659737798b0bb"
+   ],
+   "references": [
+    {
+     "label": "key-be54c36512498c7ea5cc",
+     "page": 6,
+     "sha": [
+      "9cdbda4a522ba919730b088a632328d3a1c3c2cb5746292b0633c12e32c1f57c",
+      "d55ea74b1843f616d58dbc984828d492249ceddd73b7f40b265eebfbd5f18654"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    96,
+    221,
+    486,
+    349
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "11f3a8ff5040865dffe5e77f755fed46c0c6bc9aaf470cca95527348b100ab81",
+    "1f719467667ba76a1ee162dc6db7f679c453da9445ed525f849b5feeb996c80a"
+   ],
+   "references": [
+    {
+     "label": "key-d3977a78a3dfc4a4ff95",
+     "page": 0,
+     "sha": [
+      "ac864c3b94218c880fa4905cc91fb109ad4716ad12f79da79336a91e839ec08b",
+      "5aba73d6ee3ba7db37c21a4b283b7c5ce6c4e3faca14f7f504e92d42544de013"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    39,
+    390,
+    167
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "b960e2521a39b251dca30b9009710f524724843e74a89319ec5c0688feb3898c",
+    "ea4246bd4020423a1b9a970d3f0b581722e667b94125428be6d5516a0ce0fe97"
+   ],
+   "references": [
+    {
+     "label": "key-d3977a78a3dfc4a4ff95",
+     "page": 2,
+     "sha": [
+      "ac864c3b94218c880fa4905cc91fb109ad4716ad12f79da79336a91e839ec08b",
+      "5aba73d6ee3ba7db37c21a4b283b7c5ce6c4e3faca14f7f504e92d42544de013"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    838,
+    390,
+    966
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "8339f66a13edab1c2c112513d7078f54780f157fb4f0172d3d29d6b79192f4c2",
+    "8339f66a13edab1c2c112513d7078f54780f157fb4f0172d3d29d6b79192f4c2"
+   ],
+   "references": [
+    {
+     "label": "key-d3977a78a3dfc4a4ff95",
+     "page": 3,
+     "sha": [
+      "ac864c3b94218c880fa4905cc91fb109ad4716ad12f79da79336a91e839ec08b",
+      "5aba73d6ee3ba7db37c21a4b283b7c5ce6c4e3faca14f7f504e92d42544de013"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "d9945a85139486998a35eb39a045ae5ce288fd93cdacf5e6ae84c470c3a70f95",
+    "851a8921e5a07d5841da1bfe8030ae69305a26f43849d04a99aaf751b067a8b7"
+   ],
+   "references": [
+    {
+     "label": "key-d421d7cf43d636db4bdc",
+     "page": 0,
+     "sha": [
+      "865389ff03e5a987eaba4635642b8cec2e685b5a0e784c081c878894ccf1ef8c",
+      "5f3f8fee6995e97c53228210cdd301be62255d28c5f3db230f3c6ae75642cc64"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    71,
+    390,
+    199
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "cc958e06cf296eb958784f80abc4218212006a9ab6d5556729eae76fd259d357",
+    "abf5e6463499e5d303a6fbe9d48a3975611416d9c6953fb12c523ef9de700b45"
+   ],
+   "references": [
+    {
+     "label": "key-d421d7cf43d636db4bdc",
+     "page": 1,
+     "sha": [
+      "865389ff03e5a987eaba4635642b8cec2e685b5a0e784c081c878894ccf1ef8c",
+      "5f3f8fee6995e97c53228210cdd301be62255d28c5f3db230f3c6ae75642cc64"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    63,
+    38,
+    453,
+    166
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "3c8c438399584e4081d777be73823a03577b7134e244859a4111aab082ef7c7d",
+    "3c8c438399584e4081d777be73823a03577b7134e244859a4111aab082ef7c7d"
+   ],
+   "references": [
+    {
+     "label": "key-d421d7cf43d636db4bdc",
+     "page": 3,
+     "sha": [
+      "865389ff03e5a987eaba4635642b8cec2e685b5a0e784c081c878894ccf1ef8c",
+      "5f3f8fee6995e97c53228210cdd301be62255d28c5f3db230f3c6ae75642cc64"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "7e9f6b16b51e23a4b29134aba0a654d131992c2da3af0c987d3ecbd183fe797d",
+    "eb561f282819caa4c0b96bfd726163daf6d0481e381f04301ae2997b439d982d"
+   ],
+   "references": [
+    {
+     "label": "key-dc88487a907c4818a980",
+     "page": 4,
+     "sha": [
+      "aee43b4cfa3adea848e5e50a693785d6816480893c626a18cd1751e3c62b9043",
+      "a14ec20ce5d2656bbfce9bd14b75fffe6c3c5e353e755b1c350aad7f979ee29a"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    121,
+    786,
+    511,
+    914
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "1e05d020496f0bb77750fe7d98a198d29e6aae0a437c6926fb006225d949cebc",
+    "882a20ad69189af54dce097993f31df87b77e50b073437f3b023b9867c608bb7"
+   ],
+   "references": [
+    {
+     "label": "key-fa9d9fd2dd939d7b0ec6",
+     "page": 2,
+     "sha": [
+      "a775b350ed0274dce34c23c9e17ea2b4fd964e24f900d5ce7f5df6ddd1e8d456",
+      "d333acfcc7316aa3115dfd0c65cd8e1cd6ed1387d73bc2debc1edb109994fe0f"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    397,
+    390,
+    525
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "378ea4b11994366590d9e5f05020cdd72c5230c2248ee4cac23e39df064f402d",
+    "09e456ff7250b00d77de364e30357efa357e819a281bf3d2c8eb8344844e1b29"
+   ],
+   "references": [
+    {
+     "label": "numbers-03292de9fcfe74d5bbac",
+     "page": 3,
+     "sha": [
+      "b8b13292f2ef14ddb7a7ae99f230db1b864544ed422b25e50ba59444e4739c2e",
+      "102606e1071fec2e84497a85206c5489ae9d074b82f6c264d6a520fc057f035e"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    189,
+    390,
+    317
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "d90e4a3972b73a069491c09efdcc9a276542c35830fb0ea362400defd03b4364",
+    "706c7042f5ddf96533de7c24657b620a855afb694b240cef22edceff4eea19a3"
+   ],
+   "references": [
+    {
+     "label": "numbers-1163274ea34dcf455bfd",
+     "page": 1,
+     "sha": [
+      "fdb3ee4fef544504390b7d49ff30856ffa9a3ca9fe594d0fe04381f971d1979e",
+      "ceaaba0e909dd90bec247c1387241e2c3b5f8cfaea66d91d5717d2d64cbcc394"
+     ],
+     "reasons": [
+      "position",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    409,
+    390,
+    537
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "70b1b71b06589adc13133df10c8de2a4e1f325c0f8964af05661d342b5a92ad2",
+    "90a55f1a8d3790e5fb25876331313e18b369d71329287e339399123641e067b5"
+   ],
+   "references": [
+    {
+     "label": "numbers-160f327c37f67edef30a",
+     "page": 1,
+     "sha": [
+      "74210f6faeb4810cae2d63ee4299bb18ed216d9c18bd3d963732eec557a97318",
+      "1447d1b0dbfd9ceb8d690487a2325026fef274a071a536772e48b8db574df996"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    277,
+    326,
+    667,
+    454
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "23a2ba1e294aa4d5c016947f4f1f51738d205fd131dd068b25dc21732a436294",
+    "d7a644ffd9ec4beec5dd2f1e1df45d7a184609733a438a5d7a9bb47c687b6766"
+   ],
+   "references": [
+    {
+     "label": "numbers-1a7942fff22f8ffc9197",
+     "page": 2,
+     "sha": [
+      "7011d245d7147804f2553ff998fbffc3a00416ce8814ecf93571c569272563a3",
+      "8abc4400e552cec3f5343b71c767d56902660a096c2492bf9f37021096ad7aac"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    57,
+    108,
+    447,
+    236
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "0d4d3e7d01415d44c90fe6587a6941ae145f8759799b41cbd2b69d73f668751f",
+    "d28034fff8d1fb79a1130031c642745d05c0bab023028ac1b5e35b4605615701"
+   ],
+   "references": [
+    {
+     "label": "numbers-21313abc52d2d301f515",
+     "page": 1,
+     "sha": [
+      "a8df1e469c3be9e5a0f2833a977750d1a1e1fbc882623d5add592bd8bd99de64",
+      "27859e95ec019194811c90000396205ce2fdf9c3134f6422708f7bfa912a4230"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    374,
+    468,
+    502
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "7e1a033324aafdb133c67650058b718e54aad4b54d0f7c213b92a24d17f8784e",
+    "30c589ab30d8f8deba011a0b4cec8cf48fdbe46fa73a30ef504a68054d14aadc"
+   ],
+   "references": [
+    {
+     "label": "numbers-22e159dc75db55ad3145",
+     "page": 2,
+     "sha": [
+      "b9a5460bdba23137b765f1a540b3e89665e5bcca3088119d408455ed82746415",
+      "c0895ffd17613095f66cfb1722150e5a4017def1de6e5a1e6333956625912ce4"
+     ],
+     "reasons": [
+      "spaces"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    242,
+    390,
+    370
+   ],
+   "decision": "图表说明 Interactive 后的双空格在 Rust 中折为一个，文字及表格齐全。"
+  },
+  {
+   "rgb": [
+    "c437193e33b8224c07f391a4d1ff2cc06fb8ce903a5178bd8ad478893ed75734",
+    "b9e6c3693f4272711ac22ea1d817fe9fab8a960e1f987a1df035c50263bfd9b4"
+   ],
+   "references": [
+    {
+     "label": "numbers-28fb08ce183af4a04abe",
+     "page": 1,
+     "sha": [
+      "03b5df8ebecff7e536fbd8db2f4c9db6005d9280d782196870160c29442bed69",
+      "835cde617ace5de53d829fa37fbda6732bdb95dcfbbdce1b4358598f39be11f6"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    189,
+    390,
+    317
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "585b81b1947721770f2479e60c62452ad0af3c09b2da0b9245b6616dd6783ce6",
+    "75a939e36a2d2d9df8292d11ae9fd873bba23f1f31c7c0af896e9da7860796fd"
+   ],
+   "references": [
+    {
+     "label": "numbers-2d696075ad5c1c5d677f",
+     "page": 0,
+     "sha": [
+      "719b4f96342d14de6b666dfa89ee49ee6c31cb9256305d6395483c45260b1433",
+      "cda56e2376e8fbe38428842a3bab6d79cceedfc2844bc39f3f0e3f28024d1c09"
+     ],
+     "reasons": [
+      "paint"
+     ]
+    }
+   ],
+   "box": [
+    79,
+    102,
+    469,
+    230
+   ],
+   "decision": "邮件地址链接和后续域名下划线粗细略有差别，点击目标一致。"
+  },
+  {
+   "rgb": [
+    "c1e41535fbdb67f2365e35bd4e9972055b5df914d14b2f5d1068e5f34b4944e4",
+    "84d0ebed206ccd33e15ee7bf01ba7f6cf21c4e75f99fd5d09c021274f8ae08ff"
+   ],
+   "references": [
+    {
+     "label": "numbers-368b2349e1734c684ee0",
+     "page": 1,
+     "sha": [
+      "35de8f6666792c3ede6a15432fbe99096f535949a12d5306d910a1eaf18ea6af",
+      "84a900cadb8a2df000d08b657fbb651fcea2055bdaf44926a3e12cca9d0cd2a5"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    546,
+    468,
+    674
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "bca7532c1ced2ee3f26a5006c0310cd5fdf442d76e47bf740a2f7925a0a17b46",
+    "1b228ea0d3cdb62ea77e4a49e83cabd1da4b948b650cb68fb0136ed66ebbd322"
+   ],
+   "references": [
+    {
+     "label": "numbers-368b2349e1734c684ee0",
+     "page": 2,
+     "sha": [
+      "35de8f6666792c3ede6a15432fbe99096f535949a12d5306d910a1eaf18ea6af",
+      "84a900cadb8a2df000d08b657fbb651fcea2055bdaf44926a3e12cca9d0cd2a5"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    69,
+    390,
+    197
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "fdf018ddfc50411592d3993c03a97ac8a35d1c1fa14ff18eb72dafb666aa2489",
+    "5328218657eb9c8311523a085ca3a9360b254c773eef6ce2cb338a1bb7268479"
+   ],
+   "references": [
+    {
+     "label": "numbers-368b2349e1734c684ee0",
+     "page": 3,
+     "sha": [
+      "35de8f6666792c3ede6a15432fbe99096f535949a12d5306d910a1eaf18ea6af",
+      "84a900cadb8a2df000d08b657fbb651fcea2055bdaf44926a3e12cca9d0cd2a5"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    427,
+    390,
+    555
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "1e9dd6e7065061f80b67db77a6bec71957b8ae41189326668afbf756e118fb4c",
+    "be55713dfcde353baae24166f452e6f1d428ac07e394bc9f13b30772096d538a"
+   ],
+   "references": [
+    {
+     "label": "numbers-368b2349e1734c684ee0",
+     "page": 4,
+     "sha": [
+      "35de8f6666792c3ede6a15432fbe99096f535949a12d5306d910a1eaf18ea6af",
+      "84a900cadb8a2df000d08b657fbb651fcea2055bdaf44926a3e12cca9d0cd2a5"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    160,
+    0,
+    550,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "fcaac2bba5900986da9005e3036b243888a3c7964defdf5400cb6e187eb55e1f",
+    "e17f497680f406bfbe3210a3676afb85cc23eb3cdae947e5b00b1c986bf5cee1"
+   ],
+   "references": [
+    {
+     "label": "numbers-368b2349e1734c684ee0",
+     "page": 5,
+     "sha": [
+      "35de8f6666792c3ede6a15432fbe99096f535949a12d5306d910a1eaf18ea6af",
+      "84a900cadb8a2df000d08b657fbb651fcea2055bdaf44926a3e12cca9d0cd2a5"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    69,
+    390,
+    197
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "496dc2eddcc344aa118391668d2b29d8ec1ee2ffae236e186f507c7302c3d7bd",
+    "48c10da634b6c8500255fc3a30ac30035833b4a8c5ba2e603d656be6843aa6c1"
+   ],
+   "references": [
+    {
+     "label": "numbers-368b2349e1734c684ee0",
+     "page": 6,
+     "sha": [
+      "35de8f6666792c3ede6a15432fbe99096f535949a12d5306d910a1eaf18ea6af",
+      "84a900cadb8a2df000d08b657fbb651fcea2055bdaf44926a3e12cca9d0cd2a5"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    308,
+    390,
+    436
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "a77c7a843d4f44860a249fc32a28cc6f5443c6d804d66fd65fe06c127d8a2e2c",
+    "0e5a95a6fa892fb771455d48c9ffdf9c65ab5b2b1c115d79dce89583a60bdd8a"
+   ],
+   "references": [
+    {
+     "label": "numbers-368b2349e1734c684ee0",
+     "page": 7,
+     "sha": [
+      "35de8f6666792c3ede6a15432fbe99096f535949a12d5306d910a1eaf18ea6af",
+      "84a900cadb8a2df000d08b657fbb651fcea2055bdaf44926a3e12cca9d0cd2a5"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    666,
+    468,
+    794
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "587d3e0af0feb5d196d5c331c5ce2b83da5dc305557efe28e18396aa3e09ca80",
+    "134abe1df2e4f9c90c016253abaa9ba8ec06daae24b3ed7c166d5b641e188ebd"
+   ],
+   "references": [
+    {
+     "label": "numbers-368b2349e1734c684ee0",
+     "page": 9,
+     "sha": [
+      "35de8f6666792c3ede6a15432fbe99096f535949a12d5306d910a1eaf18ea6af",
+      "84a900cadb8a2df000d08b657fbb651fcea2055bdaf44926a3e12cca9d0cd2a5"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    546,
+    468,
+    674
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "969fa6bd0c2b7843fa5dfd3ce230cf91d2f673176cee81b22f73a70b028ffd28",
+    "1547a1d71dae9bf0912486690027e824591e4f5a4dac08dbf865d73e27fa2cef"
+   ],
+   "references": [
+    {
+     "label": "numbers-3c116f1070b2e46b0ebf",
+     "page": 0,
+     "sha": [
+      "92eaff3e68cf353f15c2728ece4b35a671782c6ccf9098e07e97fa8f82d27135",
+      "0641c155573fedf00044424692500df6af2a18cafa3de6aa5853cc58641269a5"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    52,
+    390,
+    180
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "d3e74c79c7da246033a2af25b4d6fe028d52e216070ff9f19bbbb7fa66b9a6b7",
+    "d9de148dcb8e635e30338d30ad46482dc588037be680a600ffcaa13ba029a20c"
+   ],
+   "references": [
+    {
+     "label": "numbers-42e59d1c1cbf628beb3e",
+     "page": 1,
+     "sha": [
+      "3789c289a9b08a5c0fb4ca8e42d35bc78c40e8c33115fa52916b08ea1785d738",
+      "cfa8358c98620dc1dde9fc0da02d9c0fd0fd64e704de26b4d0d36707b654c6a4"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    160,
+    0,
+    550,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "6216d805e38ec9fb38edc273c55eee1197c3b719cb74fa93b3dfe461f1bb351c",
+    "f1a34d477d780610d9fe3e4aa0b99959e836f96123b1ebd01e1684f28a9ebecf"
+   ],
+   "references": [
+    {
+     "label": "numbers-4e066321f28b1e594e19",
+     "page": 1,
+     "sha": [
+      "e6d4ad02b83f8cdbb21ae26e8ae2149a9aac7f0117bbb47ec097790c2bba3fdf",
+      "bd066eac58ee73fe8b1de36800716d7fc3c68f2e1a82aaf1bd69c61693c3f9d3"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    94,
+    390,
+    222
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "5f80a05b6f3ce1f53ae3f4b49cf49f7436b1cdd250ca0ffff74f6f2e9d71e861",
+    "90adeb628c25c36a556e3b76c41ed2b0b457394d5e91f7c57a8fc42feb4d3d49"
+   ],
+   "references": [
+    {
+     "label": "numbers-4e108c9be8f36880e979",
+     "page": 0,
+     "sha": [
+      "1c7ecd6df8c0e66d1a0046487a991ed3211d92bcbb42435966dd1382489c396d",
+      "9a6b6c74c399c602bec20510ed7e647fbbd088f794d7c633e023d1861c7510b4"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    42,
+    463,
+    432,
+    591
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "7c1dfe337e08d131077f7e80cbfdaac00e709e708c3438134241560c99f1c111",
+    "8d66bdc47c6f39ec5f712c3a4637db0d6c299d4a89005a59ce7f333649bfbd65"
+   ],
+   "references": [
+    {
+     "label": "numbers-52b0ddbf36a875d5743b",
+     "page": 1,
+     "sha": [
+      "39d4f173f58e23c2a63394015422211c12c68e4233699693df53be609549f627",
+      "11d726bde86b4ecc3d824989ab777a4930d232b2071b663ae8a8ca2a164549ea"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    379,
+    390,
+    507
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "70ed5c1197e4c834dab22d55cbc6499538ee1129a0f3efaa80da8f51d553c727",
+    "189921e1aacf3b4ba8a416a9d859a660b9dee6e007619671f69cf7f86d16e05e"
+   ],
+   "references": [
+    {
+     "label": "numbers-52b0ddbf36a875d5743b",
+     "page": 2,
+     "sha": [
+      "39d4f173f58e23c2a63394015422211c12c68e4233699693df53be609549f627",
+      "11d726bde86b4ecc3d824989ab777a4930d232b2071b663ae8a8ca2a164549ea"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    160,
+    0,
+    550,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "12144ed775bf3a5a95055e935a3008007278c4cad28cf6939148d4eada507bb3",
+    "b08146912c4790d3faf4bf8fdafaaa2326c7cb9d2d05539d03690d27f3365260"
+   ],
+   "references": [
+    {
+     "label": "numbers-61e885a7f6f00e5d509f",
+     "page": 1,
+     "sha": [
+      "45c0ccd37d1123fce7b419c937ad9326e86333fe10e79b6bbe33227a3650b66d",
+      "b2fd89ce8247ae54865f66cd9633c8291cbf1caff9b65cbee55706edf61d3c35"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    144,
+    468,
+    272
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "e1e0fc9fba88b1048ba7398e20f8c9b5d8221426ef3d6300c294ab56e1b9b912",
+    "2f79c2381884746c04b1a4698fe4f184ac3d62a1b9f4ea295e11b5fb34bed808"
+   ],
+   "references": [
+    {
+     "label": "numbers-6734e8dd15b77da82d87",
+     "page": 2,
+     "sha": [
+      "ea5376fde849b84380c30cee5c47f84969503b655bb500e38b2f07bce66e8828",
+      "4d17bc754cdd81bcb5f0a611147d3516fa78d16215b4f289734d50fcf16711dc"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    389,
+    468,
+    517
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "d990295aecfc46b2b4a8409ead5d7ebf2cc2398fe43db4a0f2e129d63e121e98",
+    "2f2dc56a98586815ce6e7acc0d397301a97fbe4cf5c4ce61d99cd2dbb4ab552b"
+   ],
+   "references": [
+    {
+     "label": "numbers-6734e8dd15b77da82d87",
+     "page": 4,
+     "sha": [
+      "ea5376fde849b84380c30cee5c47f84969503b655bb500e38b2f07bce66e8828",
+      "4d17bc754cdd81bcb5f0a611147d3516fa78d16215b4f289734d50fcf16711dc"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    127,
+    390,
+    255
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "617b10b46c95d56f9e218b75fb819e59f601c55b4ecd703676ef09b21f2e9051",
+    "1cf23f8769345985df596c36f8a5ceb877518a643556ee5adbcc375a5ad5a7d4"
+   ],
+   "references": [
+    {
+     "label": "numbers-6734e8dd15b77da82d87",
+     "page": 5,
+     "sha": [
+      "ea5376fde849b84380c30cee5c47f84969503b655bb500e38b2f07bce66e8828",
+      "4d17bc754cdd81bcb5f0a611147d3516fa78d16215b4f289734d50fcf16711dc"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    127,
+    390,
+    255
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "2d7f49e49603dceb8a89d5bd113f3d6c50bd09cb97b0be31d2fee333f96e3634",
+    "8dd60c81784ba52e02d73387e042dc93520dd7155375f75a3392447d10495527"
+   ],
+   "references": [
+    {
+     "label": "numbers-6734e8dd15b77da82d87",
+     "page": 6,
+     "sha": [
+      "ea5376fde849b84380c30cee5c47f84969503b655bb500e38b2f07bce66e8828",
+      "4d17bc754cdd81bcb5f0a611147d3516fa78d16215b4f289734d50fcf16711dc"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    127,
+    390,
+    255
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "6f4ab6ad83a747f8ef6bd67107ef28bbe1fa740e8831a87cf1503e895dd4667b",
+    "1d5cdb13dcde2956881bf0b85a29407d0c692fd2c2ba10e52ba22acabc912846"
+   ],
+   "references": [
+    {
+     "label": "numbers-6734e8dd15b77da82d87",
+     "page": 7,
+     "sha": [
+      "ea5376fde849b84380c30cee5c47f84969503b655bb500e38b2f07bce66e8828",
+      "4d17bc754cdd81bcb5f0a611147d3516fa78d16215b4f289734d50fcf16711dc"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    434,
+    468,
+    562
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "a4686ddde5e1d12ed5bdf4900c327b3b380c6fc2b0cc68d22f0a4f682fd6e65d",
+    "5974b82a40c0f29747c60ef844b00a946abf41a8a8f1ed89740bdddcf76b8b23"
+   ],
+   "references": [
+    {
+     "label": "numbers-76ab5ef712a5b80c363c",
+     "page": 1,
+     "sha": [
+      "1dec67836be0d644b32a0281dc10b3b519fed28cc62db6de1025aeeb6ca36762",
+      "4f5567c17565315e878c4559567c46cd85289087a1806bddf6e54147ab634d89"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    },
+    {
+     "label": "numbers-d83845489f68e9347af9",
+     "page": 1,
+     "sha": [
+      "1133acbff482b6794ac45869ba844119a2a858c7f4c0b84fbe1663f0c2dce250",
+      "22c79844137a1482ccbf12bd2b4ed219de0600087fbdba752bb1ce1fa470ee78"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    237,
+    390,
+    365
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "5058c4f6a37c67427bfbbd8b3fb909208a1140e34d80bcd542d9ae86dd42f31c",
+    "a2c2aef320cc1c76fe896a0a7a8e68c2e83eb48eb341704009c7a0590c009417"
+   ],
+   "references": [
+    {
+     "label": "numbers-76ab5ef712a5b80c363c",
+     "page": 3,
+     "sha": [
+      "1dec67836be0d644b32a0281dc10b3b519fed28cc62db6de1025aeeb6ca36762",
+      "4f5567c17565315e878c4559567c46cd85289087a1806bddf6e54147ab634d89"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    332,
+    390,
+    460
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "37c42bbbe16d8a5f762817925a2b967f1116e0e4252b82d51275381bc41b8ade",
+    "19016b2425d6eea7c587caaf24df1cfca4a625eb4365e9d2cd26130409939f76"
+   ],
+   "references": [
+    {
+     "label": "numbers-76ab5ef712a5b80c363c",
+     "page": 4,
+     "sha": [
+      "1dec67836be0d644b32a0281dc10b3b519fed28cc62db6de1025aeeb6ca36762",
+      "4f5567c17565315e878c4559567c46cd85289087a1806bddf6e54147ab634d89"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    },
+    {
+     "label": "numbers-d83845489f68e9347af9",
+     "page": 4,
+     "sha": [
+      "1133acbff482b6794ac45869ba844119a2a858c7f4c0b84fbe1663f0c2dce250",
+      "22c79844137a1482ccbf12bd2b4ed219de0600087fbdba752bb1ce1fa470ee78"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    278,
+    69,
+    668,
+    197
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "564718e7be1a78efd39fc8493e3aee33edf387880e16d75fb432121a21b8bfb9",
+    "76c75f473a7600b5b3df14e9e0c6afc6b233f76d516e716373436e03af4ed946"
+   ],
+   "references": [
+    {
+     "label": "numbers-76ab5ef712a5b80c363c",
+     "page": 5,
+     "sha": [
+      "1dec67836be0d644b32a0281dc10b3b519fed28cc62db6de1025aeeb6ca36762",
+      "4f5567c17565315e878c4559567c46cd85289087a1806bddf6e54147ab634d89"
+     ],
+     "reasons": [
+      "position",
+      "paths",
+      "spaces"
+     ]
+    },
+    {
+     "label": "numbers-d83845489f68e9347af9",
+     "page": 5,
+     "sha": [
+      "1133acbff482b6794ac45869ba844119a2a858c7f4c0b84fbe1663f0c2dce250",
+      "22c79844137a1482ccbf12bd2b4ed219de0600087fbdba752bb1ce1fa470ee78"
+     ],
+     "reasons": [
+      "position",
+      "paths",
+      "spaces"
+     ]
+    }
+   ],
+   "box": [
+    277,
+    465,
+    667,
+    593
+   ],
+   "decision": "CHF 长金额分行后原有的全角分隔以普通空格显示，数字和后缀保持可读。另一个同像素样本相同。"
+  },
+  {
+   "rgb": [
+    "67d2d8057d65c9420d6b0cdc5cbf62cc49eb0866d14321f2b2adf9bd56d147e6",
+    "7fbca6b4bcbf469c6e25b93d2f6b35f7b30afd29e5d24be69b370ec9540a67a5"
+   ],
+   "references": [
+    {
+     "label": "numbers-814707cbb426242ffbcf",
+     "page": 1,
+     "sha": [
+      "a8b097522cd0a528b2d6a54124ad9599657b7f3a011363ad4193db4a2f14d055",
+      "ff4ce88277687666a431ec72c4fa4dc0bc10ee87cd8b0d98c3340928d73841b6"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    16,
+    88,
+    406,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "94e1e54aab3d08c4744e47019452bb876f4d21c7f5ad18807dd0816197538d14",
+    "24f59d419561958a63533c4c81b79afb4a4c0effa37e3171367e7b31052eee86"
+   ],
+   "references": [
+    {
+     "label": "numbers-81814eec7d90108595f3",
+     "page": 1,
+     "sha": [
+      "f05d553aa61af6fa5bc0eb40802c2b7842ccbc1f88c5404d37e77f64cfbc8cdc",
+      "ec8e23ff0518d25fe2b3b57dce1000ff6e3164f6eebaa56a9b2c5e4073db308a"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    160,
+    0,
+    550,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "c5489c9bc97c337d47945e9ea8ce6ed63062a17808fceafd05c2340d91d687a8",
+    "dac86b9b0f50f1f3458da0bba9226debe657ad73f9e5f69df5a332a1c101d2b0"
+   ],
+   "references": [
+    {
+     "label": "numbers-868b58c32eb029838e89",
+     "page": 2,
+     "sha": [
+      "c8e4338db1b6a3cc6131b710f4a13f12fa33998852ed6c3822ea8a6e434a0104",
+      "02d3736a0b084bcd1607d47f0ffc67b9dc6761c83d26a00f8a6838819769733b"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    277,
+    352,
+    667,
+    480
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "a3a294c7566f01a7a873f1310bf2302d8131f0aff67f8aa14efdb26df92fd2cd",
+    "e36e17067ef1cf0b8d4b4d9d81e2b1fc6c54fe7f9a5247c9fc0ccc73dda2a523"
+   ],
+   "references": [
+    {
+     "label": "numbers-9371c5b1d6ee4dfa1756",
+     "page": 1,
+     "sha": [
+      "ed47fdf58fa9b2827902046a872a42f1a7b7f4475561f60eb578b832bf3386ad",
+      "18ce8263deb9bf7f5ead32fee640491557d69558c74ce770fb3b5f51eef920a4"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    333,
+    468,
+    461
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "1664ed726a6da2bb8a4365333eb7aa6d94ec5130638a1496848e850989495d74",
+    "9d79ad1eae4d917c0a3ac7225126bd85c7ac433c2de7bbc26dc9954f30757475"
+   ],
+   "references": [
+    {
+     "label": "numbers-9371c5b1d6ee4dfa1756",
+     "page": 3,
+     "sha": [
+      "ed47fdf58fa9b2827902046a872a42f1a7b7f4475561f60eb578b832bf3386ad",
+      "18ce8263deb9bf7f5ead32fee640491557d69558c74ce770fb3b5f51eef920a4"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    834,
+    390,
+    962
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "115e60e2b8707857b1315db63eab9f5d49a62fbf5375d53a66280372a0341bc1",
+    "d77abfff51a827d6fdcee2a05a4f57b0120074f3bedab8af660a529e2a27557c"
+   ],
+   "references": [
+    {
+     "label": "numbers-9371c5b1d6ee4dfa1756",
+     "page": 4,
+     "sha": [
+      "ed47fdf58fa9b2827902046a872a42f1a7b7f4475561f60eb578b832bf3386ad",
+      "18ce8263deb9bf7f5ead32fee640491557d69558c74ce770fb3b5f51eef920a4"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    512,
+    468,
+    640
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "9c5bc63acdbfc13083e7ef563c750b090507378e086f7f98f0e3800ab600f19f",
+    "1e88e59e08c3fbadc4da494e77792ac487aff2a06f54a4b86958dd9cf53520d8"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 1,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    26,
+    78,
+    416,
+    206
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "77bd02359e970b95cc728b1c3be5f1705e27e5793f99a68cfd5dbb973d297e91",
+    "3df4ec5a47a7bbf5d912b5c1c6916b48a89e03b0ef2eaae7cfc1540fb237ae85"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 2,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    114,
+    458,
+    242
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "f587f45c6c82ec508edebdd9c630cc71e8201a5785ff4690ae93b5b17a9ff083",
+    "00d552d0693419b5f8140d5f92ca3e3998071930afd6483fce717ec4cf7208f5"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 3,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    343,
+    468,
+    471
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "edf9e745aa0ac8c01bd5dc9ff04063d18165cf5b58c820a81fcedc211f1b34ea",
+    "1c0af2698c86345d6f77e3578ac4c3389cec2b685bee7d13aa0cbec209de0c96"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 4,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    26,
+    112,
+    416,
+    240
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "78b1135ba36d40d76d25c09d3053ab5e3dc578d8a83295ca8ccdbb509bb7c8de",
+    "27b7d207d1a1da7652f8d22e6beaec7cad0859521042e1f9841137f91dd48c6e"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 5,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    343,
+    468,
+    471
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "c4b48e3ca3a30f4f009d4dfc015b388132d0580c56ca3b2df88367bdab3513bc",
+    "447c73517eac4db02c5ede057177e0837c471b7b717242f120fa153bf2d3d4c1"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 6,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    104,
+    458,
+    232
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "568de020b4e208851d90f1e89a5a48aca8155a61ea0471f5bbdd3a1b1a0039f5",
+    "c10813c3ba27aa239d5d0014446833304ac6a89d1b907fbe63a001a12a291a7c"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 7,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    104,
+    458,
+    232
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "4fe12a5703a54f1de4d03977c4437d68aac8b0bacd15d7452b4d26a847d6369d",
+    "98b4686da38a38ed3538082095ecb224149d4fe41654eed6fa4a9d65214dc5bd"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 8,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    26,
+    25,
+    416,
+    153
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "0a0b6aa58a04a1140240345bb4be3f5245e35c105cc4db40f05824193416c89e",
+    "34abe79f43643c08a860befb900582989c0ab22940d30d1a9171e221b3d756bd"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 9,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "6ae3a70c28b473954f96ab72bcb614ff19bd59bb8f6fbd63d122e661e54de0b4",
+    "aaf41049b13576128ffcff58a7cddd74e918969d9b73f09b124d8040af12c2ea"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 10,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "a924a67700189773a40740b47c21e120b8ade30dafff4e7e9c3b186b6e99d5e6",
+    "1fb9c0b0146e42a6c1b6cdeb3bb63601ce4039eb7c036175ad5e0b01f17eabfa"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 11,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    68,
+    458,
+    196
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "55a6b2416a71d02906ab0d0080660392956f25b1ddc4429fdd6f0ed5e73e2227",
+    "61f22c465525d5a62610acc6f71aef9eeed7d830ec5ef26d4cfb135971ed7be9"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 12,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "d615ed4b96de9ab9d9851b4b3273e1c73313e4ccdfe031743686bf2730a16c50",
+    "9d08539a68499938c67f9ccbea5c5b0bbbdee97bffc6750edadadd8cd947c3a8"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 13,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    80,
+    458,
+    208
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "22f8d0ab4ab6bbe942c511221859377dfe97805ef5510c1cb3f015a12331fa24",
+    "011d711ec25e5759b8aa6a7c98a7a7b3daa718756a41103cd73d12b3f74eee40"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 14,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "4dca81bedf833e203d6331d632ac34fdfeff1ec1d3f1ac24fb23357bf9d353fe",
+    "7fe600e43e93eefa51fed9a429d2bb4d49037439007756d7135c7d3e59f098b5"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 15,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "6bfa77b37b38ea327f35994dae0d2227ccb9e08b05612ba133cd1f1207b0b195",
+    "af6a70aad0522d27a903ce0e9e3d8c33458906a28cad923bf3438ffebb8cc8d3"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 16,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "ed3c8d989307bd8cf3bd0a4e7065b679e54b24fd841b65d44f2953ff9500716d",
+    "a5fdde38273cf3d99673545706ce9e1e9781bd4fc9a53f53aca4ff20054fbd7a"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 17,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "6753fadd0527731557b3a3f869b1672261336539d4344bfe79140b60ece573db",
+    "8d168687fa5ce94e15fef78c75ecc8e1ca0ef8afec3a42b31ed50a683c0f71f7"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 18,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    633,
+    468,
+    761
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "0e5a987acca6d648098c86a6f4c6fe6477caf289c6fabe8dee687f3f581a93ac",
+    "e440019d511ab4fc98bc54c00f98bb98d4dd9e4af7131489b69fc8e75e2a72da"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 19,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    78,
+    458,
+    206
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "bcbee0cd3e3b88cf41f38a8f5e551d4817d3385fa9e34e7b9e17860d250372a6",
+    "2ec2a391d9d4d8cad45bed738c3d6f4fc3ba2c4ee2ccd9a3f6f520c867d4637d"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 20,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    293,
+    468,
+    421
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "7aa9d347f88d0e1fa5c0e43d1ad75ea73fe6266cd31c547c09d4e37ee87e01ad",
+    "c3639025303441efbd99b88bd765ad2b6b95e7c06f53be368246030593fd3625"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 21,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    26,
+    98,
+    416,
+    226
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "155723ddc2508ad83a4a3351edeeee9dfb1a833ae26d896f1db1b41dd19e2553",
+    "ba73fe71616e752153c5963d5703ca2c8b4d777013651787f534ba629a0053ce"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 22,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    343,
+    468,
+    471
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "a5f9ceb0976dc2070afae020a5891b58c8b15f68f6756c6c2f23f91fea692f4f",
+    "eaa590ca3a937dc01756c48690aa945a493b0598bfd7bd3e798a0bfd3bd4fc15"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 23,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    104,
+    458,
+    232
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "f84611a1927454ae6dd81f8a0772c919bc61068a46b0d72ef67883758c45dee4",
+    "e5077aa378d4e558aa1f77e5d3eaf8d7b9ff1390149e21bb20d1a682ab35d523"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 24,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    104,
+    458,
+    232
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "0938fbf6dfa91001d68efba1a8215bd0172e8604b818c88a4c2f3543fc47e9c2",
+    "7c17c961e682b010c285e7c8b4b3fc2cda53e8d1aa5eb07d6c1861e4842b75d8"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 25,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    26,
+    88,
+    416,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "a4b957694d5b758770eac1461543a6505761c4f7afb1c879233e054f67a10578",
+    "905b7023481647d905e4b3f18679c565d813dc1ba543c1c399ac1923ddb30229"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 26,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "61a74f4969dd2d20ff6698727693a26005bce0daf53e12f557d25e052ace06e1",
+    "919bd4e8f7a529748910c09e5fc3532174679a2cac8e2d122c47dfc0e28df4d6"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 27,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "8c2b958a4fb71b71526606091838488186026dfbf418a9b2d08f789bdc6933c7",
+    "72bd8b303832fcc52a723344250345b70849b9dff7cfa6fdaa4782ddcdddda86"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 28,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    94,
+    458,
+    222
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "7bfdcae707a63bd34e29bf7001644f3b5f74e818f57755d6383d8f041e8a56f7",
+    "69249bf96f4726c035d54e5a7e63fa0484c32ccc949a70c22df3435a1b009de8"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 29,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "35c45a66b524432d167834c97f8dccd2ac4edeed13f0c7cf53c302b044f9a01d",
+    "71d396fe6c2c0e22fddecee90b8e0ff68446a81266e8dfe08f0adfda3093960a"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 30,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "2748f91f648a8a02dae0cd37106ded9e5f350c8f9687fa7baa4d1e65fc7dee3f",
+    "d157753c0027fea43bcd2ce901cd35e071517fb8563cd672936c80ac8dcd126f"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 31,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "5d9351edfe1b3157aa73cb23925ef212ed1aa2f59ac91dc3aa4428ab25444fc7",
+    "ef16ea8cff5e654239ef4cd4f5d5a45e0d05fd6450f836286b0992bb595ed121"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 32,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "ce7bc4e0adac24f4f94d5abb4d3ad03c8629ba663632f1253eb69b1f632f5503",
+    "cc399e5fc3990416a1ff3b3bb62b1d5056cf6ea12fc791a8226b286431e67100"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 33,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "f1f46316b4dd577bb157459ccde83eacf40ddc59aa3ea329d5a8905890e70e5c",
+    "cbc54bccca862c174d3c901deb27176be237f083e22ce247a32487aa129413b1"
+   ],
+   "references": [
+    {
+     "label": "numbers-95cfdbf9d62001ca84ad",
+     "page": 34,
+     "sha": [
+      "24f2b77a23c5326eaf6776e33f3e9533f54f35081f5e754f473bc17972ff323e",
+      "a49701ff0ac3279946a22a3fd6bb7a4f70ffad4a0c3506637a6445c04630c684"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    68,
+    0,
+    458,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "75cce7f3c607ea6960ff520c837c50a3a26b60d57f2530018e52412c22a58b5c",
+    "315ba556cae850e779e5c94310ede352d53312fe89ca0b49d5f5660732428d42"
+   ],
+   "references": [
+    {
+     "label": "numbers-9995659a75d49ba34bc8",
+     "page": 1,
+     "sha": [
+      "35b47d1050036e7aea5110d06dd316841a93da0d1a193f114a77a49ffd9463ed",
+      "5789c925adfd068dcfbb6b6440501ff295a046d0cd7bf826ac6141ee32714a68"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    160,
+    0,
+    550,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "e9d9475d7233aed02b648cedc3892ca5358283720fde1b87a3605dee8d1d1c1a",
+    "835db11588010e45d94b6073169e80e6322d850c85a10c6871e503b29e4366c9"
+   ],
+   "references": [
+    {
+     "label": "numbers-9a0d50e9e078342c1db0",
+     "page": 1,
+     "sha": [
+      "a519dd87a9e25cf831cc1185a2299a326acfc500439ce4f7c738178784b9d680",
+      "8b52382f16c83b8737bcb48561743375bf8b1e950d89eb71d96dd04440508238"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    237,
+    390,
+    365
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "f675064c56222267851bf7df273a4060438c506aebf0a66408128a317910ebef",
+    "e6e61c3d6ac5c9367e001edece555dff851a3f3dfed3914a170bc11c2409c543"
+   ],
+   "references": [
+    {
+     "label": "numbers-9b3ba4b52b2eb3ffd1e0",
+     "page": 1,
+     "sha": [
+      "0a6732fa71f73316f11d52517098824caa424aee88dee1a0315a2fa27e1e439e",
+      "55623ccf569d35e7f8e42aa89cda814560e620e6b393795ed35b7bf63c85e240"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    124,
+    390,
+    252
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "b8c729a7aaf5294212edce2ea7835ba94047167879ee9640a50386d34c18b50a",
+    "604731cf75d17e4b812687c99344aac9000f45a266f716dd5559d204dee44774"
+   ],
+   "references": [
+    {
+     "label": "numbers-9c87340d7a6d7e11950d",
+     "page": 1,
+     "sha": [
+      "5724490083f47bc566495b64f0953bb12acfedfe3a8ee09dfca57599f18ce0d5",
+      "294139d13c4c0aac44cc02b7a2fc83b41a75f3f337562fe35e67ac975a863547"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    69,
+    390,
+    197
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "8d66d84c8e508645f9691e52fb249a378d6d24d020a0c1a0380cb87380efad28",
+    "6d482958fe430b331879cb0a5d8eecbb3fa5b0eba6e71e8f3c0de0d2c0bd6f8e"
+   ],
+   "references": [
+    {
+     "label": "numbers-9c87340d7a6d7e11950d",
+     "page": 2,
+     "sha": [
+      "5724490083f47bc566495b64f0953bb12acfedfe3a8ee09dfca57599f18ce0d5",
+      "294139d13c4c0aac44cc02b7a2fc83b41a75f3f337562fe35e67ac975a863547"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    641,
+    468,
+    769
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "71124b29ed387221211d1843ec3bb6d2a2465b6f5db18b88e33dbf51bd935524",
+    "283560f22700e10061b122794f1a0ec06ddcdfb73cb21793274d7432cec00cff"
+   ],
+   "references": [
+    {
+     "label": "numbers-a5d9603136b2a6721a73",
+     "page": 1,
+     "sha": [
+      "fd2dda96d6afc65893baa166fc2a0090430f74ab628c27fb4225928676f53902",
+      "c61aa1d32320c75a2c732d084dcec723cee5a8787a5ee84e0cc57b8bd715478c"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    160,
+    85,
+    550,
+    213
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "c4b85838f31f1a7dd37f22346eac1963be00a2ae6f079520d68293a0729fdd55",
+    "d19c6adce55857431506a587d456527bd2daf822f76950de42935e47fdfa524d"
+   ],
+   "references": [
+    {
+     "label": "numbers-a96def8d737ec1d0262e",
+     "page": 2,
+     "sha": [
+      "3b5dc655755fd3d23205b86042c7bbae26b20688108dae3b3c8e6c627549ac8a",
+      "20f9993063cbe184c285fe5f0b4d8e5cb9de960385aa05aada0ba540fe65dece"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    26,
+    114,
+    416,
+    242
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "d5c0f02c05e0363c92ab4520166368f42a6da88e012a84a5bafab438fdffbcc0",
+    "a919da17bfd85d370606601a5b3940e49f7c9264371e22548ab9ee942e13c078"
+   ],
+   "references": [
+    {
+     "label": "numbers-a96def8d737ec1d0262e",
+     "page": 3,
+     "sha": [
+      "3b5dc655755fd3d23205b86042c7bbae26b20688108dae3b3c8e6c627549ac8a",
+      "20f9993063cbe184c285fe5f0b4d8e5cb9de960385aa05aada0ba540fe65dece"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    26,
+    114,
+    416,
+    242
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "128162c798dc148f44f1547f16bd74a965f5e3738bc47ff33642807ebd787d9d",
+    "db9d1c05bdbcd1f7f96665daf1b533ce8006cdff19f3862e68ea59a7977b301e"
+   ],
+   "references": [
+    {
+     "label": "numbers-af0c4dabd5ece4416dd8",
+     "page": 1,
+     "sha": [
+      "3fe91431bab5b92fc8ba973977e8f6bc530d7525db18980fd39de0cdc6045d66",
+      "b6976634950d838dc99b43ea09ef6d3ccfd479d489d7c603fb8a61605d3c477c"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    160,
+    0,
+    550,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "bc9a62c4a7f9f3114baf08041a2ddf4f8b0ff1afee1c8246b5b38bae32964670",
+    "df96eb0a5a91346993894f8bc92b7ea5cf25a27715171464c4c57d995f195eef"
+   ],
+   "references": [
+    {
+     "label": "numbers-c8afad07f828f177a0d9",
+     "page": 0,
+     "sha": [
+      "d78b0bbf4cb36b0302126f7e7a45ce7c92ad7105932805e44016fbae49be9c56",
+      "747d50d189182c253b43280d4abf6e756d5eed475bb550de89a810377c2518ab"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    246,
+    420,
+    636,
+    548
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "e3b4aa1fc1508da138cfb4fb19f527e643ae81c832767601fdc1265397e233ab",
+    "08b73a79fb53167e0f6d1dcff12bb98b12d61dbb431fa355bd2049e61cc37811"
+   ],
+   "references": [
+    {
+     "label": "numbers-d0160d91b2353203bb24",
+     "page": 1,
+     "sha": [
+      "3966b9a6ee9cc6bc2b99bdec6ea141e846ac3557b7ecee530c5f814b44dc4357",
+      "d27a27a335e343f0733ba32dd51190717b2c11d81dc625fa11475cf8017eb79b"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    57,
+    88,
+    447,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "0551215c536e346445c3ec5627f0ce58bf665fae79b968d7531af18e49de91f3",
+    "0564a6f97ec279461bb8681a460b160aa2f7d034d55243305de6353c70bb6931"
+   ],
+   "references": [
+    {
+     "label": "numbers-d0160d91b2353203bb24",
+     "page": 2,
+     "sha": [
+      "3966b9a6ee9cc6bc2b99bdec6ea141e846ac3557b7ecee530c5f814b44dc4357",
+      "d27a27a335e343f0733ba32dd51190717b2c11d81dc625fa11475cf8017eb79b"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    57,
+    88,
+    447,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "3bfee4b805d090e21f96698cb0734b8fecc3cacd6de650e4f3531ab9f4fa2629",
+    "4fccecc5ba8a84b47aacf02a4cb14f51e7fea5978d67487ff7e0330b6e545997"
+   ],
+   "references": [
+    {
+     "label": "numbers-d0160d91b2353203bb24",
+     "page": 4,
+     "sha": [
+      "3966b9a6ee9cc6bc2b99bdec6ea141e846ac3557b7ecee530c5f814b44dc4357",
+      "d27a27a335e343f0733ba32dd51190717b2c11d81dc625fa11475cf8017eb79b"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    57,
+    88,
+    447,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "1b8f6191170a540c9c2eb935fc610f428f90d8d494004dfe441aa032caa89e0d",
+    "e2d44858fca2d19ff01f26c7461d84e78b1f574293e684f4604be0b78ce3bc8f"
+   ],
+   "references": [
+    {
+     "label": "numbers-d0160d91b2353203bb24",
+     "page": 5,
+     "sha": [
+      "3966b9a6ee9cc6bc2b99bdec6ea141e846ac3557b7ecee530c5f814b44dc4357",
+      "d27a27a335e343f0733ba32dd51190717b2c11d81dc625fa11475cf8017eb79b"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    57,
+    78,
+    447,
+    206
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "8089662cf2dd09012a5504ba8f5d4d0bbba4a8d7bc5c7b492d12a6bf755e3225",
+    "a9754a1d3fe7042f827d9e2ab915c600aaa26caf8b2ec97464b583a74835795f"
+   ],
+   "references": [
+    {
+     "label": "numbers-d0160d91b2353203bb24",
+     "page": 6,
+     "sha": [
+      "3966b9a6ee9cc6bc2b99bdec6ea141e846ac3557b7ecee530c5f814b44dc4357",
+      "d27a27a335e343f0733ba32dd51190717b2c11d81dc625fa11475cf8017eb79b"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    57,
+    88,
+    447,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "390accc0642209d4ed9329bcda987c81f19f74ebe3bb79541aef991eab599149",
+    "6ecc67aa6801181164b343fca90915b15b215492c2a40d2c466d0a20fd19890e"
+   ],
+   "references": [
+    {
+     "label": "numbers-d0160d91b2353203bb24",
+     "page": 7,
+     "sha": [
+      "3966b9a6ee9cc6bc2b99bdec6ea141e846ac3557b7ecee530c5f814b44dc4357",
+      "d27a27a335e343f0733ba32dd51190717b2c11d81dc625fa11475cf8017eb79b"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    57,
+    88,
+    447,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "189a6d3869061bf55f15e1653c8dfc7928bcc95688083dbf745932f509402312",
+    "12115bc4187798a73eafc791c7058eee03ef373089c335529bd753545a1e1c07"
+   ],
+   "references": [
+    {
+     "label": "numbers-d0160d91b2353203bb24",
+     "page": 8,
+     "sha": [
+      "3966b9a6ee9cc6bc2b99bdec6ea141e846ac3557b7ecee530c5f814b44dc4357",
+      "d27a27a335e343f0733ba32dd51190717b2c11d81dc625fa11475cf8017eb79b"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    57,
+    78,
+    447,
+    206
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "343616a25e096c537cfa6b9fb574fce75e2a53781640e83e61a13127be6e259f",
+    "549808d1812ab490fd0118ae4d8d1d3d37e2e998351bfedecd10c8efe1b7f6e2"
+   ],
+   "references": [
+    {
+     "label": "numbers-d0160d91b2353203bb24",
+     "page": 9,
+     "sha": [
+      "3966b9a6ee9cc6bc2b99bdec6ea141e846ac3557b7ecee530c5f814b44dc4357",
+      "d27a27a335e343f0733ba32dd51190717b2c11d81dc625fa11475cf8017eb79b"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    57,
+    88,
+    447,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "d24690305073fab3443cc4581c477bff48cde827657318970669f7593d4d6a47",
+    "6afdc46b08974650f1d379df0ef773b82b24f698d95f395fd212dfa474797d64"
+   ],
+   "references": [
+    {
+     "label": "numbers-d337fc79055ea784222e",
+     "page": 1,
+     "sha": [
+      "b1c968cafdf0945c87bee2e38e99bfb4936affc44f4a30031e33109decd8b5dd",
+      "e1c07f80aa0a383740835f080f02f463aca7ff6bdeee95f596b2afc75373aaba"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    88,
+    390,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "b92c6a3032c580eca1b041b55e63e5dbd48c08c5a6169a498b391b24794b1479",
+    "81dcd80e9478c8304826ef92cbdaa0076b6fed3dfee5f74b31d00bf345a14434"
+   ],
+   "references": [
+    {
+     "label": "numbers-d337fc79055ea784222e",
+     "page": 2,
+     "sha": [
+      "b1c968cafdf0945c87bee2e38e99bfb4936affc44f4a30031e33109decd8b5dd",
+      "e1c07f80aa0a383740835f080f02f463aca7ff6bdeee95f596b2afc75373aaba"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    69,
+    390,
+    197
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "bd9d386027187e289abf81c7e3f846240e6debbccf64647b12ea26babea8dbd1",
+    "b2e8aa5091fb112f5e8f72fce8f25c779d0f399ccff44a5fcbf95de536974530"
+   ],
+   "references": [
+    {
+     "label": "numbers-d337fc79055ea784222e",
+     "page": 3,
+     "sha": [
+      "b1c968cafdf0945c87bee2e38e99bfb4936affc44f4a30031e33109decd8b5dd",
+      "e1c07f80aa0a383740835f080f02f463aca7ff6bdeee95f596b2afc75373aaba"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    59,
+    390,
+    187
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "7fd081f5dd4edf8cd392d550e3b5cc7652ec259dfdaaa34afd1802ea18236068",
+    "9ab85c078516483e79b936823515f6f6481fff79b044ca7affa055815bc771b9"
+   ],
+   "references": [
+    {
+     "label": "numbers-d337fc79055ea784222e",
+     "page": 4,
+     "sha": [
+      "b1c968cafdf0945c87bee2e38e99bfb4936affc44f4a30031e33109decd8b5dd",
+      "e1c07f80aa0a383740835f080f02f463aca7ff6bdeee95f596b2afc75373aaba"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    88,
+    390,
+    216
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "274fa7961202cab07f854c5644422b8358291f3803ed931bcba4a53d4462cc9b",
+    "e34ced52c43d42759b6869664ef6eebc6d65dcc7e00328029f91664d3a267273"
+   ],
+   "references": [
+    {
+     "label": "numbers-d337fc79055ea784222e",
+     "page": 5,
+     "sha": [
+      "b1c968cafdf0945c87bee2e38e99bfb4936affc44f4a30031e33109decd8b5dd",
+      "e1c07f80aa0a383740835f080f02f463aca7ff6bdeee95f596b2afc75373aaba"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    45,
+    390,
+    173
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "7c7a2a053318a7cb57ded8c7b05d16885bc64f1424a3eebfe9c27beaf47c3f92",
+    "61ece0c9dfca0c945817a4cfd4934a0c0cbe21e9eda57763021c0af5d5ad7dbe"
+   ],
+   "references": [
+    {
+     "label": "numbers-d4ac98982d565875e978",
+     "page": 1,
+     "sha": [
+      "94ff371cd3b140326471eb032703f5a50172c529eee81146f6c5df1e8a174861",
+      "0ad72c2054d7495155a93d638c26b293a31f388d0409e44509d5f0298990d427"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    255,
+    468,
+    383
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "10e492f92ad59a60378494604e750862aa261ab669a3ee92b55ce46bea743f16",
+    "ae455571a3f0679691a1082711c794fc580c4375d0a2cfd944c57d0bbc041fc3"
+   ],
+   "references": [
+    {
+     "label": "numbers-d83845489f68e9347af9",
+     "page": 3,
+     "sha": [
+      "1133acbff482b6794ac45869ba844119a2a858c7f4c0b84fbe1663f0c2dce250",
+      "22c79844137a1482ccbf12bd2b4ed219de0600087fbdba752bb1ce1fa470ee78"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    277,
+    546,
+    667,
+    674
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "fff10091e18fccc652fdb5813aea3ed0b17649c6ac2c143a7a600000d8331026",
+    "36736c39c516e42f97e121a201d28bec8b056396026996ddc035cff0c842878c"
+   ],
+   "references": [
+    {
+     "label": "numbers-dbfab73617630193392d",
+     "page": 1,
+     "sha": [
+      "f40ab081540ad3c9dfc642bb8c26baaa3312a424774cf78e66be3d07f53788c7",
+      "e3dd58d0ad66d792df6c6ac115c33b324fded237a36fff9dacb5c63f6f14b784"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    70,
+    390,
+    198
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "392964084d503ca13343e10fa108715e385283c444efee592d304d0129cad7d5",
+    "959c631df08df493b536e98e4cc3ec7a06d60df3fdcd760b6d99002df8f1385d"
+   ],
+   "references": [
+    {
+     "label": "numbers-e1c3706619fd9cabc744",
+     "page": 1,
+     "sha": [
+      "3fc469bedefc8688ed7882c1b6a2a4965241ebeefcb3d738e843479054c3f096",
+      "90c98404a70a26bbadbdff30ccccff18358d47b002b6f2f1c8fc4e6270d7b68a"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    842,
+    390,
+    970
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "fac1bec4780b874fb66e4ba0d2570b69a48d90d345846ea8a44f9e2115dd63c6",
+    "1029963c25887cd554c735e8abfbc0e11ffcb42365c4c767f43d91a291a9561d"
+   ],
+   "references": [
+    {
+     "label": "numbers-e1c3706619fd9cabc744",
+     "page": 2,
+     "sha": [
+      "3fc469bedefc8688ed7882c1b6a2a4965241ebeefcb3d738e843479054c3f096",
+      "90c98404a70a26bbadbdff30ccccff18358d47b002b6f2f1c8fc4e6270d7b68a"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    80,
+    390,
+    208
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "64bc66c063de09320b186e556093f21b7dd458e32f58f14a2dd7559c8fa3eee0",
+    "93d8b2d248d140b11d608e6ed10bcef13ebbb374cd27578f0ca283908f7435b6"
+   ],
+   "references": [
+    {
+     "label": "numbers-e4527b2f82b3c0be4ecb",
+     "page": 1,
+     "sha": [
+      "3612e3813366122785db8c8de8d2a224e0d5eff33d50d7e41bd843198665b088",
+      "1e06ccb58da89a5f8c16041bdad0f7323ce2c3dd3efd43ee7cbeaa770b0aef15"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    238,
+    390,
+    366
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "b11a6647f2641aaba56d6b74052b8efe5a55757af767035f4831a70e849fedd9",
+    "7e3bf759db47559925a74ddbd545c0db3b6d15d5ec004c0b4c9592517091f7eb"
+   ],
+   "references": [
+    {
+     "label": "numbers-f9c639d527f0feb39441",
+     "page": 2,
+     "sha": [
+      "4d96766404b50cc279c6825166c883965fbeaf85afef853cde677ac9219b0dbb",
+      "7ef64ea215756ebc0dc59750fa2cc5ec069b0c60da8e49971f34032f782d1f0f"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    160,
+    0,
+    550,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "5ec0683369674a90db152e07d88fb530b177aee69b285e855bfe15f5c972872e",
+    "643c331786bfb0b8dd99eef3086e99f72d6c46c5457c9664c9d7ea5c2c50152b"
+   ],
+   "references": [
+    {
+     "label": "numbers-f9c639d527f0feb39441",
+     "page": 3,
+     "sha": [
+      "4d96766404b50cc279c6825166c883965fbeaf85afef853cde677ac9219b0dbb",
+      "7ef64ea215756ebc0dc59750fa2cc5ec069b0c60da8e49971f34032f782d1f0f"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    160,
+    0,
+    550,
+    128
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "6160fa7867fccaa887c3bedcfbfb13cc4821518f1006411887ac7131c14694d0",
+    "f93bd3d9adfe309787f58b14a54b789484c8494b4e15b9a97a71610f53aa9d6a"
+   ],
+   "references": [
+    {
+     "label": "pages-007f550a94ebd425977f",
+     "page": 2,
+     "sha": [
+      "8439d4175450ddaf4d37d0d57a0132afdeffbeb2c7b274d9ecc0be39d16cb4b5",
+      "761998f430f52522d28c02bab1acae4e8c558c3c99e4dae94c9abc464456157c"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    },
+    {
+     "label": "pages-4afa0f79bc5809f9408c",
+     "page": 2,
+     "sha": [
+      "f35f71db91ffe17dad157ff7ea1bab725e4dafe581430463559a5412079bb9bd",
+      "57891e2f66c73ac916ff3f774ca3505c13984c525eebb10ca8539f0355a7a8f2"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    },
+    {
+     "label": "pages-899d4303527ed8bc4707",
+     "page": 2,
+     "sha": [
+      "f35f71db91ffe17dad157ff7ea1bab725e4dafe581430463559a5412079bb9bd",
+      "57891e2f66c73ac916ff3f774ca3505c13984c525eebb10ca8539f0355a7a8f2"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    },
+    {
+     "label": "pages-bcd62c7ec2b9215cac0b",
+     "page": 2,
+     "sha": [
+      "8439d4175450ddaf4d37d0d57a0132afdeffbeb2c7b274d9ecc0be39d16cb4b5",
+      "761998f430f52522d28c02bab1acae4e8c558c3c99e4dae94c9abc464456157c"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    42,
+    74,
+    432,
+    202
+   ],
+   "decision": "表格网格及背景完整。共线边框的分段与连接处着色有差别，行列、字形及数值一致。"
+  },
+  {
+   "rgb": [
+    "512d191ec8be30e5f39ec9d5e01633d0be8144471259c6f284c0e7aa3668196e",
+    "9484dc5be37c5fb512f0d2b90cdd266de0f156987188363f18991c1362652e39"
+   ],
+   "references": [
+    {
+     "label": "pages-03252d0190457bbd2ab7",
+     "page": 0,
+     "sha": [
+      "1a22fd1c37a3f7c8e4108222ffbf019059009ef42866bd5a3dbe710ad4c06936",
+      "5291f11b0193e1b46b7d71f65730bb6f81262272377c460c21f565de32b1c10a"
+     ],
+     "reasons": [
+      "position",
+      "paint"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    52,
+    390,
+    180
+   ],
+   "decision": "日文混排标点、地址与圆圈位置仅字宽舍入微差，未错位或漏字。"
+  },
+  {
+   "rgb": [
+    "d36ddc3c2c471ae42e50933ea7e09547908b9db4aa3af2b8f4fdd470c1406415",
+    "ad06d5da35ade27abc995bff47dbe5b86d184505af89ee2716291a9cfb333809"
+   ],
+   "references": [
+    {
+     "label": "pages-03252d0190457bbd2ab7",
+     "page": 1,
+     "sha": [
+      "1a22fd1c37a3f7c8e4108222ffbf019059009ef42866bd5a3dbe710ad4c06936",
+      "5291f11b0193e1b46b7d71f65730bb6f81262272377c460c21f565de32b1c10a"
+     ],
+     "reasons": [
+      "position",
+      "paint"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    23,
+    390,
+    151
+   ],
+   "decision": "日文混排标点、地址与圆圈位置仅字宽舍入微差，未错位或漏字。"
+  },
+  {
+   "rgb": [
+    "7e70f55562a74af5db41092c82893cb0289323055eeffb301910f33932867c06",
+    "4ee354b4dc9f1d88f37a077fbcfc8e58bb78fe93f582936691ce8eaf8f5bc310"
+   ],
+   "references": [
+    {
+     "label": "pages-18de0cbfe56b53519f6a",
+     "page": 1,
+     "sha": [
+      "d4a97a9aedfffff298a4a8cf8f8d69a146b6e2ed5587e04a25b4a943e2e00ebd",
+      "96cf9952d13083a14a2bed0ad343394bac996d22dd88021563e68b624d6a78d6"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    52,
+    390,
+    180
+   ],
+   "decision": "日文混排标点、地址与圆圈位置仅字宽舍入微差，未错位或漏字。"
+  },
+  {
+   "rgb": [
+    "8499ee5e68102ee518d88474b7e4a118f46e804f68c6ab0b1d9b0878f6e8f8c0",
+    "4a6c414d2d7ae7f81dfea257bbbf90112643176354624bf1e058915c136a7f8c"
+   ],
+   "references": [
+    {
+     "label": "pages-2543b5e04e5e5c5d44a5",
+     "page": 0,
+     "sha": [
+      "d19ee40df001f569b282378a059e99a0b7c7474a8c2dace9ed9e1665ea91ffd4",
+      "055baeaeddda2ca6a2ed2de677431b4484484ddd6348bf1cb7fa547831517d53"
+     ],
+     "reasons": [
+      "text"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    754,
+    390,
+    882
+   ],
+   "decision": "繁体婚礼请柬的注音 ㄧ 有可见字形并保留原文，版面未变。"
+  },
+  {
+   "rgb": [
+    "fedc17ccc3f94a02b9a606073df05b22ac1cba279af41aa4a24ecf40baa19c06",
+    "95993f674d0600364077f76b565a8da72409d425dce0138b65dc4335f5fc82b7"
+   ],
+   "references": [
+    {
+     "label": "pages-263f930aecd36feac2d7",
+     "page": 0,
+     "sha": [
+      "6c39c1e6bd14724272145d30b9060414cb05c5ab8c6fd557dfe588cfa9a1d6b4",
+      "9ea3117ba05eb511ffde446fc865cbd303d70a3b5e5f9bb2b2fb56d6236f8bc8"
+     ],
+     "reasons": [
+      "text"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    748,
+    390,
+    876
+   ],
+   "decision": "简体婚礼请柬的注音 ㄧ 有可见字形并保留原文，版面未变。"
+  },
+  {
+   "rgb": [
+    "03b9a6105714b3b81b4fc0e21b236de64f27a4c59f96a9d4044f3a404b8cabd6",
+    "dd1be192de7b7bf059ec84eedb8596aa1967277de877d5b745a3a9f8f524b9f8"
+   ],
+   "references": [
+    {
+     "label": "pages-28c59e7110909f6483c6",
+     "page": 0,
+     "sha": [
+      "ed516f52e12e947d7d38bbaf8b921d9249e5ed064fb87b2d40345729a0fed555",
+      "dfe1dede92872ba4536255213bd19cc6644e3b1f3a242d6a97f5afd9ad4f4481"
+     ],
+     "reasons": [
+      "text"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    332,
+    390,
+    460
+   ],
+   "decision": "日文模板中的注音 ㄨ 与原字符匹配，原有混杂内容及行序未改动。"
+  },
+  {
+   "rgb": [
+    "96c0831e8cc4dfc0919a958a84265bf9bf0d2635de5ee969f212c08514872044",
+    "2448ee686dfefac3c6a79eeed8bd31c7e7d8a2bb8b7d4f8b02bf7c6fb3e4c52f"
+   ],
+   "references": [
+    {
+     "label": "pages-2ada78e770727e51dfc6",
+     "page": 0,
+     "sha": [
+      "d82b127e70d0cada5219900a65c38909a6db4403de85ca45ac45f043ab7b5a04",
+      "45c7827329a5aee490547b5153f86f0e2b6b432fa32faf19959653bdc96d049e"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    226,
+    105,
+    616,
+    233
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "cf8f9ed1c732a62282256b05b6f0a374e93cdd18e58bd182dfd3c27e4fe977d4",
+    "4bf2dd21112f9eac9ce71b85cc24a9fa14e215aa43101dfc7e03a1e5252203ae"
+   ],
+   "references": [
+    {
+     "label": "pages-2fff0f8a8dd567b56ffc",
+     "page": 0,
+     "sha": [
+      "bbb993b9512230d22eae63405743c2b0b6bca2b0ec7669b0693795cdcb727c3d",
+      "d3a0e4252fa8572fee712c40a9ce7e861b02d3fa5ff2b7fcae3704d6229ab9b1"
+     ],
+     "reasons": [
+      "text",
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    72,
+    390,
+    200
+   ],
+   "decision": "Notes 的标题和链接位置相同。画笔、调色板与程序员图案可见，程序员图案复制后保留连接符及两端字符。"
+  },
+  {
+   "rgb": [
+    "1f566371f4b1702241361a07147dcd99903304a395eadbbad74ee0712f903e73",
+    "23adf305b4bdefd311d5574d8be76f8d5998d78754e93e2487ad0d948d08bcbc"
+   ],
+   "references": [
+    {
+     "label": "pages-2fff0f8a8dd567b56ffc",
+     "page": 1,
+     "sha": [
+      "bbb993b9512230d22eae63405743c2b0b6bca2b0ec7669b0693795cdcb727c3d",
+      "d3a0e4252fa8572fee712c40a9ce7e861b02d3fa5ff2b7fcae3704d6229ab9b1"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    78,
+    15,
+    468,
+    143
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "4212e4d120fd55fc704537849127ef45be41bbcf517c11cf345aacedb15a2d07",
+    "68eee7004f3cc8aba8b2d9ecc421e2d0da0600e50a8df1835fb1579ee2ee2bd3"
+   ],
+   "references": [
+    {
+     "label": "pages-2fff0f8a8dd567b56ffc",
+     "page": 2,
+     "sha": [
+      "bbb993b9512230d22eae63405743c2b0b6bca2b0ec7669b0693795cdcb727c3d",
+      "d3a0e4252fa8572fee712c40a9ce7e861b02d3fa5ff2b7fcae3704d6229ab9b1"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    479,
+    390,
+    607
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "cb676759298dbe0f1c771ef51ce2da88521593a853895e3944da16cf91ec287f",
+    "9fd2e185d5f5d9cf5c4a99c4e45d24b03f1dadb1bcf565a260aad79cf565c432"
+   ],
+   "references": [
+    {
+     "label": "pages-2fff0f8a8dd567b56ffc",
+     "page": 4,
+     "sha": [
+      "bbb993b9512230d22eae63405743c2b0b6bca2b0ec7669b0693795cdcb727c3d",
+      "d3a0e4252fa8572fee712c40a9ce7e861b02d3fa5ff2b7fcae3704d6229ab9b1"
+     ],
+     "reasons": [
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "7fc2ec92b94c7a7cb5dbb6aa36c80276eb88dcd08ff08e055c498035683e5df6",
+    "9481ba3c9e303d64a1cf7c8cb6d59921e561584acf2575fb80ba7565e908794a"
+   ],
+   "references": [
+    {
+     "label": "pages-2fff0f8a8dd567b56ffc",
+     "page": 5,
+     "sha": [
+      "bbb993b9512230d22eae63405743c2b0b6bca2b0ec7669b0693795cdcb727c3d",
+      "d3a0e4252fa8572fee712c40a9ce7e861b02d3fa5ff2b7fcae3704d6229ab9b1"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    314,
+    390,
+    442
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "44c396d391600fc3dcad2877c30a1e5ad23380ab8c03ffd58731796478059b55",
+    "46ffeebf389918f0f172797f7151aad3185cdbbb480a0935142c392f2df3a94f"
+   ],
+   "references": [
+    {
+     "label": "pages-3e5ce798da3b1ac98ace",
+     "page": 0,
+     "sha": [
+      "5a6a45bcc9de4ff258f227f36adfea404a75d9f2141118f6855099586a30a55d",
+      "e213c6314a3cc8774304a0f125850c99d44d941bcbb66e374467fb9b8c34a772"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    150,
+    390,
+    278
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "1a46600de520070da881a0db9cc6e1de6eb73fcc86fe28ab5e4d7c9c2b150ce8",
+    "42965298421cf00030e13e99b68ac1c6d301da23e0524070c64bb0effa43a359"
+   ],
+   "references": [
+    {
+     "label": "pages-4647302119687c597b74",
+     "page": 0,
+     "sha": [
+      "0f37767762424c23fc40a6b130125b87e90490dfdc7a94d4fa393e82a2a32929",
+      "b8d6a30a7a5ef8f2cbcf384f39f8effc9b282e2d29224982eadc0022ef0ec338"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    215,
+    390,
+    343
+   ],
+   "decision": "日文混排标点、地址与圆圈位置仅字宽舍入微差，未错位或漏字。"
+  },
+  {
+   "rgb": [
+    "b1ce7c8fa038a9d6bcc0184b4289d8ee68330795b9b30a028c84f8ed59a4c11c",
+    "619e76c9a8a630e098d962c2ef8e9f827f8a57c3c68599f7e009ac800d6ed2f0"
+   ],
+   "references": [
+    {
+     "label": "pages-4714477138d0a4090fc2",
+     "page": 0,
+     "sha": [
+      "37afdea3658e979e8258eea411e09c4ba7885ced32e9bdf47dee426f413a71e0",
+      "ff366dc986f0f4024f8a45d805945772af4c9af5ca4c3581fc777a85ab3b1442"
+     ],
+     "reasons": [
+      "text",
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    639,
+    390,
+    767
+   ],
+   "decision": "表格、链接及图文序列完整，火箭和对勾可见，回读为源字符。下划线略细。"
+  },
+  {
+   "rgb": [
+    "1f9feb430548fb494852ec797088778b467cd081e9411e3b05479077fa93a47e",
+    "1f9feb430548fb494852ec797088778b467cd081e9411e3b05479077fa93a47e"
+   ],
+   "references": [
+    {
+     "label": "pages-754ea438af395621cdb9",
+     "page": 0,
+     "sha": [
+      "648de98a9f79287bd19f98f3b6528fb3df9f6888de612eef0075cc87495708e1",
+      "fba31739ec2c4057dd1c3629a98bbe4676db5bd5bd97735910d514205e1965fd"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "日文混排标点、地址与圆圈位置仅字宽舍入微差，未错位或漏字。"
+  },
+  {
+   "rgb": [
+    "986bf9c81f91afd2f3fe91d198a5df3639168f40ad52335219b672a7901fc6c8",
+    "986bf9c81f91afd2f3fe91d198a5df3639168f40ad52335219b672a7901fc6c8"
+   ],
+   "references": [
+    {
+     "label": "pages-754ea438af395621cdb9",
+     "page": 1,
+     "sha": [
+      "648de98a9f79287bd19f98f3b6528fb3df9f6888de612eef0075cc87495708e1",
+      "fba31739ec2c4057dd1c3629a98bbe4676db5bd5bd97735910d514205e1965fd"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "日文混排标点、地址与圆圈位置仅字宽舍入微差，未错位或漏字。"
+  },
+  {
+   "rgb": [
+    "26ee5fa3c7b47cd1525e4414fb6abe8f30980dfbecbeb70e5738a5d54c9a67d5",
+    "ae10cfb863339eaf3de1bc5edde9a4a2a593786be3b18d8487e636fdf0687c74"
+   ],
+   "references": [
+    {
+     "label": "pages-81b85a6ee15c3b6b899d",
+     "page": 0,
+     "sha": [
+      "6b5ef5dceec31baae12d27aaefae1f2de9ef352bda37b55910a540bcd3c171b7",
+      "98e8b430ec07ee5d72626379b35a779742f01d42b189ef65a108b22e24cf23ad"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    559,
+    390,
+    687
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "5f3e805394e27aeac43bc385a2f2e87e48b552805e9b2538673ecff312cb3fc9",
+    "5f3e805394e27aeac43bc385a2f2e87e48b552805e9b2538673ecff312cb3fc9"
+   ],
+   "references": [
+    {
+     "label": "pages-81b85a6ee15c3b6b899d",
+     "page": 1,
+     "sha": [
+      "6b5ef5dceec31baae12d27aaefae1f2de9ef352bda37b55910a540bcd3c171b7",
+      "98e8b430ec07ee5d72626379b35a779742f01d42b189ef65a108b22e24cf23ad"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "416f73e3dc08d64c4e444c60e04981938431b817f6f6e1fe87ea53a525820f5d",
+    "cd4aa48ac184d7e1aca30fa794cba12a87e06c84e1dced18aac6587f971e8b0e"
+   ],
+   "references": [
+    {
+     "label": "pages-82c9ec1618e07b008cd5",
+     "page": 0,
+     "sha": [
+      "72ccbd3c2ada5f13dfb0be45d4f6ad87bc65fdae50e1177eb4a9214bd68067b0",
+      "c4a93543a3a0d2dc24b28907bb7aa2c4d5aae14e516cb2eefab4288d64f9318d"
+     ],
+     "reasons": [
+      "position",
+      "paint"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "日文混排标点、地址与圆圈位置仅字宽舍入微差，未错位或漏字。"
+  },
+  {
+   "rgb": [
+    "db8ee9df012de23166532f7df48fb29793defa31179af2af33f1d160de11daa5",
+    "40ef106750a4b63896b06e0a335215ca4058efb149b29b11c98af5f73c071995"
+   ],
+   "references": [
+    {
+     "label": "pages-9143eb1a29a1823031ec",
+     "page": 1,
+     "sha": [
+      "ed6422dfd34a970807165ce0e02919ed28a053710f89feedd6b08d42c298f1dc",
+      "c7b33aa11bfe779c4759a776d717a460de63c8e15608802f75e764cfe016cbaf"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    104,
+    449,
+    494,
+    577
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "be750e27f9ea4d6df81c09bb50068c0c883d3804c3b6bf5d20cc24dfb1996a34",
+    "1937400c280373d4e6f6c22a8d1fb80170f202a2e05d1793e4578268309a3b18"
+   ],
+   "references": [
+    {
+     "label": "pages-a4e812b747dc0e02dc52",
+     "page": 0,
+     "sha": [
+      "70f061ff08b36ae5652803e9d1467c9e1a90630c7f6e6893a7512e28a68928cf",
+      "7cf10cd408e66d3bed9be50172d56b924acc4388db4036f88e39de98e9f56afd"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    112,
+    390,
+    240
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "2e18247223c0da98e0980a4cf82c9ea9b36aee3e7bb4d766a7ea9a71d5b3a188",
+    "51ca56fe6a37794b607f70798bec2c11ea8ac21dd50f99cfe7a456a2c3b13ca4"
+   ],
+   "references": [
+    {
+     "label": "pages-a928d0c52ed84764375a",
+     "page": 0,
+     "sha": [
+      "e1c813d6cbcc3bbdc1c2783604e29887229ca7cff20a5c2b4ad5a17a2622ad2d",
+      "fd49f7a9180eb1fe0aae5bb008d841d0ad669bce38cbf86c8a290f51f38bd010"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    197,
+    390,
+    325
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "bf2e355552becaa8241ddc88f4bbce01d1deeb32120dfe1cb5f281789153f878",
+    "0819b3054beb0f692e86a3ed27c168bbbc1a86228401333cb1ea63318f194b5d"
+   ],
+   "references": [
+    {
+     "label": "pages-a928d0c52ed84764375a",
+     "page": 2,
+     "sha": [
+      "e1c813d6cbcc3bbdc1c2783604e29887229ca7cff20a5c2b4ad5a17a2622ad2d",
+      "fd49f7a9180eb1fe0aae5bb008d841d0ad669bce38cbf86c8a290f51f38bd010"
+     ],
+     "reasons": [
+      "text"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "MathML 示例文本一致，补齐微笑图案，三个表情按各自原始码位回读。"
+  },
+  {
+   "rgb": [
+    "ef4d3a798879d07d47a20d974ffd16df3680c562a116a832f4dae1ab1977b36c",
+    "e21d0e2ead1b01e1b91c725bd97d191f1f01886d9695233b1b19f23578e64370"
+   ],
+   "references": [
+    {
+     "label": "pages-ac1f40976ba8981460f2",
+     "page": 0,
+     "sha": [
+      "d347a2e3882d3c42d2599bcc9d4c1659d49ebadbdcded9051bc1c05a7b2ce1d5",
+      "d700f43d8658008e06c107f2cd82b0bf00857c89e0a7185cc290273f9773df17"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    142,
+    25,
+    532,
+    153
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "b91a01983075f291671f8ab89f083e3649e83a3f297ac02d6e08268ad089c187",
+    "5ead90e00f026a21f199bfd5e71443a6411b702a5d8acb4bc133aa78c439cbc3"
+   ],
+   "references": [
+    {
+     "label": "pages-af61f8eb2c1d6a3b42b8",
+     "page": 2,
+     "sha": [
+      "ba51ec0a1d44337d40a182f3a952f372f2b03e98e37803e810956b4883bd160a",
+      "0a817c2f5dcc0477d7586b7c2ca5c331ecb3d8b195352ba873e6c175ec74f08b"
+     ],
+     "reasons": [
+      "paint"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    391,
+    390,
+    519
+   ],
+   "decision": "多级目录行位置一致，项目符号边缘的抗锯齿略有变化。"
+  },
+  {
+   "rgb": [
+    "fbca54f25ca4e378633597e8acfd3078e8be35cc966d133f67bf2b5559c6a063",
+    "69b05c30f1b825c573883d5b3432eb9fab89efb7c6f25d1e14b9d40292c9b4cc"
+   ],
+   "references": [
+    {
+     "label": "pages-af61f8eb2c1d6a3b42b8",
+     "page": 19,
+     "sha": [
+      "ba51ec0a1d44337d40a182f3a952f372f2b03e98e37803e810956b4883bd160a",
+      "0a817c2f5dcc0477d7586b7c2ca5c331ecb3d8b195352ba873e6c175ec74f08b"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    81,
+    398,
+    471,
+    526
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  },
+  {
+   "rgb": [
+    "ef45651e25f113ddc403d374d13bd16b975ddd9d3b6dc4ebf3c67f2e949673ec",
+    "28d14b5a8409ddb9f76951bf1d84cf25070d71821989ad78d322a12bc1c8cfde"
+   ],
+   "references": [
+    {
+     "label": "pages-cf959e31ca4246b52ff7",
+     "page": 0,
+     "sha": [
+      "a2db8db6bb615d68272480cc0f0ea3eca0ef138f40766d1a7bf7f69f4c34cfb4",
+      "f690e8d8e73fe035ed81f35f700cbb9197e7566c04c30992dc66e8814420ef04"
+     ],
+     "reasons": [
+      "text"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    81,
+    390,
+    209
+   ],
+   "decision": "日文通知地址保持，注音 ㄨ 有可见字形并可回读。"
+  },
+  {
+   "rgb": [
+    "e6ea476df613c2b4b7bb00f1538024518a2333daee0b24951aa7de447a3636ef",
+    "ae3b78d82af546e994d92c918f54a9d29a632d78369ebe2cc52ebf53da9aad68"
+   ],
+   "references": [
+    {
+     "label": "pages-d6c5cd810791b829800d",
+     "page": 0,
+     "sha": [
+      "6bb026030e844e8980071ca40e910228f596e703cc5145b0162728714630fcc7",
+      "cc4b69c30db02625849ab19450e66b496699d6fdc732e924eef2f46cd71bc3f5"
+     ],
+     "reasons": [
+      "position",
+      "paint"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    0,
+    390,
+    128
+   ],
+   "decision": "日文混排标点、地址与圆圈位置仅字宽舍入微差，未错位或漏字。"
+  },
+  {
+   "rgb": [
+    "82cc12b648040fa3e26ee8d751f971de9bc58fc398cf22c17aaf4e2aa7992d5d",
+    "024500bcb6336e5c513114f0b0fb30041896d1f3a358183e2b552d96b86bd806"
+   ],
+   "references": [
+    {
+     "label": "pages-e6e4afa0535f4d350f5f",
+     "page": 0,
+     "sha": [
+      "fa9041c266b8cebeb9d4504c6633b894f16eedd614812d8b31fa0ae150515bc6",
+      "ebe4341f2d2912600a965e19455c37c440d4909d85f3fc7eca9a555d34d4dfc0"
+     ],
+     "reasons": [
+      "position"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    150,
+    390,
+    278
+   ],
+   "decision": "正文或标题字宽舍入和抗锯齿差别，实际字符、标点、行序与断行相同。"
+  },
+  {
+   "rgb": [
+    "c252634222580c9c20cd7aa66b7ecf6b944dcb6f6e05fbe0d2ac6dba893919c4",
+    "fb7bd5fcf30a220c4a0c665063097f536ce7067823c2732b557420ae64de3661"
+   ],
+   "references": [
+    {
+     "label": "pages-f3af645b49ebddceccb2",
+     "page": 10,
+     "sha": [
+      "523a6448eb118b040e4fda67ae4265a88ae23a01845586ab7a256474266ed8ef",
+      "a16d02ef8a385bd9dae65578a650bd84285d92c7675f1c56963f2153f13b64f8"
+     ],
+     "reasons": [
+      "paint",
+      "paths"
+     ]
+    }
+   ],
+   "box": [
+    0,
+    642,
+    390,
+    770
+   ],
+   "decision": "相邻样式与链接下划线的重复描边合并，覆盖线段起止匹配。文字、换行和目标一致。"
+  }
+ ]
+}

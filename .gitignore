@@ -1,28 +1,8 @@
+/target/
+/examples/sdk/target/
+/output/
+/dist/
 .venv*/
 __pycache__/
 *.py[cod]
-.pytest_cache/
-.ruff_cache/
-.coverage*
-htmlcov/
-dist/
-build/
-*.egg-info/
-.baseline/
-.baseline-*.log
 .DS_Store
-.idea
-
-# Generated demonstration outputs
-/demo/output/
-/output/
-
-# Local scratch files and optional corpora
-/tmp/
-
-.zcode/
-
-# Optional Rust extension and compiler artifacts
-/target/
-*.so
-*.pyd

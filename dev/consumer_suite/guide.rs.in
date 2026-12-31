@@ -1,0 +1,12 @@
+use std::path::PathBuf;
+/// 运行项目 README 原始片段，用保存的 Bundle 检验不读取原件时的内嵌 HTML。
+fn main() -> Result<(),Box<dyn std::error::Error>> {
+    docvortex::set_runtime_dir(PathBuf::from(std::env::args_os().nth(1).unwrap()))?;
+    for name in std::fs::read_to_string("bundles.txt")?.lines(){
+        let result=docvortex::load_bundle(PathBuf::from("bundles").join(name))?;
+// GUIDE
+        assert!(standalone.as_bytes()==std::fs::read(PathBuf::from("single").join(name.to_owned()+".html"))?);
+        println!("{name}");
+    }
+    Ok(())
+}

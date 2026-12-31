@@ -1,0 +1,11 @@
+文档转换 • 文本
+print('hello')
+fn main() { println!("ok"); }
+const f = async (a) => await fetch(a)
+SELECT name FROM books WHERE volume = 2;
+#include <stdio.h>
+{"a":[1,2],"hello":"world"}
+<!DOCTYPE html><html><body>你好</body></html>
+#!/usr/bin/env bash
+😀
+

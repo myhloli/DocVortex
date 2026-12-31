@@ -1,0 +1,446 @@
+{
+  "counts": {
+    "exports": 309,
+    "layout": 58,
+    "illustrated": 5,
+    "M6-ofd-corpus": 36,
+    "M5-iwork-corpus": 1080,
+    "cjk": 5,
+    "semantic-assertions": 11,
+    "foreign": 32
+  },
+  "products": {
+    "exports/matrix-doc.default": "93433ab3d14217d48d1355820e0716c1395fd37db63a8c4af08aaf60cced9745",
+    "exports/matrix-doc.reflow": "013e2b240b761699c66d3dabcd4b246bc93f935fc2ce2308ff63185aff2c4340",
+    "exports/matrix-docx.default": "ee79faf518151f1dfb1febc2fa7f8215374864bbff49f70676ce7154a9fc9823",
+    "exports/matrix-docx.reflow": "5d9aa81f3b29f6a8d28ddae81cec6991bbe046d230c9098b66f39d8bdf9e5009",
+    "exports/named-doc-doc.default": "93433ab3d14217d48d1355820e0716c1395fd37db63a8c4af08aaf60cced9745",
+    "exports/named-doc-doc.reflow": "013e2b240b761699c66d3dabcd4b246bc93f935fc2ce2308ff63185aff2c4340",
+    "exports/named-docx-docx.default": "ee79faf518151f1dfb1febc2fa7f8215374864bbff49f70676ce7154a9fc9823",
+    "exports/named-docx-docx.reflow": "5d9aa81f3b29f6a8d28ddae81cec6991bbe046d230c9098b66f39d8bdf9e5009",
+    "exports/named-wps-doc.default": "93433ab3d14217d48d1355820e0716c1395fd37db63a8c4af08aaf60cced9745",
+    "exports/named-wps-doc.reflow": "013e2b240b761699c66d3dabcd4b246bc93f935fc2ce2308ff63185aff2c4340",
+    "exports/named-wps-docx.default": "ee79faf518151f1dfb1febc2fa7f8215374864bbff49f70676ce7154a9fc9823",
+    "exports/named-wps-docx.reflow": "5d9aa81f3b29f6a8d28ddae81cec6991bbe046d230c9098b66f39d8bdf9e5009",
+    "exports/pdf-012.default": "aba317a61a9b1c508bdb06d9b1b00fd1f9d128f0db19a5a9fa9408204f7b4cf4",
+    "exports/pdf-012.reflow": "cbec2c720fe7f123861801f94cf4d817770e4b9673cdbabae2ce1d567183005a",
+    "exports/pdf-012.original": "aba317a61a9b1c508bdb06d9b1b00fd1f9d128f0db19a5a9fa9408204f7b4cf4",
+    "exports/pdf-028.default": "6fc2000561ac8186deb9715b4c02bc279f6381ace83d7e94e4163947bf806d86",
+    "exports/pdf-028.reflow": "a9dcb847a7221a7e44cf4ab79e5b745675247fb53977820680f7a552d2587bec",
+    "exports/pdf-028.original": "6fc2000561ac8186deb9715b4c02bc279f6381ace83d7e94e4163947bf806d86",
+    "exports/real-doc.default": "93433ab3d14217d48d1355820e0716c1395fd37db63a8c4af08aaf60cced9745",
+    "exports/real-doc.reflow": "013e2b240b761699c66d3dabcd4b246bc93f935fc2ce2308ff63185aff2c4340",
+    "exports/real-docx.default": "ee79faf518151f1dfb1febc2fa7f8215374864bbff49f70676ce7154a9fc9823",
+    "exports/real-docx.reflow": "5d9aa81f3b29f6a8d28ddae81cec6991bbe046d230c9098b66f39d8bdf9e5009",
+    "exports/real-html.default": "173f07b015d8afaa3f2d216add4c08c71999c72e6eb8b48af8a84386adb91e69",
+    "exports/real-html.reflow": "95063b226212273f8681f19e2c644b110394fd858e960b4b0e6a3635a12ad54b",
+    "exports/real-odt.default": "49a61b20016d4e44d525d33045f3b4830b067827cdd111dcd4637a88ef00c01e",
+    "exports/real-odt.reflow": "f27ad8830f928ad390c572c5014691f02a80f67c67deae21712792cbc9b91815",
+    "M6-ofd-corpus/ofd-189892823a7ca86acec2": "f5d883be23d9f25372fde111f304f62b0c51f21c579a3d56d01fba078c7ab05f",
+    "M5-iwork-corpus/key-1eba8f2578f7fb1f6a23": "05ae6d7a6cd5ef317b87a4a765a9bcad611aaa088b29e780246f3b12d756f411",
+    "M5-iwork-corpus/pages-2fff0f8a8dd567b56ffc": "d3a0e4252fa8572fee712c40a9ce7e861b02d3fa5ff2b7fcae3704d6229ab9b1",
+    "M5-iwork-corpus/pages-a928d0c52ed84764375a": "fd49f7a9180eb1fe0aae5bb008d841d0ad669bce38cbf86c8a290f51f38bd010",
+    "M5-iwork-corpus/pages-4714477138d0a4090fc2": "ff366dc986f0f4024f8a45d805945772af4c9af5ca4c3581fc777a85ab3b1442",
+    "M5-iwork-corpus/pages-263f930aecd36feac2d7": "9ea3117ba05eb511ffde446fc865cbd303d70a3b5e5f9bb2b2fb56d6236f8bc8",
+    "M5-iwork-corpus/pages-2543b5e04e5e5c5d44a5": "055baeaeddda2ca6a2ed2de677431b4484484ddd6348bf1cb7fa547831517d53",
+    "M5-iwork-corpus/pages-28c59e7110909f6483c6": "dfe1dede92872ba4536255213bd19cc6644e3b1f3a242d6a97f5afd9ad4f4481",
+    "M5-iwork-corpus/pages-cf959e31ca4246b52ff7": "f690e8d8e73fe035ed81f35f700cbb9197e7566c04c30992dc66e8814420ef04",
+    "foreign/doc-08-mht": "6b4085c840862350ba27bdac455351541a90ecec42c001a864042c48ab82911f",
+    "foreign/doc-32-doc": "87091709a025ef7b0fcd8aa01448067e84d518c25e451cfcbfca200a60b98afe"
+  },
+  "missing": {
+    "": [
+      "exports/pdf-020.default",
+      "exports/pdf-020.original",
+      "exports/pdf-020.reflow",
+      "exports/pdf-021.default",
+      "exports/pdf-021.original",
+      "exports/pdf-021.reflow"
+    ],
+    "": [
+      "exports/pdf-008.default",
+      "exports/pdf-008.original",
+      "exports/pdf-008.reflow"
+    ],
+    "": [
+      "exports/pdf-008.default",
+      "exports/pdf-008.original",
+      "exports/pdf-008.reflow"
+    ],
+    "": [
+      "exports/pdf-008.default",
+      "exports/pdf-008.original",
+      "exports/pdf-008.reflow"
+    ],
+    "": [
+      "exports/pdf-008.default",
+      "exports/pdf-008.original",
+      "exports/pdf-008.reflow"
+    ],
+    "􀆓": [
+      "exports/pdf-014.default",
+      "exports/pdf-014.original",
+      "exports/pdf-014.reflow"
+    ],
+    "􀆔": [
+      "exports/pdf-014.default",
+      "exports/pdf-014.original",
+      "exports/pdf-014.reflow"
+    ],
+    "􀭺": [
+      "exports/pdf-014.default",
+      "exports/pdf-014.original",
+      "exports/pdf-014.reflow"
+    ]
+  },
+  "pairs": {
+    "93433ab3d14217d48d1355820e0716c1395fd37db63a8c4af08aaf60cced9745": {
+      "previous": "afdf1e4a010dc1b9f2554cf616f1b9bc1613f58f22e3d519f8ee9538ac6d404a",
+      "pages": 14,
+      "reviewed": [
+        {
+          "page": 4,
+          "chars": "￥",
+          "rgb": "99865fa2939333154205b6e406141c051167466035bca3f2c2d9aec6504a31af",
+          "pdfium": "eb07b3c04a16bddfadd1d20b6d927a1e51875ef9df82e71f3f47c54af6b3c269",
+          "poppler96": "3dbb568e339b3165fe9ab4642054db78ebc7242696bd981bd7c7d63c73ded5bc"
+        }
+      ]
+    },
+    "013e2b240b761699c66d3dabcd4b246bc93f935fc2ce2308ff63185aff2c4340": {
+      "previous": "9d3b74b05b79b8b53a647db32599052f58c75d9a4415d71186de551241322b1b",
+      "pages": 14,
+      "reviewed": [
+        {
+          "page": 4,
+          "chars": "￥",
+          "rgb": "99865fa2939333154205b6e406141c051167466035bca3f2c2d9aec6504a31af",
+          "pdfium": "eb07b3c04a16bddfadd1d20b6d927a1e51875ef9df82e71f3f47c54af6b3c269",
+          "poppler96": "3dbb568e339b3165fe9ab4642054db78ebc7242696bd981bd7c7d63c73ded5bc"
+        }
+      ]
+    },
+    "ee79faf518151f1dfb1febc2fa7f8215374864bbff49f70676ce7154a9fc9823": {
+      "previous": "207fe4cd3aa01734923f6c4af2a03670fd24402394d6ebd18d4409cfdf4b90b9",
+      "pages": 13,
+      "reviewed": [
+        {
+          "page": 3,
+          "chars": "￥",
+          "rgb": "8f6b603e0589313ce74c162a165a2fc2785253f401573cb7f5a9d9f4a6b8d0ea",
+          "pdfium": "b07abdecb065bebfed5527be87f5aaa702e8cada15fa818371d15a44f152583f",
+          "poppler96": "7a0ac869ddc5e114f80a5aa08f01542950205bfd78add6b9e83de8ca25687752"
+        }
+      ]
+    },
+    "5d9aa81f3b29f6a8d28ddae81cec6991bbe046d230c9098b66f39d8bdf9e5009": {
+      "previous": "0d2c6730cbe54b1f878752ef1bf7c37c5007044436ec0aa5e0aef12df805830a",
+      "pages": 13,
+      "reviewed": [
+        {
+          "page": 3,
+          "chars": "￥",
+          "rgb": "8f6b603e0589313ce74c162a165a2fc2785253f401573cb7f5a9d9f4a6b8d0ea",
+          "pdfium": "b07abdecb065bebfed5527be87f5aaa702e8cada15fa818371d15a44f152583f",
+          "poppler96": "7a0ac869ddc5e114f80a5aa08f01542950205bfd78add6b9e83de8ca25687752"
+        }
+      ]
+    },
+    "aba317a61a9b1c508bdb06d9b1b00fd1f9d128f0db19a5a9fa9408204f7b4cf4": {
+      "previous": "fae924db60f800ebe20200ffd428f869ee4e5018f20184fb2d8dd582ae01632f",
+      "pages": 24,
+      "reviewed": [
+        {
+          "page": 12,
+          "chars": "￨￨",
+          "rgb": "b4b55cc3bf64e388c372c49693e34fa355f49ed0ddf693d4a375a1ab1e0a3b52",
+          "pdfium": "289565d9048eeda31b134a16b34dc539ab1a5e533e7817548af8625e8daa5ff2",
+          "poppler96": "66b3ce3abccf35ed090b1b69eaee3ea523daad7ac5970eeb96c2c48856d1ca32"
+        },
+        {
+          "page": 22,
+          "chars": "￨",
+          "rgb": "413d17f63f3f0f756550833eea68006c9693b76e8121986786af413795592df6",
+          "pdfium": "1a6890ca361ee0fde9b9eb24df37d4ba5b3423de1fbc7b7a6fe51839bf9ee3c6",
+          "poppler96": "55bc73534ff7ccde69fa05708ae19d8477fec92b30edbd1411b67c5899b2875d"
+        }
+      ]
+    },
+    "cbec2c720fe7f123861801f94cf4d817770e4b9673cdbabae2ce1d567183005a": {
+      "previous": "6d1b45d1e70eda3ecc43353aba381c23c3e88cb82c4bfc681495487dc90b6faf",
+      "pages": 16,
+      "reviewed": [
+        {
+          "page": 8,
+          "chars": "￨￨",
+          "rgb": "75bf420fd446f1c3c55ad7aadf46bec664ebfdc731c11ed158026df03c586692",
+          "pdfium": "bce53b1b0699fe81b269b0373aa54eea9e818fc51964f749f9bde6784e885ea8",
+          "poppler96": "5a009bd017607498c0b8801f76052eb92d6af5d5631d09e0fcd5f1101816b6f4"
+        },
+        {
+          "page": 15,
+          "chars": "￨",
+          "rgb": "e5cf7fedf05f54e570114d070af8c923a5de91e9a3cc2dceed6608f9077cadc2",
+          "pdfium": "83b26d9e011fcad97a8663ba780b898598e0d7e4872fc3a99f4f1be2e30137c9",
+          "poppler96": "aaea1dca473c884602ad164a1b8df35a825cdea05108491cd6fcce0ae1403c9e"
+        }
+      ]
+    },
+    "6fc2000561ac8186deb9715b4c02bc279f6381ace83d7e94e4163947bf806d86": {
+      "previous": "d28696678b7d2249371bd643daaf50ce740b1bce4877c81900d1a857f10d7044",
+      "pages": 2,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "￥￥",
+          "rgb": "4a4ddd83e6be9142d77e1d596b16d63709d4cd8997742248ab13f22c5c42085a",
+          "pdfium": "35f997a1221b33fd482318b24fbf836ca00aa0cc0559ed1432efa9668fe48e10",
+          "poppler96": "6d1c34dbf98dcf3b0ad004ef85769aeb9bd6e7b537bbbf1d2cf421f93c2a0bba"
+        },
+        {
+          "page": 2,
+          "chars": "￥￥￥￥",
+          "rgb": "e7a430c01299b4b6bb3b1366733fe24ecfecfb06a77997e311db03dd3b35053f",
+          "pdfium": "cec3a2e335fa8690c4ae42c5c7b3748cabc9015c7acc8cc430b3da4006696279",
+          "poppler96": "57d13f9d80949bd548a0074fb860966a3f8eefa3eceeea390d23b0b99e99741a"
+        }
+      ]
+    },
+    "a9dcb847a7221a7e44cf4ab79e5b745675247fb53977820680f7a552d2587bec": {
+      "previous": "f3dc710b9df5da5f57015d26d4b9315250025030574e940fcd522407fd2b482d",
+      "pages": 2,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "￥￥",
+          "rgb": "167177bdee7ff94f1a601dd13441472c7cf71f4697f057662af5c515c93205dd",
+          "pdfium": "f7aa2f3d8a0401e10b0e9764cda1836ebb2436e51962e60649989e01ba2f804d",
+          "poppler96": "c46dd8c586bdacb077c57c6e7a6790f0257635fc21ca5864dbb1410ca32cb005"
+        },
+        {
+          "page": 2,
+          "chars": "￥￥￥￥",
+          "rgb": "790652b032a0680767721fe40df131033956c32b5c7397f015f5ca8dc8382102",
+          "pdfium": "986aea6fed70aad2e8f41d2541f112c3ded26b29bb7bd5eb4d412f85df85e94c",
+          "poppler96": "5ea228786a9c65493f97682f49faa5fc2d3f5f82a496359ca8ea2556eeee7117"
+        }
+      ]
+    },
+    "173f07b015d8afaa3f2d216add4c08c71999c72e6eb8b48af8a84386adb91e69": {
+      "previous": "e5cca712b3a3e245f4356a9f20b53d4452e32c39bd3973035fa48adbf014e1a6",
+      "pages": 6,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "⭐🧾📚",
+          "rgb": "0bae5e02155197ce8a7385ee900f6d1423089444d04bf791956ebac6c6805adf",
+          "pdfium": "ea2f1ffeb2bbdb0515dcf08740b64c44477613f8312bc40d77b647adb620e720",
+          "poppler96": "349d82ee524093430b1be8af92877728a710cd3e77b2d17a480d84ba33812ec1"
+        },
+        {
+          "page": 5,
+          "chars": "⭐🧾📚",
+          "rgb": "2ea46fd284afd1a6911ede74991227386c51f60a916e3a4151be1529b1737d1a",
+          "pdfium": "71017d61d7c7bbc02f6be3bbb6b23335cbaad59db7bd46ac2c1f8dcae87c954a",
+          "poppler96": "846258545df6c4a5a80317cc5b2b493d6d1901f45109c8296de294d917a2a6d1"
+        }
+      ]
+    },
+    "95063b226212273f8681f19e2c644b110394fd858e960b4b0e6a3635a12ad54b": {
+      "previous": "663a24029efa285971a72007e6376600303ae2684bc1f30df8b72d7321b1de88",
+      "pages": 6,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "⭐🧾📚",
+          "rgb": "0bae5e02155197ce8a7385ee900f6d1423089444d04bf791956ebac6c6805adf",
+          "pdfium": "ea2f1ffeb2bbdb0515dcf08740b64c44477613f8312bc40d77b647adb620e720",
+          "poppler96": "349d82ee524093430b1be8af92877728a710cd3e77b2d17a480d84ba33812ec1"
+        },
+        {
+          "page": 5,
+          "chars": "⭐🧾📚",
+          "rgb": "2ea46fd284afd1a6911ede74991227386c51f60a916e3a4151be1529b1737d1a",
+          "pdfium": "71017d61d7c7bbc02f6be3bbb6b23335cbaad59db7bd46ac2c1f8dcae87c954a",
+          "poppler96": "846258545df6c4a5a80317cc5b2b493d6d1901f45109c8296de294d917a2a6d1"
+        }
+      ]
+    },
+    "49a61b20016d4e44d525d33045f3b4830b067827cdd111dcd4637a88ef00c01e": {
+      "previous": "bcefa11d2e2f4cb4bd355ad95de9196c37c271917caa0c7a4edbcb253c07dc5d",
+      "pages": 11,
+      "reviewed": [
+        {
+          "page": 3,
+          "chars": "￥",
+          "rgb": "118cde5cf06bc091fc8225d71842388df81b748a58b3ef31421d5482e315c121",
+          "pdfium": "30947e0ac5e8594124f873be4e7553d22396944351ee07fb1c28cca4fdaa868d",
+          "poppler96": "9692cc241d7ec0b4da332341525054d27ebd6895978f32c19a5b1ce0675fb48f"
+        }
+      ]
+    },
+    "f27ad8830f928ad390c572c5014691f02a80f67c67deae21712792cbc9b91815": {
+      "previous": "85247ed3a1502ac5a17e5c821d7181658745065e21f6f2df38eb3f81bdc9c875",
+      "pages": 11,
+      "reviewed": [
+        {
+          "page": 3,
+          "chars": "￥",
+          "rgb": "118cde5cf06bc091fc8225d71842388df81b748a58b3ef31421d5482e315c121",
+          "pdfium": "30947e0ac5e8594124f873be4e7553d22396944351ee07fb1c28cca4fdaa868d",
+          "poppler96": "9692cc241d7ec0b4da332341525054d27ebd6895978f32c19a5b1ce0675fb48f"
+        }
+      ]
+    },
+    "f5d883be23d9f25372fde111f304f62b0c51f21c579a3d56d01fba078c7ab05f": {
+      "previous": "9ffe83c8e2df5354d517da23c179c6b2164359e7cb0394d1c350f80e804663b3",
+      "pages": 2,
+      "reviewed": [
+        {
+          "page": 2,
+          "chars": "￥￥",
+          "rgb": "a784df9253837504b4257520722940422ba9eb3b9745bc2aa29a609db91150a0",
+          "pdfium": "95e1fbe796de3ce661c0fe870f46d7aedb6887b4c24f065d796a8b8f9b77b71f",
+          "poppler96": "57bd516befefc90fc7065968c4594f8902b14110c70b27d2ced0b28cd996d945"
+        }
+      ]
+    },
+    "05ae6d7a6cd5ef317b87a4a765a9bcad611aaa088b29e780246f3b12d756f411": {
+      "previous": "8ff436657d641e82bfe5ec12c176c8a14787774b8aed1b8c2325452fbb3364d7",
+      "pages": 1,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "🤖",
+          "rgb": "7300d8edb956e161afcbb3ccbc5127e89569bda7bc3bd23193a027864281705f",
+          "pdfium": "f5abbff6bd91e676141647ae46971278c0c97823782df3f7bccb31c71612854d",
+          "poppler96": "85bf1c552d0054b5ccf071fa5c63492af0a088318464fbf525e9d8a4b3d36901"
+        }
+      ]
+    },
+    "d3a0e4252fa8572fee712c40a9ce7e861b02d3fa5ff2b7fcae3704d6229ab9b1": {
+      "previous": "ca41496e7ffed9d46adc8b87c7fa09f1a301f622e6208f7d22515b24886dc420",
+      "pages": 6,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "🖌🎨👨💻",
+          "rgb": "4bf2dd21112f9eac9ce71b85cc24a9fa14e215aa43101dfc7e03a1e5252203ae",
+          "pdfium": "b45f9463affd8964454b27a0b4a6f7646f1898f1f4a4f000ea4045465a9eeafc",
+          "poppler96": "c05af3208b2627f7cc5ccd64c63ae92630ec49a94b3105abd5f7bcee9a464a11"
+        }
+      ]
+    },
+    "fd49f7a9180eb1fe0aae5bb008d841d0ad669bce38cbf86c8a290f51f38bd010": {
+      "previous": "7639e339776d8ff818face06a9b888367c311673be7018cfd9c73685ec6b45b1",
+      "pages": 4,
+      "reviewed": [
+        {
+          "page": 3,
+          "chars": "🙂",
+          "rgb": "0819b3054beb0f692e86a3ed27c168bbbc1a86228401333cb1ea63318f194b5d",
+          "pdfium": "664e20dc0b31c3389d601ec068cb47a243e9bd7b508acd85b9527d6a3265ad4d",
+          "poppler96": "fd209247a22de76b7abbf0d4fcf3ef0cba075a1cb683fff8fcfe24c9b2a74bb3"
+        }
+      ]
+    },
+    "ff366dc986f0f4024f8a45d805945772af4c9af5ca4c3581fc777a85ab3b1442": {
+      "previous": "a36e1273a6b180006c1ac95ef1404a3e140762ccabaca48b340aef0c182a7cae",
+      "pages": 2,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "🚀✅",
+          "rgb": "619e76c9a8a630e098d962c2ef8e9f827f8a57c3c68599f7e009ac800d6ed2f0",
+          "pdfium": "11afee5c12b923bb6777e37f526728d4a737482447f5088cae1c7d0336f34e7a",
+          "poppler96": "fe554087521d2dd2720324b49db1a35e6a3d3f42e4793cd6309f1f8faa4a201a"
+        }
+      ]
+    },
+    "9ea3117ba05eb511ffde446fc865cbd303d70a3b5e5f9bb2b2fb56d6236f8bc8": {
+      "previous": "5c1c03ca868964f2cb8cf06200e660e5b3866854485caab367a11447b19eface",
+      "pages": 2,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "ㄧ",
+          "rgb": "95993f674d0600364077f76b565a8da72409d425dce0138b65dc4335f5fc82b7",
+          "pdfium": "0269e0cb52a5b4f01f5ecec1704e27dba15264815e2a983abf3c460712d007fa",
+          "poppler96": "6a6e90d6a34aff86dc83b643db2ad9112e63ddb712099e35dc6c1c43ad291389"
+        }
+      ]
+    },
+    "055baeaeddda2ca6a2ed2de677431b4484484ddd6348bf1cb7fa547831517d53": {
+      "previous": "7a138de4a9338205eed0822048473b54a7d25dbfb095206d599b65d966e33756",
+      "pages": 2,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "ㄧ",
+          "rgb": "4a6c414d2d7ae7f81dfea257bbbf90112643176354624bf1e058915c136a7f8c",
+          "pdfium": "1110e44ca730844af00fce55de94702cf1c07a1b0afd51cf353f224999198c61",
+          "poppler96": "01bb745307139fecbdc5f6d86fb66b756e055defc1ddb5dee6f4a101dd5c5c09"
+        }
+      ]
+    },
+    "dfe1dede92872ba4536255213bd19cc6644e3b1f3a242d6a97f5afd9ad4f4481": {
+      "previous": "82768174ef7abe94936aa90d06f3c363ac940ad55010c927a20ba82b7e341403",
+      "pages": 1,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "ㄨ",
+          "rgb": "dd1be192de7b7bf059ec84eedb8596aa1967277de877d5b745a3a9f8f524b9f8",
+          "pdfium": "7daca2d4f672783d9a3fc4d9940fbc98794237f1f86f64dec1a71364b2063061",
+          "poppler96": "189813581d317039b1b0af7c67dcb565e77a9e31dde8429b29fd6ef6c298bfff"
+        }
+      ]
+    },
+    "f690e8d8e73fe035ed81f35f700cbb9197e7566c04c30992dc66e8814420ef04": {
+      "previous": "6b11f159e5b06f6dc6c7cf6ae01ea5d44a099e7f743c212d18385061ca1d3c95",
+      "pages": 1,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "ㄨ",
+          "rgb": "28d14b5a8409ddb9f76951bf1d84cf25070d71821989ad78d322a12bc1c8cfde",
+          "pdfium": "efaa326b93c3bea3fc02c255c287457c91572371b3900201440a0455aed5216d",
+          "poppler96": "6fefbe6c9a685dc31edaaa75d3d4db65b6c47c11b1b13b5a6d647dc5bfb1ee95"
+        }
+      ]
+    },
+    "6b4085c840862350ba27bdac455351541a90ecec42c001a864042c48ab82911f": {
+      "previous": "5512f9e1ed0c21aea8966ea1e40a10bd92810d8479ed08be67402019f00ace94",
+      "pages": 1,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "🎉",
+          "rgb": "f3d17f6b48c9e50071ec7e6ee13845c4d42518bcb112db148ef8288deee5ae72",
+          "pdfium": "dc80aeebfbbf175848cf30e3ae2c256fe2d3ea436a9713646bb7665b84b186ea",
+          "poppler96": "2659b20670654fad5b6c11fd55ec85b39f0232d498a7bab79e62bff052870b87"
+        }
+      ]
+    },
+    "87091709a025ef7b0fcd8aa01448067e84d518c25e451cfcbfca200a60b98afe": {
+      "previous": "733c9732f3ed9d6b4857a2236d099ee4443fbba7086aebdaa68f71c1bf13f151",
+      "pages": 1,
+      "reviewed": [
+        {
+          "page": 1,
+          "chars": "𝛼",
+          "rgb": "baf58fc32f22a7d4c81c6efe0ad89f33f3eecdd67f7bad2f4703298235c1a70b",
+          "pdfium": "3b8cd86360818979cad4c4564a7c91a834e0067ba0af24f659876d9f0313b6b0",
+          "poppler96": "426ceab4e1dfa4cf0ee55dcade26b5c9d3ca56f11a0da5d6c3a1e6eefc11b6de"
+        }
+      ]
+    }
+  },
+  "decisions": {
+    "￥": "全角人民币符号按原字宽绘制，与金额相邻时复制不产生额外空格。金额、表格与行高保留。",
+    "￨": "半角竖线在主字体中无精确字形，借用其单字宽度变体轮廓，回读保留 U+FFE8。",
+    "ㄧㄨ": "沿用模板中的注音码位，缺字框恢复为离线字形。相邻汉字和日文位置保持一致。",
+    "⭐𝛼": "离线数学字库提供的轮廓与源码位一致。星形与正文之间的间距保留，数学斜体字母可见。",
+    "🧾📚🤖🖌🎨👨💻🙂🚀✅🎉": "表情使用单色轮廓，画笔和调色板可分辨。人物与电脑的组合按字素合成，保留中间连接符。"
+  }
+}

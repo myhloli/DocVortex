@@ -1,0 +1,98 @@
+{
+  "align": {
+    "sha256": "27d4bfdc2bebdeddfe323128669911f65c91c98d977bf457538908c20343d9a6",
+    "pages": 3,
+    "different_rgb_channels": [
+      90,
+      114,
+      108
+    ],
+    "decision": "每页 24 行。第一页从 1 到 24，第二页从 25 到 48，第三页从 49 到 72。编号列和分数有间隔。"
+  },
+  "align-star": {
+    "sha256": "08dc77c024aa73ca4fbaa62074b38c26a9a4046606be0e3ca0ba42d68e46110a",
+    "pages": 3,
+    "different_rgb_channels": [
+      33,
+      33,
+      33
+    ],
+    "decision": "三页均无编号，分数完整，最后一页保留 After.。"
+  },
+  "explicit": {
+    "sha256": "b4fd173e9c710a62f7049bdb78c52aa36c1f53573fda98c4c5116e3779091748",
+    "pages": 3,
+    "different_rgb_channels": [
+      72,
+      87,
+      102
+    ],
+    "decision": "手写编号贴在行内容之后，25 和 49 没有变回 1。与自动编号列的位置分别核对。"
+  },
+  "tagged": {
+    "sha256": "981a80764e4380192a4c2482b70c65f83edf07b85bc89b5c14f891447903b71a",
+    "pages": 3,
+    "different_rgb_channels": [
+      63,
+      78,
+      111
+    ],
+    "decision": "按固定版保留显式 A.1。第二行取消自动编号，第二、三页首行同时出现行内标签和独立的 24、48。"
+  },
+  "mixed": {
+    "sha256": "b31dee06d2bd08cca10faedd33e0ef96396a63d92d013476d3a4f768c9f326c0",
+    "pages": 3,
+    "different_rgb_channels": [
+      69,
+      123,
+      114
+    ],
+    "decision": "九行不编号，其余 63 行连续。跨页附近的二行矩阵保持在同一单元格内。第二页从 22 开始，第三页从 43 开始。"
+  },
+  "mixed-explicit": {
+    "sha256": "7fed7245c8646015d02ca3848e1486bd9afdb5b9fbce085f53a218b985e671b9",
+    "pages": 3,
+    "different_rgb_channels": [
+      93,
+      120,
+      72
+    ],
+    "decision": "手写编号的无标签行留空。嵌套矩阵两行同页，22 贴在矩阵右侧，位置与固定版相同。"
+  },
+  "gather": {
+    "sha256": "ccf74b7b5e1a6c2a2292749248b7e338653bbc8ceb30c4ba453ad776ed74967d",
+    "pages": 2,
+    "different_rgb_channels": [
+      33,
+      0
+    ],
+    "decision": "第一组 72 行整体缩放，末页保留正文。固定版小字号诊断为 4.4931 磅。"
+  },
+  "gather-star": {
+    "sha256": "ccf74b7b5e1a6c2a2292749248b7e338653bbc8ceb30c4ba453ad776ed74967d",
+    "pages": 2,
+    "different_rgb_channels": [
+      33,
+      0
+    ],
+    "decision": "整组无编号且无拆行。第一组左缘和行距与固定版相同，末页仅正文。"
+  },
+  "gather-varied": {
+    "sha256": "7e76a8284b7f05e5712f0ba7c2e17fdac7703320dbd96de233189298cb004dbd",
+    "pages": 2,
+    "different_rgb_channels": [
+      27,
+      0
+    ],
+    "decision": "混合分式和下标行左缘一致，按相邻行实际上下界计算行距。小字号诊断为 5.3459 磅。"
+  },
+  "eqnarray": {
+    "sha256": "12573063a15b426e8bf89920f5d20c73c97aaacb188b79c9279beff913678a08",
+    "pages": 2,
+    "different_rgb_channels": [
+      45,
+      0
+    ],
+    "decision": "输入转成三列数组，等号对齐，第二页保留正文。整体缩放到 4.3018 磅。"
+  }
+}

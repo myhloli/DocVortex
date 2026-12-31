@@ -1,0 +1,203 @@
+{
+  "baseline": "v0.11.2",
+  "platform": "macOS ARM64",
+  "archives": {
+    "docvortex-rs-0.1.0-macos-arm64.tar.gz": {
+      "bytes": 46153234,
+      "sha256": "f9274d347ba38df8b0a4e6dbfd2565320dedd46e3087a7137069e5dabeece6d1"
+    },
+    "docvortex-rs-sdk-0.1.0-macos-arm64.tar.gz": {
+      "bytes": 104894413,
+      "sha256": "bd43d2c9d7c6996595cfe7be0dd53c1820705086b7b85c80f895f13b001aadba"
+    }
+  },
+  "workspace_tests": 358,
+  "offline_sdk_bundle_tests": 10,
+  "formats_per_html": 7,
+  "checks": {
+    "executable": "103ef2e1166819757637fdfc575e151217b5649b339ec1b9849eaad3e0e2a6f5",
+    "icc_bytes": 59523,
+    "doc_math_x": 2,
+    "fallback_previews": 2,
+    "html": {
+      "csv-to-html": 0,
+      "doc-to-html": 48,
+      "docx-to-html": 10,
+      "epub-to-html": 1,
+      "html-to-html": 0,
+      "key-to-html": 0,
+      "mhtml-to-html": 1,
+      "numbers-to-html": 0,
+      "odp-to-html": 1,
+      "ods-to-html": 1,
+      "odt-to-html": 1,
+      "ofd-to-html": 0,
+      "pages-to-html": 0,
+      "pdf-to-html": 3,
+      "ppt-to-html": 3,
+      "pptx-to-html": 1,
+      "rtf-to-html": 0,
+      "tex-to-html": 0,
+      "tsv-to-html": 0,
+      "xls-to-html": 1,
+      "xlsx-to-html": 2
+    },
+    "legacy_assets": 869,
+    "draw": {
+      "original": {
+        "files": 872,
+        "bytes": 36137851
+      },
+      "compact": {
+        "files": 423,
+        "bytes": 20797543
+      },
+      "batch": {
+        "files": 423,
+        "bytes": 18599311
+      },
+      "unique_images": {
+        "markdown": 372,
+        "html": 372,
+        "structured_content": 420
+      }
+    }
+  },
+  "benchmark_formats": [
+    "markdown",
+    "html",
+    "structured_content"
+  ],
+  "before_ownership_transfer": {
+    "runs_seconds_bytes": {
+      "single": [
+        [
+          0.26,
+          108380160
+        ],
+        [
+          0.31,
+          108527616
+        ],
+        [
+          0.33,
+          108544000
+        ],
+        [
+          0.29,
+          108642304
+        ],
+        [
+          0.32,
+          108544000
+        ],
+        [
+          0.28,
+          108691456
+        ]
+      ],
+      "batch": [
+        [
+          0.25,
+          118882304
+        ],
+        [
+          0.24,
+          118816768
+        ],
+        [
+          0.23,
+          118439936
+        ],
+        [
+          0.21,
+          114720768
+        ],
+        [
+          0.23,
+          118865920
+        ],
+        [
+          0.24,
+          119078912
+        ]
+      ]
+    },
+    "medians": {
+      "single": [
+        0.3,
+        108544000.0
+      ],
+      "batch": [
+        0.235,
+        118841344.0
+      ]
+    }
+  },
+  "final": {
+    "runs_seconds_bytes": {
+      "single": [
+        [
+          0.33,
+          92995584
+        ],
+        [
+          0.25,
+          103088128
+        ],
+        [
+          0.3,
+          99090432
+        ],
+        [
+          0.29,
+          103202816
+        ],
+        [
+          0.28,
+          103186432
+        ],
+        [
+          0.22,
+          103137280
+        ]
+      ],
+      "batch": [
+        [
+          0.23,
+          106512384
+        ],
+        [
+          0.27,
+          102170624
+        ],
+        [
+          0.22,
+          100876288
+        ],
+        [
+          0.22,
+          106512384
+        ],
+        [
+          0.14,
+          96665600
+        ],
+        [
+          0.19,
+          105824256
+        ]
+      ]
+    },
+    "medians": {
+      "single": [
+        0.28500000000000003,
+        103112704.0
+      ],
+      "batch": [
+        0.22,
+        103997440.0
+      ]
+    }
+  }
+}

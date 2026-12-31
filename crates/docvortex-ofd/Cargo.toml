@@ -1,0 +1,32 @@
+[package]
+name = "docvortex-ofd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+docvortex-common = { path = "../docvortex-common" }
+docvortex-schema = { path = "../docvortex-schema" }
+docvortex-formats = { path = "../docvortex-formats" }
+docvortex-core = { path = "../docvortex-core" }
+serde.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+base64.workspace = true
+image.workspace = true
+percent-encoding.workspace = true
+roxmltree.workspace = true
+log.workspace = true
+indexmap.workspace = true
+ttf-parser = "=0.25.1"
+kurbo = "=0.13.2"
+unicode-bidi = "=0.3.18"
+tiny-skia = "0.12"
+resvg = {version="=0.48.1",default-features=false}
+
+[dev-dependencies]
+zip.workspace = true
+sha2.workspace = true
+hex.workspace = true

@@ -1,0 +1,682 @@
+{
+  "baseline": "f92089f75d120f42763d81d5b61a071288025e72",
+  "cases": {
+    "matrix-csv": {
+      "exports": {
+        "docx": "74bab8470838b7e06e971edc7350c365dc7f1767227951d6481cfa20bd729751",
+        "epub": "3836e9790b4db4e5c35a6f40a02881b512c42515b14b2eabb3ace28874dad629",
+        "html": "af528c5f289be752175792e1a17f526016232c2506ab85d6294998ffe1d2251e",
+        "latex": "0bed1002e6b7364227e2ea90afcb00913a858e089ad6b15061d6072c0f4a7fb7",
+        "markdown": "14ae5103bfbae85f075d01858c43ee5047ee9dc44514ddc7bc9713ed8f4ca1e7",
+        "pdf": "5fc2e8bbf7bb4fd1f349d24313e12e4ac0a377345df3b0d6ced6a036154800bb",
+        "structured_content": "3e8f91ad5d335e3e0d75b165ebbc9824c635eac4fa2f0ec4344bd9431d55e7de"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "e7a3929e0913e80f475f937db1615bfa29484299e93ea55d8c87e92770c8078d"
+    },
+    "matrix-doc": {
+      "exports": {
+        "docx": "7ebafae2e9899d45921aa4edb67247e0a4f4e152739dccf927ab4ff91f5a0027",
+        "epub": "7e589c856d731a9e473f8ab7f53a4c2bb7659aea41ca3d46a72ece7f6ee2f55a",
+        "html": "c8a3f58e536cbfc657a56814504f86872de419d9c227faff950745bcb018f447",
+        "latex": "82e983eb737c5e586af8738c75869bf7a78d80d01238d920358339bd22031ad1",
+        "markdown": "889466b197275d9c14f3c1668522f04de81839976d74120c80cb51e49ca97df7",
+        "pdf": "93433ab3d14217d48d1355820e0716c1395fd37db63a8c4af08aaf60cced9745",
+        "structured_content": "7e0715a418678c7b2b55d862c7b3390ce98ea5a3ed26c797282923a63197742e"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "6aae60b01f0e020c59d2299f217dbd5904df08182a31384db40953937f322fd1"
+    },
+    "matrix-docx": {
+      "exports": {
+        "docx": "673542af4451d355d93b02ba2127d1a1ba2947118154141bf3e73c6d929dd5dd",
+        "epub": "f78ea38a6cc540296880384412a39402f39f698455f04105b8b118782ff6c0d7",
+        "html": "d87c3863fd2e0b1062840e8fd304a20f89d7da79cc552a0b487d6968be2dfb85",
+        "latex": "c7af9681db6008f9c339a72d2e1b1bfd2acc68c4d985922850f4acac44603e22",
+        "markdown": "fa3b4a4db662650b0f716f8c2524b68ba20bf195a3745478b3e43fa4339870a6",
+        "pdf": "ee79faf518151f1dfb1febc2fa7f8215374864bbff49f70676ce7154a9fc9823",
+        "structured_content": "7dab4edaf64ba5271112cf4a98f035e896f9265bf4e8c6927976eb7df83c63ef"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "86393df4b91412b946c7331e27e762440889b916a0d2ec9331700913f06a7a1b"
+    },
+    "matrix-epub": {
+      "exports": {
+        "docx": "17ed54dffc138af124b2f751175457aff6aae28e6ae04e1c805a53bfb5d7f556",
+        "epub": "c462039bbac47d6ce194f1b4416501cd7add23631b34552c4314bfa1c3e1fd08",
+        "html": "d4a0c7cd9def97619c99ed42335725e61812ec80ad79d33dd9a3c1d98f2fbc73",
+        "latex": "f2ff86af18c8e4252c44318ab3548861af1a371f77d298a1912f25b5b159cccf",
+        "markdown": "78ae0a5cda19b9fa356bb6c462a548323a0495a851e46e86b81756465ebc8dc8",
+        "pdf": "ba77225739923cd0192063c4ba6dd1284b97fefdcc8487bf86b6656eaa8dbc2b",
+        "structured_content": "a651ef15b7f0fae3196b493288e000399090e87a7fa70674ed6f33cfb1d19368"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "ce57fed9025e938baaacf540d9ad4d1805f7da134b246dfd6308e312b660b6a6"
+    },
+    "matrix-html": {
+      "exports": {
+        "docx": "202eb18bac3e3368093ba77108a2a6bfe140a61f58930a48690362e52b268282",
+        "epub": "d44130d264b798564582f16475811b9c53bf4a3997cb0f8ca146a93d2a9a8bab",
+        "html": "52350e67f65da9aae0054b642fa7b808d01ca6ee4960b5fd0de54a93f15f3aeb",
+        "latex": "43bbd48dafe862e76935ca1d5196df6c9023d79696fcf2ff3e6f5f38c26b7ac6",
+        "markdown": "f995f76fa16591b28e13683232dbb7c0541dbf83583e890f98fadbbd7af4ac91",
+        "pdf": "707487a6f440fd216b567ce04c5804771a9c974ef2e78dd808cdfc95b16bc7db",
+        "structured_content": "57b876af93668b242682b35752e789a98cf292fafea94414faecb1e346a5722e"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "650badd7866bf71f863422c902d0f366e6ead94d6abb81f05d53d78edc1f1469"
+    },
+    "matrix-key": {
+      "exports": {
+        "docx": "310f2f4f78022d0a0dc8f6c0bc9fd011f23aa48014f981a16a4fe5f09bb96bf9",
+        "epub": "04ab9df3c0d388cc5cf56e6839e20725b6880e9e981d7b7a4bc103a1ceb4c52b",
+        "html": "9b270bf81b36d47b706eb43abb1727f494a646ba02be4d789804b622e5ba01c8",
+        "latex": "c16d0f67eee50e07c3452aaf2c55e0b7bf373301b003970a131c97fe3ea159c4",
+        "markdown": "01112878643126e7cb6f5776de5139c447cc294b459a0516edb71f1b1ff8536a",
+        "pdf": "10e7d4861d44291997d4fa27971e88e30e316f6202cb4c64de6aa192622de780",
+        "structured_content": "b0cfa2f7a492a780738c6897b9f2cf2b87a9be863b90e4bf5f7a923a307b60f7"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "c1e1206a2d44b77bd55b25bcc633e0f07f1136726f6c86857898ca826551520c"
+    },
+    "matrix-mhtml": {
+      "exports": {
+        "docx": "1629d70e4e2b768880b6714f449f0a6956abdd415078fccb59b0013905435f13",
+        "epub": "64191d5721d39bad3c013ee3696ef265f43d883a1c6fbb38ef28d4280662641b",
+        "html": "d1fab91717879c801a6b41269c5825ac0d5506a3d3934ec1f2114aa4b3b7c47a",
+        "latex": "de3e168e0ac4892f283407b4a9f8e1572c795aa4aee56c800f2a5003310b017f",
+        "markdown": "40e1e3eea792e03cdc45db5934584235c1d3eee16306e964818aa08b1db390d1",
+        "pdf": "54e721eebf217deb417acb0d4cb3271d0a2277cef302fce9ad891ace878e263a",
+        "structured_content": "70d1491236759026dbcd8835bbf51d80ea4232d2d723f86604442881a4a9eb3d"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "b5db61b9d1764b6c052f4aafd3c6827a59041ad96f9d7c29649a54f57a3536ca"
+    },
+    "matrix-numbers": {
+      "exports": {
+        "docx": "8a15d53d6f953fca99cda33b6a4bdd78ed32bbcacdc3b0761e5a97107be40487",
+        "epub": "cb4aba247cc7657491603fa1b22be23f40a8089f752600164309e9d1c19e2bdf",
+        "html": "ea1e57ed56572a4f21c5c117a3298eb1488d0c54819bb916f4a636679c33d399",
+        "latex": "5f380df57e6c573a8ed33a11b591d741eb7d86f36d499c88e6110cf80a3c916b",
+        "markdown": "72cc9b12f700dd5ac9421f078ee217c658d1ec8f0b2afb54d983ed91edea030b",
+        "pdf": "035dabb24a3271766e49b13354031028829758d40f1ab724068498ed444ee6da",
+        "structured_content": "984c4d0d3d761b3e011fde894964a0ca6c733a6cf59c8d18c24f9fd7ce2a26b7"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "e4922cac80e3c2232dfaab99475e9b54b0ee000d40ff6de8f5546e50a54fcf65"
+    },
+    "matrix-odp": {
+      "exports": {
+        "docx": "b01995627237d6ae98516d5cf672bf3b76ed507b581d36530574c28da147421f",
+        "epub": "efdc5b208a51460989176749be28fac6464efd5e573e5998aa7570acd32d65b0",
+        "html": "66fc46f26756ad6685bb518654739e92eb8d9d2844befb1f166e14b3dfabaeba",
+        "latex": "cf3f0126f36aa8c73367d17c0063479e14e4828f1dec0607aa77880d14726f75",
+        "markdown": "935ed96ca9dedc93b2ec94a56c78313ca525cc30163d5d740a8a1461dbbe918f",
+        "pdf": "29c385a501535d080d5891fd7f710a82c4b06ec70a76b5a3571fb19b88544706",
+        "structured_content": "7cd7741674f3279ff0fcb1cd8d95843980c57306df012b5d7c9ce8cf591a9660"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "c5df9cbe3a40dba0a05a0ecff7a4c4a135a35d70256071d2d6427f5800bba5e2"
+    },
+    "matrix-ods": {
+      "exports": {
+        "docx": "4042473a2a52c822f84480089db002519491cec58c3851224d621998ace87ed0",
+        "epub": "0b8b65d2d174b6d3d750ff807dae931f107ac52614e8f412a0afdbe0bbc237d9",
+        "html": "f2129c434a0a16e1f6ac5a6a74d658b7628e497d5479dfa2ec5e39a5928f8564",
+        "latex": "c2be346f5a0e8a6a9a0d438bb19f62e3ec2d54eaa0137315d8a35fb3e3f15d87",
+        "markdown": "4d62c4e0011fe1be198ee6b04effa89845131ee853b2939c5bd5461666b2d41c",
+        "pdf": "00ffb8fccb0cad2f213a3b551dff3d894488dce32075268c119ef2ab9f3cfae9",
+        "structured_content": "c916fae8d9f93fa47ae2536b4721a29ad36d17cdc8337e89991b2dd616a10233"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "292f2ff5ed3aec9c17e8fae0387792efd24a1eadb200e555a1a7ece754a8e56e"
+    },
+    "matrix-odt": {
+      "exports": {
+        "docx": "92ff67c0dc9ffd38c5cc0380a12d51fe3e1da549186e91d4d42b56c2d3b95e42",
+        "epub": "f8851ebd03d83b25581b50462a900e7255320bbe658233ea9098d9e882694084",
+        "html": "0ddd9449618561a133cb895a858b63902e9cd4a432651997bc963f4076abd7aa",
+        "latex": "99fdcfa79fe19bb1349588c52ef50e5050ca54ce61e0f612d08d6db1b1c6474a",
+        "markdown": "1219c877464ca87e99ecb7397aef1586fc7ea9fd5107ffab6115c1d9eae32f74",
+        "pdf": "f43482874f3d632b45e35842ae49186d34aa8523a1ea6f4418ac0f471ab15da2",
+        "structured_content": "3c4cecae1dbf7264141b6d725f8d2db8bd1cde7f096d14f1784ef3b54ebb917c"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "4c0244d62376725d036f144591959402a7ce002a5148b029a17b53025e805740"
+    },
+    "matrix-ofd": {
+      "exports": {
+        "docx": "f12d85c6a190b5a543640d5db7556a321af1352858a443f6c3bd4db2090defc3",
+        "epub": "3ff7666b440c1692e89f033aca78f1605a729a640f7f1f69ddf8a90a7ca82aa7",
+        "html": "da30e55ed0666be613730f69e962b791a056145e2ebdbc1eb1f1578b5d159ad4",
+        "latex": "7fae71478fd47970be8f70c8b4126576dd0ec8fbb6e84d53a00a0a2dd289b9e3",
+        "markdown": "6f9174d13e335b5d1ebe3a0010bda1ad777652c64004e4d854b18a9043febe9b",
+        "pdf": "3ee6032fa824544da8fdb84a94c04641cdc67208218733ab69296a505d76ac42",
+        "structured_content": "0158e30e3fbda5a6c128eceaac31dd249538326b4a2f80241741f0930f58ea82"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "6ee80cc06e903088b49271948dcf65f789ff83bd080785f8b68c59e0b8cc04c5"
+    },
+    "matrix-pages": {
+      "exports": {
+        "docx": "6c03b286ea929a76f4dd9f63deb08244fbd6b87ff0f00d9b6175e5f68fe444fe",
+        "epub": "30cd6149db3f18c3ebd2c55c5025e5b376612fac1de138190a3484e713cf8def",
+        "html": "99ada9e95e8716b47c67b2328e2c44d7586e282e90ac7f9343c995b90522b3da",
+        "latex": "7011d5f693ef45f2bffddc75a84d24330bd59c3fd8be85f69868f17040574d98",
+        "markdown": "bc9a098301b7f707f6c57f26b61198788b04541c7a6d5825272526b47cc76d1a",
+        "pdf": "8e6358d680f4f02c833bc906dd9986c3d0bad911466ed6b567d5fef4752d886a",
+        "structured_content": "e317f4b8412ff84b80cf46459071cc34636958db6d9b61dd1cef3f724ffa92ee"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "efa2c35f039e169830bdc779acfca834e0b6eaf7433fbc9f193bb64b1f610593"
+    },
+    "matrix-pdf": {
+      "exports": {
+        "docx": "64fa1756ea22e877bc1e3c1560fa337cd0887f1ec30dd215606c251b31d02401",
+        "epub": "c755dd0173766c64d39614563e1e6b5dbc61d63ca75411314c784d97f4057da2",
+        "html": "b3059b63548f378519d82bf970ed4a48fe5b06a2fc5ff93dcaa329ad684d4440",
+        "latex": "8f7ff3f365765ef710d8befe3e3c3260307121af07008bfd16a3e7d225a29271",
+        "markdown": "00723e39ea928a57fd17851c03b4dca618004f6cf1d3e2273cc259ce951b6b44",
+        "pdf": "b573b3c0d2a705b5c09d26577eea824f4c93c3a89fe0578a12f3793ba07e64d0",
+        "structured_content": "51712179fbe08afd23379a3de50230d1f7b7a80c35cf0d952617fccfd132da87"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "34332c9ff06ea6ebed9c5870652f29d31dd59a8119e12bc884356e31b7f1c087"
+    },
+    "matrix-ppt": {
+      "exports": {
+        "docx": "247f1667a9ee50b08cc5c2bcdb843f9fc79d99acfa735877c7c51642a7243fd3",
+        "epub": "e3f361a0a305a382f0f968708805ed1cb2ac93af261e0558ac48d36ae676c9c2",
+        "html": "c2682762346026fff733c63058ff65e9e3a57ab2f2904194de45168801ffa42c",
+        "latex": "3f437f6c9c467eef3d22ff48ee411ed03a86605f29ffa4f849a762a852d651f9",
+        "markdown": "9d0a1c9c54ad1c50adcc1ae556a1bfe6172051551729c4306b2192a02e0bb4eb",
+        "pdf": "d309e574c112449a6620978ce549c913b56c3535e28bd81b4334a4a2a5fdce39",
+        "structured_content": "ff59c3a368fb97bad0109170ca1883b9b1fc20ffadab06981d3d7d9dccb162e4"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "2215ba7ee3d845ad745714a6b35ca8d652ec0c2f373e15f56dd520570b0eab6a"
+    },
+    "matrix-pptx": {
+      "exports": {
+        "docx": "9c613124ee927eff67c3c6e9a80ccc1b9a54cd5cb572c7834a61dc3a7e342b4c",
+        "epub": "e67ffc1861744f36900b461ed216427622c68ae4632702b6e050322f6d7be08c",
+        "html": "c87963ec684ad15498b4a5dbd83d625bb210dafb9133974a89d776e3d2169426",
+        "latex": "23737abb1c06a472a21062f17044ec8c5c100b7b0618a9f1944e78c1bddd0e8a",
+        "markdown": "51987818386d7905e634223908a5bc0b0545b507cd17854c7e3f9ec2c61eef0c",
+        "pdf": "652c822ae6f591548210afab1a37f6af1d45eb77f5571128209b21604e34e9b5",
+        "structured_content": "8613038776a87ca91e0b041e9bcc76df874156f1c3080bd4df3eee2035c93609"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "77eec640e70e927d0d5dda6b69dc4317596cb01c220a58b83d9933a58ff0ecc2"
+    },
+    "matrix-rtf": {
+      "exports": {
+        "docx": "563bb4e75f5ec9fee47b448d46efa1d5143f98d0d49eb5f4f7f0098b1cbaf18d",
+        "epub": "402e02483d470e5c69128dd3cb42b3bb7e32aaa51dd17d5f0dc63fa463c453e8",
+        "html": "e88423723d8e6afc72ee33f00900456698724cd4b35b729b5853d6c64389eb86",
+        "latex": "87b2b424b3978db4595f7dd19fbf52278ddceec92449ca44dc82a934520542e3",
+        "markdown": "d64f251d35fb7dd4b709f0e560bfc4763cc2f0199428a202231b04c13b2be259",
+        "pdf": "f74dc511a630bba754609ea31b625351e646a92235f8bcaf90b04f64ccb67268",
+        "structured_content": "1cfecadab51f0e8318f3c444c56ded5585dcc1a0ada205815024d7ee8717d38b"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "9420c7d8c4964f0058b6f03e21a270eebb30bfa48fa03b52ee7b56f0ad2a36b5"
+    },
+    "matrix-tex": {
+      "exports": {
+        "docx": "fe4d1111788541f1d6516fa7e838695e4e3eb52042dcaa6a901826abd3f9c551",
+        "epub": "b99a4dde3476200269cae9bd14c6b479a8a164c83103f5ebdf6766f89f8ce969",
+        "html": "c30cbfadf96107e5c8e56a58fcc129c25acb4725eafbe8408616cbfae8ead0bb",
+        "latex": "9838fef6741919f209a034e897e95fde73d49392fe8b4afd9f0a5538594ce5a4",
+        "markdown": "8abec0b012ea80202661b7411713973a042703a202f691adcf47549a95c4d8de",
+        "pdf": "eccd0b9900ef67aeed9d32403ae8ec5d9661c37bcc253d9bb107c60086588bc4",
+        "structured_content": "76bff75195bdc08bafa5d6af1c2b8513b7574aefe20efac918af998fe4ed1f17"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "347a6e7b9a5928d0793aa29249241aeac2c6e01a9d9b04fd39a8bca0876a8730"
+    },
+    "matrix-tsv": {
+      "exports": {
+        "docx": "74bab8470838b7e06e971edc7350c365dc7f1767227951d6481cfa20bd729751",
+        "epub": "1889746dcc29c669b5f823b8777809486056fa04d0969342333a29d9556ca9ec",
+        "html": "af528c5f289be752175792e1a17f526016232c2506ab85d6294998ffe1d2251e",
+        "latex": "0bed1002e6b7364227e2ea90afcb00913a858e089ad6b15061d6072c0f4a7fb7",
+        "markdown": "14ae5103bfbae85f075d01858c43ee5047ee9dc44514ddc7bc9713ed8f4ca1e7",
+        "pdf": "5fc2e8bbf7bb4fd1f349d24313e12e4ac0a377345df3b0d6ced6a036154800bb",
+        "structured_content": "beefff7eaa0511442df887bd911a3de4cd0f78ea941b3eeabce7cb498a6397df"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "134616a6f25c3335059d63125426ae239bb3b58ee00283a36a9eaaec46d93670"
+    },
+    "matrix-xls": {
+      "exports": {
+        "docx": "9355b86f0a8654589153ec8ff96c26c02fab106590c6c9f20475da798f362e17",
+        "epub": "cc78f6ff088e0247d08096c4ec03a933ee0ed0f3266d2c3a52b738cd7b802eeb",
+        "html": "ca2ac880fa77f9e359caec05ebbf9d12c26160460a3e1d42ec793c1bf5233c29",
+        "latex": "0d285a6b2e91324988de1d8e44ad4c2970d678674d939b18594db4713d73a156",
+        "markdown": "224595983e24aaa3812bda404382fb52f0c51e86f5509b8c1ee319f297831bfb",
+        "pdf": "cd1f9778409fbe03ca1f75cd098c78dc80f66a4f34c00859e049881d277f7180",
+        "structured_content": "247a98cac0a197981a5a7075bef5bd926c2dcf4fa91773fe979394bd2701bb50"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "733225d6eb2659b1503abccc3cf46483dbe15b028cb2b0898cb57ec81c4d3cc0"
+    },
+    "matrix-xlsx": {
+      "exports": {
+        "docx": "70b7b7858d34678cd4a898605832e76f3ca61987081848ded6ec70cfed7569de",
+        "epub": "e86da8a61e964270c8fb20ead855a80887162a4b9aa564af3a2c735a93a90216",
+        "html": "ab3a5c2b8b5cc666b724ba27479a806520603bd899cb7c681c8f8b92eae13c57",
+        "latex": "9862093de4f960fa3e19a6bb67ae8f9cc27e312950f8a22415fe11ce66cb8704",
+        "markdown": "bff3066c82ae6ce5fcb5ffbd53d8ac5ddc85c5b9929c98247ed681d20108e83a",
+        "pdf": "6447f508084537c64b11bb68f4c47192f90458f378055aebb526718b0d433dff",
+        "structured_content": "63954f832982bf71e43c051fd8944b1f49b0a4b8485f0fcede2ad35d8b2d1b8e"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "fe3e77a6c16bca8eeccb970e7d788cb7f3a3e4f3ac9c793589892ac190e6b874"
+    },
+    "named-csv-csv": {
+      "exports": {
+        "docx": "74bab8470838b7e06e971edc7350c365dc7f1767227951d6481cfa20bd729751",
+        "epub": "c58f60496b08e88af428b817fb260b10b5d84aaeb954c8d664a05931ae087cf9",
+        "html": "af528c5f289be752175792e1a17f526016232c2506ab85d6294998ffe1d2251e",
+        "latex": "0bed1002e6b7364227e2ea90afcb00913a858e089ad6b15061d6072c0f4a7fb7",
+        "markdown": "14ae5103bfbae85f075d01858c43ee5047ee9dc44514ddc7bc9713ed8f4ca1e7",
+        "pdf": "5fc2e8bbf7bb4fd1f349d24313e12e4ac0a377345df3b0d6ced6a036154800bb",
+        "structured_content": "144eecba13583c98d65d15294aa0e4f15960ce2a1a21d23547142ca75983df17"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "e7a3929e0913e80f475f937db1615bfa29484299e93ea55d8c87e92770c8078d"
+    },
+    "named-doc-doc": {
+      "exports": {
+        "docx": "7ebafae2e9899d45921aa4edb67247e0a4f4e152739dccf927ab4ff91f5a0027",
+        "epub": "03a5c9edf054bf9295822e2c8c9662ab62816a66f9f43d035b961d530aa880ab",
+        "html": "c8a3f58e536cbfc657a56814504f86872de419d9c227faff950745bcb018f447",
+        "latex": "82e983eb737c5e586af8738c75869bf7a78d80d01238d920358339bd22031ad1",
+        "markdown": "889466b197275d9c14f3c1668522f04de81839976d74120c80cb51e49ca97df7",
+        "pdf": "93433ab3d14217d48d1355820e0716c1395fd37db63a8c4af08aaf60cced9745",
+        "structured_content": "94dcb7451489df24fb984718f49b93b4cc4ed190ab7c7dc86a18fb7047eb1760"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "6aae60b01f0e020c59d2299f217dbd5904df08182a31384db40953937f322fd1"
+    },
+    "named-docx-docx": {
+      "exports": {
+        "docx": "673542af4451d355d93b02ba2127d1a1ba2947118154141bf3e73c6d929dd5dd",
+        "epub": "a41d915f932055ea0afdf3979f56bddb8997bd93398228cb8f2259541c1745d9",
+        "html": "d87c3863fd2e0b1062840e8fd304a20f89d7da79cc552a0b487d6968be2dfb85",
+        "latex": "c7af9681db6008f9c339a72d2e1b1bfd2acc68c4d985922850f4acac44603e22",
+        "markdown": "fa3b4a4db662650b0f716f8c2524b68ba20bf195a3745478b3e43fa4339870a6",
+        "pdf": "ee79faf518151f1dfb1febc2fa7f8215374864bbff49f70676ce7154a9fc9823",
+        "structured_content": "36afb32af8187a5d93a29f775c4eed0d3e41ec6eb546a1d420f3ad46db57640b"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "86393df4b91412b946c7331e27e762440889b916a0d2ec9331700913f06a7a1b"
+    },
+    "named-dps-ppt": {
+      "exports": {
+        "docx": "247f1667a9ee50b08cc5c2bcdb843f9fc79d99acfa735877c7c51642a7243fd3",
+        "epub": "361f89632e6bbfb04468e3937fb3fab0f20df71309f121d51b3eaa5eb59e2521",
+        "html": "c2682762346026fff733c63058ff65e9e3a57ab2f2904194de45168801ffa42c",
+        "latex": "3f437f6c9c467eef3d22ff48ee411ed03a86605f29ffa4f849a762a852d651f9",
+        "markdown": "9d0a1c9c54ad1c50adcc1ae556a1bfe6172051551729c4306b2192a02e0bb4eb",
+        "pdf": "d309e574c112449a6620978ce549c913b56c3535e28bd81b4334a4a2a5fdce39",
+        "structured_content": "7a72e2689aafd41f3a223556f8dd7e7ae2d6be2ad8d651f9563d445c900ecc33"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "2215ba7ee3d845ad745714a6b35ca8d652ec0c2f373e15f56dd520570b0eab6a"
+    },
+    "named-dps-pptx": {
+      "exports": {
+        "docx": "9c613124ee927eff67c3c6e9a80ccc1b9a54cd5cb572c7834a61dc3a7e342b4c",
+        "epub": "cae3d443e5d8b2beb62ba75ea4c85e102a70e6b8ac372c1c4dd5ecbb5efb25f4",
+        "html": "c87963ec684ad15498b4a5dbd83d625bb210dafb9133974a89d776e3d2169426",
+        "latex": "23737abb1c06a472a21062f17044ec8c5c100b7b0618a9f1944e78c1bddd0e8a",
+        "markdown": "51987818386d7905e634223908a5bc0b0545b507cd17854c7e3f9ec2c61eef0c",
+        "pdf": "652c822ae6f591548210afab1a37f6af1d45eb77f5571128209b21604e34e9b5",
+        "structured_content": "a0eaf5424ff1d2da677323d373905c23de1867aa2c51a9022b6de8c3d377fc64"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "77eec640e70e927d0d5dda6b69dc4317596cb01c220a58b83d9933a58ff0ecc2"
+    },
+    "named-epub-epub": {
+      "exports": {
+        "docx": "e43e4da90449695d9f97e84184de732b149117c79e6cc0d3cc8a5fb80267bcc2",
+        "epub": "8b2c6ec7ab5a3e2fcbf1932858ca3a8899d4b79ec9a8e3de772d46fb9e91c081",
+        "html": "d4a0c7cd9def97619c99ed42335725e61812ec80ad79d33dd9a3c1d98f2fbc73",
+        "latex": "f2ff86af18c8e4252c44318ab3548861af1a371f77d298a1912f25b5b159cccf",
+        "markdown": "78ae0a5cda19b9fa356bb6c462a548323a0495a851e46e86b81756465ebc8dc8",
+        "pdf": "ba77225739923cd0192063c4ba6dd1284b97fefdcc8487bf86b6656eaa8dbc2b",
+        "structured_content": "ac0f296c1c9a95091b0542f39e27ee98b17176152588346391bcc59a6bf14256"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "ce57fed9025e938baaacf540d9ad4d1805f7da134b246dfd6308e312b660b6a6"
+    },
+    "named-et-xls": {
+      "exports": {
+        "docx": "5dd7ceeb243ada02bdfb89bf550f8702bcc1e97551184edcd9298fc55762c37a",
+        "epub": "a0972142902d1be3b8783e2ab618a7a211cd4a03ca71e581bac16c0b75e03038",
+        "html": "ca2ac880fa77f9e359caec05ebbf9d12c26160460a3e1d42ec793c1bf5233c29",
+        "latex": "0d285a6b2e91324988de1d8e44ad4c2970d678674d939b18594db4713d73a156",
+        "markdown": "224595983e24aaa3812bda404382fb52f0c51e86f5509b8c1ee319f297831bfb",
+        "pdf": "cd1f9778409fbe03ca1f75cd098c78dc80f66a4f34c00859e049881d277f7180",
+        "structured_content": "f4eb01f6577b1cc9202610d80f55db9078e50cb00e2098180d0a3594b7b10572"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "733225d6eb2659b1503abccc3cf46483dbe15b028cb2b0898cb57ec81c4d3cc0"
+    },
+    "named-et-xlsx": {
+      "exports": {
+        "docx": "44cfa53e0c862a3e8da92fa92cda926c3fbb78c6d1df28867718fafdbcb525e1",
+        "epub": "30255acfe13ace537ba8420188d1f0dfbbb15d263f8f714056f5ed73a14b0456",
+        "html": "ab3a5c2b8b5cc666b724ba27479a806520603bd899cb7c681c8f8b92eae13c57",
+        "latex": "9862093de4f960fa3e19a6bb67ae8f9cc27e312950f8a22415fe11ce66cb8704",
+        "markdown": "bff3066c82ae6ce5fcb5ffbd53d8ac5ddc85c5b9929c98247ed681d20108e83a",
+        "pdf": "6447f508084537c64b11bb68f4c47192f90458f378055aebb526718b0d433dff",
+        "structured_content": "965daf0bc66410ef777624859f43d424774f254570319de7ca311ad77d23fc3e"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "fe3e77a6c16bca8eeccb970e7d788cb7f3a3e4f3ac9c793589892ac190e6b874"
+    },
+    "named-htm-html": {
+      "exports": {
+        "docx": "3e497754c9d59f15530fc02d7861168804a71891d969a39db256d09f66e84e01",
+        "epub": "18e6eabd8270a20726301467a17871ee2c607d755665ad8bf942d2de32165af9",
+        "html": "2ab3e2d0bda2ba6efe38d4972163031b0fcb8837b73b7245e34654a9684b421e",
+        "latex": "756ce0f501eba884b86587f3d83aa344afade3355e24f062b1acc5f29e8d757d",
+        "markdown": "1767f6f0c831d010742ade7df10ad6e83063cfa7042ffd7a978f034a3f3ed788",
+        "pdf": "707487a6f440fd216b567ce04c5804771a9c974ef2e78dd808cdfc95b16bc7db",
+        "structured_content": "9ac2b0de10ba014f7a586e60caccb597649d2a37644383456b6f0720194e7c50"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "650badd7866bf71f863422c902d0f366e6ead94d6abb81f05d53d78edc1f1469"
+    },
+    "named-html-html": {
+      "exports": {
+        "docx": "89167af8fa1e521035f0a93f84e5d88ede9def161b65bf31b757bb1bdcc37ef5",
+        "epub": "00cdec9afd2b810caa46ad772a5bfe5a7a1aad310ed912accc24c5296f4ba2dc",
+        "html": "ddbcb23305dd821ff9a60b9846a3122fcb50d825b78690832b71583185d1358e",
+        "latex": "8cf4254154a325d0d197b2ea72ce69d2e9174dfe11ee3ef27d22e8ee760455c8",
+        "markdown": "e1920b8fabecdb9977da26e0059c19530d6609e7e761e986293ec8dbbe6ff67d",
+        "pdf": "707487a6f440fd216b567ce04c5804771a9c974ef2e78dd808cdfc95b16bc7db",
+        "structured_content": "a7849307255c61670edcdaa9a3974b68a164ed827fc7e8168a6545f5aeadc257"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "650badd7866bf71f863422c902d0f366e6ead94d6abb81f05d53d78edc1f1469"
+    },
+    "named-key-key": {
+      "exports": {
+        "docx": "c5038a3ac4e128ebdd8d1d5e6c495c1250b12c08f15d19cebffcd3fa5bcd782a",
+        "epub": "2b8ba751e11611a003515523cf2f53355a20895deb45718fa8a67414c9cc012c",
+        "html": "9b270bf81b36d47b706eb43abb1727f494a646ba02be4d789804b622e5ba01c8",
+        "latex": "c16d0f67eee50e07c3452aaf2c55e0b7bf373301b003970a131c97fe3ea159c4",
+        "markdown": "01112878643126e7cb6f5776de5139c447cc294b459a0516edb71f1b1ff8536a",
+        "pdf": "10e7d4861d44291997d4fa27971e88e30e316f6202cb4c64de6aa192622de780",
+        "structured_content": "66c667c8f8e6ed7be2a3d4fd4aeb797e5674f43258be1c23d09de8e18584f1af"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "c1e1206a2d44b77bd55b25bcc633e0f07f1136726f6c86857898ca826551520c"
+    },
+    "named-latex-tex": {
+      "exports": {
+        "docx": "09db6e557cd22923536efe65f5188c13f858cde2ae8d1d77f7192c84a2602f47",
+        "epub": "3120f747deff785207d5714d64d0d0aef1fd9f042a83541c2e0311b83ff037bc",
+        "html": "c30cbfadf96107e5c8e56a58fcc129c25acb4725eafbe8408616cbfae8ead0bb",
+        "latex": "9838fef6741919f209a034e897e95fde73d49392fe8b4afd9f0a5538594ce5a4",
+        "markdown": "8abec0b012ea80202661b7411713973a042703a202f691adcf47549a95c4d8de",
+        "pdf": "eccd0b9900ef67aeed9d32403ae8ec5d9661c37bcc253d9bb107c60086588bc4",
+        "structured_content": "69e35e17088e4dc7705bf550425e4b91cb782c7df3e8fa763a650156376bb9bd"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "347a6e7b9a5928d0793aa29249241aeac2c6e01a9d9b04fd39a8bca0876a8730"
+    },
+    "named-mht-mhtml": {
+      "exports": {
+        "docx": "f25737a890ec70d03c1ad5d7a2454495c0fa74a0e252a1b45a9a53d4fe29c9fb",
+        "epub": "75b1a2cfabe0255782c7a20c401019a7f9fae4548b96c50eae8c9999230d266f",
+        "html": "d1fab91717879c801a6b41269c5825ac0d5506a3d3934ec1f2114aa4b3b7c47a",
+        "latex": "de3e168e0ac4892f283407b4a9f8e1572c795aa4aee56c800f2a5003310b017f",
+        "markdown": "40e1e3eea792e03cdc45db5934584235c1d3eee16306e964818aa08b1db390d1",
+        "pdf": "54e721eebf217deb417acb0d4cb3271d0a2277cef302fce9ad891ace878e263a",
+        "structured_content": "48b1cb0f75c626a9c3da9f2851e172c1d932686b683cfca9dda364bb187c6230"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "b5db61b9d1764b6c052f4aafd3c6827a59041ad96f9d7c29649a54f57a3536ca"
+    },
+    "named-mhtml-mhtml": {
+      "exports": {
+        "docx": "f25737a890ec70d03c1ad5d7a2454495c0fa74a0e252a1b45a9a53d4fe29c9fb",
+        "epub": "b91686dc89a22c483342b5ef28ecd988f0304e4a4531ab82140a6bf85d235804",
+        "html": "d1fab91717879c801a6b41269c5825ac0d5506a3d3934ec1f2114aa4b3b7c47a",
+        "latex": "de3e168e0ac4892f283407b4a9f8e1572c795aa4aee56c800f2a5003310b017f",
+        "markdown": "40e1e3eea792e03cdc45db5934584235c1d3eee16306e964818aa08b1db390d1",
+        "pdf": "54e721eebf217deb417acb0d4cb3271d0a2277cef302fce9ad891ace878e263a",
+        "structured_content": "835000cc0a51f4c72bf0f64bc87d60bc0aff0428f57b4143123a2a4148bdb74b"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "b5db61b9d1764b6c052f4aafd3c6827a59041ad96f9d7c29649a54f57a3536ca"
+    },
+    "named-numbers-numbers": {
+      "exports": {
+        "docx": "a42e5ef7bc54dcf4ba563993c0d48ee964041e6e5d7282da00184736289826c5",
+        "epub": "033c695ee70e1d65524fe9643aabe765c3d935c5d6d2c007b1d07928d6a99050",
+        "html": "ea1e57ed56572a4f21c5c117a3298eb1488d0c54819bb916f4a636679c33d399",
+        "latex": "5f380df57e6c573a8ed33a11b591d741eb7d86f36d499c88e6110cf80a3c916b",
+        "markdown": "72cc9b12f700dd5ac9421f078ee217c658d1ec8f0b2afb54d983ed91edea030b",
+        "pdf": "035dabb24a3271766e49b13354031028829758d40f1ab724068498ed444ee6da",
+        "structured_content": "eb10906b6df471b782a492eaaa147da418b46a007cae49495a913e5c64e2b5a9"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "e4922cac80e3c2232dfaab99475e9b54b0ee000d40ff6de8f5546e50a54fcf65"
+    },
+    "named-odp-odp": {
+      "exports": {
+        "docx": "11b896108197d6be8b9ff541818a1ef4245581c56d28297754f89c34a988035b",
+        "epub": "dec5ee6983f22044c65adc81c762e95bc9a43c540cc55ceeb1b7893bcfc70e76",
+        "html": "66fc46f26756ad6685bb518654739e92eb8d9d2844befb1f166e14b3dfabaeba",
+        "latex": "cf3f0126f36aa8c73367d17c0063479e14e4828f1dec0607aa77880d14726f75",
+        "markdown": "935ed96ca9dedc93b2ec94a56c78313ca525cc30163d5d740a8a1461dbbe918f",
+        "pdf": "29c385a501535d080d5891fd7f710a82c4b06ec70a76b5a3571fb19b88544706",
+        "structured_content": "aeb6ef27126dbfd9ae2e6c0c00e7d06c485b27fe6137ebf537f72da4cc159067"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "c5df9cbe3a40dba0a05a0ecff7a4c4a135a35d70256071d2d6427f5800bba5e2"
+    },
+    "named-ods-ods": {
+      "exports": {
+        "docx": "6461c4bc406c7c619c4d0a852d823e312955eb756dbcd113468fd77c76b3ea2b",
+        "epub": "db94c0cff7dc25f5bc9c0ea63b4a2bad571db812397ba9603a369843d25355e5",
+        "html": "f2129c434a0a16e1f6ac5a6a74d658b7628e497d5479dfa2ec5e39a5928f8564",
+        "latex": "c2be346f5a0e8a6a9a0d438bb19f62e3ec2d54eaa0137315d8a35fb3e3f15d87",
+        "markdown": "4d62c4e0011fe1be198ee6b04effa89845131ee853b2939c5bd5461666b2d41c",
+        "pdf": "00ffb8fccb0cad2f213a3b551dff3d894488dce32075268c119ef2ab9f3cfae9",
+        "structured_content": "8b68d9d5d0c1c02f185ca402b31db660a5e26c4ced1d14614d2c461ae0ac1aff"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "292f2ff5ed3aec9c17e8fae0387792efd24a1eadb200e555a1a7ece754a8e56e"
+    },
+    "named-odt-odt": {
+      "exports": {
+        "docx": "6b548062a2510ec9d3e078cdb278bb557b1ce5069cbf503177c54a4673b0f7cf",
+        "epub": "42cbbfb1ae5a38fd1e887383bb1900de2b35da28b3f76b5641e256cfa18e56b3",
+        "html": "0ddd9449618561a133cb895a858b63902e9cd4a432651997bc963f4076abd7aa",
+        "latex": "99fdcfa79fe19bb1349588c52ef50e5050ca54ce61e0f612d08d6db1b1c6474a",
+        "markdown": "1219c877464ca87e99ecb7397aef1586fc7ea9fd5107ffab6115c1d9eae32f74",
+        "pdf": "f43482874f3d632b45e35842ae49186d34aa8523a1ea6f4418ac0f471ab15da2",
+        "structured_content": "9ece23d426c742db86eda3b6596e085da9ca025615a4f8147b1fcc855d8f3a5a"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "4c0244d62376725d036f144591959402a7ce002a5148b029a17b53025e805740"
+    },
+    "named-ofd-ofd": {
+      "exports": {
+        "docx": "5d96b336bde68a3a24258cb7d99dcd4217fcb31763e447b2ef61adc72bebca22",
+        "epub": "5edbeb0088c209d957144289b87fe6d69868777a7f54c173416762cfb344301d",
+        "html": "da30e55ed0666be613730f69e962b791a056145e2ebdbc1eb1f1578b5d159ad4",
+        "latex": "7fae71478fd47970be8f70c8b4126576dd0ec8fbb6e84d53a00a0a2dd289b9e3",
+        "markdown": "6f9174d13e335b5d1ebe3a0010bda1ad777652c64004e4d854b18a9043febe9b",
+        "pdf": "3ee6032fa824544da8fdb84a94c04641cdc67208218733ab69296a505d76ac42",
+        "structured_content": "c4ace2a60989c975c4377d04c41846dd6f435dbd7671062b46d63ead68d0d7c8"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "6ee80cc06e903088b49271948dcf65f789ff83bd080785f8b68c59e0b8cc04c5"
+    },
+    "named-pages-pages": {
+      "exports": {
+        "docx": "3f4efe3bc1308cc66bd2987488b188cb628cc48912f7bf975c648ea8907f8a1b",
+        "epub": "de15f7fe96c7e6f9b90ddd31c94b7807982de84198680349bb5e505535463e32",
+        "html": "99ada9e95e8716b47c67b2328e2c44d7586e282e90ac7f9343c995b90522b3da",
+        "latex": "7011d5f693ef45f2bffddc75a84d24330bd59c3fd8be85f69868f17040574d98",
+        "markdown": "bc9a098301b7f707f6c57f26b61198788b04541c7a6d5825272526b47cc76d1a",
+        "pdf": "8e6358d680f4f02c833bc906dd9986c3d0bad911466ed6b567d5fef4752d886a",
+        "structured_content": "9bace05c5970a6954b783dab145b6496ded4ceb5c18ee565cce5b0d8ed9da592"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "efa2c35f039e169830bdc779acfca834e0b6eaf7433fbc9f193bb64b1f610593"
+    },
+    "named-pdf-pdf": {
+      "exports": {
+        "docx": "51c7e608948d3ded17847b058632f16d6fb75dbdf521dc03c60c7c96d82aa487",
+        "epub": "97bdd66e213b00b15e254014cbddd76f28fea6bf6846762b3e3833382619749a",
+        "html": "b3059b63548f378519d82bf970ed4a48fe5b06a2fc5ff93dcaa329ad684d4440",
+        "latex": "8f7ff3f365765ef710d8befe3e3c3260307121af07008bfd16a3e7d225a29271",
+        "markdown": "00723e39ea928a57fd17851c03b4dca618004f6cf1d3e2273cc259ce951b6b44",
+        "pdf": "b573b3c0d2a705b5c09d26577eea824f4c93c3a89fe0578a12f3793ba07e64d0",
+        "structured_content": "002a4b36c1d68b0ebc95c10a5f6e598599e417207c82cc834222ff1e3b5c06f6"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "34332c9ff06ea6ebed9c5870652f29d31dd59a8119e12bc884356e31b7f1c087"
+    },
+    "named-ppt-ppt": {
+      "exports": {
+        "docx": "c8528c787635a844cbf4a94b319a980ea2d3c9d5fbfe10eb43f589a72dd1675c",
+        "epub": "f91d29494beb0091c0d2cf22b61b8e076e73564a2074243e58f2e2aed193504c",
+        "html": "c2682762346026fff733c63058ff65e9e3a57ab2f2904194de45168801ffa42c",
+        "latex": "3f437f6c9c467eef3d22ff48ee411ed03a86605f29ffa4f849a762a852d651f9",
+        "markdown": "9d0a1c9c54ad1c50adcc1ae556a1bfe6172051551729c4306b2192a02e0bb4eb",
+        "pdf": "d309e574c112449a6620978ce549c913b56c3535e28bd81b4334a4a2a5fdce39",
+        "structured_content": "4210e87b646512c044f0505d2cf39297827e2277f9181e2c40f4dba87476bed1"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "2215ba7ee3d845ad745714a6b35ca8d652ec0c2f373e15f56dd520570b0eab6a"
+    },
+    "named-pptx-pptx": {
+      "exports": {
+        "docx": "c5d66383e6ac9993a1268cd3ceb431834722bd50f2dc271be0f71919a73d4799",
+        "epub": "4c801eadb888f7968709be0ce3a3fd668e9e383bf5b7a569fae5694bfad70830",
+        "html": "c87963ec684ad15498b4a5dbd83d625bb210dafb9133974a89d776e3d2169426",
+        "latex": "23737abb1c06a472a21062f17044ec8c5c100b7b0618a9f1944e78c1bddd0e8a",
+        "markdown": "51987818386d7905e634223908a5bc0b0545b507cd17854c7e3f9ec2c61eef0c",
+        "pdf": "652c822ae6f591548210afab1a37f6af1d45eb77f5571128209b21604e34e9b5",
+        "structured_content": "1e994335fe21acc26b446ab4d715b4db76b382a688c4491d63f2a03485d8cd0c"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "77eec640e70e927d0d5dda6b69dc4317596cb01c220a58b83d9933a58ff0ecc2"
+    },
+    "named-rtf-rtf": {
+      "exports": {
+        "docx": "36103ae940fe4c117c830a713a29fac1a90edbff67e4f12dc9cf82a9ca6d5972",
+        "epub": "201ba1c4853c50e8d07e83709a8826b4eefbe86adee976cf2464c4951d7df727",
+        "html": "e88423723d8e6afc72ee33f00900456698724cd4b35b729b5853d6c64389eb86",
+        "latex": "87b2b424b3978db4595f7dd19fbf52278ddceec92449ca44dc82a934520542e3",
+        "markdown": "d64f251d35fb7dd4b709f0e560bfc4763cc2f0199428a202231b04c13b2be259",
+        "pdf": "f74dc511a630bba754609ea31b625351e646a92235f8bcaf90b04f64ccb67268",
+        "structured_content": "e743eccf2b50b369f8faf88fe637e17eaf18139daa56a12ce4dbe30817c51cac"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "9420c7d8c4964f0058b6f03e21a270eebb30bfa48fa03b52ee7b56f0ad2a36b5"
+    },
+    "named-shtml-html": {
+      "exports": {
+        "docx": "fb4fe06757e24664708e586e50310d5ab40b0108fb7d403c82b42c2cd41288e9",
+        "epub": "fdad87926dee436d088c91736213014a8c122f76bc14cd4eff40ba323ccf901e",
+        "html": "d7727adbd4d8b9c65d1a7bdb25da52b5496f377f4e412638c458858fa84e5cd3",
+        "latex": "2da51bf9d4010a42287ec9cbaecd825e0e7bf7698c6f77d0f9d49eb3eaaefd42",
+        "markdown": "696a64000fbad2c1fe9d8f41abebaa48f4d999f6b685469b64d117eb30ffa4e6",
+        "pdf": "707487a6f440fd216b567ce04c5804771a9c974ef2e78dd808cdfc95b16bc7db",
+        "structured_content": "95ea03287dd41071289a0f08c32c2018e3867271efae8c92089231a79b77cd26"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "650badd7866bf71f863422c902d0f366e6ead94d6abb81f05d53d78edc1f1469"
+    },
+    "named-tex-tex": {
+      "exports": {
+        "docx": "09db6e557cd22923536efe65f5188c13f858cde2ae8d1d77f7192c84a2602f47",
+        "epub": "d673cb1214a27ae952f6edd244126dfb5d96a61bd17d1e753698962aef4de675",
+        "html": "c30cbfadf96107e5c8e56a58fcc129c25acb4725eafbe8408616cbfae8ead0bb",
+        "latex": "9838fef6741919f209a034e897e95fde73d49392fe8b4afd9f0a5538594ce5a4",
+        "markdown": "8abec0b012ea80202661b7411713973a042703a202f691adcf47549a95c4d8de",
+        "pdf": "eccd0b9900ef67aeed9d32403ae8ec5d9661c37bcc253d9bb107c60086588bc4",
+        "structured_content": "81ad44a06c2f8f681c1a3a6a498a37b927760c13bc0c46ed184da0effd731121"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "347a6e7b9a5928d0793aa29249241aeac2c6e01a9d9b04fd39a8bca0876a8730"
+    },
+    "named-tsv-tsv": {
+      "exports": {
+        "docx": "eab9b0441ad1a6c964aad06b98bb461c5996cac4bdeaa73b75098be5fb8d6e1d",
+        "epub": "3fa3505bb43b89b6a9ccabbef4ce89af0d4b4f8b97839ab356b503830c893ae8",
+        "html": "af528c5f289be752175792e1a17f526016232c2506ab85d6294998ffe1d2251e",
+        "latex": "0bed1002e6b7364227e2ea90afcb00913a858e089ad6b15061d6072c0f4a7fb7",
+        "markdown": "14ae5103bfbae85f075d01858c43ee5047ee9dc44514ddc7bc9713ed8f4ca1e7",
+        "pdf": "5fc2e8bbf7bb4fd1f349d24313e12e4ac0a377345df3b0d6ced6a036154800bb",
+        "structured_content": "a769e794caca060f4db1ca7c1aeafc7b210fee3e48ee0f3720d442c8abd90e00"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "134616a6f25c3335059d63125426ae239bb3b58ee00283a36a9eaaec46d93670"
+    },
+    "named-wps-doc": {
+      "exports": {
+        "docx": "ebdb52050dee8695a263af369d9f317a27f24e84f32be327a5555911bbb908b9",
+        "epub": "5e68d04d420fc3878060842e825244a42a645e234942dc5dd61b6befc15ab156",
+        "html": "c8a3f58e536cbfc657a56814504f86872de419d9c227faff950745bcb018f447",
+        "latex": "82e983eb737c5e586af8738c75869bf7a78d80d01238d920358339bd22031ad1",
+        "markdown": "889466b197275d9c14f3c1668522f04de81839976d74120c80cb51e49ca97df7",
+        "pdf": "93433ab3d14217d48d1355820e0716c1395fd37db63a8c4af08aaf60cced9745",
+        "structured_content": "b01defc0009d4bee157c0ec45ffc87b41d18af1c20b5c40664725e0cbd795b59"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "6aae60b01f0e020c59d2299f217dbd5904df08182a31384db40953937f322fd1"
+    },
+    "named-wps-docx": {
+      "exports": {
+        "docx": "31e59f06c8c03b593317f8798f8d0f4b08a825aa391c11c07e33a4813ff9e42a",
+        "epub": "833828338ee9a8651ca3bc5620d21496047f231269fcb3733040e5b2efd00906",
+        "html": "d87c3863fd2e0b1062840e8fd304a20f89d7da79cc552a0b487d6968be2dfb85",
+        "latex": "c7af9681db6008f9c339a72d2e1b1bfd2acc68c4d985922850f4acac44603e22",
+        "markdown": "fa3b4a4db662650b0f716f8c2524b68ba20bf195a3745478b3e43fa4339870a6",
+        "pdf": "ee79faf518151f1dfb1febc2fa7f8215374864bbff49f70676ce7154a9fc9823",
+        "structured_content": "ad11390f2aff882a6449ddab967d19d6d5f57edeb10854bd9a3a8ca83739f79d"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "86393df4b91412b946c7331e27e762440889b916a0d2ec9331700913f06a7a1b"
+    },
+    "named-xls-xls": {
+      "exports": {
+        "docx": "5dd7ceeb243ada02bdfb89bf550f8702bcc1e97551184edcd9298fc55762c37a",
+        "epub": "6f35027e147b75a52c8f08d3ec7dd02a151a5e83011f8c439c5f272fc14bd350",
+        "html": "ca2ac880fa77f9e359caec05ebbf9d12c26160460a3e1d42ec793c1bf5233c29",
+        "latex": "0d285a6b2e91324988de1d8e44ad4c2970d678674d939b18594db4713d73a156",
+        "markdown": "224595983e24aaa3812bda404382fb52f0c51e86f5509b8c1ee319f297831bfb",
+        "pdf": "cd1f9778409fbe03ca1f75cd098c78dc80f66a4f34c00859e049881d277f7180",
+        "structured_content": "fef90ce7d32e489ce4675cc6ef42f9ce3ff2f2e5c73cda870eff4d6ccffdc7f0"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "733225d6eb2659b1503abccc3cf46483dbe15b028cb2b0898cb57ec81c4d3cc0"
+    },
+    "named-xlsx-xlsx": {
+      "exports": {
+        "docx": "44cfa53e0c862a3e8da92fa92cda926c3fbb78c6d1df28867718fafdbcb525e1",
+        "epub": "328afb1d84062b6967cce6345b76de1a543b989d4b542a2d602428a45a324e68",
+        "html": "ab3a5c2b8b5cc666b724ba27479a806520603bd899cb7c681c8f8b92eae13c57",
+        "latex": "9862093de4f960fa3e19a6bb67ae8f9cc27e312950f8a22415fe11ce66cb8704",
+        "markdown": "bff3066c82ae6ce5fcb5ffbd53d8ac5ddc85c5b9929c98247ed681d20108e83a",
+        "pdf": "6447f508084537c64b11bb68f4c47192f90458f378055aebb526718b0d433dff",
+        "structured_content": "5ea190cc024a443b29a410e605bf7a5a52d474baaa769d4ca701b31975cd476b"
+      },
+      "folder": "output/accepted/M8-all-uLZPG2",
+      "input": "fe3e77a6c16bca8eeccb970e7d788cb7f3a3e4f3ac9c793589892ac190e6b874"
+    }
+  },
+  "pending": []
+}

@@ -1,0 +1,5 @@
+Portions of the PDF text geometry and grouping logic are derived from
+pdftext 0.7.1, Copyright Vik Paruchuri, Apache License 2.0.
+See Apache-2.0.txt for the license.
+DocVortex and DocVortex-RS use owned character and geometry representations,
+source-index mappings and native grouping in place of the upstream containers.

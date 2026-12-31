@@ -1,0 +1,6 @@
+[alias]
+xtask = "run --quiet -p xtask --"
+
+# 只对在本工作区启动的开发命令提供默认路径，不覆盖宿主显式配置。
+[env]
+DOCVORTEX_RUNTIME_DIR = { value = "output/runtime", relative = true }

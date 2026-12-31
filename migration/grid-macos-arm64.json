@@ -1,0 +1,218 @@
+{
+  "baseline": "f92089f75d120f42763d81d5b61a071288025e72",
+  "previous": "regression-gm6pa8kx",
+  "groups": {
+    "exports": {
+      "calls": 309,
+      "pages": 978,
+      "drawings": 817,
+      "new_pixels": 555,
+      "same": 115
+    },
+    "layout": {
+      "calls": 58,
+      "pages": 18,
+      "drawings": 21,
+      "new_pixels": 18,
+      "same": 39
+    },
+    "illustrated": {
+      "calls": 5,
+      "pages": 29,
+      "drawings": 11,
+      "new_pixels": 6,
+      "same": 2
+    },
+    "M6-ofd-corpus": {
+      "calls": 36,
+      "pages": 20,
+      "drawings": 18,
+      "new_pixels": 18,
+      "same": 24
+    },
+    "M5-iwork-corpus": {
+      "calls": 1080,
+      "same": 837,
+      "pages": 553,
+      "drawings": 838,
+      "new_pixels": 449
+    },
+    "cjk": {
+      "calls": 5,
+      "same": 5
+    },
+    "semantic-assertions": {
+      "calls": 11,
+      "same": 7,
+      "pages": 5,
+      "drawings": 4,
+      "new_pixels": 4
+    }
+  },
+  "total": {
+    "calls": 1504,
+    "same_file": 1029,
+    "changed_file_pairs": 358,
+    "pages": 1603,
+    "isolated_scopes": 1709,
+    "differing_operators_after_scope_removal": 3
+  },
+  "raster": {
+    "same": 553,
+    "improved": 1048,
+    "increased": [
+      {
+        "labels": [
+          [
+            "exports",
+            "matrix-docx.default"
+          ],
+          [
+            "exports",
+            "named-docx-docx.default"
+          ],
+          [
+            "exports",
+            "named-wps-docx.default"
+          ],
+          [
+            "exports",
+            "real-docx.default"
+          ]
+        ],
+        "page": 11,
+        "sha256": [
+          "411dffb3ab3f0830fb4c38ea736b8003fb56dabd8e34e19f4f70b1e68a17176b",
+          "527ea5ab5f2693add1fbe50c8e7db33c030401276cf68184d4aa907fc8bc5983",
+          "207fe4cd3aa01734923f6c4af2a03670fd24402394d6ebd18d4409cfdf4b90b9"
+        ],
+        "pixels": 28,
+        "before": 8130381,
+        "after": 8130442
+      },
+      {
+        "labels": [
+          [
+            "exports",
+            "matrix-docx.reflow"
+          ],
+          [
+            "exports",
+            "named-docx-docx.reflow"
+          ],
+          [
+            "exports",
+            "named-wps-docx.reflow"
+          ],
+          [
+            "exports",
+            "real-docx.reflow"
+          ]
+        ],
+        "page": 11,
+        "sha256": [
+          "0c2cd8bc161de0a5d6aa4543575e8c0ba4327b74041876d7853234ab9ecac34e",
+          "dde4f99a0c685a390fdf2f93a04724eed6042ecd9c6f241e7847e74b005ccda5",
+          "0d2c6730cbe54b1f878752ef1bf7c37c5007044436ec0aa5e0aef12df805830a"
+        ],
+        "pixels": 28,
+        "before": 8130381,
+        "after": 8130442
+      }
+    ],
+    "changed_pixels": 77736,
+    "outside": 0,
+    "rotated": 5,
+    "absolute_channel_difference_on_changed_pages": [
+      35561437,
+      34832283
+    ]
+  },
+  "checks": {
+    "pdf": {
+      "before": 123,
+      "after": 121,
+      "retired": [
+        {
+          "label": "case-99c3cfa7a8.default",
+          "page": 1,
+          "reasons": [
+            "paint"
+          ],
+          "before": 75244,
+          "after": 0
+        },
+        {
+          "label": "case-99c3cfa7a8.default",
+          "page": 2,
+          "reasons": [
+            "paint"
+          ],
+          "before": 147426,
+          "after": 14
+        }
+      ]
+    },
+    "layout": {
+      "before": 25,
+      "after": 23,
+      "retired": [
+        {
+          "label": "test_long_cjk_cell_wraps_without_forcing_entire_table_to_tiny_font",
+          "page": 1,
+          "reasons": [],
+          "before": 221,
+          "after": 0
+        },
+        {
+          "label": "test_short_nested_table_does_not_claim_entire_parent_width",
+          "page": 1,
+          "reasons": [],
+          "before": 385,
+          "after": 0
+        }
+      ]
+    },
+    "bookmarks": {
+      "before": 12,
+      "after": 11,
+      "retired": [
+        {
+          "label": "test_annotation_pdf_destinations_point_to_the_description_page[original-table]",
+          "page": 2,
+          "reasons": [],
+          "before": 187,
+          "after": 0
+        }
+      ]
+    },
+    "iwork": {
+      "before": 166,
+      "after": 166,
+      "retired": []
+    },
+    "ofd": {
+      "before": 9,
+      "after": 9,
+      "retired": []
+    },
+    "tex": {
+      "before": 11,
+      "after": 11,
+      "retired": []
+    }
+  },
+  "proof": {
+    "proof.py": "d1d11300c4380f36121543a2474fda0fd51f2edade6bb0b31ed8fcc013697928",
+    "pixels.py": "b62bdc770c50ca9bed8880e60b0364693b821c119945f2cc31a4947e0f142a71",
+    "resolve.py": "fd722d524e1c1a4eb66e55f08929b277f9563dc68803fa9c313741cbe43fb8e5",
+    "comparison.json": "8edb985605ca883ab8f1cddb929e390d7ca9c7c2f9224f0cf55287d689d6eba9",
+    "pixels.json": "deda5d10831e9f0e37d434e4620b39e18afc5030b78a1391703c142e5b5eae87",
+    "resolved.json": "3d8e14ff53fda662d46e974e71b6849ee0968c0d1d7f0c66cfe753e2fdb71dfe"
+  },
+  "review": [
+    "各表格网格线采用独立的圆头图形状态。还原这处设置后，仅 3 页绘图流有差异，全部是 3,000 个单词所在行拆页后删除的 4 道水平线。字符、位置、链接、图像、尺寸不变。",
+    "已按页检查变动像素均在端点一个像素邻域或上述 4 条分界线，包括 5 页旋转坐标。原始位图采用 PDFium 同一渲染倍率。",
+    "matrix-docx 第 11 页因双线体公式导致表格整体偏移，两种导出与固定版的绝对通道差值分别比调整前增加 61，均仅涉及 28 个端点像素。连续核对三份截面，表内文字、行列、注释及位置不变。"
+  ]
+}

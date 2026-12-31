@@ -1,0 +1,749 @@
+{
+ "regression": {
+  "folder": "output/accepted/regression-inp34gzo",
+  "identity": {
+   "reference": "f92089f75d120f42763d81d5b61a071288025e72",
+   "source": "423a9045bf42e189501a48539909023de397c3a16a507a99d29926771809bc7f",
+   "python": "3.14.4 (main, Apr 14 2026, 14:46:33) [Clang 22.1.3 ]",
+   "rust": "rustc 1.100.0 (0ef1bc386 2026-11-09)\nbinary: rustc\ncommit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a\ncommit-date: 2026-11-09\nhost: aarch64-apple-darwin\nrelease: 1.100.0\nLLVM version: 23.1.5"
+  },
+  "groups": {
+   "native": {
+    "log": "native-1.log",
+    "sha256": "8955fa282c8618cfd3e5496ff6db8582da8433758e047f27f3241f2c9c51be7b",
+    "elapsed": 35.81
+   },
+   "metadata": {
+    "log": "metadata-1.log",
+    "sha256": "bde0dbad1f1168fed9897de39b003ca766686b4e0796cd69a8a052c89c638970",
+    "elapsed": 17.736
+   },
+   "m2": {
+    "log": "m2-1.log",
+    "sha256": "f75ab1ddc99c9e7f2df69752b7a2e557158dda8e4287aad98f175108ed736d66",
+    "elapsed": 183.195
+   },
+   "m3": {
+    "log": "m3-1.log",
+    "sha256": "73f5920060c0a87125a187e245a03999cfabf2fb5145726c6a5f440426ed9782",
+    "elapsed": 310.849
+   },
+   "m4": {
+    "log": "m4-1.log",
+    "sha256": "8338ea6adc2d01494126322093a20281ab818e5fa27fd56e6d747c3506eac30e",
+    "elapsed": 189.74
+   },
+   "m5": {
+    "log": "m5-1.log",
+    "sha256": "94e6fb4651051d96d8656e57ed454a2b1498ee8b0a630ecd594d0acf93e3d799",
+    "elapsed": 153.415
+   },
+   "ofd": {
+    "log": "ofd-1.log",
+    "sha256": "eb538394ee8f6c972bb3080cd7ffa63e61960163bb5766ec0c90e9a2955bd303",
+    "elapsed": 20.349
+   },
+   "image": {
+    "log": "image-1.log",
+    "sha256": "a4379662ec29f8a73dc7acf835d60efbd9005fdff5f3fa50982d63d51df93d5d",
+    "elapsed": 8.774
+   },
+   "pagination": {
+    "log": "pagination-1.log",
+    "sha256": "8e22ef7b29935aa2a4e1dfe1f0531d8d612ecfe11f8e5f04251f5a7f86318463",
+    "elapsed": 42.414
+   },
+   "pdf": {
+    "log": "pdf-1.log",
+    "sha256": "8cf33f33d38c192b13c7fc6c0ad95aa014eb6f37242d2c297be37e743ec92ba7",
+    "elapsed": 226.953
+   },
+   "tagged": {
+    "log": "tagged-1.log",
+    "sha256": "dc8792f66e13f99b04216a5e90009fd443ae24fbf0a82925e1aa7655c1dbf277",
+    "elapsed": 5.551
+   },
+   "long": {
+    "log": "long-1.log",
+    "sha256": "97ab8fcceb6a16487513ebc30d952bf58c50d160a4de20bc322770e465654b9b",
+    "elapsed": 10.654
+   },
+   "tables": {
+    "log": "tables-1.log",
+    "sha256": "5f2742fd7e1aeb76dd5e50ce3a739ab2f0a6503bf31d8447b0fe85edfc17b10c",
+    "elapsed": 103.834
+   },
+   "regions": {
+    "log": "regions-1.log",
+    "sha256": "8018ef67d378a5e0919bb1744530525a5d26886947952a38f9f344914a2cea3a",
+    "elapsed": 73.004
+   },
+   "evidence": {
+    "log": "evidence-1.log",
+    "sha256": "1bef4d63ac016f6b36de7ea93b5c57e174a58f9736edee8391cdd270603fb773",
+    "elapsed": 24.945
+   },
+   "pipe": {
+    "log": "pipe-1.log",
+    "sha256": "b9ca3246ec50b668c74ac4dc71fe224cd89c22c96391a0307efde0998f8db66f",
+    "elapsed": 368.521
+   },
+   "pdf_sdk": {
+    "log": "pdf_sdk-1.log",
+    "sha256": "ea4d0833ae54be49a9067eca4f8cbcd9ba51403b8144ec1e4fd22cb7a206251b",
+    "elapsed": 149.606
+   },
+   "sdk": {
+    "log": "sdk-1.log",
+    "sha256": "24abe7153833d5877b2c6a012309057e8554e20e6050d218f15a0a81c846f108",
+    "elapsed": 123.067
+   },
+   "history": {
+    "log": "history-1.log",
+    "sha256": "83753f57649abd0df1bfffbf758bd61ea9b02484162c784446ad5418191d76a8",
+    "elapsed": 165.892
+   },
+   "ort": {
+    "log": "ort-1.log",
+    "sha256": "1483518d9fd13e5c1fe11e18e2a19a7579e65280524e3e66a8ca45ef63d91f5c",
+    "elapsed": 162.077
+   },
+   "glyphs": {
+    "log": "glyphs-1.log",
+    "sha256": "dd70d6052a3901d45fe0b6ffc7efdcefe3d5f9003481e36bb213d8a0463d4f24",
+    "elapsed": 3.414
+   },
+   "public": {
+    "log": "public-1.log",
+    "sha256": "0ef396f5e13f1025b670bf5c0f086af0b8ced8eecd3f4a5366ceeba81416e127",
+    "elapsed": 5.106
+   },
+   "links": {
+    "log": "links-1.log",
+    "sha256": "681540914af8040959bdd6f380032ae5c2741d114667b0d141b3fa3e9d0d4ea6",
+    "elapsed": 1.748
+   },
+   "matrix": {
+    "log": "matrix-1.log",
+    "sha256": "22b555ebbb7703edc953f982a1f13879d82f6b76f493e3240c656ca3e761b2be",
+    "elapsed": 0.196
+   },
+   "example": {
+    "log": "example-1.log",
+    "sha256": "797534820351431ca0b4239e31868b8f9c49f3efbfb97fb4fc0705ef295030ad",
+    "elapsed": 3.47
+   }
+  }
+ },
+ "coverage": {
+  "symbols": 379,
+  "methods": 106,
+  "paths": 449,
+  "inputs": 21,
+  "extensions": 28,
+  "wps": 6,
+  "outputs": 7,
+  "documents": 52,
+  "suites": 407,
+  "tests": 16958,
+  "upstream": {
+   "control": {
+    "passed": 16939,
+    "skipped": 19
+   },
+   "expanded": {
+    "passed": 16957,
+    "failure": 1
+   },
+   "adapter": {
+    "passed": 16956,
+    "failure": 2
+   }
+  },
+  "observations": {
+   "input": 9992,
+   "kernel": 10242,
+   "both": 4820,
+   "union": 15414,
+   "no_observed_call": 1544
+  }
+ },
+ "related_formats": {
+  "office-cross": {
+   "count": 66,
+   "inputs": 33,
+   "errors": 1,
+   "index": "7e9285c5e4a876b860ed752fffc8f639397f59d7b7a44a5cfd4238db08d6a634",
+   "report": "0c034f549e728cf8a9804d63edb9fc54658891ee66fd315cc2c68106f34865fa",
+   "images": 43,
+   "readback": "8fb6d6cad93691d4a88be2d42652a18eb4fa4e16d617c1a00d88c9aff044c5f4"
+  },
+  "office-odf-edges": {
+   "count": 272,
+   "inputs": 36,
+   "errors": 180,
+   "index": "c859e3627aa3be193b97e4309eda7b7a67e596a037dd3efa608b94bcdf5c5a75",
+   "report": "39bd0efd1532853a6fae6fcf52598e827a188ee71187e09bf76d41bdf8b36e11"
+  },
+  "metadata-declared": {
+   "count": 312,
+   "inputs": 312,
+   "errors": 0,
+   "index": "23164e92d2451bc443a341bd4d12b95348de3c830b8a44b9113a3f5d1493716a",
+   "report": "1055cedccad8ceaead5450002d715e85d69b9c92165e52c8518021bb5b8da1f5"
+  },
+  "html-namespace": {
+   "count": 23,
+   "inputs": 12,
+   "errors": 0,
+   "index": "379de365265a3141065e22acdb7cd5052424f20a5ec77041b938f1cdb16713fa",
+   "report": "ce53df64bc478eb93d0b6ca5cf2b702fb5994f61cb9892c0484af712e5e7bc01"
+  },
+  "html-edges": {
+   "count": 1077,
+   "inputs": 359,
+   "errors": 93,
+   "index": "6ab6760c0a61efda921d8ffa2653f20a753d0adcf01c8728592603ab13439149",
+   "report": "84e0ff95ca0d3b4c39a96a055834e75a24582053731c4cdfd44ed832cfb76095"
+  },
+  "additional-formats": {
+   "count": 149,
+   "inputs": 33,
+   "errors": 20,
+   "index": "c73118db0b52e06ce7730fbf964598d532d82774324d46cf10afa612af2e211b",
+   "report": "eacc7e1d21943d7ad029d7591f332e610e5e4c0883a04b76d68e76af598a0320"
+  }
+ },
+ "additional_products": {
+  "folder": "output/accepted/M8-foreign-gymibszc",
+  "counts": {
+   "inputs": 33,
+   "rejected": 1,
+   "bundles": 32,
+   "exports": 224,
+   "pages": 41,
+   "chars": 17839,
+   "exact_rgb": 31,
+   "unicode": 3,
+   "links": 23
+  },
+  "checks": {
+   "compare.json": "0546fa2b0c902762c47b3ade49730b0cadacd914e91d90ce3e01ec34a0042140",
+   "parse/summary.json": "df5f4e1591bf6954eabc7869e8027d02e826922a69c8a7fbf69c860baadab05b",
+   "products/index.json": "bb1da3e95996b979af1783a0082c3e02923b5bae3262f55da93a08f7b2ff09ad",
+   "readback.json": "a335cef63896d05bdcd031d51c42491f261ebbaaebcdc74502058466270076ce",
+   "results.json": "8e0e4cb8f79c5dc8cbf034801b241e7505fed3efc133bf21cb7d95c77c8af5cb"
+  },
+  "ledger": "871a6181eb63377d74146fe6380fb1125e0ea690fd7ba6d2192c808c02c2bc92",
+  "reference": "c9f00f1331b9c789e432fd2b0f5567f9c071f6951124bb95229cef0156287659"
+ },
+ "pdf_text": {
+  "links": {
+   "count": 120,
+   "targets": 140,
+   "max_pt": 4.9606299057813885e-05,
+   "tabs": 12,
+   "cases": "0d1d97cbf5ee1af5e2a40d5aa40edd714460eb5b9e2c706f139f0d5d435d98d0",
+   "program": "353184666adcace11ec5c97ed6ad9887749aaada97f8379f89df24ff6ea0450f"
+  },
+  "glyphs": {
+   "files": 1536,
+   "unique": 954,
+   "improved": 37,
+   "restored": 17,
+   "private": 8,
+   "affected": 12,
+   "mixed": 97,
+   "program": "353184666adcace11ec5c97ed6ad9887749aaada97f8379f89df24ff6ea0450f",
+   "ledger": "95413ac38b95c8989cc065061888501c81f5ce483c141ae44fd7aa1d0630ff8c",
+   "index": "7b75f6d80983cc61b746dbb5302c52de6cb0d1c848e644e2e9a492da53518721",
+   "cases": "175fda32a2eec91b1de806e2db9b1d301ccc5359dcad389fc8e467a809d20b26"
+  }
+ },
+ "formula_evidence": {
+  "report": "bd4b047745a4363176f9c12e80fdb313dc42caeaf9647e88260619df498ece85",
+  "totals": {
+   "passed": 130
+  },
+  "index": "88197032a668dffef6d23e8290cf5f8d710c8de2aa65f031a2801e7f35e208f6",
+  "program": "600b78075c43871413b5200af670133d185bde47b292aa8051da95183c8810cd",
+  "calls": 41,
+  "documents": 23,
+  "detected": 20,
+  "counts": {
+   "pages": 172,
+   "blocks": 2961,
+   "equations": 63,
+   "letters": 2327
+  }
+ },
+ "assets": {
+  "upstream": {
+   "passed": 65
+  },
+  "calls": {
+   "uri": 8,
+   "signature": 12,
+   "payloads": 4,
+   "embed": 9,
+   "materialize": 16,
+   "validate": 11,
+   "own": 13,
+   "reject-render": 1,
+   "reject-bundle": 1
+  },
+  "index": "b206a7a9fef2dd903a7d84c6d17a9cb135358621ccf5b15361ae1df39b970ea6",
+  "payloads": {
+   "program": "353184666adcace11ec5c97ed6ad9887749aaada97f8379f89df24ff6ea0450f",
+   "cases": "ffa38cde9613c1617997f83848b8c6242c6dfbfa83d55722193a7d748dedcce8",
+   "calls": 867,
+   "differences": []
+  }
+ },
+ "flow": {
+  "cases": 160,
+  "pages": 376,
+  "sha256": "4b49fc57dd46a65047b147a71180d32e228fbc4ecb3e770aac6f1299333b0cf9"
+ },
+ "delivery": {
+  "cli": {
+   "file": "dist/docvortex-rs-0.1.0-macos-arm64.tar.gz",
+   "bytes": 46098016,
+   "sha256": "267215824ea24bb57bc0c7f3f5bf6de141b1816690cb76c5b58e7323dc5c222d",
+   "files": 655
+  },
+  "sdk": {
+   "file": "dist/docvortex-rs-sdk-0.1.0-macos-arm64.tar.gz",
+   "bytes": 104827326,
+   "sha256": "b37b9ae75dc536ff5c9d25a607ce9d985e7910548593fda5dabcace825f20141",
+   "files": 18275
+  },
+  "documents": 52,
+  "products": 534,
+  "files": 2752,
+  "pdf_diagnostics": {
+   "matrix-pdf": {
+    "reports": 22,
+    "messages": "30d7c6180667343767c3b171c7b1cee5d4eaae2b2b1c3cbce4786c68b438bb1d",
+    "pdf": "b573b3c0d2a705b5c09d26577eea824f4c93c3a89fe0578a12f3793ba07e64d0"
+   },
+   "matrix-docx": {
+    "reports": 2,
+    "messages": "10570bfae3120ddaf075ed941894443d0842d0fb84d43e4dc60702cc92adfea0",
+    "pdf": "ee79faf518151f1dfb1febc2fa7f8215374864bbff49f70676ce7154a9fc9823"
+   },
+   "pdf-002": {
+    "reports": 293,
+    "messages": "03c4dbf2dec6a9794c60bc3c6523da148f458cdef7e9a463ea5ffdf3c647cfe0",
+    "pdf": "e7dc7460fede03ea456833aa9bccac88ee91377c9a447841f44e3377d5c6987e"
+   },
+   "duplicate-link": {
+    "reports": 2,
+    "messages": "c65ae72497f8d240a23140176411fd62101135ab7a378f8d4e9970a30b678fbb",
+    "pdf": "32c712060037a4dc8fc06ff9919ccdc1634eea8489ff865ef290b8725335875c"
+   }
+  },
+  "arguments": {
+   "success": 85,
+   "failure": 52,
+   "usage": 32,
+   "sha256": "b9e19afb38e6f62cdb0e5416b62d9b87a04e01f22d3edea2546b5acc3c360c63"
+  },
+  "consumer": [
+   "matrix-pdf",
+   "matrix-docx",
+   "matrix-csv",
+   "real-doc"
+  ],
+  "external_epub": "8999b8c6004e914e3bf5b7fcef059f08d7edc8e87ef8d68f523aa25588401c3e",
+  "table_regions": {
+   "counts": {
+    "pages": 160,
+    "regions": 193,
+    "none": 629,
+    "table": 462,
+    "error": 1,
+    "documents": 25
+   },
+   "errors": [
+    [
+     "pdf-027",
+     49,
+     1,
+     90,
+     "ambiguous cell writing direction"
+    ]
+   ],
+   "example": "24be4c3ef05822724987993cc36ed0ee52e6354209c569c14ae8b05803778235",
+   "sha256": "17553732d3f6bc78fa1a03d861b65f7c29dff9ac6cffb453918cd20c2e261fd5"
+  },
+  "all_targets": true
+ },
+ "independent": {
+  "cli": "267215824ea24bb57bc0c7f3f5bf6de141b1816690cb76c5b58e7323dc5c222d",
+  "sdk": "b37b9ae75dc536ff5c9d25a607ce9d985e7910548593fda5dabcace825f20141",
+  "worker": "6fbcd229c11bad10a1d21c15fe64c4b9c9802585220799a7fabb7b3d471a2676",
+  "driver": "5680bef119db7a0a47f63ecfbf9e1784b7fa086788345596b4184b36edf0fc86",
+  "test_sources": {
+   "files": 29,
+   "hash": "a1d913371b658fa4ad46d14c32b60633d8b2afaa1e1f7d7b6c2bb0efb8a6b0c5"
+  },
+  "folder": "output/accepted/consumers-1h2fy_h8",
+  "programs": {
+   "dv-regions": "872277f6b7b40ce5eea9e16ac179d740fc153c608c830177c06ae3d4441dc820",
+   "after": "b8edb935836ce168ac69bf908a210a72218007a92f41a7a5bb0498aefb7a33d5",
+   "array": "d6d768d05911884c9e192672d5620afa6334c1d492281fc78031f992dd952f52",
+   "checked": "c6791e0aba1e3d716e7034bc1bb5a72e0baa6fbe07809d5a0a14bd6616aa825e",
+   "codec": "ded9ba24dd6673a4d349f71ff60cd435e55809b75256dfa062ad4ae9494680bf",
+   "color": "a1a09231fcf251c0482f4c0645e3cdbdba9bc2dfa5487ed5e90decba86a5cebd",
+   "filetypes": "6f444ab2e7e726b8000da95128e270561bdafa55ecb6369309879bb20be8d277",
+   "guide": "a72c5159b7c39e3f7de687325041b924d075494f85a26225ab9898a4a496aa4d",
+   "matrix": "861359dae20c214b1862b28919b12d1dd40d724704b5d4024815133dcef81353",
+   "retryread": "4004f0c2e472eb2320c5dbc08026b7a6d61a34c00ec8f5947b74fe4b347f62c8",
+   "singlehtml": "20ac4b668974a6b90ce141fe7dfd404cf67c79fd9abf24604a780b99a2a3c1f1",
+   "stress": "d7c4deaefbe31e889dbc231cf41e9adf730502b1ae654efc75328e3104f1e364",
+   "visual": "3b819c9e6390752c166d14e0f75c026874459965e4aaa03e70189f7ffdfa7a85"
+  },
+  "images": {
+   "rotate": 12,
+   "bounds": 96,
+   "color": 2552,
+   "codec": 96,
+   "array_success": 207,
+   "array_reject": 1713
+  },
+  "regions": {
+   "pages": 345,
+   "none": 1487,
+   "table": 1114,
+   "error": 1,
+   "documents": 87
+  },
+  "session": [
+   {
+    "backend": "session",
+    "threads": 1,
+    "counts": {
+     "empty": 15,
+     "resume": 3,
+     "cancel": 3,
+     "crash": 3,
+     "timeout": 3,
+     "shutdown": 3
+    },
+    "time": 5.393
+   },
+   {
+    "backend": "session",
+    "threads": 3,
+    "counts": {
+     "empty": 2,
+     "pages": 3014
+    },
+    "time": 10.675
+   },
+   {
+    "backend": "legacy",
+    "threads": 3,
+    "counts": {
+     "empty": 2,
+     "pages": 3014
+    },
+    "time": 10.006
+   }
+  ],
+  "visual": {
+   "pixels": {
+    "total": 357,
+    "errors": 129
+   },
+   "session": {
+    "total": 17,
+    "errors": 13
+   },
+   "fresh": {
+    "total": 17,
+    "errors": 9
+   },
+   "legacy": {
+    "total": 17,
+    "errors": 9
+   }
+  },
+  "filetypes": {
+   "groups": 23,
+   "extensions": 46,
+   "names": 399,
+   "headers": 29
+  },
+  "transactions": 19,
+  "inputs": {
+   "metadata_error": 61,
+   "parse_error": 87,
+   "metadata": 144,
+   "bundle_ok": 118,
+   "assets": 1048,
+   "pages": 288,
+   "parse": 118,
+   "media_reviewed": 7
+  },
+  "parse_errors": {
+   "file_type_unsupported": 61,
+   "pdf_ocr_unsupported": 1,
+   "parse_mode_invalid": 7,
+   "pdf_structure_invalid": 4,
+   "page_range_invalid": 14
+  },
+  "matrix": {
+   "model": 21,
+   "middle": 21,
+   "bundles": 21,
+   "bundle_files": 213,
+   "externalized_models": 12,
+   "original": 77,
+   "externalized": 73,
+   "docx_parts": 469,
+   "products": 147,
+   "epub_parts": 199,
+   "literal_primary": 105,
+   "bundle_extra": 289,
+   "sidecars": 308
+  },
+  "reopen": {
+   "reopen": {
+    "calls": {
+     "metadata": 105,
+     "bundle_ok": 93,
+     "assets": 620,
+     "pages": 132,
+     "parse": 95,
+     "parse_error": 10,
+     "bundle_error": 2
+    },
+    "bundle_errors": {
+     "docx-to-html": [
+      "invalid_data",
+      "",
+      "Missing materialized HTML image: images/page_2_table_image_32_1.gif"
+     ],
+     "xlsx-to-html": [
+      "invalid_data",
+      "",
+      "Missing materialized HTML image: images/page_0_table_image_1_1.jpg"
+     ]
+    }
+   },
+   "html": {
+    "calls": {
+     "metadata": 84,
+     "bundle_ok": 80,
+     "assets": 616,
+     "pages": 121,
+     "parse": 84,
+     "bundle_error": 4
+    },
+    "bundle_errors": {
+     "docx-original": [
+      "invalid_data",
+      "",
+      "Missing materialized HTML image: images/page_2_table_image_32_1.gif"
+     ],
+     "docx-from-bundle": [
+      "invalid_data",
+      "",
+      "Missing materialized HTML image: images/page_2_table_image_32_1.gif"
+     ],
+     "xlsx-original": [
+      "invalid_data",
+      "",
+      "Missing materialized HTML image: images/page_0_table_image_1_1.jpg"
+     ],
+     "xlsx-from-bundle": [
+      "invalid_data",
+      "",
+      "Missing materialized HTML image: images/page_0_table_image_1_1.jpg"
+     ]
+    }
+   }
+  },
+  "embedded": {
+   "html": 21,
+   "pdf_pages": 58,
+   "src": 77,
+   "tables": 2
+  },
+  "evidence": {
+   "files": 11821,
+   "hash": "6a05843f219a69e8f483f2aaab68f804d41e8bcabf259b097a1e6051d006419e"
+  }
+ },
+ "word": {
+  "ledger": "093b6e92e94a292074cd35705398d828665e1a64f86d0436cdf1d95b9eb5c3ea",
+  "report": "1f5217ae5d74da10610834c036eaa1ddc0d5a47145a6b9924b427325fab7d7c8",
+  "archives": 148,
+  "geometry": 18,
+  "reader": {
+   "documents": 72,
+   "pages": 187,
+   "reviewed": 14,
+   "sha256": "8e97b43a78e2e55cf0c4846dd255bc8b694f605c08cd9f60cc317da3db461d39"
+  }
+ },
+ "epub": {
+  "archives": 120,
+  "source": "0bd2517906594ed86bed1cd217949d9dbcc457a591e5608a048f41106e300320",
+  "results": "99238f5bf5c5803b04957befbf8070c0b73d70ef2b950e11be97e4672c961b75",
+  "readers": {
+   "100": {
+    "webkit": {
+     "docs": 364,
+     "calls": 5416,
+     "loaded": 1354,
+     "independent": 1247,
+     "clippedBefore": 236,
+     "clippedAfter": 0,
+     "changed": 253,
+     "issues": 0,
+     "docs_changed": 71
+    },
+    "firefox": {
+     "docs": 364,
+     "calls": 5416,
+     "loaded": 1354,
+     "independent": 1247,
+     "clippedBefore": 234,
+     "clippedAfter": 0,
+     "changed": 253,
+     "issues": 0,
+     "docs_changed": 71
+    }
+   },
+   "200": {
+    "webkit": {
+     "docs": 364,
+     "calls": 5416,
+     "loaded": 1354,
+     "independent": 1247,
+     "clippedBefore": 287,
+     "clippedAfter": 0,
+     "changed": 347,
+     "issues": 0,
+     "docs_changed": 77
+    },
+    "firefox": {
+     "docs": 364,
+     "calls": 5416,
+     "loaded": 1354,
+     "independent": 1247,
+     "clippedBefore": 286,
+     "clippedAfter": 0,
+     "changed": 347,
+     "issues": 0,
+     "docs_changed": 77
+    }
+   }
+  }
+ },
+ "metafiles": {
+  "sha256": "33905b296e19661eef20e876c991a7f74c475d857e86dffa9f0041c198de765a",
+  "library": "a36ab2832c32ce94bdaa4091d940974ef77946411326baef7f54105d39e08751",
+  "wheel": "16d7a00f7af8f774512ae11f5c95c64db31b49211132c7bc818be75d2f261057",
+  "standalone": 90,
+  "review": "44b84a9defb3187c79eb5e80e407f8ab77aa0d53a0c7e5259e5fa8c73a521a52",
+  "suites": {
+   "real": {
+    "inputs": 90,
+    "matched": 75,
+    "reviewed": 15,
+    "renders": 360
+   },
+   "generated": {
+    "inputs": 647,
+    "matched": 645,
+    "reviewed": 2,
+    "renders": 2588
+   }
+  },
+  "reuse": {
+   "sha256": "deb576aaf1db63ebad5639dcda7f124d4815a41d08f97913ec8d097913b4edaf",
+   "groups": 6,
+   "word": {
+    "documents": 6,
+    "pages": 30,
+    "reviewed": 5,
+    "sha256": "71d97a615ae3f8c4e782cbef353a895a6201140168862c8239e262ee38e401f1"
+   },
+   "outputs": 42,
+   "pdf_pages": 29,
+   "rgb_equal": 27
+  },
+  "svg": 81,
+  "doc_svg": 77,
+  "docx": {
+   "svg": 318,
+   "placeholder": 36,
+   "equation": 6
+  },
+  "warnings": {
+   "Rendered": 72,
+   "Failed": 20,
+   "Vector": 16
+  },
+  "previews": {
+   "svg": 574,
+   "no_image": 54,
+   "placeholder": 47
+  }
+ },
+ "performance": {
+  "forward": 137,
+  "reverse": 1,
+  "pairs": 690,
+  "checked_files": 65960,
+  "raw_sha256": "6def462fbe75b50b38838c3c8103ff6c04dcb3e5f81333edf074b468ec927490",
+  "flagged": [
+   "single/pdf-014/write"
+  ],
+  "confirmed": [],
+  "reverse_only": [],
+  "missing_reverse": []
+ },
+ "evidence": {
+  "acceptance-macos-arm64.md": "9c97c13802acea02b993d5879bc9f16965163e72751766a29e5302c0a58873ea",
+  "api-matrix.json": "0416447af4a66d8c175cc57fe3b7e0b1cc604a28b4530d2cec4e3120823211bb",
+  "baseline.json": "4d620792ba8b73111e86f766abdd275a7ed80094c80d76bce4fc2bf040844708",
+  "bookmarks-macos-arm64.json": "69bcf669d5962416c7bd3f61a3d79e1a5000c9c90780466705045a3a5a2bfdd6",
+  "cases-macos-arm64.json": "4b773f00843a02f7a6ddbda54d7730bf7d9b678ea163c2a6e6863b64baae9723",
+  "cjk-macos-arm64.json": "909c61c51943efbeb5d38a66387dde6fbee99f12e800f1edd3d29894b772ac2c",
+  "consumer-macos-arm64.json": "3d82a76157b88bde20434cb0a414dfd8d19c1938e4af05fbca23092e495a48ae",
+  "coverage.md": "04ad6fac792053f3f4a069218acdc9d765b9db87bc211d33b1e08dfaf4376fb8",
+  "decisions.md": "6da34730ba6ed06bd2391bba78615560990743006348ec8609ea2589066c09af",
+  "display-macos-arm64.json": "42f5bd75a08d10fcfc5ac3bf842f67871690c1f8fd4c6c9b2686fbe095c4ab0d",
+  "docx-geometry-macos-arm64.json": "093b6e92e94a292074cd35705398d828665e1a64f86d0436cdf1d95b9eb5c3ea",
+  "epub-figures-macos-arm64.json": "cb94252bc954e081dd00e0bfabaf4a56b8ad5cab59ba57e5ca710a0123a54dd9",
+  "format-cross-inputs.json": "b6113afc6cf7cafb204f8510dcb584f62d0430fda221495ef97bbcec0892919d",
+  "format-cross-macos-arm64.json": "871a6181eb63377d74146fe6380fb1125e0ea690fd7ba6d2192c808c02c2bc92",
+  "format-evidence.json": "bc1a856e1c41bfade742240e93e783cd736551301e5fa34c12b598619de913e6",
+  "format-matrix.json": "f023dc093c211d904f38755052d9ba31d17249ecacbc1b9e9c93dc5f0da102b2",
+  "glyph-macos-arm64.json": "95413ac38b95c8989cc065061888501c81f5ce483c141ae44fd7aa1d0630ff8c",
+  "grid-macos-arm64.json": "16c35641abb4c69e0e96665247c5c05233210efbd1bd78e147ab11b8df6830dd",
+  "iwork-visual-macos-arm64.json": "f6a89e84667f3ef97d4539a9d1c9b08a1ac3f50b0d4ab1d42b3c19453c4ce17f",
+  "layout-macos-arm64.json": "bbedc11d8dd1f99e7cdf68bfbc69cec30b874e7e53f967b02a034375c914fa69",
+  "metafile-pages-macos-arm64.json": "8b844a05f3ca83906d42fb5be515522c5a1cdef596ecfa387781a007ac097f83",
+  "native-validation.md": "51c099f4570b7089ae52b39f24bfbf9b67158e8eba77a5f6451598e97940832d",
+  "ofd-visual-macos-arm64.json": "e8be74bb3f88b79a5d9033cf6e672d3f3e02c8cd67dd14ef1dfdbe23f8b29bf4",
+  "office-cross-inputs.json": "39d8ecfac2c3c2d48aa1f5038b9adc789fff390bbdbc9ad7df26d4ef28cb504e",
+  "office-cross-macos-arm64.json": "8901b578d717226b4a422831535a99aa4d06e6058403eded66e2270a2785d5b6",
+  "office-visual-macos-arm64.json": "90cbd2db806f3afb132ba5b2af998e9abe949cc196f1763368aa6ef3d2ebaf3a",
+  "pdf-visual-macos-arm64.json": "f5e0e36a019f419b638c45163ee5a90b27851e6771a417874b49731ecefbcbbe",
+  "performance-initial-macos-arm64.json": "3a745dae39d51f9d6a9abf48acc0559feb687140d54f3d7410aa7a7635b66588",
+  "performance-initial-macos-arm64.md": "6632ea93ab1ee8272fac5902d4977ef554e023635d6ad79ac135e5f0582f766d",
+  "performance-macos-arm64.json": "17d159716616dc7e8a85c87f13de17e6c7e7a173120cd5a50a2d890144c4a2fe",
+  "performance-macos-arm64.md": "c194f677168747389720aae140105071e6436783dc5c3b393f8a0de5c9fa57c2",
+  "performance.md": "5c1429534e7ad9c27cd0e0465a4a7d05fada9c7bfbd581da9b4c2f55809e2053",
+  "supplement-macos-arm64.json": "7498356ca0bc07ddfc17ff56066375d54e950c660465c0c671e84ed7c561e6b0",
+  "test-matrix.json": "c136b45007d893bdb22c38cadcfc412653f0d9bc69aa20065529ea89afe807aa",
+  "tex-visual-macos-arm64.json": "d785b3142ee264f06307a3ff25b73c6a5703dc6dd751a43f57acc897876bee5f",
+  "write-macos-arm64.json": "f7a69e4ee1397746a76bbbaf7ce60bab57888603c80ac768a0572fd4b4cd671a"
+ }
+}

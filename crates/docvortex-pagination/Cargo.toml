@@ -1,0 +1,33 @@
+[package]
+name = "docvortex-pagination"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+docvortex-schema = { path = "../docvortex-schema" }
+docvortex-common = { path = "../docvortex-common" }
+docvortex-core = { path = "../docvortex-core" }
+docvortex-image = { path = "../docvortex-image" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+log.workspace = true
+image.workspace = true
+libjpeg-turbo-rs.workspace = true
+lopdf.workspace = true
+flate2.workspace = true
+crc32fast.workspace = true
+tempfile.workspace = true
+tiff = { version="=0.11.3",default-features=false }
+gif = "=0.14.2"
+png = "=0.18.1"
+[features]
+validation = []
+
+[[example]]
+name = "check_pagination"
+required-features = ["validation"]

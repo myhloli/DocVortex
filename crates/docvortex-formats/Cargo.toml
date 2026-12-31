@@ -1,0 +1,45 @@
+[package]
+name = "docvortex-formats"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+validation = []
+
+[dependencies]
+docvortex-schema = { path = "../docvortex-schema" }
+docvortex-common = { path = "../docvortex-common" }
+encoding_rs.workspace = true
+regex.workspace = true
+icu_casemap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+
+zip.workspace = true
+flate2.workspace = true
+cfb.workspace = true
+iwork.workspace = true
+snap.workspace = true
+quick-xml.workspace = true
+roxmltree.workspace = true
+zune-jpeg.workspace = true
+zune-core.workspace = true
+mail-parser.workspace = true
+crc32fast.workspace = true
+url.workspace = true
+percent-encoding.workspace = true
+
+base64.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+resvg = {version="=0.48.1",default-features=false,features=["text","raster-images"]}
+tiny-skia = {version="0.12",features=["png-format"]}
+tex2word-latexwalker = {path = "../../vendor/tex2word-latexwalker"}
+
+[dev-dependencies]
+tempfile.workspace = true
