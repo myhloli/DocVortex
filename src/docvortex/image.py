@@ -112,7 +112,11 @@ def label_components(mask: np.ndarray) -> tuple[int, np.ndarray, np.ndarray]:
 def morphology(
     image: np.ndarray, kernel: tuple[int, int], *, operation: Literal["dilate", "erode", "close"] = "dilate"
 ) -> np.ndarray:
-    """使用矩形结构元素和默认中心锚点进行形态学运算。"""
+    """使用矩形结构元素和默认中心锚点进行形态学运算，保留输入位深。
+
+    支持单通道的 8、16、32、64 位有符号或无符号整数，以及 float16、float32、float64。
+    np.longdouble 的精度因平台而异，不保证支持。
+    """
     from .foundation._image_numeric import morphology as implementation
 
     return implementation(image, kernel, operation=operation)

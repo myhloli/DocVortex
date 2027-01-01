@@ -168,9 +168,11 @@ def test_all_supported_depths_match_frozen_native_outputs() -> None:
             assert hashlib.sha256(result.tobytes()).hexdigest() == case["sha256"]
 
 
-@pytest.mark.parametrize("dtype", [np.int16, np.uint16, np.int64, np.uint64, np.float16, np.float32, np.float64, np.longdouble])
+@pytest.mark.parametrize(
+    "dtype", [np.int8, np.int16, np.int32, np.int64, np.uint16, np.uint32, np.uint64, np.float16, np.float32, np.float64]
+)
 def test_morphology_preserves_non_uint8_values(dtype: type) -> None:
-    """非八位像素走原生极值索引，保持大整数及各浮点位深的精确值。"""
+    """除 uint8 外的受支持类型走原生极值索引，验证像素值和位深都保持不变。"""
     base = 2**63 if dtype == np.uint64 else 0
     source = np.asarray([[base + 1, base + 5, base + 3], [base + 9, base + 2, base + 7]], dtype=dtype)
     dilated = image.morphology(source, (2, 2), operation="dilate")
