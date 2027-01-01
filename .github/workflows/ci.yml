@@ -40,6 +40,12 @@ jobs:
         if: steps.source.outputs.run_id
         with:
           persist-credentials: false
+          sparse-checkout: |
+            crates/docvortex-core/src
+            resources
+            rust
+            src
+            tools
       - uses: actions/setup-python@v6
         if: steps.source.outputs.run_id
         with:
@@ -106,6 +112,7 @@ jobs:
           cargo fmt --all -- --check
           cargo clippy --offline --locked --workspace --all-targets -- -D warnings
           cargo test --offline --locked --workspace
+          cargo test --offline --locked -p docvortex-flash --lib frozen_table_manifest -- --ignored --nocapture
       - name: Build, unpack and exercise the archives
         run: |
           dev/build_release.sh

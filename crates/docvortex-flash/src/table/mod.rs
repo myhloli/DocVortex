@@ -599,3 +599,6 @@ pub(crate) fn native(r: Region) -> Option<engine::Native> {
 pub(crate) use numeric::value as numeric_value;
 pub(crate) mod output;
 pub(crate) use spatial::labels;
+
+#[cfg(test)]
+mod regression;

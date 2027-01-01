@@ -1,0 +1,1570 @@
+{
+  "schema_version": 2,
+  "baseline_revision": "cefa120874954f7c09734309c10ede377dc25cb9",
+  "review_record": "docs/dev-notes/flash-manual-annotations-2026-09-15.md",
+  "documents": [
+    {
+      "name": "2407.00079v4_origi-10",
+      "path": "demo/pdfs/2407.00079v4_origi-10.pdf",
+      "sha256": "3cd842a5f427997e9104f0f5304fb329bc0a4f9a4688c5e1269b936e52b21f7c",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "17b3aa88346ab53ed0adbe313461a5ebf1a82752a384e7df5b7c07dcc3eb849c",
+          "bbox_fingerprint": "67b0e7fffb336d4f2ed062c6aa573634a8fbed88279f9621edf71f562e0faff4"
+        }
+      ]
+    },
+    {
+      "name": "IEBM_A_2667169_O-5",
+      "path": "demo/pdfs/IEBM_A_2667169_O-5.pdf",
+      "sha256": "0a9eb0fba0b51552cb35f036e99ed808ac22ae4a610f655dede142e55626060d",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "5a54f6cb8139f4b17dbd928f410284ee543027812598b9a8fd5476406520bb73",
+          "bbox_fingerprint": "b3769c69233a525131a87869af34818b0bb509ad902fcddb4a6ca6f73032ba18"
+        }
+      ]
+    },
+    {
+      "name": "caibao1",
+      "path": "demo/pdfs/caibao1.pdf",
+      "sha256": "8ed2d930833f2d5528747f74e1748a178e5ebca828034c7f7f72aa73f8e4d9e8",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "9004558bc9889b49bb0ea7e39df7ac6126cc74d0d57137a94f46165916b7a61a",
+          "bbox_fingerprint": "796b29e11acec3d325325cc4d24faa3c2780a530eae7693b27e4e38d1cfe58ff"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "e1b3fb48746666b94af7995b186ef7a980a2e84b0a5253ba594e379cb650e2d1",
+          "bbox_fingerprint": "a980fe08afb7d1cd51f10fd90427346dbe6e45d43ae7bc5378cee6b3856069d5"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "c41fc23f8f3bb7ed5218795f9acb05c9cee469eee2cd636a47a18ef216191e2f",
+          "bbox_fingerprint": "b4178f4169265522b9620ba7ddfb530c71484094046f92eef7e862c729d250ee"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "373e8e0cf5d8121d39923f02b7bf5fbce01ae2797d487e9670c1f11757af0721",
+          "bbox_fingerprint": "98d1c4c2d67deaaaa2aaae66d53cd07583c3ce14c6bc32200830aed8f42180f8"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "65af7215b507dee4f6357668363f81f03904d3e0b396f0f05cc315f293b4ca18",
+          "bbox_fingerprint": "02923263b2c3f92c5d414f46a0d82c28af5e5ff2c74cc5e0dbee48ece9abb116"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "998148e0d807a311b5a4ac57ea00c4e8b29d30bad9e1342172d2ff35ad9dc5c5",
+          "bbox_fingerprint": "17262a65c1dff4e97626c6652a8456f971eb9625efb3ff62284ddf740fcc0739"
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "c8b6cf1b6af850e96c27b456154997dd1ecc099e4b3772d7db0fc23909537af2",
+          "bbox_fingerprint": "111a7606a0fc3447dd04a1a47ce664a1193a1ea651a20a1f78f9fdbec05eb1f0"
+        },
+        {
+          "page_index": 7,
+          "fingerprint": "ea0b96bb8b9fafd6eec34dcf096c011d9974d2ae1f1b9700ed84799ff07d21b4",
+          "bbox_fingerprint": "b147ebe8e78bd8108a1d046e3bcb8508bfdffc629861372aadf65014b34e4154"
+        },
+        {
+          "page_index": 8,
+          "fingerprint": "80c41f15e35574a5be7631e0462465557844a849f4caf32db27caee5c5371f6f",
+          "bbox_fingerprint": "c699d6a8a8b3fd6332d45e2dcb6925a6af0e8294d35efe8ea1c09a10828b777d"
+        },
+        {
+          "page_index": 9,
+          "fingerprint": "141b58d8a7868fd9d066cf56577fdf0779997e4bdafc813e72dc42341fafaffe",
+          "bbox_fingerprint": "6a04058216c6a65a7624158a1c8c99952dd9609354edadbc408e599dc28e3fb1"
+        },
+        {
+          "page_index": 10,
+          "fingerprint": "0aef117331ee1455e81d5bc515bedc3c0df67dad1be2cb5189c6d610932aa157",
+          "bbox_fingerprint": "c8987e06b22cd1c4a1fac3660be229511e1487831fade79cf068211b815c55c0"
+        },
+        {
+          "page_index": 11,
+          "fingerprint": "2ab8ce4bfddfc7c2204982990d625417e7df3ba3802ffc9ce1c1a9f439d6c38f",
+          "bbox_fingerprint": "ee1ec28f7c5f99d1058f7ae99a47fd31f7c02cf97c4a2d518296182d53bf8c29"
+        },
+        {
+          "page_index": 12,
+          "fingerprint": "3bb0f6befae8f7a7c415c8b2542becb8b2a388c0ffff4ef1a376efe81a129877",
+          "bbox_fingerprint": "0895afb3a6485cd0c92c21484e5d0f723b0b0dd7fbdccb75ca35a0926f861413"
+        },
+        {
+          "page_index": 13,
+          "fingerprint": "8eb02c0da5bff1c159da77debc83a71ee519fd2b727594eb2994347de7bc55d4",
+          "bbox_fingerprint": "2060408c7d5216467b636ccea2bb6661ee59915c7036cdc0060efea3bec132d1"
+        },
+        {
+          "page_index": 14,
+          "fingerprint": "2c5ccd58ec39fdbc534ad32b7ac5b49bc90ceae3c7adf43a9921689e4df59577",
+          "bbox_fingerprint": "a474206c3e1007892cb7c1b835a6d104ed5dcc764b85ce5e1666e68e7a948d01"
+        },
+        {
+          "page_index": 15,
+          "fingerprint": "a9707a45fac86760bab1cb9b085ef14258686c403a9557b3d1f19882b2fd5c28",
+          "bbox_fingerprint": "fb7bc2679068d5aa41b87e4719e5a35f117d37ff1f5308431d4f7868ed804586"
+        },
+        {
+          "page_index": 16,
+          "fingerprint": "b8b1ebf15b5f4c8628980d8df98cf3937ebffc2bdb65dab45410d9fdac375999",
+          "bbox_fingerprint": "e49248463038f77101314a87f222a7fbc125d9a8c0545f1548070d40019c7804"
+        },
+        {
+          "page_index": 17,
+          "fingerprint": "58b3fa306d49ac15920d5627d322efefeb3993fd7d69b4ca3ff32fc3f7d7fdb1",
+          "bbox_fingerprint": "ac5727a4556a4b60ccdf3718287de0d8b5f8c9cdedeb7bc8b8a8b67657b1bcf4"
+        },
+        {
+          "page_index": 18,
+          "fingerprint": "40d6ac43e7e8e58519ccf50f01cd0222bef1224af021ad2cbe19266b43daeb6c",
+          "bbox_fingerprint": "7873f75c9b3daeca18d58a4d2d61e7009c0f3d155aeb15bcf763f5f61bb4ed1e"
+        },
+        {
+          "page_index": 19,
+          "fingerprint": "62b6e28fd2f49f0b6caee4454065f71c782185a711275d943c59afb9d359f9a5",
+          "bbox_fingerprint": "09cde0fdf7325991c3a3c92b8fce16cf076d887cab6984aa0ded1fa419a2c974"
+        },
+        {
+          "page_index": 20,
+          "fingerprint": "2e249ae8407ed7bf2f87260cb1925e058049a179895d8fb829c7d49c6f6ca3c8",
+          "bbox_fingerprint": "1ce3364d9c7bed58f530b7ea77f3444c8dade75d0826d74883946d3d80f91467"
+        },
+        {
+          "page_index": 21,
+          "fingerprint": "59185714c0a9c10ac96507efd21da1e581b6ff143bbe5ee64adb2c79c1a13d94",
+          "bbox_fingerprint": "cb300bb942c197b84dedfe62e9cc786c3f8e39b1641fa042776cca248b02f6ed"
+        }
+      ]
+    },
+    {
+      "name": "demo1",
+      "path": "demo/pdfs/demo1.pdf",
+      "sha256": "f3b3be345bf2df8979f2491ca9466e078e4fd1d6a216611faa8566e4c44d474b",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "b4bbd21b66f82e1803dd9a0ee3b0920b56673d75bd22f0af65629eb105206dc1",
+          "bbox_fingerprint": "08d17943df25430fd9d9b0ddb7154b749007d9b62b03a8a16b3e1797e5d3f8b1"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "04bed5d788762c71236eca818a9aec8624c63be906c5b046c3ab5f432cd5a917",
+          "bbox_fingerprint": "03e32ba13a9aaa1c677c8b9891d0b764ac885764ae6f2a491e30dc5006e21a3f"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "7e95ebc3e42aacc5f6dcf24454daeb9dd546c10d72f017c29783fcccbbf32e8d",
+          "bbox_fingerprint": "97874d4f160d2525309facc996e35dd70ebe98155d3c4955b129fe033ce8f2ba"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "3f08a1a71f942246e14402f578772be44d28f4a205f3d149d45c72c2eee0df4c",
+          "bbox_fingerprint": "57b913c61dbe1a48c792f3359d74b256723bd3cb8db49e43e896b11c95880226"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "caf478b87f8391ed6d3034b9880b7c71288b53ac5b04652ab1cdd6852c980d40",
+          "bbox_fingerprint": "fcfb9709399fb9741cb51e9b229550490422a3e105ace7a9b63efcb56cb6787e"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "d0c5b10e95824c4c6cb7afe80baf1a2fa7a13f6b7bd3d44cacc981f5344f5c54",
+          "bbox_fingerprint": "83846e7e1febc609a42adcde2e14e1856d8d6e2eb97760ec23bf12cc1992ba5c"
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "cbe0a0fbf3bf8fdcf819156f5d5d0afe0e8446740956914a34efff5667548e25",
+          "bbox_fingerprint": "0553a7732e05a1e49dcac6be82244f8b2388d2296fe40aa190a0db4e3b7362fe"
+        },
+        {
+          "page_index": 7,
+          "fingerprint": "8a0e038280f518a5101b587b8c54e5e4a0eaa077812607842500122f45e404f3",
+          "bbox_fingerprint": "fc6f6f03c133de15d863fa0af8d473a264af969fe416a606cc0dd1cf7494013c"
+        },
+        {
+          "page_index": 8,
+          "fingerprint": "9abbc0cb54cc8352417834f172db2d3dbf1457c672c583aff3ef67a930bdd464",
+          "bbox_fingerprint": "a055502cdd81c55d0ee6d277afb37ce35af896134ed5a24216c3d9473933141e"
+        },
+        {
+          "page_index": 9,
+          "fingerprint": "44f98070b95108d79c4c303f1ba06834cef47c297df0498b333b0ce51d0b5310",
+          "bbox_fingerprint": "42f09ebb33e12021f7b0854aed33597ed3758a6953b298c34b75deea0a1bc4f3"
+        },
+        {
+          "page_index": 10,
+          "fingerprint": "fffcb840a9b2c428a5970809f6148bc6415cd765cb18d98a6b650839b7cae0b9",
+          "bbox_fingerprint": "2e098256ab0920eb004ae6779fc09cbe4c92c4d0a6a62ecff9c44e8d13ade6f4"
+        },
+        {
+          "page_index": 11,
+          "fingerprint": "7593cc85eab1d1080931a603da358d87780ee778f99c55bd116a0192cca4ce34",
+          "bbox_fingerprint": "577630d04663d48f5aa08879c232514d70321600c31fc40b697a296acc25e6c2"
+        },
+        {
+          "page_index": 12,
+          "fingerprint": "5b708976562bfd2e8867101e480c97e32f217d1b8cd42824d25f58ff3c361434",
+          "bbox_fingerprint": "4a20e07d6d0217ece8cb4f8276528462d3bc37273bf50f7f6e5b5ed24a54a157"
+        }
+      ]
+    },
+    {
+      "name": "demo2",
+      "path": "demo/pdfs/demo2.pdf",
+      "sha256": "9e94e95637356e1599510436278747d1150a3dfb822233bdc77a9dcb9a4fc6e4",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "ec3e60d2433492c362003212610f8f13ee4272433202257c1986060b8ab4d4b7",
+          "bbox_fingerprint": "1ae3eebb8cc9ef551c7d930df1d459c6e7a82c05f7ccc727ae4f90a5f91e6efb"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "5a65be2fe78dd264a39e60d93630ada1273d40b210f91f4b7152075ac6003c15",
+          "bbox_fingerprint": "83e5d9c65b7b7fa3ecb34b4d0f382621fe39216f14e7aa2838954bed9f9aec29"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "d681ad09b8d3bf7e3e95354a1d7b490d3a3be9e5ce0d6dbe1f54f5ae113e5df9",
+          "bbox_fingerprint": "d10b184573a059cdbd8ccb13e2fd8d76eefcf8f73295fc386f29b96e017c43aa"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "a07fe163ceadc26da86665beaaebbfc06992dc9f3a2a78552c55e40ce32b1841",
+          "bbox_fingerprint": "596303800e2b87840a9227aa34edf9bf2c135e571b9fbcdc559d1220ca2fd685"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "8fbb8065c5487fc40307531b7a26fdbc5598ea186e17208b086b0a1da59edeb3",
+          "bbox_fingerprint": "5b452bfe7c0b274fb1121ecfaa68e01301d2067e862a3f8a66d8c2e0c9fad693"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "0980955875bb408f3cad3f10c5228e26a20e418957b6a43319c0a42152459b04",
+          "bbox_fingerprint": "42137c8c69d1ed3c3c3f40d726c787e34bccf971414045a9dbb770a84f2d6532"
+        }
+      ]
+    },
+    {
+      "name": "demo3",
+      "path": "demo/pdfs/demo3.pdf",
+      "sha256": "7fa1e7e571b093a671c5daff7c1d4838144114ceca80fd57c127537f4da3a5c2",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "e6f4ff10dd00a7af6a93d9a6df755a59e8c119dd602759d83118fd68417f4423",
+          "bbox_fingerprint": "e93e2907b0ffd8ab5dbfea3dfa69b1c8e1f0160e99c3f128d587f5ba0bb438f3",
+          "bbox_tolerance": {
+            "platforms": [
+              "linux"
+            ],
+            "reason": "未嵌入 Times-Roman/Helvetica（arXiv 水印与合成样本正文）在 Linux 系统字体回退下的墨迹框垂直偏移，最大 1 刻度",
+            "source": "PR #2 font-platform-consistency history-geometry-diff：ubuntu-latest py3.14 pypdfium2 5.10.1 与 ubuntu pdfium-current py3.13 pypdfium2 5.13.0，参考 macos-latest 捕获",
+            "reference_blocks": [
+              [
+                0.122,
+                0.092,
+                0.878,
+                0.11
+              ],
+              [
+                0.272,
+                0.124,
+                0.419,
+                0.161
+              ],
+              [
+                0.421,
+                0.127,
+                0.549,
+                0.158
+              ],
+              [
+                0.571,
+                0.127,
+                0.731,
+                0.158
+              ],
+              [
+                0.369,
+                0.162,
+                0.636,
+                0.178
+              ],
+              [
+                0.429,
+                0.177,
+                0.577,
+                0.194
+              ],
+              [
+                0.347,
+                0.197,
+                0.649,
+                0.21
+              ],
+              [
+                0.369,
+                0.213,
+                0.637,
+                0.227
+              ],
+              [
+                0.264,
+                0.255,
+                0.341,
+                0.267
+              ],
+              [
+                0.613,
+                0.267,
+                0.782,
+                0.304
+              ],
+              [
+                0.513,
+                0.31,
+                0.857,
+                0.368
+              ],
+              [
+                0.512,
+                0.373,
+                0.884,
+                0.407
+              ],
+              [
+                0.562,
+                0.424,
+                0.834,
+                0.474
+              ],
+              [
+                0.513,
+                0.481,
+                0.882,
+                0.57
+              ],
+              [
+                0.513,
+                0.582,
+                0.88,
+                0.638
+              ],
+              [
+                0.508,
+                0.648,
+                0.885,
+                0.92
+              ],
+              [
+                0.029,
+                0.311,
+                0.063,
+                0.719
+              ],
+              [
+                0.145,
+                0.283,
+                0.461,
+                0.677
+              ],
+              [
+                0.119,
+                0.693,
+                0.26,
+                0.705
+              ],
+              [
+                0.117,
+                0.719,
+                0.487,
+                0.829
+              ],
+              [
+                0.118,
+                0.832,
+                0.488,
+                0.862
+              ],
+              [
+                0.146,
+                0.87,
+                0.412,
+                0.883
+              ],
+              [
+                0.118,
+                0.882,
+                0.49,
+                0.917
+              ]
+            ],
+            "allowances": {
+              "16": {
+                "y0": 1
+              }
+            }
+          }
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "415c3884f6db5885ae50961cf5b8201e3d3bc9711568fef1ece3e728149e51f8",
+          "bbox_fingerprint": "449b2e93791c6494f363e2834522a916571d8d3a7a025d86b8ba3b2e3fbfcea3"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "4cd63bc960129491187415d6747db9a367a772c629b0e1f951cf90b4623bb958",
+          "bbox_fingerprint": "7bf437850258696a7b18d039207d624f040a2a006a5ca0d095115b72458a7f64"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "0be2146eff0763b514491f559660aedc0ec175e062fb772cc8e4d508257bc69f",
+          "bbox_fingerprint": "956f95f2b97f074611a9ddad8383ef6d9c4b10bf286943daf2b3180224874ab7"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "9cdb485b90f9aae5346ac36e06114b69684ca3ed49e3219990499f5fa1264dce",
+          "bbox_fingerprint": "291146f2ec85589bb0da3fafa5ccefab203858f8fa1cab1265fa82814673aaa8"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "3d9e662591b1a3a6f719f5ea4497accdec88f3267a437bf82e74607050488762",
+          "bbox_fingerprint": "c1f7f778536816e4b3958e60d02f7ae78725e0919e1790a77320d946ab126bf5"
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "cf751c18fe585ce29f3f608e19677dd246d0b312de64b45979802f3ed1cb3056",
+          "bbox_fingerprint": "919415b687a2e2e8071d8e0812b6771db6b5497be81f09847878381dd6c56612"
+        },
+        {
+          "page_index": 7,
+          "fingerprint": "08ed08c7ad1bd6c22655491c0eb40c2481bc6987bb5cbf0c51c74624620b1f88",
+          "bbox_fingerprint": "1969f829ee503f320270ee0c83fb3dba0282f056e5fc255e01b9e429010f5706"
+        },
+        {
+          "page_index": 8,
+          "fingerprint": "abf7ebd40f9fa66a28b14014bbce8b87f7de090c63d69f57e8b066aa0cc110ac",
+          "bbox_fingerprint": "cc3d9eefd3b5864cfb625e3c334ae7450fd5a9bfdb35ccdbe3d0d46a6c86178f"
+        },
+        {
+          "page_index": 9,
+          "fingerprint": "50967977b32fce1e8e07eb28dd5df1af2c3e395f2787e93fed2c786c44bfa67e",
+          "bbox_fingerprint": "cd6c873b4b09465eee05bac77cc7e47e247e8cfbad3450882b8a9f0dbb79a02f"
+        }
+      ]
+    },
+    {
+      "name": "demo4",
+      "path": "demo/pdfs/demo4.pdf",
+      "sha256": "82402139a9e6f337c341efab819502c8d3ab597f5b974a9e9fa5844eda9cd5ba",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "b71b3bcaa963872a64c859419b3aaf52e5da94089c1d79a407021c1642986e6d",
+          "bbox_fingerprint": "675d087519778bef5bf881b0a3ffbfc10b489576f5e2779fe4c13098c4e4d290"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "7f68b64585268b07308b6d17d90acf0602643768e5d89ada21115c119553d666",
+          "bbox_fingerprint": "ddb207a127a9119ec1c9b2c89714fbe3a15543bb98c0230f90c426d2fa7b0e2d"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "f616d575a608acfa43bc6575a5f700d7e141cf2ee69e4318a727ad34d8129671",
+          "bbox_fingerprint": "aa3acaa0cbd74a2c7804092c31f1a021ac2ebb99e73bc8313c1f398bad7f2e0b"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "c2db4a5c08814f273297c187d7cc36bcdbf6406a7260a63d3701aceef00e194a",
+          "bbox_fingerprint": "6c0ac6c87fe918ddc259f65a0a0aaa03f6b01254aafeff11f9f55ea4aba7d2fe"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "a6d670816b9de986e97a9247c70aab3daf250568de96af8d9b8472c0510d104f",
+          "bbox_fingerprint": "2cdab0e78bf80683ce6e4e76e2ea1fbf7ce62785b404e07eb74b8099e77d094c"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "9b982ff96a6913b5e1333d5f5d85dd77095b73a2716f9f57cecc06ac81ff44ed",
+          "bbox_fingerprint": "135c77996bdb03f77d45b00894f26a50d60df2c3a59ec279522ed5ef307fa550"
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "954af77f9faec54af485acaf656f22b87a92d0c6ab4642bbb646f8ba7ec06a0c",
+          "bbox_fingerprint": "6cd1f12b9e05e644979a00c2c94898d926434d4d427519ce922c8cc12db9caa3"
+        },
+        {
+          "page_index": 7,
+          "fingerprint": "d54f20136cf217bea738a191774637bc0918bc64f5d215fcab0b424c76ac338c",
+          "bbox_fingerprint": "aa4879b2cd4652f0b5659f9e8890696988e5d62f7b44e80eed4ced2f98a5afb8"
+        },
+        {
+          "page_index": 8,
+          "fingerprint": "14d9f8db52a11346de75d4feab38469bb6181180349e4b2fdffdaf11bb42eacd",
+          "bbox_fingerprint": "0ebb1b569453cafc60d9a5c4e168b36c5d83325748d9a2ee175ca2636f25f782"
+        },
+        {
+          "page_index": 9,
+          "fingerprint": "b1827574c3988b8ebd753f07cccd126b546d0c0a5c3862b8421b89df3345bfe5",
+          "bbox_fingerprint": "1021cee887a4e26002fc2e678c5d808203abbeaf874a5daf13d57838d7ac1290"
+        },
+        {
+          "page_index": 10,
+          "fingerprint": "f222c109af92e92920ed29d7a31a2d0b73a2745c59d056119cca01ed8844c042",
+          "bbox_fingerprint": "0053d6eb2ab3915fdb8731ed933300608716195caac2e1990ef67a861358951f"
+        }
+      ]
+    },
+    {
+      "name": "demo6",
+      "path": "demo/pdfs/demo6.pdf",
+      "sha256": "e7e4c215e14320c14b6d02e7e5af6f12630a4418757815dc385f1cdf2d3fde45",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "40bfd9f6e1a69208ebe8296c411c649c617690890f355c6ef40dba5b45fd4896",
+          "bbox_fingerprint": "9ad9061c82c0115b645e71c7401aa43c6fc4dc2ccc80c5150c9733ecbad3546b"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "82ed0d2c8a78837d805efa710d9281f207dc2f9067301a697e755ef865a069a4",
+          "bbox_fingerprint": "3d482635b03ee3ebc20cf13c99b85f101fbd5d255b20f1c6e54e06c077c5b964"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "d6f5489eb253023dcbcb07fba008b2b0eb0467a31b760ca914455a4527c01e48",
+          "bbox_fingerprint": "4cf3857783a7515c88d0045ecb53040ceba8fc6310d0083049d73fb69131f68c"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "c422b17ece67d73a94e4625e4b55c73f6d1f555ecb489f210302c82e9a09303f",
+          "bbox_fingerprint": "8e02a7d9794ef433115f0e56e9a0b029ab8586958dddb3300e19935fe91e0d79"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "fb2769a3139458b68d9b5bdfbbeff542ef6723d59def9d677913714abd9637c8",
+          "bbox_fingerprint": "19ec8507ea7f2f8110f8daccd47d87394effb0e5ef297b5395fe7c496894f392"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "f9b5bdd7b63a01d54d678449725cb0d8c05960abea11080a5619e78a2285fc42",
+          "bbox_fingerprint": "298dc81cc3779e2ebe3875103ad9fe209a0ae77ab82f78127dcd03f6d0be2a45"
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "172d9928fff7edf14002b3208d4a40fd550defcafae4687a55e86e9ee37ec01c",
+          "bbox_fingerprint": "5fb75f718c5701943bbe3a538a815e34a2290da06dd8035992d8ec8f10c8b0a4"
+        }
+      ]
+    },
+    {
+      "name": "mixed_elements_pages_03_06",
+      "path": "demo/pdfs/mixed_elements_pages_03_06.pdf",
+      "sha256": "d2f2ad073819403cd9abd866b1883349e9d1665144d7274295abba1a1a27bd4d",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "2f1bfac67eb2a046635a125b934181ff4b91de6742e82952df5538ad4a7b553b",
+          "bbox_fingerprint": "e96d48c4f9c3b415eb17426680d239e75ce073d9d7a6cbede876c5ed2891b99e"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "652db0fb1855f3dd327c2cd09e2f4637e86ff1e5d1a21e7572ebf0f83c977ca4",
+          "bbox_fingerprint": "8662f48c81797c9ae3b7ffca69607538e08080f279545145e1b2c875e055c371"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "40b94d8d44875a999a8dd8122cef17eee7405e4844f031308c62bbe87b994eb5",
+          "bbox_fingerprint": "c30303353a557d430748e92f9a6237b6d06eea5d6b9d48f0b0e9691ffec12071"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "c97a424f59b9ff225901d9b217c6289876176b5250ddbfc0c51effbe6938b55d",
+          "bbox_fingerprint": "0c10606fc4b602f8c0cb5f6d528d67833bde76fa841bb37e8310ae7eb44ad28f"
+        }
+      ]
+    },
+    {
+      "name": "mixed_elements_pages_07_10",
+      "path": "demo/pdfs/mixed_elements_pages_07_10.pdf",
+      "sha256": "89076ee9cce2168ab894ee7e280872f8a3c09053b9dcdeda9c1da76d111adc1e",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "72c39d7d1f3a7cc60d3dde026fb3654916d141334070ae02c1463db3e7b5aef0",
+          "bbox_fingerprint": "e7ab56193d2a18a40dfbcc9b6ee4b0727c1308086e22bfa84b0aeee148a730b8"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "26cee58438fb701943762e6818ecd9f2e9827c39cd15fc92296f3c33a7b39caf",
+          "bbox_fingerprint": "be68782f34da219498b19fe57c51debe23ed92a72b23dec5bd13d0b78ce63f2d"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "e6fb79e7152afcaf55356d423580b8208c4efe1bd7b95f565ceb42948ca4c67b",
+          "bbox_fingerprint": "36611d06fab0d9b2d098e897091573f5f49da5c0c370970ab206f00b3377d1dc"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "bda3019aa268f7a2464d355cea0a25de59d968c3b80f5d79eddf666d75034444",
+          "bbox_fingerprint": "ce18a78066c97622d1783768c0c608d8dcf59e5422d5853c5c55229b405f9c1a"
+        }
+      ]
+    },
+    {
+      "name": "mixed_elements_pages_11_15",
+      "path": "demo/pdfs/mixed_elements_pages_11_15.pdf",
+      "sha256": "1fcf7d5e8e0eb0ef901b170f9825ac8aa0d0f9ed60514bb350175a1ae4c43d17",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "377d7c873ce183fa9884dd0cac71f058a75246306037b317064bfa698b96855f",
+          "bbox_fingerprint": "a3e71405551e26c7a5ba790d897be0fc2cb9635259c2c44923cb8a177bf1c770"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "c56d4f67d789500f03c74cead6c61bae1d51a8535801ac86d4bbd8d1dcc52c0b",
+          "bbox_fingerprint": "438f39734502b843c032d46758b574bfac6b487f9a6de83cb8f6572055ddb109"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "a9e6f4dc59b21a913f11c6f719aa089b1293675ce7ae94a3df76c0175425f591",
+          "bbox_fingerprint": "398a030256331e1c3bebd58658d366d2dd7ae02e77897734f960a0af41c12351"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "c53dd1a90804b77289a832b962708828f822f780102591057d2a3fbc96c5a28a",
+          "bbox_fingerprint": "7371911393f2ddfb2a4609931a6aa4ded70d21d6a69b2006b1c4956eb81ad8d7"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "f72c046d6cca75b5627b0e3be2a933078fe44fca354ccd22c47a357de61b3e49",
+          "bbox_fingerprint": "e615f4f8caa77b835a851e3e7e1d75cd326b8799e81b2e946f5e3311ef2c94f3"
+        }
+      ]
+    },
+    {
+      "name": "mixed_elements_pages_39_40",
+      "path": "demo/pdfs/mixed_elements_pages_39_40.pdf",
+      "sha256": "34332c9ff06ea6ebed9c5870652f29d31dd59a8119e12bc884356e31b7f1c087",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "39229b5c42ed7987efe9234ddffef800eafef28d59e31011aa0374f3e5b37877",
+          "bbox_fingerprint": "4f2db93d25d2c34640ab262c041867c5170b426b643d9b1e6454811843a34760"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "d544b70ef349a60e436e80ede5a1304f82baad43e541b63fc2552db419574594",
+          "bbox_fingerprint": "6a9e4ec40f41ea179a86dbe9e20f6c6dd9b9551dc694c1bd55b311d265acf87b"
+        }
+      ]
+    },
+    {
+      "name": "mixed_text_layout_sample",
+      "path": "tests/unittest/pdfs/flash_layout/mixed_text_layout_sample.pdf.xor",
+      "sha256": "87d98f6f4e42152c38b0a1f8dcfefa3e5ac163cc086a6f37169cabadf77bd107",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "ba7bcf4be6afc505c5a9abbae2f335d0a466a3b5995dcbfa115f436cc5a93320",
+          "bbox_fingerprint": "e0e141950b2861578f223174a045fdc0642f956599ae45a9100c38a2d960a286"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "00283e77aa9b18840cfc6ff15c768ed55b31af6818fdea6b37b68609c33a287b",
+          "bbox_fingerprint": "76b29faf236eaa729160e01b07b16e91673e2df1e94bf680b3eec508df72b0e5"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "7893d7fe4f057cf7a5c21cc914046b36fa7140f24cbd7e4b8c725be772052524",
+          "bbox_fingerprint": "6aa7e44ad613ebcdf2fb80b339d85bdf713733730f650f1de9d58896c3d577e3"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "edb5bd80303233a5c50cb450515752c5bc1af2222ce4f7e8a757aa72e79be08d",
+          "bbox_fingerprint": "bee9777d42d9c05a9e17d514c03acfcd15309e5f8cfe17a7df78e018ebdfa99b"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "94a49b0df227de4adff979f4895a2b9ef403be43eaa03a9be87a3263b8fa15d3",
+          "bbox_fingerprint": "4cf456fc74fda8488601b4f37966126a489b7e8558a54517f832ae1834ecc51c"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "86ceac5deb0f2faa51f89937c10de11da875e146f704ac59d33c58b73c34204d",
+          "bbox_fingerprint": "38f8887d126c0429f7c14ca0c3e071067b900cc00c197062b789309e669cef4e"
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "d3558191fcf113b956e4ab78d4af38e32c3f0b89ea6eb01e6ba59f0d19d689e3",
+          "bbox_fingerprint": "4a2e9cce7649cd0cf3d1c0b29582c62acf3d2cbcabe9a7227dd69931019eaf3b"
+        },
+        {
+          "page_index": 7,
+          "fingerprint": "f3f9e9382fe3769ef808fcaf12fadee48bdefe37cfccd5badb6bc08b37abbcb8",
+          "bbox_fingerprint": "5d5fec7c1ddb28880b9a1f3115ab1ec4a21e80d3aa127ca077facb7f7f3cf94d"
+        },
+        {
+          "page_index": 8,
+          "fingerprint": "cbe0fb5a9e660e953526f17808c6dd4f6d5f63a349620c67fdd4705ff4279b15",
+          "bbox_fingerprint": "e68f5836dbbae230a38787b743b0525bdb4002ad02e193dce55f1b4dc81268c1"
+        },
+        {
+          "page_index": 9,
+          "fingerprint": "700b753b8514b891a1d8cc422172ac7cf7c0be0f24b90f6c9b0abc9a8292aca0",
+          "bbox_fingerprint": "790fa4a8a9b0c616d7968b0e76ab4e7bbc586cd8a381e46246ff36609d2687ca"
+        },
+        {
+          "page_index": 10,
+          "fingerprint": "ef1773593b81f2c97df533f83465bfbef4bdd4cdcf25776924b4bdd2142fb36d",
+          "bbox_fingerprint": "310cfe8c1592f956f394bba17ce9662bdb6820de0a4329789b8af57cf40aea71"
+        },
+        {
+          "page_index": 11,
+          "fingerprint": "fc28bec0ff3847cf44056bf8c2e6b4c0e87689e39d5bd99f0d9c70c1a897729c",
+          "bbox_fingerprint": "0650705ec8076107155c52991341f922f2bcbb1e8a2574213351871ad90e3ad2"
+        },
+        {
+          "page_index": 12,
+          "fingerprint": "c727b7e1d248b0c04748ea0eff2b5f00ef1a45b07df46b663724ca93a186404f",
+          "bbox_fingerprint": "46d07efb34bfc61133049555f35737d92f66049cae6506be9c098400895cd628"
+        },
+        {
+          "page_index": 13,
+          "fingerprint": "470f8d8d45e5a44bafdef24fbb854c8fb3eb044648137762edc96a587461b04f",
+          "bbox_fingerprint": "12517bb2192287d04aa97bd4a766b9befe088eb87068c138a47bda749568bd03"
+        },
+        {
+          "page_index": 14,
+          "fingerprint": "6cbb4a6ff577214b2a43e25dcf8bb4674c99d81733c19837306609ea6ed8911f",
+          "bbox_fingerprint": "b360dbb35ed1b3d5d8c701ea59fdce24a33571f71727bf1525359a0bbcc999b5"
+        },
+        {
+          "page_index": 15,
+          "fingerprint": "1eec718dbc0f644192370debcc9edc30f73d57eecb7bbf7710a3a4d57e88bf1d",
+          "bbox_fingerprint": "1827184a751a69e2b019ac912086778ae2584b5fd80103c9b72ee41b1e3481ec"
+        },
+        {
+          "page_index": 16,
+          "fingerprint": "ba7e32c89da62e890243acc6fd4b7eb7700590b2f1e9428f87030439e03b2645",
+          "bbox_fingerprint": "53b95cc06d90b09acb2d2ed977ca873211645580e19ac579c112425ccbfaf785"
+        },
+        {
+          "page_index": 17,
+          "fingerprint": "e9bc73efb3f1b77ced28bf5389cb95be53d263aa598cb5d8a2f425eb2f5b80e8",
+          "bbox_fingerprint": "a8167d1d58f2da32e85b48e9758419c71d60d2dbaf98841a4a55c82a53e90185"
+        },
+        {
+          "page_index": 18,
+          "fingerprint": "66cb509b4e5100b34b43453e6a20b79dcdf1942400f5b8a50612d6628be9c9f2",
+          "bbox_fingerprint": "ddfa121a4c0c4d29dc26c0d4cfe22f326d12587378fa4c49c4f6389e22e180d4"
+        },
+        {
+          "page_index": 19,
+          "fingerprint": "0ec3a7dee8883f637091ff6a921e8fda8a269de466f3f4290ed111ab8f88b17a",
+          "bbox_fingerprint": "1c0f0f3189207fc34e2dcf24143e2dbbbf57c3c822f5a159f7a5fd0e93aa3f1b"
+        },
+        {
+          "page_index": 20,
+          "fingerprint": "ec7dda7a7fd4f113015f00f3286e6e2a346ce941493174d410e440655d6ddc44",
+          "bbox_fingerprint": "d2a8e7d65fd2b877b012c1f5b91e14816ffe81ff14e433cf5b0747d6fe1df9ad"
+        },
+        {
+          "page_index": 21,
+          "fingerprint": "eadb8041770aaafc3ceaf66ed279cbd4a6f2b83c4f2ff2256c5bda1971a1640c",
+          "bbox_fingerprint": "291f454836522a43ef17799ba92246f075983282f2e2a0b7a2316064a9964032"
+        },
+        {
+          "page_index": 22,
+          "fingerprint": "ebcfbcd786596b5c47f347926faef96aedde8edb48f25e0007e981e60b3385bb",
+          "bbox_fingerprint": "addbf86173a037336742ecbef64caf6651b996c3d06e029348e6b5b14d2121b4"
+        },
+        {
+          "page_index": 23,
+          "fingerprint": "a202eacf99a98cc6410f4180aa87bd8c7ecf4dfeca2f729117ee9a609ba0cb43",
+          "bbox_fingerprint": "7b289ca58a9adf51d4d8c32ed26117d1547399e0c98d51c3e1a964e573827be7"
+        }
+      ]
+    },
+    {
+      "name": "中文论文",
+      "path": "demo/pdfs/中文论文.pdf",
+      "sha256": "7fe627f5c376d1fd32a231648a6d9f3cd95a071e0773bb4a00cb9d359ea20a9a",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "baf8194901c64ccb81abab9c81e63f187ed38c7775e17ff47b9d76b43bfff17c",
+          "bbox_fingerprint": "e13964c3d9b10b91cf9ba1f9850a8ba2ef8a6ffac7b793552d59fe9821828dd3"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "4d5fdee6d0086efa33cd6e4b9570aaaf8de07f07e8bc9e9e47e6d7d6f5048078",
+          "bbox_fingerprint": "2a4738b7ae2c2c070e5a362503e20659065f5bd31364f2f3cc86ff22edbcbe77"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "13e2a10bde4013127679ff4fdbded6d2f25e78d37bd5f80b6b21c4f1c540921e",
+          "bbox_fingerprint": "f1f9f1fd57d3baf01ad22c09ced1c44337dc53f7ff0f740bb3b9a2d08da3f0ad"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "4941a9458a95bbcdc7f4a2141d42e59c007d693d698acb7a1b48ddd6a88994ee",
+          "bbox_fingerprint": "93c0802ef95807407f3ccdda650f573446961efd0d050088950a6212db16a6da"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "3d4753f400f8b544c7924781031bb9e3b960dcd9411b532bac39c9b506db1cd6",
+          "bbox_fingerprint": "eb13501526a80abc576482a720edafbff29046ad0deaf721c47fbdf0b543d007"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "c8fb1703e8772aa31113e35da97fdb7ecf2ac45e05a8f32175ca25b119ee949c",
+          "bbox_fingerprint": "42144b05487d22afc861c805253b3a795535a310a1f10f6d6e6d5f4ee630cc5f"
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "5f893a86e4ee0cc38ddc9ffbc61fdc58f911b07be095aede231faddfa84d90de",
+          "bbox_fingerprint": "b435434b94092288c3ba3cfc39a98d61ed277a9e40afb4c078706262b00ab3b9"
+        },
+        {
+          "page_index": 7,
+          "fingerprint": "4f3b830d196f35175716bf5e6586723aca8a8201e4cb42d9dd22e1d869599bcb",
+          "bbox_fingerprint": "fbf8c41195ae7cf94fe990b6b7e7e7f8abd2e748e77f7d66758bf036863eaaf0"
+        },
+        {
+          "page_index": 8,
+          "fingerprint": "be309250df5765ff22eeaffaf7e19796e58ad9b9c6306269d8c14195343d0961",
+          "bbox_fingerprint": "cb129570b3a501cf1af3f680bfb769d58d28a539615584226ffa0c3ddaef3e5a"
+        },
+        {
+          "page_index": 9,
+          "fingerprint": "b2f3da5dd7aefbc06ff4dca50a2cc8ce729d320140c17d77ad2cf193eb7c1cd9",
+          "bbox_fingerprint": "79c287691c0ae377569cff0b2aba3c846a4a37ccf146b053d7428f8e20a9f5d7"
+        }
+      ]
+    },
+    {
+      "name": "中文论文2",
+      "path": "demo/pdfs/中文论文2.pdf",
+      "sha256": "937cfb51e9e8abc6b3a2d8c46d38003cd2ad795a0692eab3f9e92ac604fcc9ad",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "1da42be2d3cebfec44ed3ea1ad9be662fb7373bd6886d5e07cb00937a3d21f5d",
+          "bbox_fingerprint": "725faec30b895396f9037c105b1e2d1d8b61f6bbc36103804c407e94e66cd991"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "7473160b682337078227b390876111bc6f1a737676464fc4ba9fd9cec0c1925b",
+          "bbox_fingerprint": "47b55724032e0f2e7cb71a8dc3e55ed024e44858fa99007101bddfbf3a41c0ea"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "64783aa58c8d5ddd88ad8571e630748110de8cb04266954f135ed965bd3c4f58",
+          "bbox_fingerprint": "f0032c0a93851911b1f75c1845a48ce7f1697dcb79d49bf6cbe3eedf776be48b"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "9d6fa42b80414310a503efde9565103029ca83abc8b7e1a257a8a08d3b58bfd5",
+          "bbox_fingerprint": "89df37dd33b7ba5d61ed8cc4a562c9db945d05c35e748e8edbfe475057c2e123"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "c28d59fe38b52801d5eb143b638bb623537aec59bd2ce0eefc099ffbb0a6beb2",
+          "bbox_fingerprint": "f1ac5a56568fd72c94b6148d2d5389fb1568ca1d6bb610e0b3d2d265f75afeac"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "107923aefcc841782768085c845f339ebcd7df587fa828315f0cf3b8fe3c1b11",
+          "bbox_fingerprint": "4f045f4e6a16502a8864f9fd57820bcaa3047fb2f89277716162639450a7ae36"
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "e94dc2d6da2fe518423b588837788111a4a3441d541391bb40943e3e2fc845b8",
+          "bbox_fingerprint": "db0e8cd1108b2116c2489626e0a7e2a535257a5f42342bbe66d5751312cbbfbf"
+        },
+        {
+          "page_index": 7,
+          "fingerprint": "bcbadda280a0f48ddb11d836c2ca6f2e9b52d576f3b93d216022f922597f1b1d",
+          "bbox_fingerprint": "b8aea15f659e79cd05c6d08909e4bf31c28ef718b6954627aba6f8ad8b0c1cff"
+        },
+        {
+          "page_index": 8,
+          "fingerprint": "f2c94efa6bb8cfd7cc2d5a4656bab7f343e64ce0032bd58a2e2511b13278c32a",
+          "bbox_fingerprint": "76d0088b3516bfeb8a4e874c80dcf65e31bf9c3bf21a410e71bd2adcdae8c963"
+        },
+        {
+          "page_index": 9,
+          "fingerprint": "b2846d3f344878ed34c6cc39197553c83bf9856d940e5bd67a057de079927f40",
+          "bbox_fingerprint": "d5117d8bdfd24b84e29c6439290b2fbf269c3f7d6abaf3b395ef5d0f4158838d"
+        },
+        {
+          "page_index": 10,
+          "fingerprint": "1a9bdbb10662d0a9885e939c5ab542abd0a7a487a6ab3bd09b015a7d487f4c00",
+          "bbox_fingerprint": "2fa8a7f3dcda663721783ce6dee77271918afec59a989cd0cf52ef9d91c8b65a"
+        },
+        {
+          "page_index": 11,
+          "fingerprint": "bb986584a656623e8c713126ab17bc893080c6b1de34794f3fc9ebdc5876efb4",
+          "bbox_fingerprint": "2584f134794ce31da3573a127cc881627e335c580bd4f7fb8ae4aa8fc1c198b8"
+        },
+        {
+          "page_index": 12,
+          "fingerprint": "0775fadea449edd417ffef9491b0b46ae52f26ae7ff1fe78980e5c242fc94017",
+          "bbox_fingerprint": "ff862a441b1bdfa5cce0111fbbedc3d61c82691513775974ddde9f65e02db899"
+        },
+        {
+          "page_index": 13,
+          "fingerprint": "ea53b4ccc6fff25e997862e1408bce78e4fb56ab6d539a0da80a299803ef4a85",
+          "bbox_fingerprint": "b2b2480ddede7e108e7dae67e3f370eb9c475fe67408fb734c8417d074c2e84a"
+        },
+        {
+          "page_index": 14,
+          "fingerprint": "51b083ef3747c67540cb48278914397b031ab4df893602bf7cc9e4c52a18d8a4",
+          "bbox_fingerprint": "fdfb5be17fd46bef134b9998315c9e234bf1066c5cd0dfeaf3683708cc96afe1"
+        },
+        {
+          "page_index": 15,
+          "fingerprint": "d0ce0fa01bfd107aea9c3cde30d9b8ae4c81c494af5c9fc4d8e852d1410e14b4",
+          "bbox_fingerprint": "ecdbd10aadc0492a19c5a294094aee70ca0123318456a4a425dd0918a735b870"
+        },
+        {
+          "page_index": 16,
+          "fingerprint": "f632d12f91dc334cc0abd3aefe85342f6641a4ba7eadd8847b7266c2e597986d",
+          "bbox_fingerprint": "b95c59b718977820f94e3ce5d6ec403deb102a3c4981720b7fae08d4b697a5f3"
+        },
+        {
+          "page_index": 17,
+          "fingerprint": "7f85738f60a342a92236b4831cf14a29cacc928f7eb59c69b08db924d905d857",
+          "bbox_fingerprint": "45fb79a5d0c14aa15d748dd147030cd1462705bd7bcab9723b2f61b5e8222a32"
+        },
+        {
+          "page_index": 18,
+          "fingerprint": "893237f12b9f2b653abaed5e407b349c7006ee26171278bb02673130e7f9fcd7",
+          "bbox_fingerprint": "4d8ec482d520e889ad597322facb32bd22553a1b8f20d3c4256e92b954607152"
+        },
+        {
+          "page_index": 19,
+          "fingerprint": "6cce657df8454093b1a9a82b766d72da65a3796ade2a02902fde27a2e7d0b997",
+          "bbox_fingerprint": "b6e5659c5efac0eedce442f69bb70a45a693592e4b82ac1aab7b0e27db9bc06f"
+        },
+        {
+          "page_index": 20,
+          "fingerprint": "92ac234f4c28e0826ae32bfe5f00e16422f0aef594e1cdd57cba8a26e9f672b3",
+          "bbox_fingerprint": "74c0c0d13d575d462f63751e8c23e7bd90dc2a6863a1c10d10b2e93ea72a8ece"
+        },
+        {
+          "page_index": 21,
+          "fingerprint": "fa1a6324e5c6e5e38cdcfda8011a9ea7f431ec6c734f400fe95750981eef107f",
+          "bbox_fingerprint": "a9aa6c49daa310ecce50d577046027795b2302c974810e699dc966ea6c32da5d"
+        },
+        {
+          "page_index": 22,
+          "fingerprint": "2411987d60b0a1cfd7459dff73b5eed2fcdb6622ec5f8749a359e31d94bba8d7",
+          "bbox_fingerprint": "590bc5f380b8f9debe25abd43f03e83f0f3dc04874c6c0895cfe4b03defef160"
+        }
+      ]
+    },
+    {
+      "name": "small_ocr",
+      "path": "demo/pdfs/small_ocr.pdf",
+      "sha256": "c48baa1997e719d414061bea6ca197ce36f1c47341837fbfbc976bbb1d226998",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "cfa35aadf6023e6e5a54f1558dc3a9d31250d7368b45b52e4198d0fe5caa2a8b",
+          "bbox_fingerprint": "c8dcdb57936e0ef73ac69f3a10227075a40e252fcfc4073f8c212d4bed6beda5"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "9b69ae7af99067c29449971ce5c7b9c90bf74d28e06beafb5bb2c2d9901fd1b1",
+          "bbox_fingerprint": "dd48bc6ca1d088e3fbde5967998e1e470b6b760631951df6aae3346a8dfc32f6"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "9b69ae7af99067c29449971ce5c7b9c90bf74d28e06beafb5bb2c2d9901fd1b1",
+          "bbox_fingerprint": "dd48bc6ca1d088e3fbde5967998e1e470b6b760631951df6aae3346a8dfc32f6"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "9b69ae7af99067c29449971ce5c7b9c90bf74d28e06beafb5bb2c2d9901fd1b1",
+          "bbox_fingerprint": "dd48bc6ca1d088e3fbde5967998e1e470b6b760631951df6aae3346a8dfc32f6"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "9b69ae7af99067c29449971ce5c7b9c90bf74d28e06beafb5bb2c2d9901fd1b1",
+          "bbox_fingerprint": "dd48bc6ca1d088e3fbde5967998e1e470b6b760631951df6aae3346a8dfc32f6"
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "9b69ae7af99067c29449971ce5c7b9c90bf74d28e06beafb5bb2c2d9901fd1b1",
+          "bbox_fingerprint": "dd48bc6ca1d088e3fbde5967998e1e470b6b760631951df6aae3346a8dfc32f6"
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "9b69ae7af99067c29449971ce5c7b9c90bf74d28e06beafb5bb2c2d9901fd1b1",
+          "bbox_fingerprint": "dd48bc6ca1d088e3fbde5967998e1e470b6b760631951df6aae3346a8dfc32f6"
+        },
+        {
+          "page_index": 7,
+          "fingerprint": "9b69ae7af99067c29449971ce5c7b9c90bf74d28e06beafb5bb2c2d9901fd1b1",
+          "bbox_fingerprint": "dd48bc6ca1d088e3fbde5967998e1e470b6b760631951df6aae3346a8dfc32f6"
+        }
+      ]
+    },
+    {
+      "name": "flash_table_annotations_synthetic",
+      "path": "tests/unittest/pdfs/flash_table_annotations_synthetic.pdf",
+      "sha256": "96672df6a6ee9e1da225db8ff4875ee298e1fbf600752733c19b404c05566aa7",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "b40b329dc2048492e5c23a8748ee52aaf7c2e19b777d7d1bbdeb532589d149d5",
+          "bbox_fingerprint": "bab6f4432413b6e4031d821fa5ab44b75020049220c69e258c31f0f15d1b9a9c",
+          "bbox_tolerance": {
+            "platforms": [
+              "linux"
+            ],
+            "reason": "未嵌入 Times-Roman/Helvetica（arXiv 水印与合成样本正文）在 Linux 系统字体回退下的墨迹框垂直偏移，最大 1 刻度",
+            "source": "PR #2 font-platform-consistency history-geometry-diff：ubuntu-latest py3.14 pypdfium2 5.10.1 与 ubuntu pdfium-current py3.13 pypdfium2 5.13.0，参考 macos-latest 捕获",
+            "reference_blocks": [
+              [
+                0.091,
+                0.048,
+                0.441,
+                0.068
+              ],
+              [
+                0.091,
+                0.074,
+                0.373,
+                0.086
+              ],
+              [
+                0.121,
+                0.169,
+                0.549,
+                0.183
+              ],
+              [
+                0.121,
+                0.195,
+                0.628,
+                0.209
+              ],
+              [
+                0.496,
+                0.955,
+                0.504,
+                0.967
+              ]
+            ],
+            "allowances": {
+              "0": {
+                "y0": 1
+              },
+              "1": {
+                "y0": 1
+              },
+              "2": {
+                "y0": 1
+              },
+              "3": {
+                "y0": 1,
+                "y1": 1
+              },
+              "4": {
+                "y0": 1
+              }
+            }
+          }
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "2223f9e133f69b5ab8dd110dcc7e6c5a019b150abf480b83715c9f110045b4a0",
+          "bbox_fingerprint": "2bd8d77744b40c893a071fd15f98e8f7b1cd8320185d6037f5e436b08c30760d",
+          "bbox_tolerance": {
+            "platforms": [
+              "linux"
+            ],
+            "reason": "未嵌入 Times-Roman/Helvetica（arXiv 水印与合成样本正文）在 Linux 系统字体回退下的墨迹框垂直偏移，最大 1 刻度",
+            "source": "PR #2 font-platform-consistency history-geometry-diff：ubuntu-latest py3.14 pypdfium2 5.10.1 与 ubuntu pdfium-current py3.13 pypdfium2 5.13.0，参考 macos-latest 捕获",
+            "reference_blocks": [
+              [
+                0.091,
+                0.048,
+                0.47,
+                0.068
+              ],
+              [
+                0.121,
+                0.14,
+                0.339,
+                0.153
+              ],
+              [
+                0.121,
+                0.168,
+                0.877,
+                0.302
+              ],
+              [
+                0.121,
+                0.342,
+                0.323,
+                0.355
+              ],
+              [
+                0.121,
+                0.37,
+                0.877,
+                0.504
+              ],
+              [
+                0.121,
+                0.55,
+                0.608,
+                0.563
+              ],
+              [
+                0.496,
+                0.955,
+                0.504,
+                0.967
+              ]
+            ],
+            "allowances": {
+              "0": {
+                "y0": 1
+              },
+              "1": {
+                "y0": 1,
+                "y1": 1
+              },
+              "3": {
+                "y0": 1
+              },
+              "5": {
+                "y0": 1
+              },
+              "6": {
+                "y0": 1
+              }
+            }
+          }
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "f97b7927aa27004a3fac657fc9cd8d7ae98aa28bf2ebb758fc53be3f74c98347",
+          "bbox_fingerprint": "58c25b128f2ace7234b03022a54f8fb6fd462b95adbbb313697f1f1f261735aa",
+          "bbox_tolerance": {
+            "platforms": [
+              "linux"
+            ],
+            "reason": "未嵌入 Times-Roman/Helvetica（arXiv 水印与合成样本正文）在 Linux 系统字体回退下的墨迹框垂直偏移，最大 1 刻度",
+            "source": "PR #2 font-platform-consistency history-geometry-diff：ubuntu-latest py3.14 pypdfium2 5.10.1 与 ubuntu pdfium-current py3.13 pypdfium2 5.13.0，参考 macos-latest 捕获",
+            "reference_blocks": [
+              [
+                0.091,
+                0.048,
+                0.575,
+                0.068
+              ],
+              [
+                0.121,
+                0.14,
+                0.39,
+                0.153
+              ],
+              [
+                0.121,
+                0.168,
+                0.877,
+                0.312
+              ],
+              [
+                0.128,
+                0.356,
+                0.505,
+                0.395
+              ],
+              [
+                0.496,
+                0.955,
+                0.504,
+                0.967
+              ]
+            ],
+            "allowances": {
+              "0": {
+                "y0": 1
+              },
+              "1": {
+                "y0": 1,
+                "y1": 1
+              },
+              "4": {
+                "y0": 1
+              }
+            }
+          }
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "1b67449d09d9d7da920b8dd3d1ed74ab3cc625978ae1d6e1b2c33c557ae83ff8",
+          "bbox_fingerprint": "db11fa265514491e1249280c0dc4ecd73a8592b1cb429c4d791f437822f97fa5",
+          "bbox_tolerance": {
+            "platforms": [
+              "linux"
+            ],
+            "reason": "未嵌入 Times-Roman/Helvetica（arXiv 水印与合成样本正文）在 Linux 系统字体回退下的墨迹框垂直偏移，最大 1 刻度",
+            "source": "PR #2 font-platform-consistency history-geometry-diff：ubuntu-latest py3.14 pypdfium2 5.10.1 与 ubuntu pdfium-current py3.13 pypdfium2 5.13.0，参考 macos-latest 捕获",
+            "reference_blocks": [
+              [
+                0.091,
+                0.048,
+                0.551,
+                0.068
+              ],
+              [
+                0.121,
+                0.14,
+                0.3,
+                0.153
+              ],
+              [
+                0.121,
+                0.168,
+                0.877,
+                0.331
+              ],
+              [
+                0.496,
+                0.955,
+                0.504,
+                0.967
+              ]
+            ],
+            "allowances": {
+              "0": {
+                "y0": 1
+              },
+              "1": {
+                "y0": 1,
+                "y1": 1
+              },
+              "3": {
+                "y0": 1
+              }
+            }
+          }
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "c774d84ecf514f64ebda06f19bc7b6c99e141bc9aab0bdfe8b8be05218eccf81",
+          "bbox_fingerprint": "f6a36101ea7e77a906627fad813e6267a3d32c7d498186528138a7a8f6539fec",
+          "bbox_tolerance": {
+            "platforms": [
+              "linux"
+            ],
+            "reason": "未嵌入 Times-Roman/Helvetica（arXiv 水印与合成样本正文）在 Linux 系统字体回退下的墨迹框垂直偏移，最大 1 刻度",
+            "source": "PR #2 font-platform-consistency history-geometry-diff：ubuntu-latest py3.14 pypdfium2 5.10.1 与 ubuntu pdfium-current py3.13 pypdfium2 5.13.0，参考 macos-latest 捕获",
+            "reference_blocks": [
+              [
+                0.091,
+                0.048,
+                0.435,
+                0.068
+              ],
+              [
+                0.121,
+                0.158,
+                0.553,
+                0.171
+              ],
+              [
+                0.121,
+                0.182,
+                0.594,
+                0.195
+              ],
+              [
+                0.121,
+                0.205,
+                0.602,
+                0.219
+              ],
+              [
+                0.121,
+                0.253,
+                0.54,
+                0.266
+              ],
+              [
+                0.496,
+                0.955,
+                0.504,
+                0.967
+              ]
+            ],
+            "allowances": {
+              "0": {
+                "y0": 1
+              },
+              "1": {
+                "y0": 1
+              },
+              "2": {
+                "y0": 1
+              },
+              "4": {
+                "y0": 1
+              },
+              "5": {
+                "y0": 1
+              }
+            }
+          }
+        },
+        {
+          "page_index": 5,
+          "fingerprint": "7f0382e702bf4d40bfe9e67f7b517134e03dd8d8ab8b8e0356c44126755b6832",
+          "bbox_fingerprint": "b81ccaa8d0fdf137579d8c4a98446343604f7bdd960a27e01dab43754d566f35",
+          "bbox_tolerance": {
+            "platforms": [
+              "linux"
+            ],
+            "reason": "未嵌入 Times-Roman/Helvetica（arXiv 水印与合成样本正文）在 Linux 系统字体回退下的墨迹框垂直偏移，最大 1 刻度",
+            "source": "PR #2 font-platform-consistency history-geometry-diff：ubuntu-latest py3.14 pypdfium2 5.10.1 与 ubuntu pdfium-current py3.13 pypdfium2 5.13.0，参考 macos-latest 捕获",
+            "reference_blocks": [
+              [
+                0.091,
+                0.048,
+                0.455,
+                0.068
+              ],
+              [
+                0.121,
+                0.14,
+                0.36,
+                0.153
+              ],
+              [
+                0.121,
+                0.168,
+                0.877,
+                0.312
+              ],
+              [
+                0.128,
+                0.319,
+                0.488,
+                0.33
+              ],
+              [
+                0.496,
+                0.955,
+                0.504,
+                0.967
+              ]
+            ],
+            "allowances": {
+              "0": {
+                "y0": 1
+              },
+              "1": {
+                "y0": 1,
+                "y1": 1
+              },
+              "4": {
+                "y0": 1
+              }
+            }
+          }
+        },
+        {
+          "page_index": 6,
+          "fingerprint": "78466fd315bf3c1261e072a11612c12edbe3518a40f91c8d1413769aec136840",
+          "bbox_fingerprint": "b487310a7b56b5357a0d1a46a3b4476eeb509c12a910fb39605fa16d9c118392",
+          "bbox_tolerance": {
+            "platforms": [
+              "linux"
+            ],
+            "reason": "未嵌入 Times-Roman/Helvetica（arXiv 水印与合成样本正文）在 Linux 系统字体回退下的墨迹框垂直偏移，最大 1 刻度",
+            "source": "PR #2 font-platform-consistency history-geometry-diff：ubuntu-latest py3.14 pypdfium2 5.10.1 与 ubuntu pdfium-current py3.13 pypdfium2 5.13.0，参考 macos-latest 捕获",
+            "reference_blocks": [
+              [
+                0.091,
+                0.048,
+                0.469,
+                0.068
+              ],
+              [
+                0.121,
+                0.692,
+                0.361,
+                0.706
+              ],
+              [
+                0.121,
+                0.72,
+                0.877,
+                0.828
+              ],
+              [
+                0.128,
+                0.835,
+                0.384,
+                0.845
+              ],
+              [
+                0.496,
+                0.955,
+                0.504,
+                0.967
+              ]
+            ],
+            "allowances": {
+              "0": {
+                "y0": 1
+              },
+              "3": {
+                "y0": 1
+              },
+              "4": {
+                "y0": 1
+              }
+            }
+          }
+        },
+        {
+          "page_index": 7,
+          "fingerprint": "0895d4f09ef47f536dce8135bc07e11a07cd5dda9499767fc99c2bea07284ac3",
+          "bbox_fingerprint": "8ec9c05473a0379936918a0b521c1a3f2002795497cd1aeb3dd6db0d13759431",
+          "bbox_tolerance": {
+            "platforms": [
+              "linux"
+            ],
+            "reason": "未嵌入 Times-Roman/Helvetica（arXiv 水印与合成样本正文）在 Linux 系统字体回退下的墨迹框垂直偏移，最大 1 刻度",
+            "source": "PR #2 font-platform-consistency history-geometry-diff：ubuntu-latest py3.14 pypdfium2 5.10.1 与 ubuntu pdfium-current py3.13 pypdfium2 5.13.0，参考 macos-latest 捕获",
+            "reference_blocks": [
+              [
+                0.091,
+                0.048,
+                0.589,
+                0.068
+              ],
+              [
+                0.155,
+                0.107,
+                0.607,
+                0.119
+              ],
+              [
+                0.121,
+                0.159,
+                0.536,
+                0.171
+              ],
+              [
+                0.496,
+                0.955,
+                0.504,
+                0.967
+              ],
+              [
+                0.399,
+                0.968,
+                0.601,
+                0.999
+              ]
+            ],
+            "allowances": {
+              "0": {
+                "y0": 1
+              },
+              "1": {
+                "y0": 1
+              },
+              "3": {
+                "y0": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "中文论文3",
+      "path": "demo/pdfs/中文论文3.pdf",
+      "sha256": "a9edebcdff03ea03d80f61cfe0b5a875ea2f7122beacaf8177d59327eeab8154",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "87c9633a175605fb183a8f5429a24d5e6177f8b4942e6876f910c572ca933159",
+          "bbox_fingerprint": "71aba18389ad9882470e4864dc51b14899db95bbd4aaf9c9542c0dd72808f29b"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "e65a265497e697b02b275da4aa37834b2b0e2823b237801d4ba33dcdd6f4d072",
+          "bbox_fingerprint": "d5a5923a289087dc1a783f35bd9995dbe885148837bac0d1ab86e364505741f6"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "b4931ae0f69ebd7ea7c620072c86dc4ec8a0fb3a6b22ca4509da185d4dea5163",
+          "bbox_fingerprint": "1261e86a3c8ffa87c319aecdb5d6dbfab540cbe5cff5f7c639971fcdb9ceb0e5"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "e04aaa6f06a087457e3e3ff1bcf9e98b874064bcd068dcc219a6506fb9c91173",
+          "bbox_fingerprint": "4b9870eaf6ab64355995e872763a4c0b74c3c17a0306958df1c7b60252762f28"
+        }
+      ]
+    },
+    {
+      "name": "中文论文4",
+      "path": "demo/pdfs/中文论文4.pdf",
+      "sha256": "697f37feb86cb49c905ceac0074e2569969e25043c15768cf6c0a86973fdc899",
+      "pages": [
+        {
+          "page_index": 0,
+          "fingerprint": "4fa9566a49d5915ad53100d777b0c3aecd537d6a71c60e7477c135f9082e1768",
+          "bbox_fingerprint": "a6ea6eebee6ca16d16f762fc3eb90b9818d22a14429f1e947f919e293224d79a"
+        },
+        {
+          "page_index": 1,
+          "fingerprint": "842e2044504acdb8f2fefdc7079e69363d3d4bc372e669abae5397cd534881dd",
+          "bbox_fingerprint": "a2a49308454dc0f616879b6b7d67fc50d8a28952c5f048fd77a4594454bfe7f8"
+        },
+        {
+          "page_index": 2,
+          "fingerprint": "97e967ef49c07f0cd790274a4abadc42d239253e7e5f6bcc3d3b84916720d768",
+          "bbox_fingerprint": "3dc9276953b1b05cbe11f618d95eb39f39297926677a2cf03e12241d773fc6e5"
+        },
+        {
+          "page_index": 3,
+          "fingerprint": "c5c15e0e6b59ae76d705c69d92431901938e2793bfa84b81ca12eeab16182e76",
+          "bbox_fingerprint": "ba1ca6fa2fa113c6818155b1374544473ffdd603d0920e65e0967b6e883d84a1"
+        },
+        {
+          "page_index": 4,
+          "fingerprint": "6e9c55bc9e187232b6487d3ba7d21659410a233bf648e48dcf0e8afabbcecfcc",
+          "bbox_fingerprint": "0b3b5f3571d7a257e625301365b402e420d08d6d524a135332df16e69ccd5e6c"
+        }
+      ]
+    }
+  ],
+  "round2_review_record": "docs/dev-notes/flash-round2-annotations-2026-09-15.md",
+  "bbox_tolerance_policy": "未配置坐标容差为零；容差按 0.001 输出网格的整数刻度差冻结，取诊断矩阵最大实测值",
+  "release_review_record": "tests/fixtures/flash_release_0_5_16_decisions.json"
+}

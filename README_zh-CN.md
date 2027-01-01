@@ -179,6 +179,7 @@ restored.export("output/report.epub", output_format="epub")
 | [离线工具指南](https://github.com/myhloli/DocVortex/blob/main/docs/offline.md) | 批量导出、图片与离线转换 |
 | [升级指南](https://github.com/myhloli/DocVortex/blob/main/docs/upgrade.md) | Python 与命令行兼容性、Bundle 版本和已知限制 |
 | [Rust SDK](https://github.com/myhloli/DocVortex/blob/main/docs/sdk.md) | 项目集成、运行目录和示例 |
+| [示例](https://github.com/myhloli/DocVortex/blob/main/demo/README.md) | PDF、Office、EPUB、网页和 OFD 样本及可运行的示例 |
 | [验收说明](https://github.com/myhloli/DocVortex/blob/main/docs/validation.md) | 测试覆盖和迁移记录 |
 
 ### 0.11.5 参考资料
@@ -189,7 +190,6 @@ restored.export("output/report.epub", output_format="epub")
 | --- | --- |
 | [进阶使用](https://github.com/myhloli/DocVortex/blob/v0.11.5/docs/USAGE.md) | 分阶段 API、PDF 选页、分类、图像与 Bundle |
 | [Agent skill](https://github.com/myhloli/DocVortex/blob/v0.11.5/skills/docvortex/SKILL.md) | 面向智能体的 CLI 与 Python SDK 工作流，复制整个 `skills/docvortex` 目录即可复用 |
-| [示例](https://github.com/myhloli/DocVortex/blob/v0.11.5/demo/README.md) | PDF、Office、EPUB、网页和 OFD 样本及可运行的示例 |
 | [元数据](https://github.com/myhloli/DocVortex/blob/v0.11.5/docs/METADATA.md) | 源文档属性与各格式支持范围 |
 | [JSON 协议](https://github.com/myhloli/DocVortex/blob/v0.11.5/docs/JSON_PROTOCOL.md) | 文档结构、扩展字段与协议迁移 |
 | [HTML 协议](https://github.com/myhloli/DocVortex/blob/v0.11.5/docs/HTML_PROTOCOL.md) | 语义标记与往返转换 |

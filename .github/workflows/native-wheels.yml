@@ -28,6 +28,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/demo/
+            !/tests/
       - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
@@ -77,6 +82,15 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          # 仅一台 Ubuntu 获取完整历史语料。其余平台只取安装验证和数值参考。
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/
+            /tests/python/
+            /tests/test_image_numeric.py
+            /tests/fixtures/table_merge_*.json
+            /tests/fixtures/image_numeric_*
+            ${{ matrix.platform.name == 'linux-x86_64' && matrix.python == '3.11' && '/*' || '' }}
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
@@ -107,8 +121,15 @@ jobs:
             "$py" -m pip install --only-binary=:all: wheelhouse/*.whl
             "$py" -m pip check
             "$py" -IBu tools/verify_installation.py
-            "$py" -m pip install "pytest<9.2" reportlab
-            "$py" -IB -m pytest -q tests/python
+            if [[ "${{ matrix.platform.name }}" == linux-x86_64 && "$version" == 3.11 ]]; then
+              wheels=(wheelhouse/*.whl)
+              "$py" -m pip install --only-binary=:all: "${wheels[0]}[test]"
+              "$py" -IB -m pytest -q tests
+              "$py" -IB tools/verify_flash_layout_gt.py
+            else
+              "$py" -m pip install "pytest<9.2" reportlab
+              "$py" -IB -m pytest -q tests/python tests/test_image_numeric.py
+            fi
             echo "Passed CPython $version on $RUNNER_OS / $RUNNER_ARCH" >> "$GITHUB_STEP_SUMMARY"
             echo "::endgroup::"
           done

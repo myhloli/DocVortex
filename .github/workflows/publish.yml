@@ -18,6 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            crates/docvortex-core/src
+            resources
+            rust
+            src
+            tools
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
@@ -86,6 +94,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
       - uses: actions/setup-python@v6
         with:
           python-version: '3.15'

@@ -1,6 +1,7 @@
 /target/
 /examples/sdk/target/
 /output/
+/demo/output/
 /dist/
 .venv*/
 __pycache__/

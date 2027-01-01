@@ -1,0 +1,66 @@
+name: Document corpus
+on:
+  schedule:
+    - cron: '17 19 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: corpus-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  regression:
+    name: Documents, Bundle and layout (Linux x86-64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install the tested Linux wheel for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # 只复用本仓库同一提交、同一分支已成功的 push CI。产物过期时仅本机编译 Linux 版。
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run=$(gh api --method GET "$api/workflows/ci.yml/runs" -f branch="$GITHUB_REF_NAME" \
+            -f head_sha="$GITHUB_SHA" -f event=push -f status=success \
+            --jq '[.workflow_runs[] | select(.head_repository.id == .repository.id)][0].id // empty')
+          if [[ -n "$run" ]]; then
+            artifact=$(gh api "$api/runs/$run/artifacts" --jq \
+              '[.artifacts[] | select(.expired == false and (.name == "native-tested" or .name == "native-linux-x86_64"))][0].name // empty')
+          fi
+          if [[ -n "${artifact:-}" ]]; then
+            gh run download "$run" --name "$artifact" --dir wheelhouse
+            mkdir linux
+            cp wheelhouse/*manylinux*x86_64.whl linux/
+            python -m pip install packaging
+            python tools/verify_release_artifacts.py linux --single
+            wheel=(linux/*.whl)
+            python -m pip install --only-binary=:all: "${wheel[0]}[test]"
+          else
+            rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy,rust-docs
+            python -m pip install '.[test]'
+          fi
+          python -m pip check
+          python -IB tools/verify_installation.py
+      - name: Replay the complete document corpus
+        run: python -IB tests/benchmarks/pipeline.py --output output/regression/report.json --replay output/replay
+      - name: Score the annotated pages with local source documents
+        run: python -B tools/score_repository.py output/replay --output output/regression/layout.json
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: corpus-reports
+          path: output/regression/*.json
+          if-no-files-found: warn

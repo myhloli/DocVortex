@@ -179,6 +179,7 @@ Use `docvortex.extract_metadata()` to read source properties such as the title a
 | [CLI guide](https://github.com/myhloli/DocVortex/blob/main/docs/offline.md) | Batch exports, images and offline workflows |
 | [Upgrade guide](https://github.com/myhloli/DocVortex/blob/main/docs/upgrade.md) | Python and CLI compatibility, Bundle versions and limitations |
 | [Rust SDK](https://github.com/myhloli/DocVortex/blob/main/docs/sdk.md) | Integration, runtime setup and examples |
+| [Examples](https://github.com/myhloli/DocVortex/blob/main/demo/README.md) | Local samples for PDF, Office, EPUB, web documents and OFD with a runnable demo |
 | [Validation](https://github.com/myhloli/DocVortex/blob/main/docs/validation.md) | Test coverage and migration evidence |
 
 ### Reference for 0.11.5
@@ -189,7 +190,6 @@ These archived guides cover the previous release. Use the 0.12 guides above for 
 | --- | --- |
 | [Usage](https://github.com/myhloli/DocVortex/blob/v0.11.5/docs/USAGE.md) | Stage APIs, PDF pages, classification, images and Bundles |
 | [Agent skill](https://github.com/myhloli/DocVortex/blob/v0.11.5/skills/docvortex/SKILL.md) | CLI and Python SDK workflows for agents. Copy the entire `skills/docvortex` folder to reuse |
-| [Examples](https://github.com/myhloli/DocVortex/blob/v0.11.5/demo/README.md) | Local samples for PDF, Office, EPUB, web documents and OFD with a runnable demo |
 | [Metadata](https://github.com/myhloli/DocVortex/blob/v0.11.5/docs/METADATA.md) | Source properties and per-format coverage |
 | [JSON protocol](https://github.com/myhloli/DocVortex/blob/v0.11.5/docs/JSON_PROTOCOL.md) | Document schemas, extensions and protocol migration |
 | [HTML protocol](https://github.com/myhloli/DocVortex/blob/v0.11.5/docs/HTML_PROTOCOL.md) | Semantic markers and round trips |
